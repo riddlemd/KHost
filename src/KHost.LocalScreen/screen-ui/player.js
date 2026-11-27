@@ -31,6 +31,12 @@ const lyricsCanvas = document.getElementById('lyrics');
 
 /// The song position in seconds, or null when nothing is holding the song.
 function songClock() {
+    // A preview holds the clock where its moment lands (preview-host.js); the screen has no preview.
+    if (typeof screenPreview !== 'undefined') {
+        const held = screenPreview.heldClock();
+        if (held !== undefined) return held;
+    }
+
     // Below zero while a lead-in holds the song back, so the card and the bar run on across it.
     if (leadIn.active) return songOffsetSeconds - leadIn.remaining;
 
@@ -54,17 +60,8 @@ const titleBar = createTitleBar({ doc: document, send, requestFrame: (f) => requ
 const introLayer = document.getElementById('intro-layer');
 const introCard = createIntroCard(introLayer, songClock);
 
-// The venue's lyric progress, beside the words and on their clock. It moves in past the marquee
-// when the two share an edge, rather than drawing over the band or under it.
-const progressLayer = document.getElementById('lyric-progress');
-const marqueeBand = document.getElementById('marquee');
-const lyricProgress = createLyricProgress(progressLayer, songClock, {
-    marqueeInset: (edge) => {
-        if (!marqueeBand || marqueeBand.hidden) return 0;
-        const bandEdge = marqueeBand.dataset.position === 'top' ? 'top' : 'bottom';
-        return bandEdge === edge ? marqueeBand.offsetHeight : 0;
-    },
-});
+// The lyric bar's outro box goes here, in the words' area; the bar itself is a component.
+const outroLayer = document.getElementById('lyric-outro');
 
 // Runs out into the song: the element or the mix is started only once the hold is over.
 // Reported at once either way, so the host's clock holds with it rather than a report later.
@@ -75,6 +72,13 @@ const leadIn = createLeadInHold(() => {
 
 // The words as the host sent them, kept so the lead-in's bar can be put on and taken off again.
 let words = { lyrics: null, intro: null, leadInSeconds: 0, led: false };
+
+// Every component around the words, where the venue's layout puts it and when. Built after the
+// lead-in, since it reads the song clock at once and the clock reads the hold.
+const screenLayout = createScreenLayout({ doc: document, clock: songClock, wordsLayer: outroLayer });
+
+// The lyric bar draws on the words' clock, so a stop dims it with them.
+const progressLayer = screenLayout.element('lyric-progress');
 
 /// Hands the words to the overlay and the card, with the lead-in's bar on them or without.
 function showLyrics(led) {
@@ -132,7 +136,7 @@ function loadVisualiserLevels(url) {
 }
 
 // Everything drawn over the song rather than streamed: a stop dims these with the sound.
-const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyricsCanvas, introLayer, progressLayer];
+const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyricsCanvas, introLayer, progressLayer, outroLayer];
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
@@ -150,6 +154,7 @@ const screenChrome = createScreenChrome({
     loadVisualiserLevels,
     elementAudioSource,
     releaseElementTap,
+    onNextSingerCard: (up) => screenLayout.setNextSingerCard(up),
 });
 
 // window.khostScreen is the preload's bridge (preload.js); absent when the page runs in a test.
@@ -650,16 +655,33 @@ function onTimedLyrics(message) {
     // still at its top.
     words = receiveWords(words, message, leadIn);
     showLyrics(words.led);
-    // Worked out from these words on the host, so it comes and goes with them. The outro box
-    // waits for the last page to leave, so it never sits over words still up.
-    lyricProgress.set(message.progress
-        ? { ...message.progress, wordsUntilSeconds: lyricProgressWordsUntil(words.lyrics) }
-        : null);
+    // The lyric bar's content: worked out from these words on the host, so it comes and goes with
+    // them. The outro box waits for the last page to leave, so it never sits over words still up.
+    const wordsUntilSeconds = lyricProgressWordsUntil(words.lyrics);
+    screenLayout.setContent('lyric-progress', message.progress ? { ...message.progress, wordsUntilSeconds } : null);
+
+    // The moments of the song: its intro runs to the first page, its outro from where the outro
+    // box would come up. A song with no timed words has neither.
+    const firstPageAt = introCardFirstPageAt(words.lyrics);
+    screenLayout.setWords(firstPageAt === null ? null : {
+        firstPageAt,
+        outroFrom: lyricProgressOutroFrom({
+            lastWordSeconds: message.progress ? message.progress.lastWordSeconds : undefined,
+            wordsUntilSeconds,
+        }),
+    });
 }
 
 function onScreenTheme(message) {
     screenChrome.setScreenTheme(message);
-    lyricProgress.setColours({ sung: message.lyricsSung });
+    screenLayout.setTheme(message);
+}
+
+/// What one component shows. The lyric bar's content rides the words instead (onTimedLyrics), so
+/// one song's bars can never sit over another's words; the host sends it null here.
+function onScreenComponent(message) {
+    if (message.key === 'lyric-progress') return;
+    screenLayout.setContent(message.key, message.content ?? null);
 }
 
 function onPlay() {
@@ -800,10 +822,10 @@ const commandHandlers = {
     'window-state': onWindowState,
     'hide-image': onHideImage,
     'screen-theme': onScreenTheme,
-    'marquee': screenChrome.setMarquee,
-    'qr-codes': screenChrome.setQrCodes,
-    'break-music-card': screenChrome.setBreakMusicCard,
     'next-singer': screenChrome.showNextSinger,
+    'screen-layout': screenLayout.setLayout,
+    'screen-component': onScreenComponent,
+    'screen-state': screenLayout.setState,
     'bg-load': onBgLoad,
     'bg-play': onBgPlay,
     'bg-pause': onBgPause,
@@ -815,8 +837,8 @@ function handleCommand(raw) {
     let message;
     try { message = JSON.parse(raw); } catch { return; }
 
-    // Taking the screen back: a song starting, or the picture being set. Deliberately not marquee
-    // or codes, which would cancel an announcement the host had only just made.
+    // Taking the screen back: a song starting, or the picture being set. Deliberately not a
+    // component's content, which would cancel an announcement the host had only just made.
     if (['load', 'play', 'stop', 'show-image', 'hide-image'].includes(message.type)) screenChrome.clearNextSinger();
 
     // Own keys only: a type such as 'constructor' would otherwise reach Object.prototype.
@@ -942,6 +964,12 @@ function reportState() {
 }
 
 if (window.khostScreen) window.khostScreen.receive(handleCommand);
+
+// A preview (the venue editor's) drives the same page: it holds the clock for a moment of the night
+// and reads the layout back, so it is handed the parts it needs once they exist.
+if (typeof screenPreview !== 'undefined') {
+    screenPreview.attach({ layout: screenLayout, clearNextSinger: screenChrome.clearNextSinger });
+}
 
 // Whether this engine decodes only royalty-free formats: stock Chromium (Riftway without its codec
 // runtime) has no H.264 or AAC, so the host must send VP9 and Opus instead.

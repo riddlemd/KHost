@@ -41,8 +41,6 @@ public class StreamMediaPlayerTimedLyricsTests
             Progress = new ScreenLyricProgress
             {
                 Mode = LyricProgress.Bars,
-                Position = LyricProgressPosition.Top,
-                Size = LyricProgressSize.Large,
                 LastWordSeconds = 72.5,
                 DurationSeconds = 90,
                 Lanes = [new ScreenLyricLane("#0080ff", [new ScreenSungSpan(10, 20)]), new ScreenLyricLane(null, [])],
@@ -53,8 +51,10 @@ public class StreamMediaPlayerTimedLyricsTests
         var lanes = progress.GetProperty("lanes");
         var span = lanes[0].GetProperty("spans")[0];
 
-        Assert.Equal(("bars", "top", "large"),
-            (progress.GetProperty("mode").GetString(), progress.GetProperty("position").GetString(), progress.GetProperty("size").GetString()));
+        Assert.Equal("bars", progress.GetProperty("mode").GetString());
+        // Where the bar goes and how big is the layout's (the lyric-progress component), not the words'.
+        Assert.False(progress.TryGetProperty("position", out _));
+        Assert.False(progress.TryGetProperty("size", out _));
         Assert.Equal((72.5, 90d), (progress.GetProperty("lastWordSeconds").GetDouble(), progress.GetProperty("durationSeconds").GetDouble()));
         Assert.Equal("#0080ff", lanes[0].GetProperty("color").GetString());
         Assert.Equal(JsonValueKind.Null, lanes[1].GetProperty("color").ValueKind);

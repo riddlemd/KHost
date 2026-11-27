@@ -1,3 +1,4 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Services;
@@ -10,6 +11,7 @@ public partial class VenueFlyout
 {
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
 
     /// <summary>The venues to offer; the menu reads them once for its own row and page list.</summary>
     [Parameter] public IReadOnlyList<Venue> Venues { get; set; } = [];
@@ -34,8 +36,17 @@ public partial class VenueFlyout
 
         await DialogService.RequestEditAsync(venue, async updated =>
         {
-            if (updated is not null)
+            if (updated is null) return;
+
+            try
+            {
                 await VenuesService.UpdateAsync(updated);
+            }
+            catch (KHostException taken)
+            {
+                // A rename onto another venue's name: the host's to correct, not the error bar's.
+                Flash.Show(taken.WhatHappened, FlashType.Warning);
+            }
         });
     }
 }

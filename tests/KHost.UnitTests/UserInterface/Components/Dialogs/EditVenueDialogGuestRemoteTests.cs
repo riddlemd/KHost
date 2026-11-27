@@ -24,6 +24,7 @@ public class EditVenueDialogGuestRemoteTests : BunitContext
         this.AddKHostTestDefaults();
 
         Services.AddAppSettings();
+        Services.AddScreenLayoutDrafts();
 
         _mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
             .Returns(new List<MediaPool>());

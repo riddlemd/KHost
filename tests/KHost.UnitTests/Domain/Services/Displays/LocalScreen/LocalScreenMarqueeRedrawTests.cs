@@ -102,12 +102,16 @@ public class LocalScreenMarqueeRedrawTests : IDisposable
 
     // Names only: these tests never queue a song, so each turn is one plain Singer segment and the
     // real divider (a "•", not ", ") never enters into what this compares.
-    private static string Named(SetMarqueeCommand marquee)
+    private static string Named(MarqueeContent marquee)
         => string.Join(", ", marquee.Entries.Where(s => s.Kind != MarqueeSegmentKind.Separator).Select(s => s.Text));
 
-    private List<SetMarqueeCommand> Sent()
+    /// <summary>Every marquee the screen was sent, as drawn.</summary>
+    private List<MarqueeContent> Sent()
         => [.. _screenServer.ReceivedCalls()
             .Where(call => call.GetMethodInfo().Name == nameof(IScreenServer.BroadcastCommandAsync))
             .Select(call => call.GetArguments()[0])
-            .OfType<SetMarqueeCommand>()];
+            .OfType<SetScreenComponentCommand>()
+            .Where(command => command.Item == ScreenItem.Marquee)
+            .Select(command => command.Content)
+            .OfType<MarqueeContent>()];
 }

@@ -4,6 +4,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
 using KHost.Common.Media;
+using KHost.Domain.Services.Displays.LocalScreen.Components;
 using KHost.IPC.SignalR.Contracts;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,11 +19,11 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// travels the path a plugin's display travels, so <c>PlaybackService</c> has one kind of thing to
 /// drive.
 ///
-/// <para>It owns everything the screen shows, not only the song: the marquee (composed here from the
-/// venue's settings and <c>IUpNextService</c>), the QR codes, the break music card, the venue's card
-/// or an ad's still, the song's timed words and the intro card ahead of them. None of that is on
-/// <c>IDisplayProvider</c>, which is transport only. The host announces what moved and this pulls the whole current state of whatever that
-/// message drives, so a screen that connects is sent everything afresh rather than a replay of what
+/// <para>It owns everything the screen shows, not only the song: the layout and every component in
+/// it (each answered by its own <see cref="IScreenComponentSource"/>, so nothing here knows any one
+/// component), the venue's card or an ad's still, the song's timed words and the intro card ahead
+/// of them. None of that is on <c>IDisplayProvider</c>, which is transport only. The host announces
+/// what moved and this pulls the whole current state of whatever that message drives, so a screen that connects is sent everything afresh rather than a replay of what
 /// it missed. It reads only what a plugin's display could read; encoding and the screen's commands
 /// are its own.</para>
 ///
@@ -45,6 +46,16 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     /// the dequeue and the rotation — and a redraw read between two of them draws a queue that
     /// never existed. Long enough to span that run, short enough that nobody sees it.</summary>
     private static readonly TimeSpan DefaultRedrawSettle = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>Where the components' redraw bits start, above the whole-screen ones (see <see cref="ComponentFlag"/>).</summary>
+    private const int ComponentShift = 16;
+
+    private static readonly Overlay AllComponents =
+        ScreenLayouts.Items.Aggregate(default(Overlay), (all, item) => all | ComponentFlag(item));
+
+    /// <summary>Everything a screen that has just joined is owed.</summary>
+    private static readonly Overlay Everything =
+        Overlay.Volume | Overlay.Picture | Overlay.Theme | Overlay.Layout | Overlay.State | AllComponents;
 
     private readonly IScreenServer _screenServer;
     private readonly IReadOnlyList<IScreenProvider> _launchers;
@@ -79,13 +90,12 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     private readonly LocalScreenVisualiser _visualiser;
 
-    // Every venue edit and every song redraws the codes, and the picture only changes when the
-    // payload does. Encoding a few times a minute for an unchanged string is work for nothing.
-    private readonly Dictionary<string, (string Image, int Modules)> _encoded = [];
+    /// <summary>One per component, asked alike; built here so a cache one holds is this provider's.</summary>
+    private readonly IReadOnlyList<IScreenComponentSource> _sources = ScreenComponentSources.Create();
 
-    // What each overlay last put on this session's screen, as sent. Keyed to the session because
-    // a screen that registers again holds nothing and must be sent all of it, unchanged or not.
-    private readonly Dictionary<Type, string> _overlaysSent = [];
+    // What each overlay (each component apart) last put on this session's screen, as sent. Keyed to
+    // the session because a screen that registers again holds nothing and must be sent all of it.
+    private readonly Dictionary<string, string> _overlaysSent = [];
     private Guid? _overlaysSentOn;
 
     private readonly SettlingRedraw<Overlay> _redraw;
@@ -114,9 +124,6 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     /// <summary>The stream the last load pointed the screen at, empty for a stems-only load, as the
     /// screen's reports spell it. An end reported against any other is the old stream's.</summary>
     private volatile string _loadedStreamUrl = string.Empty;
-
-    /// <summary>Whether a performance was under way at the last PlaybackChanged.</summary>
-    private bool _performanceUnderWay;
 
     public LocalScreenDisplayProvider(
         ILogger<LocalScreenDisplayProvider> logger,
@@ -147,31 +154,32 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         _screenServer.ScreenDisconnected += OnScreenDisconnected;
         _screenServer.StateReceived += OnStateReceived;
 
-        // The venue owns how the marquee, the codes and the card look, including whether each is there
-        // at all.
+        // The venue owns where everything goes and how each component looks, and a layout being
+        // edited shows as it changes: every component is read again against it.
         _subscriptions.Add(broker.Subscribe<SelectedVenueChanged>(
-            _ => Redraw(Overlay.Marquee | Overlay.QrCodes | Overlay.BreakMusicCard | Overlay.IdleCard | Overlay.Visualiser | Overlay.Theme)));
+            _ => Redraw(Overlay.Layout | AllComponents | Overlay.IdleCard | Overlay.Visualiser | Overlay.Theme)));
+        _subscriptions.Add(broker.Subscribe<ScreenLayoutDraftChanged>(_ => Redraw(Overlay.Layout | AllComponents)));
+        // The words go again for the lyric bar, which rides them and follows the layout.
+        _subscriptions.Add(broker.Subscribe<ScreenLayoutDraftChanged>((_, _) => ReplaceTimedLyricsAsync()));
         // The venue's colours fill in what a song's timing leaves unset, so the words on screen are read again.
         _subscriptions.Add(broker.Subscribe<SelectedVenueChanged>((_, _) => ReplaceTimedLyricsAsync()));
 
-        // Who is next is the marquee's content, however the queue, the turns or the mic moved it.
-        _subscriptions.Add(broker.Subscribe<UpNextChanged>(_ => Redraw(Overlay.Marquee)));
+        // Each component hears what moves it; this only redraws the one that asked.
+        foreach (var source in _sources)
+        {
+            var flag = ComponentFlag(source.Item);
+            _subscriptions.Add(source.Watch(broker, () => Redraw(flag)));
+        }
 
         // An edit to the venue's playlist, or to a preset it names, applies to the song under way.
         _subscriptions.Add(broker.Subscribe<VisualisationPlaylistsChanged>(_ => Redraw(Overlay.Visualiser)));
         _subscriptions.Add(broker.Subscribe<VisualiserPresetsChanged>(_ => Redraw(Overlay.Visualiser)));
 
-        // Who is at the mic decides whether a venue hides its codes and its marquee; what is on the
-        // main channel decides the picture.
-        _subscriptions.Add(broker.Subscribe<PlaybackChanged>(
-            _ => Redraw(Overlay.QrCodes | Overlay.Picture | MarqueeIfPerformanceMoved())));
+        // What is on the main channel decides the picture; who is at the mic and whether break music
+        // plays decide the moment the screen shows its components at.
+        _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => Redraw(Overlay.Picture | Overlay.State)));
+        _subscriptions.Add(broker.Subscribe<BreakMusicChanged>(_ => Redraw(Overlay.State)));
 
-        // A provider moving to the next track says so apart from a start, pause or hand-off.
-        _subscriptions.Add(broker.Subscribe<BreakMusicChanged>(_ => Redraw(Overlay.BreakMusicCard)));
-        _subscriptions.Add(broker.Subscribe<BreakMusicTrackChanged>(_ => Redraw(Overlay.BreakMusicCard)));
-
-        // Awaited rather than detached: the owner registering a code is waiting on this publish.
-        _subscriptions.Add(broker.Subscribe<QrCodeOfferChanged>((_, _) => RedrawAsync(Overlay.QrCodes)));
         // How the words are adjusted moved, so the song on screen gets them again, mid-song.
         _subscriptions.Add(broker.Subscribe<TimedLyricsSettingsChanged>((_, _) => ReplaceTimedLyricsAsync()));
         _subscriptions.Add(broker.Subscribe<NextSingerAnnounced>((announced, _) => ShowNextSingerAsync(announced.Card)));
@@ -428,10 +436,12 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     /// <summary>Sends an overlay unless this session's screen already shows exactly that.</summary>
     /// <remarks>Compared as sent, not by reference or record equality: a rebuilt command is a new
-    /// object, and the codes carry a list, which a record compares by reference.</remarks>
+    /// object, and the marquee carries a list, which a record compares by reference. Each component
+    /// is its own overlay, though one command type carries them all.</remarks>
     private async Task SendOverlayAsync(IScreenCommand command)
     {
         var type = command.GetType();
+        var key = command is SetScreenComponentCommand component ? $"{type.Name}:{component.Item}" : type.Name;
         var drawn = JsonSerializer.Serialize(command, type);
         var session = _connected?.Id;
 
@@ -444,10 +454,10 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             }
 
             // With no screen up there is nothing it could already be showing.
-            if (session is not null && _overlaysSent.TryGetValue(type, out var last) && last == drawn)
+            if (session is not null && _overlaysSent.TryGetValue(key, out var last) && last == drawn)
                 return;
 
-            _overlaysSent[type] = drawn;
+            _overlaysSent[key] = drawn;
         }
 
         if (await SendAsync(command)) return;
@@ -455,8 +465,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // Forgotten, so the next redraw tries again rather than trusting a send that never landed.
         lock (_overlaysSent)
         {
-            if (_overlaysSentOn == session && _overlaysSent.TryGetValue(type, out var recorded) && recorded == drawn)
-                _overlaysSent.Remove(type);
+            if (_overlaysSentOn == session && _overlaysSent.TryGetValue(key, out var recorded) && recorded == drawn)
+                _overlaysSent.Remove(key);
         }
     }
 
@@ -624,7 +634,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     {
         if (lyrics is null) return null;
 
-        try { return ScreenLyricProgressBuilder.Build(await ReadVenueSettingsAsync(), lyrics, media); }
+        try
+        {
+            var venue = new VenueRead(ReadSelectedVenueAsync);
+            return ScreenLyricProgressBuilder.Build(await venue.SettingsAsync(), lyrics, media, await ReadLayoutAsync(venue));
+        }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Showing '{Title}' without its lyric progress: the venue could not be read", media.Title);
@@ -688,54 +702,86 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         if (overlays.HasFlag(Overlay.Visualiser))
             await _visualiser.SendAsync(load: null, venue.SettingsAsync);
 
-        if (overlays.HasFlag(Overlay.Marquee))
-            await DrawAsync<IUpNextService>("marquee", async upNext =>
-                await ScreenOverlayBuilders.BuildMarqueeAsync(await venue.SettingsAsync(), upNext, PerformanceUnderWay()));
+        // Ahead of what the components show, so a screen that has just joined knows the moment.
+        if (overlays.HasFlag(Overlay.State))
+        {
+            try
+            {
+                await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenState(
+                    _services?.GetService<IPlaybackService>(), _services?.GetService<IBreakMusicService>()));
+            }
+            catch (Exception ex) { _logger.LogWarning(ex, "Could not tell the screen the moment"); }
+        }
 
-        // Sent even when there is nothing up: it is the whole state, so it also clears a code left
-        // on a screen that dropped and came back.
-        if (overlays.HasFlag(Overlay.QrCodes))
-            await DrawAsync<IQrCodeOfferService>("QR codes", async codes => ScreenOverlayBuilders.BuildQrCodes(await codes.ReadOfferAsync(), Encode));
-
-        if (overlays.HasFlag(Overlay.BreakMusicCard))
-            await DrawAsync<IBreakMusicService>("break music card", async breakMusic =>
-                ScreenOverlayBuilders.BuildBreakMusicCard(await venue.SettingsAsync(), breakMusic));
+        if (overlays.HasFlag(Overlay.Layout) || (overlays & AllComponents) != 0)
+            await DrawComponentsAsync(overlays, venue);
     }
 
-    /// <summary>The payload's code, encoded once per payload.</summary>
-    private (string Image, int Modules) Encode(string payload)
+    /// <summary>The layout, ahead of what it places, then each component owed, read against it.</summary>
+    /// <remarks>One component that cannot be read keeps only itself off the screen. A component the
+    /// layout leaves off is sent no content, so the screen holds nothing stale for it.</remarks>
+    private async Task DrawComponentsAsync(Overlay overlays, VenueRead venue)
     {
-        lock (_encoded)
+        ScreenComponentContext context;
+        try
         {
-            if (_encoded.TryGetValue(payload, out var cached))
-                return cached;
+            context = new ScreenComponentContext(
+                await venue.VenueAsync(), await ReadLayoutAsync(venue), _services, PerformanceUnderWay());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the venue's screen layout");
+            return;
         }
 
-        var encoded = ScreenOverlayBuilders.EncodeQrCode(payload);
-
-        lock (_encoded)
+        if (overlays.HasFlag(Overlay.Layout))
         {
-            _encoded[payload] = encoded;
+            try { await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenLayout(context.Venue?.Settings, context.Layout, DraftShowingFor(context.Venue))); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Could not send the venue's screen layout"); }
         }
 
-        return encoded;
+        foreach (var source in _sources)
+        {
+            if (!overlays.HasFlag(ComponentFlag(source.Item))) continue;
+
+            try
+            {
+                await SendOverlayAsync(new SetScreenComponentCommand
+                {
+                    Item = source.Item,
+                    Content = await source.ReadPlacedAsync(context),
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not build the {Component} for the screen", ScreenComponents.Info(source.Item).Name);
+            }
+        }
+    }
+
+    /// <summary>The layout on screen: a draft being edited for this venue, else the venue's own.</summary>
+    /// <summary>Whether a draft is up for this venue, so the screen shows it as one.</summary>
+    private bool DraftShowingFor(Venue? venue) =>
+        venue is not null
+        && _services?.GetService<IScreenLayoutDraftService>() is { } drafts
+        && drafts.VenueId == venue.Id
+        && drafts.Draft is not null;
+
+    private async Task<ScreenLayout> ReadLayoutAsync(VenueRead venueRead)
+    {
+        var venue = await venueRead.VenueAsync();
+        if (venue is not null
+            && _services?.GetService<IScreenLayoutDraftService>() is { } drafts
+            && drafts.VenueId == venue.Id
+            && drafts.Draft is { } draft)
+            return ScreenLayouts.Normalise(draft);
+
+        return ScreenLayouts.Resolve(venue?.Settings);
     }
 
     /// <summary>Someone is at the mic, playing or paused; an ad or an idle screen is not a song.</summary>
     private bool PerformanceUnderWay()
         => _services?.GetService<IPlaybackService>()?.CurrentPerformance is not null;
-
-    /// <summary>The marquee only when a performance started or ended since the last PlaybackChanged.</summary>
-    /// <remarks>PlaybackChanged is also every pause and seek, and the marquee reads the queue, so it
-    /// is not rebuilt on those. Broker handlers run one at a time, so the field needs no lock.</remarks>
-    private Overlay MarqueeIfPerformanceMoved()
-    {
-        var underWay = PerformanceUnderWay();
-        if (underWay == _performanceUnderWay) return default;
-
-        _performanceUnderWay = underWay;
-        return Overlay.Marquee;
-    }
 
     private async Task<Venue?> ReadSelectedVenueAsync()
         => _venuesService is null ? null : await _venuesService.ReadSelectedVenueAsync();
@@ -829,14 +875,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         });
     }
 
-    private async Task DrawAsync<TSource>(string what, Func<TSource, Task<IScreenCommand>> build)
-        where TSource : class
-    {
-        if (_services?.GetService<TSource>() is not { } source) return;
-
-        try { await SendOverlayAsync(await build(source)); }
-        catch (Exception ex) { _logger.LogWarning(ex, "Could not build the {Overlay} for the screen", what); }
-    }
+    /// <summary>A component's own redraw bit, so one redraw owes exactly the components that moved.</summary>
+    private static Overlay ComponentFlag(ScreenItem item) => (Overlay)(1L << (ComponentShift + (int)item));
 
     /// <summary>Detached, because broker handlers run one at a time and a redraw reads the database.</summary>
     private void Redraw(Overlay overlays) => _redraw.Request(overlays);
@@ -856,7 +896,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
         // The whole current state, pulled fresh: a screen joining mid-show has been sent none of
         // it, and one that dropped and came back may still be drawing what has since changed.
-        Redraw(Overlay.All | Overlay.Connected);
+        Redraw(Everything | Overlay.Connected);
     }
 
     /// <summary>Hands the screen's reports on as a display's: the song's clock, or the bed ending.</summary>
@@ -929,30 +969,33 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         public async Task<Venue.VenueSettings?> SettingsAsync() => (await VenueAsync())?.Settings;
     }
 
+    /// <summary>What a redraw owes besides the components, whose bits sit above these, one per
+    /// <see cref="ScreenItem"/> (see <see cref="ComponentFlag"/>).</summary>
     [Flags]
-    private enum Overlay
+    private enum Overlay : long
     {
         Volume = 1,
-        Marquee = 2,
-        QrCodes = 4,
-        BreakMusicCard = 8,
 
         /// <summary>The picture, redrawn only when the program has moved.</summary>
-        Picture = 16,
+        Picture = 2,
 
         /// <summary>The venue's card, redrawn while it is what is up.</summary>
-        IdleCard = 32,
+        IdleCard = 4,
 
         /// <summary>A screen that has just joined: the picture is drawn whatever was last sent.</summary>
-        Connected = 64,
+        Connected = 8,
 
         /// <summary>Whether the playing song gets a visualiser; its own load decides it first.</summary>
-        Visualiser = 128,
+        Visualiser = 16,
 
         /// <summary>The venue's colours for everything drawn besides the marquee.</summary>
-        Theme = 256,
+        Theme = 32,
 
-        All = Volume | Marquee | QrCodes | BreakMusicCard | Picture | Theme,
+        /// <summary>Where every component goes on the screen.</summary>
+        Layout = 64,
+
+        /// <summary>Whether someone is singing and whether break music plays, for the screen's moments.</summary>
+        State = 128,
     }
 
     private enum PictureCause

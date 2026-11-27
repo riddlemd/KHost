@@ -1,3 +1,4 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -11,6 +12,7 @@ public partial class VenuesManagerPage : IDisposable
 {
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
 
@@ -76,11 +78,20 @@ public partial class VenuesManagerPage : IDisposable
     {
         if (venue is null) return;
 
-        var existing = await VenuesService.ReadAsync(venue.Id);
-        if (existing is null)
-            await VenuesService.CreateAsync(venue);
-        else
-            await VenuesService.UpdateAsync(venue);
+        try
+        {
+            var existing = await VenuesService.ReadAsync(venue.Id);
+            if (existing is null)
+                await VenuesService.CreateAsync(venue);
+            else
+                await VenuesService.UpdateAsync(venue);
+        }
+        catch (KHostException taken)
+        {
+            // Said here rather than left to the error bar: a name already in use is the host's to
+            // correct, as with singers.
+            Flash.Show(taken.WhatHappened, FlashType.Warning);
+        }
     }
 
     private async Task StartDeleteAsync(Venue venue)

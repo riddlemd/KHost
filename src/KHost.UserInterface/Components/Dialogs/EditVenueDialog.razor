@@ -1,7 +1,7 @@
 @using System.ComponentModel.DataAnnotations
 @using KHost.UserInterface.Models
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync">
     <Header>
         <Icon Name="geo-alt-fill" /> @(_isNew ? "Add Venue" : "Edit Venue")
     </Header>
@@ -24,6 +24,9 @@
             <EditVenueGeneral Model="_model" />
 
             <EditVenueTheme Model="_model" />
+
+            <EditVenueScreenLayout Model="_model" VenueId="Venue?.Id" @bind-ShowingDraft="_showingDraft"
+                                   LayoutChanged="RedrawSections" />
 
             <EditVenueMarquee Model="_model" />
 

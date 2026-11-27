@@ -1,0 +1,472 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { loadScreen, plain } = require('./load-screen.js');
+const { createFakeDom } = require('./fake-dom.js');
+
+/// A layout over a fake page: the two rows, the words' layer, and a settable clock.
+function layoutOn(screen) {
+    const dom = createFakeDom();
+    const root = dom.withId('screen-layout');
+    const rows = {};
+    for (const row of ['top', 'bottom']) {
+        rows[row] = dom.element();
+        rows[row].className = 'kh-row';
+        rows[row].dataset.row = row;
+    }
+    const wordsLayer = dom.withId('lyric-outro');
+    let t = null;
+    const layout = screen.createScreenLayout({
+        doc: dom.doc,
+        root,
+        rows,
+        wordsLayer,
+        clock: () => t,
+        requestFrame: () => 0,
+        ResizeObserverType: null,
+    });
+    return { ...dom, root, rows, wordsLayer, layout, setClock(at) { t = at; } };
+}
+
+const ALL = ['between', 'singing'];
+const SONG = ['singing'];
+const item = (key, row, order, { size = 'medium', moments = ALL } = {}) => ({ key, row, order, size, moments });
+
+/// A row as the room sees it: each component by key, a stack of bands as [a + b], the gap as ↔ (or
+/// nothing while idle), and a reserved component in brackets.
+function shape(row) {
+    return row.children.map((child) => {
+        if (child.className === 'kh-gap') return child.dataset.idle === 'true' ? null : '↔';
+        if (child.className === 'kh-bandstack') return `[${child.children.map(shapeOf).join(' + ')}]`;
+        return shapeOf(child);
+    }).filter(Boolean);
+}
+
+function shapeOf(el) {
+    return el.dataset.layoutState === 'reserved' ? `(${el.dataset.component})` : el.dataset.component;
+}
+
+const bars = { mode: 'bars', lastWordSeconds: 150, durationSeconds: 200, lanes: [{ color: '#0080ff', spans: [{ start: 10, end: 20 }] }] };
+
+/// The mockup's Classic layout: singer and song top-left, the guest code top-right; the lyric bar
+/// and the marquee stacked along the bottom.
+const classic = {
+    items: [
+        item('singer-name', 'top', 0),
+        item('song-title', 'top', 1),
+        item('guest-qr-code', 'top', 2, { size: 'small', moments: ['between'] }),
+        item('lyric-progress', 'bottom', 0),
+        item('marquee', 'bottom', 1),
+    ],
+    topGap: 2,
+    bottomGap: 0,
+};
+
+function fillClassic(layout) {
+    layout.setContent('singer-name', { name: 'Jess' });
+    layout.setContent('song-title', { title: 'Neon Harbour', artist: 'The Static Hours' });
+    layout.setContent('guest-qr-code', { imageUrl: 'qr.svg', caption: 'Request a song' });
+    layout.setContent('lyric-progress', bars);
+    layout.setContent('marquee', { entries: [{ kind: 'singer', text: 'Marco' }] });
+}
+
+test('screenLayoutNormalise_KeepsOnlyWhatEachComponentMayTake', () => {
+    const screen = loadScreen();
+
+    const layout = plain(screen.screenLayoutNormalise({
+        items: [
+            item('marquee', 'middle', 0),
+            item('lyric-progress', 'top', 3, { size: 'huge', moments: ['singing', 'sometimes', 'between'] }),
+            item('up-next', 'bottom', 1, { size: 'extra-large', moments: ['between'] }),
+            item('up-next', 'top', 0),
+            item('mystery', 'top', 0),
+        ],
+        topGap: 2.7,
+        bottomGap: -1,
+        edgeMargin: 1.5,
+    }));
+
+    assert.deepEqual(layout.items.map((e) => e.key),
+        ['marquee', 'lyric-progress', 'guest-qr-code', 'song-title', 'singer-name', 'up-next', 'break-music-card', 'venue-logo'],
+        'every component the page knows, in the host\'s order; an unknown one is left out');
+    assert.equal(layout.items[0].row, 'off', 'a row it does not know is off');
+    assert.deepEqual([layout.items[1].row, layout.items[1].order, layout.items[1].size, layout.items[1].moments], ['top', 3, 'medium', ['singing']],
+        'a size it does not know is medium; moments only those the bar has anything to show at');
+    assert.equal(layout.items[2].row, 'off', 'a component not listed is off');
+    assert.deepEqual([layout.items[5].row, layout.items[5].size, layout.items[5].moments], ['bottom', 'extra-large', ['between']], 'the first entry wins');
+    assert.deepEqual([layout.gaps, layout.edgeMargin], [{ top: 2, bottom: 0 }, 1.5]);
+});
+
+test('screenLayoutMoment_ReadsTheNightFromTheSongAndTheHost', () => {
+    const screen = loadScreen();
+    const words = { firstPageAt: 12, outroFrom: 150 };
+    const singing = { performanceUnderWay: true };
+    const at = (t, state = singing, w = words) => screen.screenLayoutMoment({ state, words: w, t });
+
+    // The whole song is singing, intro and outro alike.
+    assert.equal(at(5), 'singing');
+    assert.equal(at(-2), 'singing', 'a lead-in hold runs the clock below zero');
+    assert.equal(at(null), 'singing', 'loaded and not yet playing');
+    assert.equal(at(12), 'singing');
+    assert.equal(at(151), 'singing');
+    assert.equal(at(5, singing, null), 'singing', 'no timed words');
+    assert.equal(at(5, null), 'singing', 'words held by the clock are a song even without the host saying so');
+    assert.equal(at(null, null), 'between', 'words left loaded with nothing holding them are not');
+    assert.equal(at(5, null, null), 'between', 'an ad plays with no words and no performance');
+    assert.equal(at(null, { breakMusicPlaying: true }, null), 'between', 'break music is between singers');
+    assert.equal(at(null, {}, null), 'between');
+    assert.equal(at(30, { performanceUnderWay: true, breakMusicPlaying: true }), 'singing', 'a song outranks the music');
+});
+
+/// Which part of a song is under way: the screen's own business (a component sitting one out), not
+/// a moment a host ticks.
+test('screenLayoutSongPart_ReadsThePartFromTheWords', () => {
+    const screen = loadScreen();
+    const words = { firstPageAt: 12, outroFrom: 150 };
+    const singing = { performanceUnderWay: true };
+    const at = (t, state = singing, w = words) => screen.screenLayoutSongPart({ state, words: w, t });
+
+    assert.equal(at(5), 'intro');
+    assert.equal(at(null), 'intro', 'loaded and not yet playing');
+    assert.equal(at(12), 'words');
+    assert.equal(at(150), 'words');
+    assert.equal(at(151), 'outro');
+    assert.equal(at(5, singing, null), 'words', 'no timed words, no intro');
+    assert.equal(at(null, { breakMusicPlaying: true }, null), null, 'no song');
+});
+
+test('screenLayoutState_DuringASong_KeepsTheRoomOfAComponentShownAtAnotherSongMoment', () => {
+    const screen = loadScreen();
+    const entry = (moments, row = 'top') => ({ row, moments });
+
+    assert.equal(screen.screenLayoutState(entry(['singing']), 'singing'), 'on');
+    assert.equal(screen.screenLayoutState(entry(['singing']), 'singing', { hiddenIn: ['intro'], part: 'intro' }), 'reserved', 'sits the intro out, its room kept');
+    assert.equal(screen.screenLayoutState(entry(['singing']), 'singing', { hiddenIn: ['intro'], part: 'words' }), 'on');
+    assert.equal(screen.screenLayoutState(entry(['singing']), 'between'), 'off', 'between songs the words are refitted anyway');
+    assert.equal(screen.screenLayoutState(entry(['between']), 'singing'), 'off', 'never in this song, so no room');
+    assert.equal(screen.screenLayoutState(entry(ALL, 'off'), 'singing'), 'off');
+    assert.equal(screen.screenLayoutState(entry(ALL), 'singing', { has: false }), 'off', 'nothing to show and nothing to hold it with');
+    assert.equal(screen.screenLayoutState(entry(ALL), 'singing', { has: false, canHold: true }), 'reserved', 'its placeholder holds its room');
+    assert.equal(screen.screenLayoutState(entry(ALL), 'between', { has: false, canHold: true }), 'off');
+});
+
+test('createScreenLayout_Classic_PutsEachRowInOrderWithTheBandsStackedAndTheGapBetween', () => {
+    const screen = loadScreen();
+    const { layout, rows, setClock } = layoutOn(screen);
+
+    fillClassic(layout);
+    layout.setState({ performanceUnderWay: true });
+    layout.setWords({ firstPageAt: 10, outroFrom: 150 });
+    layout.setLayout(classic);
+    setClock(40);
+    assert.equal(layout.tick(), 'singing');
+
+    assert.deepEqual(shape(rows.top), ['singer-name', 'song-title', '↔'],
+        'the code is not ticked for Singing (the whole song), so it gives its room back');
+    assert.deepEqual(shape(rows.bottom), ['[lyric-progress + marquee]'], 'a band takes the gap\'s space; first in the row on top');
+
+    const [singer, , gap] = rows.top.children;
+    assert.deepEqual([singer.dataset.edgeStart, gap.dataset.edgeStart], ['true', undefined]);
+    assert.deepEqual([singer.dataset.row, singer.dataset.kind], ['top', 'badge']);
+
+    // Between singers it is up, at the top right, small.
+    layout.setState({ performanceUnderWay: false });
+    layout.setWords(null);
+    setClock(null);
+    assert.equal(layout.tick(), 'between');
+    const code = rows.top.children.find((c) => c.dataset && c.dataset.component === 'guest-qr-code');
+    assert.deepEqual([code.dataset.edgeEnd, code.dataset.size, code.dataset.kind], ['true', 'small', 'badge']);
+});
+
+test('createScreenLayout_BandsInOneRow_TellTheBarWhichSideTheMarqueeIsOn', () => {
+    const screen = loadScreen();
+    const { layout, rows } = layoutOn(screen);
+    const bar = layout.element('lyric-progress');
+    layout.setContent('lyric-progress', bars);
+    layout.setContent('marquee', { message: 'Two-for-one wings' });
+
+    // Bottom row, bar first: the stack runs bar then marquee, and the marquee sits on the edge.
+    layout.setLayout({ items: [item('lyric-progress', 'bottom', 0), item('marquee', 'bottom', 1)] });
+    layout.setState({ performanceUnderWay: true });
+    assert.deepEqual(shape(rows.bottom), ['[lyric-progress + marquee]']);
+    assert.deepEqual([bar.dataset.bars, bar.dataset.besideMarquee, bar.dataset.marqueeInside], ['bottom', 'true', undefined]);
+
+    // Top row, bar first: the bar is on the edge, the marquee between it and the words.
+    layout.setLayout({ items: [item('lyric-progress', 'top', 0), item('marquee', 'top', 1)] });
+    assert.deepEqual(shape(rows.top), ['[lyric-progress + marquee]']);
+    assert.deepEqual([bar.dataset.bars, bar.dataset.besideMarquee, bar.dataset.marqueeInside], ['top', undefined, 'true']);
+    assert.equal(layout.element('marquee').dataset.row, 'top', 'the marquee\'s hairline faces the words');
+
+    // Alone, the bar keeps the bare edge's gap and the words' wider one.
+    layout.setLayout({ items: [item('lyric-progress', 'top', 0)] });
+    assert.deepEqual([bar.dataset.besideMarquee, bar.dataset.marqueeInside], [undefined, undefined]);
+});
+
+test('createScreenLayout_BandsApartInTheOrder_StillStackAtTheFirstBandsPlace', () => {
+    const screen = loadScreen();
+    const { layout, rows } = layoutOn(screen);
+    layout.setContent('singer-name', { name: 'Jess' });
+    layout.setContent('guest-qr-code', { imageUrl: 'qr.svg' });
+    layout.setContent('lyric-progress', bars);
+    layout.setContent('marquee', { message: 'Hi' });
+    layout.setState({ performanceUnderWay: true });
+
+    layout.setLayout({
+        items: [
+            item('singer-name', 'bottom', 0),
+            item('marquee', 'bottom', 1),
+            item('guest-qr-code', 'bottom', 2),
+            item('lyric-progress', 'bottom', 3),
+        ],
+        bottomGap: 4,
+    });
+
+    assert.deepEqual(shape(rows.bottom), ['singer-name', '[marquee + lyric-progress]', 'guest-qr-code'],
+        'badges beside the column shorten every band in it; the gap does nothing beside a band');
+});
+
+test('createScreenLayout_Gap_SplitsTheRowWhenNoBandIsShown', () => {
+    const screen = loadScreen();
+    const { layout, rows, setClock } = layoutOn(screen);
+    layout.setContent('lyric-progress', bars);
+    layout.setContent('guest-qr-code', { imageUrl: 'qr.svg' });
+    layout.setContent('break-music-card', { title: 'Slow Signal' });
+    layout.setLayout({
+        items: [
+            item('break-music-card', 'bottom', 0, { moments: ['between'] }),
+            item('lyric-progress', 'bottom', 1, { moments: SONG }),
+            item('guest-qr-code', 'bottom', 2),
+        ],
+        bottomGap: 1,
+    });
+
+    layout.setState({ breakMusicPlaying: true });
+    assert.equal(layout.moment, 'between');
+    assert.deepEqual(shape(rows.bottom), ['break-music-card', '↔', 'guest-qr-code'], 'the card left, the code right');
+
+    layout.setState({ performanceUnderWay: true });
+    layout.setWords({ firstPageAt: 10, outroFrom: 150 });
+    setClock(40);
+    layout.tick();
+    assert.deepEqual(shape(rows.bottom), ['[lyric-progress]', 'guest-qr-code'], 'the bar fills the space instead');
+
+    // The music stopped: the host takes the card's content away, as it does whenever none plays.
+    layout.setState({});
+    layout.setContent('break-music-card', null);
+    setClock(null);
+    layout.setWords(null);
+    assert.deepEqual(shape(rows.bottom), ['↔', 'guest-qr-code'], 'between singers with no music: only the code, still on the right');
+});
+
+test('createScreenLayout_Order_IsTheLayoutsNotTheMessages', () => {
+    const screen = loadScreen();
+    const { layout, rows } = layoutOn(screen);
+    layout.setContent('singer-name', { name: 'Jess' });
+    layout.setContent('song-title', { title: 'Neon Harbour' });
+    layout.setContent('venue-logo', { imageUrl: 'logo.png' });
+    layout.setState({ performanceUnderWay: true });
+
+    layout.setLayout({ items: [item('venue-logo', 'top', 2), item('singer-name', 'top', 0), item('song-title', 'top', 1)], topGap: 3 });
+
+    assert.deepEqual(shape(rows.top), ['singer-name', 'song-title', 'venue-logo', '↔'], 'all three at the left');
+    assert.deepEqual(plain(layout.rows().top.keys), ['singer-name', 'song-title', 'venue-logo']);
+    assert.equal(layout.rows().top.gap, 3);
+});
+
+test('createScreenLayout_Moments_ShowOnlyThenAndHoldTheRoomThroughTheSong', () => {
+    const screen = loadScreen();
+    const { layout, rows, setClock } = layoutOn(screen);
+
+    layout.setLayout({ items: [item('singer-name', 'top', 0, { moments: ['singing'] }), item('up-next', 'bottom', 0, { moments: ['between'] })] });
+    layout.setContent('singer-name', { name: 'Ana' });
+    layout.setContent('up-next', { singer: 'Bo', song: 'Jolene' });
+    layout.setState({ performanceUnderWay: true });
+    layout.setWords({ firstPageAt: 10, outroFrom: 100 });
+
+    // Singing is the whole song: shown from the intro to the last note, at the right (none before the gap).
+    setClock(2);
+    assert.equal(layout.tick(), 'singing');
+    assert.deepEqual(shape(rows.top), ['↔', 'singer-name']);
+    assert.deepEqual(shape(rows.bottom), [], 'not this song\'s, so no room at all');
+
+    setClock(120);
+    assert.equal(layout.tick(), 'singing');
+    assert.deepEqual(shape(rows.top), ['↔', 'singer-name']);
+
+    setClock(null);
+    layout.setWords(null);
+    layout.setState({ breakMusicPlaying: true });
+    assert.equal(layout.moment, 'between');
+    assert.deepEqual(shape(rows.bottom), ['↔', 'up-next']);
+    assert.deepEqual(shape(rows.top), [], 'between songs a song-only component gives its room back');
+});
+
+/// Song & artist sits the intro out while the intro card names the song, keeping its room, so the
+/// words do not resize when the card goes.
+test('createScreenLayout_SongTitle_SitsTheIntroOutKeepingItsRoom', () => {
+    const screen = loadScreen();
+    const { layout, rows, setClock } = layoutOn(screen);
+
+    layout.setLayout({ items: [item('song-title', 'top', 0, { moments: ['singing'] })] });
+    layout.setContent('song-title', { title: 'Jolene', artist: 'Dolly Parton' });
+    layout.setState({ performanceUnderWay: true });
+    layout.setWords({ firstPageAt: 10, outroFrom: 100 });
+
+    setClock(2);
+    layout.tick();
+    assert.deepEqual(shape(rows.top), ['↔', '(song-title)'], 'its room held, out of sight');
+
+    setClock(20);
+    layout.tick();
+    assert.deepEqual(shape(rows.top), ['↔', 'song-title']);
+
+    setClock(120);
+    layout.tick();
+    assert.deepEqual(shape(rows.top), ['↔', 'song-title'], 'and through the outro');
+});
+
+test('createScreenLayout_ContentGoneMidSong_KeepsItsRoomUntilTheSongEnds', () => {
+    const screen = loadScreen();
+    const { layout, rows, setClock } = layoutOn(screen);
+    const upNext = layout.element('up-next');
+
+    layout.setLayout({ items: [item('up-next', 'top', 0, { moments: ['between', 'singing'] })] });
+    layout.setState({ performanceUnderWay: true });
+    layout.setWords({ firstPageAt: 10, outroFrom: 100 });
+    setClock(20);
+    layout.tick();
+    assert.deepEqual(shape(rows.top), ['↔', '(up-next)'], 'nobody queued from the start: held by its placeholder');
+
+    layout.setContent('up-next', { singer: 'Bo', song: 'Jolene' });
+    assert.deepEqual(shape(rows.top), ['↔', 'up-next']);
+    assert.equal(upNext.children[1].textContent, 'Bo');
+
+    layout.setContent('up-next', null);
+    assert.deepEqual(shape(rows.top), ['↔', '(up-next)'], 'the queue ran dry mid-song; the words keep their size');
+
+    layout.setState({});
+    setClock(null);
+    layout.setWords(null);
+    assert.deepEqual(shape(rows.top), [], 'between songs nothing to show is no room');
+});
+
+test('createScreenLayout_NothingToShow_TakesNoRoom', () => {
+    const screen = loadScreen();
+    const { layout, rows } = layoutOn(screen);
+
+    layout.setLayout({ items: [item('venue-logo', 'top', 0), item('marquee', 'bottom', 0), item('guest-qr-code', 'bottom', 1)] });
+    layout.setContent('marquee', { entries: [], message: '' });
+    layout.setContent('venue-logo', { imageUrl: 'logo.png' });
+    assert.deepEqual(shape(rows.bottom), [], 'a marquee with nothing to say is no band');
+    assert.deepEqual(shape(rows.top), ['↔', 'venue-logo'], 'no gap count: everything at the right');
+
+    // A logo that will not load is nothing to show: it hides and asks for another pass.
+    layout.element('venue-logo').dispatch('error');
+    assert.deepEqual(shape(rows.top), []);
+});
+
+/// A draft on an idle screen: everything placed shows, whatever the moment; what has nothing to say
+/// stands in as its named outline, at its size; what has something shows itself.
+test('createScreenLayout_Draft_ShowsEverythingPlaced_WithAStandInForWhatHasNothingToShow', () => {
+    const screen = loadScreen();
+    const { layout, rows } = layoutOn(screen);
+    const named = (entry) => ({ ...entry, name: { 'singer-name': "Singer's name", 'guest-qr-code': 'Guest QR code', marquee: 'Marquee' }[entry.key] });
+
+    layout.setContent('marquee', { entries: [{ kind: 'singer', text: 'Marco' }] });
+    layout.setLayout({
+        items: [
+            named(item('singer-name', 'top', 0, { moments: SONG })),
+            named(item('guest-qr-code', 'top', 1, { size: 'large' })),
+            named(item('marquee', 'bottom', 0)),
+        ],
+        topGap: 1,
+        draft: true,
+    });
+
+    const standIn = (row, key) => row.children.find((c) => c.className === 'kh-draft-stand-in' && c.dataset.component === key);
+    assert.equal(standIn(rows.top, 'singer-name').textContent, "Singer's name", 'shown between singers in a draft, though it is a song\'s');
+    assert.equal(standIn(rows.top, 'guest-qr-code').dataset.size, 'large');
+    assert.equal(shape(rows.top).join(' '), 'singer-name ↔ guest-qr-code');
+    assert.equal(shape(rows.bottom).join(' '), '[marquee]', 'the marquee has names, so it shows itself');
+    const stack = rows.bottom.children.find((c) => c.className === 'kh-bandstack');
+    assert.equal(stack.children[0].className.includes('kh-draft-stand-in'), false);
+
+    // Saved or cancelled: the screen goes back to what it shows for real.
+    layout.setLayout({ items: [item('singer-name', 'top', 0, { moments: SONG }), item('guest-qr-code', 'top', 1), item('marquee', 'bottom', 0)], topGap: 1 });
+    assert.deepEqual(shape(rows.top), []);
+    assert.equal(shape(rows.bottom).join(' '), '[marquee]');
+});
+
+test('createScreenLayout_SameLayoutAgain_MovesNothing', () => {
+    const screen = loadScreen();
+    const { layout, moves } = layoutOn(screen);
+
+    fillClassic(layout);
+    layout.setLayout(classic);
+    const before = moves.count;
+
+    layout.setLayout(classic);
+    layout.setState({});
+    layout.tick();
+
+    assert.equal(moves.count, before, 'a draft resent on every edit costs nothing when nothing moved');
+});
+
+test('createScreenLayout_Layout_SetsTheEdgeMarginAndEachComponentsSize', () => {
+    const screen = loadScreen();
+    const { layout, doc } = layoutOn(screen);
+
+    layout.setLayout({ items: [item('guest-qr-code', 'bottom', 0, { size: 'extra-large' }), item('marquee', 'top', 0, { size: 'large' })], edgeMargin: 2.5 });
+
+    assert.equal(doc.documentElement.style.getPropertyValue('--kh-edge-margin'), '2.5vmin');
+    assert.equal(layout.element('guest-qr-code').dataset.size, 'extra-large');
+    assert.equal(layout.element('marquee').dataset.size, undefined, 'the marquee sizes by its own text size');
+
+    layout.setLayout({ items: [], edgeMargin: 0 });
+    assert.equal(doc.documentElement.style.getPropertyValue('--kh-edge-margin'), '', 'zero is the screen\'s own margin');
+});
+
+test('createScreenLayout_Theme_RedrawsTheLyricBarInTheVenuesSungColour', () => {
+    const screen = loadScreen();
+    const { layout, setClock } = layoutOn(screen);
+    const bar = layout.element('lyric-progress');
+    const lanes = [{ color: null, spans: [{ start: 10, end: 20 }] }];
+
+    layout.setLayout({ items: [item('lyric-progress', 'bottom', 0)] });
+    layout.setTheme({ lyricsSung: '#ff8800' });
+    setClock(10);
+    layout.setContent('lyric-progress', { ...bars, lanes });
+
+    const [canvas] = bar.children;
+    assert.ok(canvas.fills.includes('#ff8800'), 'a lane with no colour of its own takes the venue\'s');
+});
+
+test('createScreenLayout_PlacedListener_HearsEveryPass', () => {
+    const screen = loadScreen();
+    const { layout } = layoutOn(screen);
+    const heard = [];
+
+    layout.onPlaced((moment) => heard.push(moment));
+    layout.setLayout(classic);
+    layout.setState({ performanceUnderWay: true });
+
+    assert.deepEqual(heard, ['between', 'singing']);
+});
+
+/// Between singers, Up next sits out the next-singer card (which names the same singer full size)
+/// and gives its room back meanwhile; it comes back when the card goes.
+test('createScreenLayout_UpNext_SitsOutTheNextSingerCard', () => {
+    const screen = loadScreen();
+    const { layout, rows } = layoutOn(screen);
+
+    layout.setLayout({ items: [item('up-next', 'top', 0, { moments: ['between', 'singing'] })] });
+    layout.setContent('up-next', { singer: 'Bo', song: 'Jolene' });
+    assert.deepEqual(shape(rows.top), ['↔', 'up-next']);
+
+    layout.setNextSingerCard(true);
+    assert.deepEqual(shape(rows.top), [], 'out of sight, room given back');
+
+    layout.setNextSingerCard(false);
+    assert.deepEqual(shape(rows.top), ['↔', 'up-next']);
+});

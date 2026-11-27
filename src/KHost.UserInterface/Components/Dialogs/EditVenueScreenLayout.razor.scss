@@ -1,0 +1,386 @@
+// The Screen layout section: the screen's own page as a preview, beside the list of what it shows
+// (generated from ScreenComponents), row by row.
+
+.kh-screen-layout {
+    container: kh-screen-layout / inline-size;
+
+    &__templates {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        margin-bottom: 0.75rem;
+
+        .kh-form-label {
+            margin: 0 0.25rem 0 0;
+        }
+    }
+
+    &__template {
+        height: 1.9rem;
+        padding: 0 0.7rem;
+        font-size: 0.8rem;
+
+        &[aria-pressed="true"] {
+            border-color: var(--kh-text);
+            color: var(--kh-text);
+            box-shadow: inset 0 -2px 0 var(--kh-text);
+        }
+    }
+
+    // Stacked in the dialog's usual width; side by side once there is room for both.
+    &__editor {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    &__preview-column {
+        min-width: 0;
+        max-width: 34rem;
+    }
+
+    &__list-column {
+        min-width: 0;
+        overflow-x: auto;
+    }
+
+    @container kh-screen-layout (min-width: 62rem) {
+        &__editor {
+            grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+        }
+
+        &__preview-column {
+            max-width: none;
+        }
+    }
+
+    &__moments {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin-bottom: 0.5rem;
+    }
+
+    // A choice of one, so the chosen one is marked by more than the theme's primary colour.
+    &__moment {
+        min-height: 1.75rem;
+        padding: 0 0.6rem;
+        border: 1px solid var(--kh-border);
+        border-radius: var(--kh-radius);
+        background: transparent;
+        color: var(--kh-text-muted);
+        font-size: 0.75rem;
+        cursor: pointer;
+
+        &:hover {
+            border-color: var(--kh-border-bright);
+            color: var(--kh-text);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kh-success);
+            outline-offset: 2px;
+        }
+
+        &[aria-pressed="true"] {
+            border-color: var(--kh-text);
+            background: var(--kh-bg-elevated);
+            color: var(--kh-text);
+            font-weight: 600;
+        }
+    }
+
+
+    // ── The screen: its own page, framed ──
+    &__screen {
+        position: relative;
+        aspect-ratio: 16 / 9;
+        overflow: hidden;
+        border-radius: 6px;
+        background: #000;
+        box-shadow: 0 0 0 1px var(--kh-border);
+    }
+
+    // Drawn at a real screen's size and shrunk to fit, so what is set in screen pixels (the
+    // marquee's text size) keeps its proportion; screen-preview.js sets the scale.
+    &__frame {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1920px;
+        height: 1080px;
+        border: 0;
+        transform-origin: 0 0;
+        transform: scale(var(--kh-preview-scale, 0.25));
+    }
+
+    // ── Under the preview ──
+    &__readout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.9rem;
+        margin-top: 0.5rem;
+        font-size: 0.75rem;
+        color: var(--kh-text-muted);
+
+        b {
+            color: var(--kh-text);
+            font-variant-numeric: tabular-nums;
+        }
+    }
+
+    &__warning {
+        color: var(--kh-warning);
+    }
+
+    &__draft {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1rem;
+        margin-top: 0.6rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px dashed var(--kh-border-bright);
+        border-radius: var(--kh-radius);
+        font-size: 0.75rem;
+        color: var(--kh-text-secondary);
+
+        &--live {
+            border-style: solid;
+            border-color: var(--kh-warning);
+            background: var(--kh-warning-subtle);
+            color: var(--kh-text);
+        }
+    }
+
+    &__draft-text {
+        flex: 1 1 14rem;
+        min-width: 0;
+    }
+
+    &__draft-switch {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0;
+        cursor: pointer;
+
+        .kh-form-check-input {
+            margin: 0;
+        }
+    }
+
+    // ── The list ──
+    &__items {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.8rem;
+
+        th {
+            padding: 0.25rem 0.25rem 0.4rem;
+            color: var(--kh-text-muted);
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        td {
+            padding: 0.3rem 0.25rem;
+            border-top: 1px solid var(--kh-border);
+            vertical-align: middle;
+        }
+    }
+
+    &__group {
+        border-bottom: 1px solid var(--kh-border-bright);
+        color: var(--kh-text-secondary);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+
+        &.kh-screen-layout__group {
+            text-align: center;
+        }
+    }
+
+    &__moment-head {
+        width: 1.9rem;
+
+        &.kh-screen-layout__moment-head {
+            text-align: center;
+        }
+
+        &--current {
+            color: var(--kh-text);
+        }
+    }
+
+    &__row--off &__name {
+        opacity: 0.5;
+    }
+
+    &__row--picked td {
+        background: var(--kh-bg-elevated);
+    }
+
+    &__name {
+        white-space: nowrap;
+    }
+
+    &__reason {
+        display: block;
+        font-size: 0.68rem;
+        color: var(--kh-warning);
+        white-space: normal;
+    }
+
+    // Wins over the dialog body's full-width selects.
+    &__items &__where {
+        width: 8.5rem;
+        height: 1.9rem;
+        min-height: 0;
+        padding: 0 1.6rem 0 0.5rem;
+        background-position: right 0.45rem center;
+        font-size: 0.75rem;
+    }
+
+    &__sizes {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--kh-border-bright);
+        border-radius: var(--kh-radius);
+    }
+
+    &__size {
+        min-width: 1.6rem;
+        padding: 0.2rem 0.35rem;
+        border: 0;
+        background: transparent;
+        color: var(--kh-text-muted);
+        font-size: 0.7rem;
+        cursor: pointer;
+
+        & + & {
+            border-left: 1px solid var(--kh-border-bright);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kh-success);
+            outline-offset: -2px;
+        }
+
+        &[aria-pressed="true"] {
+            background: var(--kh-bg-elevated);
+            color: var(--kh-text);
+            font-weight: 700;
+            box-shadow: inset 0 -2px 0 var(--kh-text);
+        }
+    }
+
+    &__tick {
+        &.kh-screen-layout__tick {
+            text-align: center;
+        }
+
+        &--current {
+            background: var(--kh-primary-dim);
+        }
+
+        .kh-form-check-input {
+            margin: 0;
+            vertical-align: middle;
+        }
+    }
+
+    // The dash where a moment has nothing to show, and where an item takes no size.
+    &__items ::deep .kh-screen-layout__none {
+        color: var(--kh-text-muted);
+        opacity: 0.6;
+    }
+
+    &__list-column > .kh-note {
+        margin-top: 0.5rem;
+    }
+
+    // A row's heading inside the table: "Top row", "left to right".
+    &__section td {
+        padding-top: 0.65rem;
+        color: var(--kh-text-secondary);
+        font-size: 0.72rem;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    &__section-note {
+        margin-left: 0.4rem;
+        color: var(--kh-text-muted);
+        font-weight: 400;
+        letter-spacing: normal;
+        text-transform: none;
+    }
+
+    &__arrows {
+        display: inline-flex;
+        overflow: hidden;
+        border: 1px solid var(--kh-border-bright);
+        border-radius: var(--kh-radius);
+    }
+
+    &__arrow {
+        min-width: 1.6rem;
+        padding: 0.2rem 0.3rem;
+        border: 0;
+        background: transparent;
+        color: var(--kh-text-secondary);
+        font-size: 0.65rem;
+        cursor: pointer;
+
+        & + & {
+            border-left: 1px solid var(--kh-border-bright);
+        }
+
+        &:hover:not(:disabled) {
+            color: var(--kh-text);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kh-success);
+            outline-offset: -2px;
+        }
+
+        &:disabled {
+            cursor: default;
+            opacity: 0.35;
+        }
+    }
+
+    &__edge {
+        margin-top: 0.75rem;
+    }
+
+    &__slider {
+        display: flex;
+        flex: 1 1 12rem;
+        align-items: center;
+        gap: 0.6rem;
+        min-width: 0;
+    }
+
+    &__range {
+        flex: 1 1 auto;
+        min-width: 0;
+        accent-color: var(--kh-primary);
+    }
+
+    &__value {
+        min-width: 4.5rem;
+        font-size: 0.75rem;
+        color: var(--kh-text-secondary);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+}

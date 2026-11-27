@@ -2,6 +2,7 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Display;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -107,8 +108,14 @@ public sealed class QrCodeService : BaseService, IQrCodeService
         if (settings?.QrCodeSource is not { Length: > 0 } source)
             return null;
 
-        // Nothing is on screen while someone sings, if the venue asked for that.
-        if (settings.QrCodeHideDuringSong && Playback.CurrentPerformance is not null)
+        // Placed nowhere is shown nowhere; shown at no moment of a song is down while someone sings.
+        // The local screen applies the finer moments itself; a display that only knows corners gets
+        // the code whenever the layout shows it at all.
+        var placed = ScreenLayouts.Resolve(settings).Find(ScreenItem.GuestQrCode);
+        if (placed.Slot == ScreenSlot.Off)
+            return null;
+
+        if ((placed.Moments & ScreenMoments.Singing) == 0 && Playback.CurrentPerformance is not null)
             return null;
 
         QrCodeRegistration? chosen;

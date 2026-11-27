@@ -1,9 +1,14 @@
 // The text sits above what it explains and never takes layout space, so a hint added to a row
-// moves nothing around it.
+// moves nothing around it. It is anchored to what it explains and placed against the window, not its
+// parent, so a scrolling box it sits in (a dialog's body) never cuts it off; with no room above it
+// goes below, and with no room to the right it runs left.
 .kh-hint {
     position: relative;
     display: inline-flex;
     cursor: help;
+    anchor-name: --kh-hint;
+    // Each hint is its own anchor: without this every text would find the last hint on the page.
+    anchor-scope: --kh-hint;
 
     &:focus-visible {
         outline: 2px solid var(--kh-success);
@@ -12,17 +17,29 @@
     }
 
     &:hover .kh-hint__text,
-    &:focus-visible .kh-hint__text {
+    &:focus-visible .kh-hint__text,
+    &--around:has(:focus-visible) .kh-hint__text {
         visibility: visible;
         opacity: 1;
     }
+
+    // Near the right of whatever holds it: the text runs leftwards from the hint's right edge.
+    &--end .kh-hint__text {
+        position-area: top span-left;
+    }
+}
+
+.kh-hint--around {
+    cursor: inherit;
 }
 
 .kh-hint__text {
-    position: absolute;
-    z-index: 20;
-    left: 0;
-    bottom: calc(100% + 8px);
+    position: fixed;
+    position-anchor: --kh-hint;
+    position-area: top span-right;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    margin: 8px 0;
+    z-index: 1000;
     width: max-content;
     max-width: 18rem;
     padding: 0.45rem 0.65rem;
@@ -33,6 +50,9 @@
     font-size: 0.75rem;
     font-weight: 400;
     line-height: 1.45;
+    // Its own lettering, whatever holds it: a hint in an uppercase table heading is still a sentence.
+    text-transform: none;
+    letter-spacing: normal;
     white-space: normal;
     text-align: left;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
@@ -43,6 +63,12 @@
     &--open {
         visibility: visible;
         opacity: 1;
+    }
+
+    .kh-hint__title {
+        display: block;
+        margin-bottom: 0.15rem;
+        font-weight: 600;
     }
 
     @media (prefers-reduced-motion: no-preference) {

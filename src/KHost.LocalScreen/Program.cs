@@ -267,10 +267,10 @@ internal static class Program
         Directory.CreateDirectory(directory);
 
         var path = Path.Combine(directory, "player.html");
-        File.WriteAllText(path, BuildPlayerPage());
+        File.WriteAllText(path, ScreenPage.Build(ScreenPageMode.Screen));
 
         var preload = Path.Combine(directory, "preload.js");
-        File.WriteAllText(preload, ReadResource("screen-ui/preload.js"));
+        File.WriteAllText(preload, ScreenPage.ReadResource("screen-ui/preload.js"));
 
         _pagePath = directory;
         return (path, preload);
@@ -295,54 +295,6 @@ internal static class Program
             }
         }
         catch { }
-    }
-
-    /// <summary>Builds the player page with its script inlined, from the embedded resources.</summary>
-    internal static string BuildPlayerPage()
-    {
-        var html = ReadResource("screen-ui/index.html");
-
-        // The console's own module: one list of browser keys cancelled, for every KHost window.
-        html = Inline(html, "browser-keys.js");
-        // hls.js before player.js, which reads Hls at load time to pick its playback path.
-        html = Inline(html, "hls.light.min.js");
-        html = Inline(html, "title-bar.js");
-        // Order here is immaterial: each call swaps a tag for its script where the tag already
-        // sits, so the page's own tag order is what decides what is defined first.
-        html = Inline(html, "lyrics-overlay.js");
-        html = Inline(html, "intro-card.js");
-        html = Inline(html, "lyric-progress.js");
-        html = Inline(html, "lead-in.js");
-        html = Inline(html, "stem-mixer.js");
-        html = Inline(html, "wake-watch.js");
-        html = Inline(html, "butterchurn.min.js");
-        html = Inline(html, "visualiser-presets.js");
-        html = Inline(html, "eq-visualisers.js");
-        html = Inline(html, "visualiser.js");
-        html = Inline(html, "screen-chrome.js");
-        html = Inline(html, "player.js");
-
-        return html;
-    }
-
-    /// <summary>Replaces a script tag with the script itself.</summary>
-    /// <remarks>A renamed tag in index.html then throws, instead of showing a silent black window.</remarks>
-    private static string Inline(string html, string fileName)
-    {
-        var scriptTag = $"<script src=\"{fileName}\"></script>";
-        if (!html.Contains(scriptTag, StringComparison.Ordinal))
-            throw new InvalidOperationException($"index.html no longer contains {scriptTag} for {fileName} to be inlined into.");
-
-        return html.Replace(scriptTag, $"<script>{ReadResource($"screen-ui/{fileName}")}</script>", StringComparison.Ordinal);
-    }
-
-    private static string ReadResource(string name)
-    {
-        using var stream = typeof(Program).Assembly.GetManifestResourceStream(name)
-            ?? throw new InvalidOperationException($"Embedded resource '{name}' is missing.");
-
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
     }
 
     /// <summary>Full screen and maximised are remembered as flags over the windowed rect; see <see cref="WindowPlacement"/>.</summary>

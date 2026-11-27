@@ -20,6 +20,14 @@ public partial class Hint
 
     [Parameter] public string Class { get; set; } = "";
 
+    /// <summary>A bold first line over <see cref="Text"/>, naming what the text is about.</summary>
+    [Parameter] public string? Title { get; set; }
+
+    /// <summary>False when what it wraps is itself a control (a button, a checkbox): the wrapper is
+    /// then no tab stop of its own, and the text shows while that control has keyboard focus. Give
+    /// the control its own <c>aria-label</c>, since nothing points it at the text.</summary>
+    [Parameter] public bool Focusable { get; set; } = true;
+
     private void Toggle() => _open = !_open;
 
     private void Close() => _open = false;

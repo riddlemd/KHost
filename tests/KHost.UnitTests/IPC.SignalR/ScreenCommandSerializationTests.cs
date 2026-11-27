@@ -34,36 +34,6 @@ public class ScreenCommandSerializationTests
         [nameof(SetBackgroundVolumeCommand)] = new SetBackgroundVolumeCommand { Volume = 0.4f },
         [nameof(ShowImageCommand)] = new ShowImageCommand { Url = "http://host/media/image/abc", Scaling = ImageScaling.Fill },
         [nameof(HideImageCommand)] = new HideImageCommand(),
-        [nameof(SetMarqueeCommand)] = new SetMarqueeCommand
-        {
-            Enabled = true,
-            Entries =
-            [
-                new MarqueeSegment { Text = "Ada", Kind = MarqueeSegmentKind.Singer },
-                new MarqueeSegment { Text = "", Kind = MarqueeSegmentKind.Separator },
-                new MarqueeSegment { Text = "Grace", Kind = MarqueeSegmentKind.Singer },
-            ],
-            Message = "Happy hour until 8",
-            Position = MarqueePosition.Top,
-            BackgroundColor = "#101820",
-            TextColor = "#f2f2f5",
-            SingerColor = "#ff8800",
-            SongColor = "#00ffaa",
-            DividerColor = "#8888ff",
-            DividerGlyph = "•",
-            BackgroundOpacityPercent = 40,
-            FontSizePixels = 36,
-            ScrollSpeed = 140,
-            PinLabel = true,
-        },
-        [nameof(SetBreakMusicCardCommand)] = new SetBreakMusicCardCommand
-        {
-            Enabled = true,
-            Title = "Free Fallin'",
-            Artist = "Tom Petty",
-            Corner = OverlayCorner.BottomLeft,
-            Offset = 1.5,
-        },
         [nameof(SetTimedLyricsCommand)] = new SetTimedLyricsCommand
         {
             Lyrics = new TimedLyrics
@@ -120,19 +90,77 @@ public class ScreenCommandSerializationTests
             Background = NextSingerBackground.Visualisation,
             Visualiser = new SetVisualiserCommand { Enabled = true, BuiltIn = "ambient-embers", Brightness = 90 },
         },
-        [nameof(SetScreenQrCodesCommand)] = new SetScreenQrCodesCommand
+        [nameof(SetScreenLayoutCommand)] = new SetScreenLayoutCommand
         {
-            Codes =
+            Items =
             [
-                new ScreenQrCodePlacement
-                {
-                    ImageUrl = "data:image/svg+xml;base64,PHN2Zy8+",
-                    Caption = "Scan to join the queue",
-                    Corner = OverlayCorner.TopLeft,
-                    Size = QrCodeSize.Large,
-                },
+                new ScreenLayoutPlacement { Item = ScreenItem.Marquee, Slot = ScreenSlot.Top, Order = 1, Moments = ScreenMoments.BetweenSingers },
+                new ScreenLayoutPlacement { Item = ScreenItem.SingerName, Slot = ScreenSlot.Top, Order = 0, Size = ScreenItemSize.Large, Moments = ScreenMoments.Singing },
+                new ScreenLayoutPlacement { Item = ScreenItem.UpNext, Slot = ScreenSlot.Bottom, Order = 0, Size = ScreenItemSize.ExtraLarge, Moments = ScreenMoments.Singing },
+                new ScreenLayoutPlacement { Item = ScreenItem.VenueLogo, Slot = ScreenSlot.Off },
             ],
+            TopGap = 1,
+            BottomGap = 0,
+            EdgeMargin = 2.5,
         },
+        [nameof(SetScreenStateCommand)] = new SetScreenStateCommand { PerformanceUnderWay = true, BreakMusicPlaying = false },
+
+        // One per kind of content, and one with nothing to show.
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(MarqueeContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.Marquee,
+            Content = new MarqueeContent
+            {
+                Entries =
+                [
+                    new MarqueeSegment { Text = "Ada", Kind = MarqueeSegmentKind.Singer },
+                    new MarqueeSegment { Text = "", Kind = MarqueeSegmentKind.Separator },
+                    new MarqueeSegment { Text = "Grace", Kind = MarqueeSegmentKind.Singer },
+                ],
+                Message = "Happy hour until 8",
+                BackgroundColor = "#101820",
+                TextColor = "#f2f2f5",
+                SingerColor = "#ff8800",
+                SongColor = "#00ffaa",
+                DividerColor = "#8888ff",
+                DividerGlyph = "•",
+                BackgroundOpacityPercent = 40,
+                FontSizePixels = 36,
+                ScrollSpeed = 140,
+                PinLabel = true,
+            },
+        },
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(QrCodeContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.GuestQrCode,
+            Content = new QrCodeContent { ImageUrl = "data:image/svg+xml;base64,PHN2Zy8+", Caption = "Scan to join the queue", Modules = 25, SafeZone = 2 },
+        },
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(BreakMusicCardContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.BreakMusicCard,
+            Content = new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbour Lights" },
+        },
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(SongTitleContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.SongTitle,
+            Content = new SongTitleContent { Title = "Neon Harbour", Artist = "The Static Hours" },
+        },
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(SingerNameContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.SingerName,
+            Content = new SingerNameContent { Name = "Jess" },
+        },
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(UpNextContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.UpNext,
+            Content = new UpNextContent { Singer = "Marco", Song = "Paper Comets" },
+        },
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(VenueLogoContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.VenueLogo,
+            Content = new VenueLogoContent { ImageUrl = "http://host/media/image/logo" },
+        },
+        [$"{nameof(SetScreenComponentCommand)}:nothing"] = new SetScreenComponentCommand { Item = ScreenItem.LyricProgress, Content = null },
     };
 
     public static TheoryData<string> CommandNames => [.. Samples.Keys];
@@ -183,6 +211,65 @@ public class ScreenCommandSerializationTests
 
             Assert.Equivalent(original, back, strict: true);
         }
+    }
+
+    /// <summary>The screen places, draws and picks its moment from these alone; a field lost on the
+    /// wire is a component in the wrong place, saying the wrong thing, or at the wrong time.</summary>
+    [Fact]
+    public void RoundTrip_KeepsTheWholeLayoutEveryComponentsContentAndTheState()
+    {
+        foreach (var (name, original) in Samples.Where(s => s.Value is SetScreenLayoutCommand or SetScreenComponentCommand or SetScreenStateCommand))
+        {
+            var back = JsonSerializer.Deserialize<ScreenCommandBase>(JsonSerializer.Serialize(original, typeof(ScreenCommandBase), Options), Options);
+
+            Assert.True(back is not null, name);
+            Assert.Equivalent(original, back, strict: true);
+        }
+    }
+
+    /// <summary>Each kind of content arrives as itself, so the screen draws it from its own fields.</summary>
+    [Fact]
+    public void RoundTrip_EachComponentsContent_ArrivesAsItsOwnType()
+    {
+        foreach (var command in Samples.Values.OfType<SetScreenComponentCommand>())
+        {
+            var back = Assert.IsType<SetScreenComponentCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
+                JsonSerializer.Serialize(command, typeof(ScreenCommandBase), Options), Options));
+
+            Assert.Equal(command.Item, back.Item);
+            Assert.Equal(command.Content?.GetType(), back.Content?.GetType());
+        }
+    }
+
+    /// <summary>Nothing to show arrives as nothing, not as an empty thing to draw.</summary>
+    [Fact]
+    public void RoundTrip_NoContent_StaysNone()
+    {
+        var json = JsonSerializer.Serialize(new SetScreenComponentCommand { Item = ScreenItem.UpNext }, typeof(ScreenCommandBase), Options);
+
+        Assert.Null(Assert.IsType<SetScreenComponentCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(json, Options)).Content);
+    }
+
+    /// <summary>The lyric bar's content rides the words, with no placement of its own.</summary>
+    [Fact]
+    public void RoundTrip_KeepsTheLyricProgress()
+    {
+        var command = new SetTimedLyricsCommand
+        {
+            Lyrics = new TimedLyrics { DurationSeconds = 200, Bounds = new LyricBox(0, 0, 640, 360) },
+            Progress = new ScreenLyricProgress
+            {
+                Mode = LyricProgress.Bars,
+                LastWordSeconds = 150,
+                DurationSeconds = 200,
+                Lanes = [new ScreenLyricLane("#0080ff", [new ScreenSungSpan(10, 20)])],
+            },
+        };
+
+        var back = Assert.IsType<SetTimedLyricsCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
+            JsonSerializer.Serialize(command, typeof(ScreenCommandBase), Options), Options));
+
+        Assert.Equivalent(command.Progress, back.Progress, strict: true);
     }
 
     [Fact]
@@ -345,10 +432,10 @@ public class ScreenCommandSerializationTests
     [Fact]
     public void RoundTrip_KeepsTheMarqueesColoursOpacityAndSegments()
     {
-        var command = (SetMarqueeCommand)Samples[nameof(SetMarqueeCommand)];
+        var command = (MarqueeContent)((SetScreenComponentCommand)Samples[$"{nameof(SetScreenComponentCommand)}:{nameof(MarqueeContent)}"]).Content!;
 
-        var back = Assert.IsType<SetMarqueeCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
-            JsonSerializer.Serialize(command, typeof(ScreenCommandBase), Options), Options));
+        var back = Assert.IsType<MarqueeContent>(Assert.IsType<SetScreenComponentCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
+            JsonSerializer.Serialize(new SetScreenComponentCommand { Item = ScreenItem.Marquee, Content = command }, typeof(ScreenCommandBase), Options), Options)).Content);
 
         Assert.Equal(command.SingerColor, back.SingerColor);
         Assert.Equal(command.SongColor, back.SongColor);
@@ -365,12 +452,12 @@ public class ScreenCommandSerializationTests
     [Fact]
     public void RoundTrip_ZeroOpacity_StaysZeroNotNull()
     {
-        var command = new SetMarqueeCommand { Enabled = true, BackgroundOpacityPercent = 0 };
+        var command = new SetScreenComponentCommand { Item = ScreenItem.Marquee, Content = new MarqueeContent { BackgroundOpacityPercent = 0 } };
 
-        var back = Assert.IsType<SetMarqueeCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
+        var back = Assert.IsType<SetScreenComponentCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
             JsonSerializer.Serialize(command, typeof(ScreenCommandBase), Options), Options));
 
-        Assert.Equal(0, back.BackgroundOpacityPercent);
+        Assert.Equal(0, Assert.IsType<MarqueeContent>(back.Content).BackgroundOpacityPercent);
     }
 
     [Fact]
@@ -409,6 +496,44 @@ public class ScreenCommandSerializationTests
 
         Assert.True(!uncovered.Any(),
             $"No round-trip sample for: {string.Join(", ", uncovered)}");
+    }
+
+    [Fact]
+    public void RegisteredContents_CoverEveryConcreteContentType()
+    {
+        var missing = ConcreteSubtypesOf<ScreenComponentContent>()
+            .Except(RegisteredSubtypesOf<ScreenComponentContent>())
+            .Select(t => t.Name)
+            .OrderBy(n => n);
+
+        Assert.True(!missing.Any(),
+            $"Missing [JsonDerivedType] on ScreenComponentContent for: {string.Join(", ", missing)}");
+    }
+
+    [Fact]
+    public void SampleCommands_CoverEveryKindOfContent()
+    {
+        var covered = Samples.Values.OfType<SetScreenComponentCommand>().Select(c => c.Content?.GetType()).OfType<Type>();
+
+        var uncovered = RegisteredSubtypesOf<ScreenComponentContent>()
+            .Except(covered)
+            .Select(t => t.Name)
+            .OrderBy(n => n);
+
+        Assert.True(!uncovered.Any(), $"No round-trip sample for: {string.Join(", ", uncovered)}");
+        Assert.Contains(Samples.Values.OfType<SetScreenComponentCommand>(), c => c.Content is null);
+    }
+
+    [Fact]
+    public void ContentDiscriminators_AreUnique()
+    {
+        var duplicates = typeof(ScreenComponentContent)
+            .GetCustomAttributes<JsonDerivedTypeAttribute>()
+            .GroupBy(a => a.TypeDiscriminator?.ToString())
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key);
+
+        Assert.True(!duplicates.Any(), $"Duplicate content discriminators: {string.Join(", ", duplicates)}");
     }
 
     [Fact]

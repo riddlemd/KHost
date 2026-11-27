@@ -109,6 +109,7 @@ internal static class Program
         app.MapVisualiserPresets();
         app.MapThemeStylesheets();
         app.MapPluginIcons();
+        app.MapScreenPreview();
 
         app.RegisterLifetimeHooks();
 

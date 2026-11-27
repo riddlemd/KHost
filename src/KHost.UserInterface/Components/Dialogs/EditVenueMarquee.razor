@@ -3,12 +3,11 @@
 
 <VenueSettingsSection Title="Screen marquee">
 
-    <label class="kh-venue-settings__row kh-form-check">
-        <span class="kh-form-check-label">Show a marquee on the screen</span>
-        <input id="venue-marquee-enabled" type="checkbox" class="kh-form-check-input" @bind="Model.MarqueeEnabled" />
-    </label>
-
-    @if (Model.MarqueeEnabled)
+    @if (!Model.Places(ScreenItem.Marquee))
+    {
+        <p id="venue-marquee-off" class="kh-note">Off. Place it under Screen layout.</p>
+    }
+    else
     {
         <VenueSettingsGroup Title="Content">
             <div class="kh-venue-settings__field">
@@ -39,33 +38,6 @@
             </div>
         </VenueSettingsGroup>
 
-        <VenueSettingsGroup Title="Placement">
-            <div class="kh-venue-settings__row">
-                <label for="marquee-position" class="kh-form-label">Position</label>
-                <InputSelect id="marquee-position" class="kh-form-select" @bind-Value="Model.MarqueePosition">
-                    <option value="@MarqueePosition.Bottom">Bottom of the screen</option>
-                    <option value="@MarqueePosition.Top">Top of the screen</option>
-                </InputSelect>
-            </div>
-
-            <label class="kh-venue-settings__row kh-form-check">
-                <span class="kh-form-check-label">Hold &ldquo;Up next&rdquo; at the edge instead of scrolling it</span>
-                <input id="venue-marquee-pin-label" type="checkbox" class="kh-form-check-input"
-                       @bind="Model.MarqueePinLabel" />
-            </label>
-
-            <label class="kh-venue-settings__row kh-form-check">
-                <span class="kh-form-check-label">
-                    Hide while a song is playing
-                    <span class="kh-note">
-                        Taken down for the whole performance, paused included, and back between singers.
-                    </span>
-                </span>
-                <input id="venue-marquee-hide-during-song" type="checkbox" class="kh-form-check-input"
-                       @bind="Model.MarqueeHideDuringSong" />
-            </label>
-        </VenueSettingsGroup>
-
         <VenueSettingsGroup Title="Look">
             <div class="kh-venue-settings__row">
                 <label for="marquee-font-size" class="kh-form-label">Text size</label>
@@ -93,6 +65,12 @@
                     <option value="@MarqueeDividerShape.None">None</option>
                 </InputSelect>
             </div>
+
+            <label class="kh-venue-settings__row kh-form-check">
+                <span class="kh-form-check-label">Hold &ldquo;Up next&rdquo; at the edge instead of scrolling it</span>
+                <input id="venue-marquee-pin-label" type="checkbox" class="kh-form-check-input"
+                       @bind="Model.MarqueePinLabel" />
+            </label>
         </VenueSettingsGroup>
     }
 </VenueSettingsSection>

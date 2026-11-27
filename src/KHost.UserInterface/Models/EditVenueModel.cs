@@ -67,8 +67,6 @@ public class EditVenueModel
     public Guid? AdPoolId { get; set; }
     public Guid? BrandingImageMediaId { get; set; }
 
-    public bool MarqueeEnabled { get; set; }
-
     // Three is only the dialog's starting point. A venue saved before the marquee existed has no
     // key here and reads back as zero, a valid message-only band, not something to correct.
     [Range(0, 20, ErrorMessage = "Show between 0 and 20 singers.")]
@@ -79,8 +77,6 @@ public class EditVenueModel
 
     [MaxLength(255, ErrorMessage = "The entry format cannot exceed 255 characters.")]
     public string? MarqueeEntryFormat { get; set; }
-
-    public MarqueePosition MarqueePosition { get; set; }
 
     public string? MarqueeBackgroundColor { get; set; }
     public string? MarqueeTextColor { get; set; }
@@ -123,7 +119,6 @@ public class EditVenueModel
     public string? QrCodeFrameColor { get; set; }
     public string? QrCodeCaptionColor { get; set; }
     public MarqueeDividerShape MarqueeDividerShape { get; set; }
-    public bool MarqueeHideDuringSong { get; set; }
 
     /// <summary>The plugin whose code this venue shows, or null for none. Null is the default.</summary>
     public string? QrCodeSource { get; set; }
@@ -136,30 +131,20 @@ public class EditVenueModel
     /// <summary>Null takes the image's own answer, which is what a venue that never asks gets.</summary>
     public ImageScaling? BrandingImageScaling { get; set; }
 
-    public bool BreakMusicCardEnabled { get; set; }
-
-    public OverlayCorner? BreakMusicCardCorner { get; set; }
-
-    /// <summary>Corner and size are not nullable here, unlike how the venue stores them.</summary>
-    /// <remarks>The dialog shows what a code would take anyway, so saving back changes nothing.</remarks>
-    public OverlayCorner QrCodeCorner { get; set; } = OverlayCorner.BottomRight;
-
-    public QrCodeSize QrCodeSize { get; set; } = QrCodeSize.Medium;
-
+    /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
-    public LyricProgressPosition LyricProgressPosition { get; set; }
-
-    /// <summary>Not nullable here, unlike how the venue stores it: the dialog shows the size the
-    /// screen would draw anyway, so saving back changes nothing.</summary>
-    public LyricProgressSize LyricProgressSize { get; set; } = LyricProgressSize.Medium;
-
-    public bool QrCodeHideDuringSong { get; set; }
+    /// <summary>Where each item goes on the screen, how big, and at which moments: the venue's own
+    /// layout, or the one its older placement settings describe. Saving writes those settings back
+    /// from it, so the layout is the one place placement is edited.</summary>
+    public ScreenLayout Layout { get; set; } = ScreenLayouts.Resolve(new Venue.VenueSettings());
 
     /// <summary>White around the code, in its own modules. Zero takes the screen's own.</summary>
     public int QrCodeSafeZone { get; set; }
 
-    /// <summary>Inset from the two edges it sits against, as a percentage of the shorter side.</summary>
+    /// <summary>The layout's edge margin: how far both rows' components sit in from the screen's
+    /// edges, as a percentage of the shorter side. Zero takes the screen's own. Kept in the QR
+    /// code's old offset setting, which it grew out of.</summary>
     public double QrCodeOffset { get; set; }
 
     /// <summary>What the dialog opens on. Null <paramref name="venue"/> is Add, which starts from
@@ -175,6 +160,7 @@ public class EditVenueModel
             };
 
         var settings = venue.Settings;
+        var layout = ScreenLayouts.Resolve(settings);
 
         return new EditVenueModel
         {
@@ -207,13 +193,14 @@ public class EditVenueModel
             AdPoolId = settings.AdPoolId,
             BrandingImageMediaId = settings.BrandingImageMediaId,
 
-            MarqueeEnabled = settings.MarqueeEnabled,
+            Layout = layout,
             // Zero is ambiguous (never set vs. a deliberate message-only band) except while the
-            // marquee is off, so the suggestion stands until the venue enables it once.
-            MarqueeSingerCount = settings.MarqueeEnabled ? settings.MarqueeSingerCount : DefaultMarqueeSingerCount,
+            // marquee is off, so the suggestion stands until the venue places it once.
+            MarqueeSingerCount = layout.Find(ScreenItem.Marquee).Slot != ScreenSlot.Off
+                ? settings.MarqueeSingerCount
+                : DefaultMarqueeSingerCount,
             MarqueeMessage = settings.MarqueeMessage,
             MarqueeEntryFormat = settings.MarqueeEntryFormat,
-            MarqueePosition = settings.MarqueePosition,
             MarqueeBackgroundColor = OwnUnlessOldDefault(settings.MarqueeBackgroundColor, ScreenColourDefaults.MarqueeBackground),
             MarqueeTextColor = OwnUnlessOldDefault(settings.MarqueeTextColor, ScreenColourDefaults.MarqueeText),
             // Zero is "the screen decides", which a number input cannot say. It shows the size the
@@ -249,21 +236,13 @@ public class EditVenueModel
             QrCodeFrameColor = ScreenColours.HexOrNull(settings.QrCodeFrameColor),
             QrCodeCaptionColor = ScreenColours.HexOrNull(settings.QrCodeCaptionColor),
             MarqueeDividerShape = settings.MarqueeDividerShape,
-            MarqueeHideDuringSong = settings.MarqueeHideDuringSong,
 
             // Null is "no preference", which a select cannot show. It offers what a code would take
             // anyway, and saving that back changes nothing.
             QrCodeSource = settings.QrCodeSource,
             BrandingImageScaling = settings.BrandingImageScaling,
             NextSingerBackground = settings.NextSingerBackground,
-            BreakMusicCardEnabled = settings.BreakMusicCardEnabled,
-            BreakMusicCardCorner = settings.BreakMusicCardCorner ?? OverlayCorner.BottomLeft,
-            QrCodeCorner = settings.QrCodeCorner ?? OverlayCorner.BottomRight,
-            QrCodeSize = settings.QrCodeSize ?? QrCodeSize.Medium,
             LyricProgress = settings.LyricProgress,
-            LyricProgressPosition = settings.LyricProgressPosition,
-            LyricProgressSize = settings.LyricProgressSize ?? LyricProgressSize.Medium,
-            QrCodeHideDuringSong = settings.QrCodeHideDuringSong,
             QrCodeSafeZone = settings.QrCodeSafeZone,
             QrCodeOffset = settings.QrCodeOffset,
         };
@@ -296,11 +275,9 @@ public class EditVenueModel
         venue.Settings.BreakMusicPoolId = BreakMusicPoolId;
         venue.Settings.AdPoolId = AdPoolId;
         venue.Settings.BrandingImageMediaId = BrandingImageMediaId;
-        venue.Settings.MarqueeEnabled = MarqueeEnabled;
         venue.Settings.MarqueeSingerCount = Math.Clamp(MarqueeSingerCount, 0, 20);
         venue.Settings.MarqueeMessage = MarqueeMessage;
         venue.Settings.MarqueeEntryFormat = MarqueeEntryFormat;
-        venue.Settings.MarqueePosition = MarqueePosition;
         venue.Settings.MarqueeBackgroundColor = ScreenColours.HexOrNull(MarqueeBackgroundColor);
         venue.Settings.MarqueeTextColor = ScreenColours.HexOrNull(MarqueeTextColor);
         venue.Settings.MarqueeFontSizePixels = Math.Clamp(MarqueeFontSizePixels, 12, 96);
@@ -328,21 +305,21 @@ public class EditVenueModel
         venue.Settings.QrCodeFrameColor = ScreenColours.HexOrNull(QrCodeFrameColor);
         venue.Settings.QrCodeCaptionColor = ScreenColours.HexOrNull(QrCodeCaptionColor);
         venue.Settings.MarqueeDividerShape = MarqueeDividerShape;
-        venue.Settings.MarqueeHideDuringSong = MarqueeHideDuringSong;
         venue.Settings.QrCodeSource = QrCodeSource;
         venue.Settings.BrandingImageScaling = BrandingImageScaling;
         venue.Settings.NextSingerBackground = NextSingerBackground;
-        venue.Settings.BreakMusicCardEnabled = BreakMusicCardEnabled;
-        venue.Settings.BreakMusicCardCorner = BreakMusicCardCorner;
-        venue.Settings.QrCodeCorner = QrCodeCorner;
-        venue.Settings.QrCodeSize = QrCodeSize;
         venue.Settings.LyricProgress = LyricProgress;
-        venue.Settings.LyricProgressPosition = LyricProgressPosition;
-        venue.Settings.LyricProgressSize = LyricProgressSize;
-        venue.Settings.QrCodeHideDuringSong = QrCodeHideDuringSong;
         venue.Settings.QrCodeSafeZone = QrCodeSafeZone;
         venue.Settings.QrCodeOffset = QrCodeOffset;
+
+        // A copy, so a later edit in a still-open dialog never reaches the saved venue. The older
+        // placement settings follow it, for anything that still reads them.
+        venue.Settings.ScreenLayout = Layout.Copy();
+        ScreenLayouts.WriteLegacy(venue.Settings, Layout);
     }
+
+    /// <summary>Whether the layout puts <paramref name="item"/> anywhere on the screen.</summary>
+    public bool Places(ScreenItem item) => Layout.Find(item).Slot != ScreenSlot.Off;
 
     // The dialog used to save the screen's own marquee colours whenever a venue was saved, a picker
     // having no empty state; read back, they would pin the band against the theme for good.

@@ -43,14 +43,13 @@ function fakeDoc() {
     return { createElement: element };
 }
 
-function progressOn(screen, clockAt, { marqueeInset } = {}) {
+function progressOn(screen, clockAt) {
     const doc = fakeDoc();
     const layer = doc.createElement('div');
     const frames = [];
     let t = clockAt;
     const progress = screen.createLyricProgress(layer, () => t, {
         doc,
-        marqueeInset,
         requestFrame: (f) => { frames.push(f); return frames.length; },
         now: () => 0,
         pixelRatio: () => 1,
@@ -61,8 +60,6 @@ function progressOn(screen, clockAt, { marqueeInset } = {}) {
 
 const duet = {
     mode: 'bars',
-    position: 'bottom',
-    size: 'medium',
     lastWordSeconds: 150,
     durationSeconds: 200,
     lanes: [
@@ -71,7 +68,7 @@ const duet = {
     ],
 };
 
-const outro = { mode: 'outro', position: 'bottom', size: 'medium', lastWordSeconds: 150, durationSeconds: 165, lanes: [] };
+const outro = { mode: 'outro', lastWordSeconds: 150, durationSeconds: 165, lanes: [] };
 
 test('lyricProgressPhase_Outro_ShowsOnlyAfterTheLastWordSettlesAndBeforeTheEnd', () => {
     const screen = loadScreen();
@@ -176,25 +173,78 @@ test('createLyricProgress_OutroWithNoSongLength_ShowsNoCountdown', () => {
     assert.equal(meter.hidden, true);
 });
 
-test('createLyricProgress_OnTheMarqueesEdge_SitsInPastTheBand', () => {
+test('createLyricProgress_BesideTheMarquee_SitsCloserInFromTheBand', () => {
     const screen = loadScreen();
-    const { progress, canvas } = progressOn(screen, 10, { marqueeInset: (edge) => (edge === 'bottom' ? 60 : 0) });
+    const { progress, canvas } = progressOn(screen, 10);
 
     progress.set(duet);
+    assert.equal(canvas.style.bottom, `${720 * 0.028}px`, 'a bare edge');
 
-    // 720 high: the band, then a 1.4% gap from it (half the bare edge's).
-    assert.equal(canvas.style.bottom, `${720 * 0.014 + 60}px`);
+    progress.place({ besideMarquee: true });
+
+    // 720 high: from the band's outer side, which is the marquee's inner edge, half the bare edge's gap.
+    assert.equal(canvas.style.bottom, `${720 * 0.014}px`);
     assert.equal(canvas.style.top, '');
 });
 
 test('createLyricProgress_AtTheTop_SitsAgainstTheTopEdge', () => {
     const screen = loadScreen();
-    const { progress, canvas } = progressOn(screen, 10, { marqueeInset: (edge) => (edge === 'bottom' ? 60 : 0) });
+    const { progress, canvas } = progressOn(screen, 10);
 
-    progress.set({ ...duet, position: 'top' });
+    progress.set(duet);
+    progress.place({ edge: 'top' });
 
-    assert.equal(canvas.style.top, `${720 * 0.028}px`, 'a marquee on the other edge is not in the way');
+    assert.equal(canvas.style.top, `${720 * 0.028}px`);
     assert.equal(canvas.style.bottom, '');
+});
+
+test('createLyricProgress_Placed_DrawsAtTheLayoutsEdgeAndSize', () => {
+    const screen = loadScreen();
+    const { progress, canvas } = progressOn(screen, 10);
+    progress.set(duet);
+    progress.place({ edge: 'top', size: 'extra-large' });
+
+    assert.equal(canvas.style.top, `${720 * 0.028}px`);
+    assert.equal(canvas.style.height, `${720 * 0.084}px`, 'extra large has a bar of its own');
+
+    progress.place({});
+    assert.equal(canvas.style.bottom, `${720 * 0.028}px`, 'unplaced, it is the bottom row\'s at medium');
+    assert.equal(canvas.style.height, `${720 * 0.042}px`);
+});
+
+test('createLyricProgress_Placed_TellsTheStylesheetTheBandItShares', () => {
+    const screen = loadScreen();
+    const doc = fakeDoc();
+    const layer = doc.createElement('div');
+    const progress = screen.createLyricProgress(layer, () => 10, { doc, requestFrame: () => 1, now: () => 0, pixelRatio: () => 1 });
+
+    progress.set(duet);
+    progress.place({ edge: 'top', size: 'small', besideMarquee: true });
+    assert.deepEqual([layer.dataset.bars, layer.dataset.besideMarquee, layer.dataset.marqueeInside], ['top', 'true', undefined]);
+
+    progress.place({ edge: 'top', marqueeInside: true });
+    assert.deepEqual([layer.dataset.bars, layer.dataset.besideMarquee, layer.dataset.marqueeInside], ['top', undefined, 'true'],
+        'the marquee between the bar and the words keeps the words off instead');
+
+    progress.place({ edge: 'bottom' });
+    assert.deepEqual([layer.dataset.bars, layer.dataset.besideMarquee, layer.dataset.marqueeInside], ['bottom', undefined, undefined]);
+    assert.equal(layer.dataset.size, undefined, 'the size step is the layout\'s attribute, not the bar\'s');
+});
+
+test('createLyricProgress_OutroBox_GoesInTheWordsAreaAtTheBarsEdge', () => {
+    const screen = loadScreen();
+    const doc = fakeDoc();
+    const band = doc.createElement('div');
+    const words = doc.createElement('div');
+    const progress = screen.createLyricProgress(band, () => 151, { doc, boxLayer: words, requestFrame: () => 1, now: () => 0, pixelRatio: () => 1 });
+
+    progress.set(outro);
+    progress.place({ edge: 'top' });
+
+    assert.deepEqual(band.children.map((c) => c.className), ['kh-progress__bars']);
+    const [box] = words.children;
+    assert.equal(box.dataset.on, 'true');
+    assert.equal(box.style.top, `${720 * 0.04}px`, 'off the words\' own edge, clear of the band and any spot row');
 });
 
 test('createLyricProgress_SizeScalesTheBar', () => {
@@ -202,8 +252,10 @@ test('createLyricProgress_SizeScalesTheBar', () => {
     const small = progressOn(screen, 10);
     const large = progressOn(screen, 10);
 
-    small.progress.set({ ...duet, size: 'small' });
-    large.progress.set({ ...duet, size: 'large' });
+    small.progress.set(duet);
+    small.progress.place({ size: 'small' });
+    large.progress.set(duet);
+    large.progress.place({ size: 'large' });
 
     assert.ok(parseFloat(large.canvas.style.height) > parseFloat(small.canvas.style.height));
 });
@@ -256,11 +308,13 @@ test('createLyricProgress_Bars_TellTheStylesheetWhichEdgeAndSize', () => {
     const layer = doc.createElement('div');
     const progress = screen.createLyricProgress(layer, () => 10, { doc, requestFrame: () => 1, now: () => 0, pixelRatio: () => 1 });
 
-    progress.set({ ...duet, position: 'top', size: 'large' });
-    assert.deepEqual([layer.dataset.bars, layer.dataset.size], ['top', 'large']);
+    progress.place({ edge: 'top', size: 'large' });
+    progress.set(duet);
+    assert.equal(layer.dataset.bars, 'top');
 
-    progress.set({ ...duet, size: 'huge' });
-    assert.deepEqual([layer.dataset.bars, layer.dataset.size], ['bottom', 'medium'], 'a size it does not know draws medium');
+    progress.place({ edge: 'bottom', size: 'huge' });
+    const [canvas] = layer.children;
+    assert.deepEqual([layer.dataset.bars, canvas.style.height], ['bottom', `${720 * 0.042}px`], 'a size it does not know draws medium');
 
     progress.set({ ...duet, lanes: [] });
     assert.equal(layer.dataset.bars, undefined, 'bars that will not draw take no room');
@@ -268,27 +322,52 @@ test('createLyricProgress_Bars_TellTheStylesheetWhichEdgeAndSize', () => {
     progress.set(outro);
     assert.equal(layer.dataset.bars, undefined, 'the outro box waits for the words instead');
 
-    progress.set({ ...duet, size: 'small' });
+    progress.set(duet);
     progress.set(null);
-    assert.deepEqual([layer.dataset.bars, layer.dataset.size], [undefined, undefined]);
+    assert.equal(layer.dataset.bars, undefined);
 });
 
-test('indexHtml_WordsClearance_MatchesTheBarsItDraws', () => {
+test('indexHtml_RowRoomForTheBars_MatchesTheBarsItDraws', () => {
     const fs = require('node:fs');
     const path = require('node:path');
     const ui = path.join(__dirname, '..', 'screen-ui');
     const html = fs.readFileSync(path.join(ui, 'index.html'), 'utf8');
-    const js = fs.readFileSync(path.join(ui, 'lyric-progress.js'), 'utf8');
+    const screen = loadScreen();
 
-    const heights = JSON.parse(js.match(/PROGRESS_BAR_HEIGHTS = (\{[^}]*\})/)[1].replace(/(\w+):/g, '"$1":'));
-    const gap = Number(js.match(/PROGRESS_EDGE_GAP = ([\d.]+)/)[1]);
-    const marqueeGap = Number(js.match(/PROGRESS_MARQUEE_GAP = ([\d.]+)/)[1]);
-    const cssVh = (pattern) => Number(html.match(pattern)[1]);
+    const heights = plain(screen.$('PROGRESS_BAR_HEIGHTS'));
+    const cssVh = (pattern) => {
+        const match = html.match(pattern);
+        assert.ok(match, `index.html has no ${pattern}`);
+        return Number(match[1]);
+    };
     const asVh = (share) => Math.round(share * 1000) / 10;
 
-    assert.equal(cssVh(/:root \{[^}]*--kh-progress-bar-h: ([\d.]+)vh/), asVh(heights.medium));
-    assert.equal(cssVh(/data-size="small"\]\) \{ --kh-progress-bar-h: ([\d.]+)vh/), asVh(heights.small));
-    assert.equal(cssVh(/data-size="large"\]\) \{ --kh-progress-bar-h: ([\d.]+)vh/), asVh(heights.large));
-    assert.equal(cssVh(/--kh-progress-gap: ([\d.]+)vh/), asVh(gap));
-    assert.equal(cssVh(/--kh-progress-marquee-gap: ([\d.]+)vh/), asVh(marqueeGap));
+    // Every size the bars draw has its room in the row, medium being the layer's own.
+    assert.equal(cssVh(/\.kh-progress \{[^}]*--kh-progress-bar-h: ([\d.]+)vh/), asVh(heights.medium));
+    for (const size of Object.keys(heights).filter((s) => s !== 'medium')) {
+        const rule = new RegExp(`\\.kh-progress\\[data-size="${size}"\\] \\{ --kh-progress-bar-h: ([\\d.]+)vh`);
+        assert.equal(cssVh(rule), asVh(heights[size]), size);
+    }
+
+    assert.equal(cssVh(/--kh-progress-gap: ([\d.]+)vh/), asVh(screen.$('PROGRESS_EDGE_GAP')));
+    assert.equal(cssVh(/--kh-progress-marquee-gap: ([\d.]+)vh/), asVh(screen.$('PROGRESS_MARQUEE_GAP')));
+
+    // The words stop this far short of a bar.
+    assert.equal(cssVh(/--kh-words-bars-gap: ([\d.]+)vh/), 4.2);
+
+    // The room is the bar, its gap on the edge side and its gap on the words' side: the bare edge's
+    // and the words' own, or the marquee's tighter one where the marquee is the neighbour.
+    assert.match(html, /\.kh-progress \{[^}]*--kh-progress-edge-gap: var\(--kh-progress-gap\);[^}]*--kh-progress-words-gap: var\(--kh-words-bars-gap\);/);
+    assert.match(html, /\.kh-progress\[data-bars\] \{\s*height: calc\(max\(4px, var\(--kh-progress-bar-h\)\) \+ var\(--kh-progress-edge-gap\) \+ var\(--kh-progress-words-gap\)\);/);
+    assert.match(html, /\.kh-progress\[data-beside-marquee="true"\] \{ --kh-progress-edge-gap: var\(--kh-progress-marquee-gap\); \}/);
+    assert.match(html, /\.kh-progress\[data-marquee-inside="true"\] \{ --kh-progress-words-gap: var\(--kh-progress-marquee-gap\); \}/);
+});
+
+test('lyricProgressOutroFrom_IsWhenTheLastWordHasSettledAndTheLastPageHasGone', () => {
+    const screen = loadScreen();
+
+    assert.equal(screen.lyricProgressOutroFrom({ lastWordSeconds: 150, wordsUntilSeconds: 153 }), 153);
+    assert.ok(Math.abs(screen.lyricProgressOutroFrom({ lastWordSeconds: 150, wordsUntilSeconds: 149 }) - 150.4) < 1e-9);
+    assert.equal(screen.lyricProgressOutroFrom({ wordsUntilSeconds: 120 }), 120, 'the words alone will do');
+    assert.equal(screen.lyricProgressOutroFrom({}), null);
 });

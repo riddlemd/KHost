@@ -174,15 +174,6 @@ internal sealed class ScreenIpcController : IAsyncDisposable
             case HideImageCommand:
                 _player.HideImage();
                 break;
-            case SetMarqueeCommand cmd:
-                _player.SetMarquee(cmd);
-                break;
-            case SetScreenQrCodesCommand cmd:
-                _player.SetQrCodes(cmd);
-                break;
-            case SetBreakMusicCardCommand cmd:
-                _player.SetBreakMusicCard(cmd);
-                break;
             case SetScreenThemeCommand cmd:
                 _player.SetScreenTheme(cmd);
                 break;
@@ -194,6 +185,15 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 break;
             case SetVisualiserCommand cmd:
                 _player.SetVisualiser(cmd);
+                break;
+            case SetScreenLayoutCommand cmd:
+                _player.SetScreenLayout(cmd);
+                break;
+            case SetScreenComponentCommand cmd:
+                _player.SetScreenComponent(cmd);
+                break;
+            case SetScreenStateCommand cmd:
+                _player.SetScreenState(cmd);
                 break;
             default:
                 _logger.LogWarning("Unhandled command: {Type}", command.GetType().Name);

@@ -153,6 +153,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IStartsWithTheHost>(
                 provider => provider.GetRequiredService<LocalScreenDisplayProvider>());
             serviceCollection.AddSingleton<INextSingerCardService, NextSingerCardService>();
+            serviceCollection.AddSingleton<IScreenLayoutDraftService, ScreenLayoutDraftService>();
             serviceCollection.AddSingleton<IQrCodeService, QrCodeService>();
             serviceCollection.AddSingleton<IQrCodePngExporter>(sp =>
                 new QrCodePngExporter(sp.GetRequiredService<IQrCodeService>(), QrCodePngExporter.DownloadsDirectory));

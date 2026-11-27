@@ -18,6 +18,7 @@ public class EditVenueDialogGroupsTests : BunitContext
         this.AddKHostTestDefaults();
 
         Services.AddAppSettings();
+        Services.AddScreenLayoutDrafts();
 
         var mediaPools = Substitute.For<IMediaPoolService>();
         mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>()).Returns(new List<MediaPool>());
@@ -40,9 +41,8 @@ public class EditVenueDialogGroupsTests : BunitContext
     {
         { "#marquee-message", "Content" },
         { "#marquee-singer-count", "Content" },
-        { "#marquee-position", "Placement" },
-        { "#venue-marquee-hide-during-song", "Placement" },
         { "#marquee-font-size", "Look" },
+        { "#venue-marquee-pin-label", "Look" },
         { "#marquee-divider-shape", "Look" },
     };
 
@@ -64,15 +64,11 @@ public class EditVenueDialogGroupsTests : BunitContext
     }
 
     [Fact]
-    public void TheMarquee_TurningItOn_StaysAboveEveryGroup()
-        => Assert.Null(Render(new Venue.VenueSettings { MarqueeEnabled = true }).Find("#venue-marquee-enabled").Closest(".kh-venue-settings-group"));
+    public void TheMarquee_WhereToPlaceIt_StaysAboveEveryGroup()
+        => Assert.Null(Render(new Venue.VenueSettings { MarqueeEnabled = false }).Find("#venue-marquee-off").Closest(".kh-venue-settings-group"));
 
     public static TheoryData<string, string> QrCodeRows => new()
     {
-        { "#venue-qr-corner", "Placement" },
-        { "#venue-qr-offset", "Placement" },
-        { "#venue-qr-hide-during-song", "Placement" },
-        { "#venue-qr-size", "Look" },
         { "#venue-qr-safe-zone", "Look" },
     };
 

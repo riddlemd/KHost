@@ -1,6 +1,8 @@
 using KHost.Abstractions.Models;
 using KHost.IPC.SignalR.Contracts;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using KHost.Common.Display;
 using Microsoft.Extensions.Logging;
 using KHost.Common.Media;
 
@@ -24,6 +26,13 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
     /// <remarks>Every hand-written payload here already spells its keys that way; a model sent
     /// whole would otherwise arrive in PascalCase and read as undefined on every field.</remarks>
     private static readonly JsonSerializerOptions _browserJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    /// <summary>How a component's content is spelled for the page: the web defaults (camelCase), with
+    /// enums as kebab-case words (a marquee segment's kind is <c>singer</c>, not 1).</summary>
+    private static readonly JsonSerializerOptions _contentJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower) },
+    };
 
     /// <summary>Song position the current stream's zero maps to; added to reported positions.</summary>
     private TimeSpan _streamStartOffset;
@@ -222,12 +231,11 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         });
     }
 
-    /// <summary>The page's own shape for the lyric progress, enums lowercased as the marquee's are.</summary>
+    /// <summary>The page's own shape for the lyric progress, its mode lowercased. Where it goes is the
+    /// layout's (the lyric-progress component), not the progress's.</summary>
     private static object? ProgressMessage(ScreenLyricProgress? progress) => progress is null ? null : new
     {
         mode = progress.Mode.ToString().ToLowerInvariant(),
-        position = progress.Position.ToString().ToLowerInvariant(),
-        size = progress.Size.ToString().ToLowerInvariant(),
         lastWordSeconds = progress.LastWordSeconds,
         durationSeconds = progress.DurationSeconds,
         lanes = progress.Lanes.Select(lane => new
@@ -263,33 +271,6 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         levels = command.LevelsUrl, videoUrl = command.VideoUrl, venuePalette = command.VenuePalette,
     };
 
-    public void SetMarquee(SetMarqueeCommand command)
-    {
-        _logger.LogInformation("Marquee {State} with {Count} singer(s)",
-            command.Enabled ? "on" : "off", command.Entries.Count(e => e.Kind == MarqueeSegmentKind.Singer));
-
-        // Lowercased here rather than in the page, the same as show-image's scaling: the page
-        // knows CSS words, not this enum's spelling.
-        Send(new
-        {
-            type = "marquee",
-            enabled = command.Enabled,
-            entries = command.Entries.Select(e => new { text = e.Text, kind = e.Kind.ToString().ToLowerInvariant() }),
-            message = command.Message,
-            position = command.Position.ToString().ToLowerInvariant(),
-            backgroundColor = command.BackgroundColor,
-            textColor = command.TextColor,
-            singerColor = command.SingerColor,
-            songColor = command.SongColor,
-            dividerColor = command.DividerColor,
-            dividerGlyph = command.DividerGlyph,
-            backgroundOpacityPercent = command.BackgroundOpacityPercent,
-            fontSizePixels = command.FontSizePixels,
-            scrollSpeed = command.ScrollSpeed,
-            pinLabel = command.PinLabel,
-        });
-    }
-
     /// <summary>The venue's colours; a null leaves that part in the page's own colour.</summary>
     public void SetScreenTheme(SetScreenThemeCommand command)
     {
@@ -315,24 +296,80 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         });
     }
 
-    /// <summary>What is playing between singers. Disabled carries nothing, so the card drops.</summary>
-    public void SetBreakMusicCard(SetBreakMusicCardCommand command)
+    /// <summary>Where every component goes, how big and when; the page decides the moment itself and
+    /// places again on every one of these, a draft's edits included.</summary>
+    public void SetScreenLayout(SetScreenLayoutCommand command)
     {
-        _logger.LogInformation("Break music card: {State}", command.Enabled ? command.Title : "off");
+        _logger.LogInformation("Screen layout: {Placed} of {Count} component(s) placed",
+            command.Items.Count(p => p.Slot != ScreenSlot.Off), command.Items.Count);
+
+        // In the wire keys ScreenComponents gives each component and moment: the page matches them
+        // by name, and a component it cannot name is left out rather than sent as a key it would misread.
+        Send(new
+        {
+            type = "screen-layout",
+            items = command.Items
+                .Select(p => (Placement: p, Key: ComponentKey(p.Item)))
+                .Where(p => p.Key is not null)
+                .Select(p => new
+                {
+                    key = p.Key,
+                    name = ScreenComponents.Info(p.Placement.Item).Name,
+                    row = WireWord(p.Placement.Slot),
+                    order = p.Placement.Order,
+                    size = WireWord(p.Placement.Size),
+                    moments = ScreenComponents.Moments.Where(m => p.Placement.Moments.HasFlag(m.Moment)).Select(m => m.Key),
+                }),
+            topGap = command.TopGap,
+            bottomGap = command.BottomGap,
+            edgeMargin = command.EdgeMargin,
+            draft = command.Draft,
+        });
+    }
+
+    /// <summary>What one component shows now, whole; null content takes it off the screen.</summary>
+    public void SetScreenComponent(SetScreenComponentCommand command)
+    {
+        var key = ComponentKey(command.Item);
+        if (key is null)
+        {
+            _logger.LogWarning("Screen component {Item} has no key this screen knows; not sent", command.Item);
+            return;
+        }
+
+        _logger.LogInformation("Screen component {Key}: {State}", key, command.Content is null ? "nothing" : command.Content.GetType().Name);
+
+        // The content as the host's own model, in the page's camelCase; the page reads its fields by
+        // name and has no use for the type tag that rides along.
+        Send(new
+        {
+            type = "screen-component",
+            key,
+            content = command.Content is null ? (JsonElement?)null : JsonSerializer.SerializeToElement(command.Content, _contentJson),
+        });
+    }
+
+    /// <summary>Whether someone is singing and whether break music is playing: what the page cannot
+    /// tell from its own clock when it works out the moment of the night.</summary>
+    public void SetScreenState(SetScreenStateCommand command)
+    {
+        _logger.LogInformation("Screen state: {Performance}{Break}",
+            command.PerformanceUnderWay ? "performance under way" : "no performance", command.BreakMusicPlaying ? ", break music" : "");
 
         Send(new
         {
-            type = "break-music-card",
-            enabled = command.Enabled,
-            title = command.Title,
-            artist = command.Artist,
-
-            // Lowercased here rather than in the page, the same as the codes': the page knows CSS
-            // words, not this enum's spelling.
-            corner = command.Corner.ToString().ToLowerInvariant(),
-            offset = command.Offset,
+            type = "screen-state",
+            performanceUnderWay = command.PerformanceUnderWay,
+            breakMusicPlaying = command.BreakMusicPlaying,
         });
     }
+
+    /// <summary>A component's wire key, or null for one this screen does not know.</summary>
+    private static string? ComponentKey(ScreenItem item) => ScreenComponents.All.FirstOrDefault(c => c.Item == item)?.Key;
+
+    /// <summary>An enum value as the page's word: kebab-case (<c>ExtraLarge</c> is <c>extra-large</c>).</summary>
+    private static string WireWord<TEnum>(TEnum value) where TEnum : struct, Enum
+        => JsonNamingPolicy.KebabCaseLower.ConvertName(value.ToString());
 
     /// <summary>Puts who is up on the screen, in place of the venue's card.</summary>
     /// <remarks>Nothing takes it down: the next thing drawn replaces it, which is how it survives
@@ -349,33 +386,6 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
             artist = command.Artist,
             background = command.Background.ToString().ToLowerInvariant(),
             visualiser = command.Visualiser is null ? null : VisualiserMessage(command.Visualiser),
-        });
-    }
-
-    /// <summary>Every code at once, the same whole-state push as the marquee.</summary>
-    /// <remarks>An empty list is how they come down: no separate hide to keep in step.</remarks>
-    public void SetQrCodes(SetScreenQrCodesCommand command)
-    {
-        _logger.LogInformation("QR codes: {Count}", command.Codes.Count);
-
-        // Lowercased here rather than in the page, the same as show-image's scaling: the page
-        // knows CSS words, not these enums' spelling.
-        Send(new
-        {
-            type = "qr-codes",
-            codes = command.Codes.Select(code => new
-            {
-                imageUrl = code.ImageUrl,
-                modules = code.Modules,
-                caption = code.Caption,
-                corner = code.Corner.ToString().ToLowerInvariant(),
-                size = code.Size.ToString().ToLowerInvariant(),
-
-                // Forwarded, not re-derived: the page's CSS falls back to the same numbers the host
-                // resolves to, so a venue at zero looked right while dropping these silently did nothing.
-                safeZone = code.SafeZone,
-                offset = code.Offset,
-            }),
         });
     }
 

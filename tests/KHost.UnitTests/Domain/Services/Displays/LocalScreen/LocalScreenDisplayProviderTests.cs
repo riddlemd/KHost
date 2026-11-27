@@ -2,6 +2,7 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Display;
 using KHost.IPC.SignalR.Contracts;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
@@ -530,9 +531,9 @@ public class LocalScreenDisplayProviderTests
 
         RaiseConnected(Connection("Screen 1", "conn-a"));
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>());
-        Assert.True(await WaitForSentAsync<SetScreenQrCodesCommand>());
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>());
+        Assert.True(await WaitForSentAsync<SetScreenStateCommand>());
+        Assert.True(await _time.AdvanceUntilAsync(Settle, () => ScreenLayouts.Items.All(item => Components(item).Count > 0)));
         Assert.True(await WaitForSentAsync<SetVolumeCommand>(volume => volume.Volume == 1.0f));
         Assert.True(await WaitForSentAsync<SetBackgroundVolumeCommand>());
     }
@@ -543,15 +544,15 @@ public class LocalScreenDisplayProviderTests
     {
         using var provider = DrawingProvider();
         _realBroker.Announce(new UpNextChanged());
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.Message == "Tonight"));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.Message == "Tonight"));
 
         _settings.MarqueeMessage = "Last call";
         _screenServer.ClearReceivedCalls();
 
         RaiseConnected(Connection("Screen 1", "conn-a"));
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.Message == "Last call"));
-        Assert.DoesNotContain(Sent<SetMarqueeCommand>(), marquee => marquee.Message == "Tonight");
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.Message == "Last call"));
+        Assert.DoesNotContain(Marquees(), marquee => marquee.Message == "Tonight");
     }
 
     /// <summary>The dedupe in <c>SendOverlayAsync</c> compares the whole command as sent, so a
@@ -560,14 +561,15 @@ public class LocalScreenDisplayProviderTests
     public async Task SelectedVenueChanged_OpacityOnlyEdit_StillResendsTheMarquee()
     {
         using var provider = DrawingProvider();
-        _realBroker.Announce(new SelectedVenueChanged());
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>());
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        Assert.True(await WaitForMarqueeAsync());
+        _time.Advance(Settle, steps: 2);
         _screenServer.ClearReceivedCalls();
 
         _settings.MarqueeBackgroundOpacity = 40;
         _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.BackgroundOpacityPercent == 40));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.BackgroundOpacityPercent == 40));
     }
 
     /// <summary>Same dedupe, for the divider's own colour and shape.</summary>
@@ -575,122 +577,133 @@ public class LocalScreenDisplayProviderTests
     public async Task SelectedVenueChanged_DividerColourOrShapeOnlyEdit_StillResendsTheMarquee()
     {
         using var provider = DrawingProvider();
-        _realBroker.Announce(new SelectedVenueChanged());
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>());
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        Assert.True(await WaitForMarqueeAsync());
+        _time.Advance(Settle, steps: 2);
         _screenServer.ClearReceivedCalls();
 
         _settings.MarqueeDividerColor = "#8888ff";
         _realBroker.Announce(new SelectedVenueChanged());
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.DividerColor == "#8888ff"));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.DividerColor == "#8888ff"));
         _screenServer.ClearReceivedCalls();
 
         _settings.MarqueeDividerShape = MarqueeDividerShape.Star;
         _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.DividerGlyph == "★"));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.DividerGlyph == "★"));
     }
 
+    /// <summary>Each component is its own overlay: one that has not changed is not sent again,
+    /// though another carried by the same command type has.</summary>
     [Fact]
-    public async Task PlaybackChanged_PerformanceStarts_HideDuringSongOn_TakesTheMarqueeDown()
+    public async Task WithAScreenUp_AnUnchangedComponent_IsNotSentAgain()
     {
-        _settings.MarqueeHideDuringSong = true;
         using var provider = DrawingProvider();
-
-        _playback.CurrentPerformance.Returns(new Performance());
-        _realBroker.Announce(new PlaybackChanged());
-
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => !marquee.Enabled));
-        Assert.DoesNotContain(Sent<SetMarqueeCommand>(), marquee => marquee.Enabled);
-    }
-
-    [Fact]
-    public async Task SelectedVenueChanged_PerformanceUnderWay_HideDuringSongOff_KeepsTheMarquee()
-    {
-        _playback.CurrentPerformance.Returns(new Performance());
-        using var provider = DrawingProvider();
-
-        _realBroker.Announce(new SelectedVenueChanged());
-
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.Enabled && marquee.Message == "Tonight"));
-    }
-
-    /// <summary>Paused mid-song is still somebody's performance; only its end brings the band back.</summary>
-    [Fact]
-    public async Task PlaybackChanged_PerformanceEnds_HideDuringSongOn_PutsTheMarqueeBack()
-    {
-        _settings.MarqueeHideDuringSong = true;
-        using var provider = DrawingProvider();
-        _playback.CurrentPerformance.Returns(new Performance());
-        _realBroker.Announce(new PlaybackChanged());
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => !marquee.Enabled));
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        Assert.True(await _time.AdvanceUntilAsync(Settle, () => ScreenLayouts.Items.All(item => Components(item).Count > 0)));
+        _time.Advance(Settle, steps: 2);
         _screenServer.ClearReceivedCalls();
 
-        _playback.CurrentPerformance.Returns((Performance?)null);
-        _realBroker.Announce(new PlaybackChanged());
+        _settings.MarqueeMessage = "Last call";
+        _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.Enabled && marquee.Message == "Tonight"));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.Message == "Last call"));
+        _time.Advance(Settle, steps: 2);
+
+        Assert.Equal([ScreenItem.Marquee], Sent<SetScreenComponentCommand>().Select(command => command.Item));
     }
 
+    /// <summary>The screen applies the moments: a venue hiding the band during a song still has it
+    /// sent while one plays, and the layout says when it shows.</summary>
     [Fact]
-    public async Task SelectedVenueChanged_HideDuringSongTurnedOnMidSong_TakesTheMarqueeDownNow()
+    public async Task PerformanceUnderWay_HiddenDuringSongs_StillSendsTheMarquee_AndTheLayoutSaysWhen()
     {
+        _settings.MarqueeHideDuringSong = true;
         _playback.CurrentPerformance.Returns(new Performance());
         using var provider = DrawingProvider();
-        _realBroker.Announce(new SelectedVenueChanged());
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.Enabled));
-        _screenServer.ClearReceivedCalls();
 
-        _settings.MarqueeHideDuringSong = true;
         _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => !marquee.Enabled));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.Message == "Tonight"));
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout =>
+            (layout.Items.Single(i => i.Item == ScreenItem.Marquee).Moments & ScreenMoments.Singing) == 0));
     }
 
-    /// <summary>An ad plays with no performance behind it, so the band stays for it.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_HideDuringSongOn_NoPerformance_DrawsTheMarquee()
+    public async Task PlaybackChanged_TellsTheScreenWhetherSomeoneIsSinging()
     {
-        _settings.MarqueeHideDuringSong = true;
+        using var provider = DrawingProvider();
+        _playback.CurrentPerformance.Returns(new Performance());
 
-        var marquee = await ScreenOverlayBuilders.BuildMarqueeAsync(_settings, _upNext, performanceUnderWay: false);
+        _realBroker.Announce(new PlaybackChanged());
 
-        Assert.True(marquee.Enabled);
+        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(state => state is { PerformanceUnderWay: true, BreakMusicPlaying: false }));
     }
 
-    public static TheoryData<object, bool, bool, bool> WhatEachChangeRedraws() => new()
+    /// <summary>Only playing counts: paused or suspended, the room hears something else.</summary>
+    [Theory]
+    [InlineData(BreakMusicState.Playing, true)]
+    [InlineData(BreakMusicState.Paused, false)]
+    [InlineData(BreakMusicState.Suspended, false)]
+    public async Task BreakMusicChanged_TellsTheScreenWhetherItPlays(BreakMusicState state, bool playing)
     {
-        // message,                                   marquee, codes, card
-        { new SelectedVenueChanged(),                  true,    true,  true  },
-        { new UpNextChanged(),                         true,    false, false },
+        using var provider = DrawingProvider();
+        _breakMusic.State.Returns(state);
 
-        // Who is next reaches the marquee through UpNextChanged alone, which covers all three.
-        { new SingerQueueChanged(),                    false,   false, false },
-        { new PerformancesChanged(),                   false,   false, false },
-        { new PlaybackChanged(),                       false,   true,  false },
-        { new BreakMusicChanged(),                     false,   false, true  },
-        { new BreakMusicTrackChanged("Library"),       false,   false, true  },
+        _realBroker.Announce(new BreakMusicChanged());
+
+        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(sent => sent.BreakMusicPlaying == playing && !sent.PerformanceUnderWay));
+    }
+
+    /// <summary>An ad plays with no performance behind it.</summary>
+    [Fact]
+    public async Task PlaybackChanged_AnAd_IsNoPerformance()
+    {
+        using var provider = DrawingProvider();
+        _playback.CurrentProgram.Returns(Still);
+
+        _realBroker.Announce(new PlaybackChanged());
+
+        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(state => !state.PerformanceUnderWay));
+    }
+
+    public static TheoryData<object, ScreenItem[], bool> WhatEachChangeRedraws() => new()
+    {
+        // message,                              components,                                                    layout
+        { new SelectedVenueChanged(),            [.. ScreenLayouts.Items],                                      true  },
+        { new ScreenLayoutDraftChanged(),        [.. ScreenLayouts.Items],                                      true  },
+        { new UpNextChanged(),                   [ScreenItem.Marquee, ScreenItem.UpNext],                       false },
+
+        // Who is next reaches the components through UpNextChanged alone, which covers all three.
+        { new SingerQueueChanged(),              [],                                                            false },
+        { new PerformancesChanged(),             [],                                                            false },
+        { new PlaybackChanged(),                 [ScreenItem.GuestQrCode, ScreenItem.SongTitle, ScreenItem.SingerName], false },
+        { new BreakMusicChanged(),               [ScreenItem.BreakMusicCard],                                   false },
+        { new BreakMusicTrackChanged("Library"), [ScreenItem.BreakMusicCard],                                   false },
+        { new QrCodeOfferChanged(),              [ScreenItem.GuestQrCode],                                      false },
     };
 
-    /// <summary>Each overlay is resent on exactly what it was always resent on, and nothing else.</summary>
+    /// <summary>Each component is resent on exactly what its source watches (plus a venue or layout
+    /// change, which redraws all of them), and nothing else.</summary>
     [Theory]
     [MemberData(nameof(WhatEachChangeRedraws))]
-    public async Task AChangeMessage_ResendsTheOverlaysItDrives(object message, bool marquee, bool codes, bool card)
+    public async Task AChangeMessage_ResendsTheComponentsItDrives(object message, ScreenItem[] components, bool layout)
     {
         using var provider = DrawingProvider();
 
         _realBroker.Announce(message);
 
-        if (marquee) Assert.True(await WaitForSentAsync<SetMarqueeCommand>());
-        if (codes) Assert.True(await WaitForSentAsync<SetScreenQrCodesCommand>());
-        if (card) Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        foreach (var item in components)
+            Assert.True(await WaitForComponentAsync(item), $"{item} was not sent");
 
-        // One redraw sends its overlays in turn, so the ones it owed are in by now; more windows
+        // One redraw sends its components in turn, so the ones it owed are in by now; more windows
         // let a stray one that was never owed show itself.
         _time.Advance(Settle, steps: 2);
 
-        Assert.Equal(marquee, Sent<SetMarqueeCommand>().Any());
-        Assert.Equal(codes, Sent<SetScreenQrCodesCommand>().Any());
-        Assert.Equal(card, Sent<SetBreakMusicCardCommand>().Any());
+        Assert.Equal(
+            components.Order(),
+            Sent<SetScreenComponentCommand>().Select(command => command.Item).Distinct().Order());
+        Assert.Equal(layout, Sent<SetScreenLayoutCommand>().Any());
     }
 
     /// <summary>The mixer in the room sets the level, so the screen always plays at full.</summary>
@@ -715,21 +728,10 @@ public class LocalScreenDisplayProviderTests
         _screenServer.ClearReceivedCalls();
 
         _realBroker.Announce(new SelectedVenueChanged());
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => marquee.Message == "Last call"));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.Message == "Last call"));
 
         Assert.Empty(Sent<SetVolumeCommand>());
         Assert.Empty(Sent<SetBackgroundVolumeCommand>());
-    }
-
-    /// <summary>An owner registering a code awaits the publish, so the code is on screen when it returns.</summary>
-    [Fact]
-    public async Task QrCodeOfferChanged_IsDrawnBeforeThePublishReturns()
-    {
-        using var provider = DrawingProvider();
-
-        await _realBroker.PublishAsync(new QrCodeOfferChanged());
-
-        Assert.Single(Sent<SetScreenQrCodesCommand>());
     }
 
     [Fact]
@@ -743,17 +745,20 @@ public class LocalScreenDisplayProviderTests
         Assert.Equal(("Ada", "Today", "Pogues"), (drawn.Singer, drawn.Song, drawn.Artist));
     }
 
-    /// <summary>One overlay that cannot be built must not keep the rest off a screen that just joined.</summary>
+    /// <summary>One component that cannot be read must not keep the rest off a screen that just joined.</summary>
     [Fact]
-    public async Task ScreenConnected_AnOverlayThatThrows_DoesNotKeepTheOthersOff()
+    public async Task ScreenConnected_AComponentThatThrows_DoesNotKeepTheOthersOff()
     {
         _upNext.ReadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns<IReadOnlyList<UpNextEntry>>(_ => throw new InvalidOperationException("no queue"));
         using var provider = DrawingProvider();
 
         RaiseConnected(Connection("Screen 1", "conn-a"));
 
-        Assert.True(await WaitForSentAsync<SetScreenQrCodesCommand>());
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.GuestQrCode));
+        Assert.True(await WaitForComponentAsync(ScreenItem.BreakMusicCard));
+        Assert.True(await WaitForComponentAsync(ScreenItem.VenueLogo));
+        Assert.Empty(Components(ScreenItem.Marquee));
     }
 
     /// <summary>Disposing must release the broker, or a rebuilt provider leaves the old one drawing.</summary>
@@ -764,14 +769,17 @@ public class LocalScreenDisplayProviderTests
         provider.Dispose();
 
         _realBroker.Announce(new UpNextChanged());
+        _realBroker.Announce(new PlaybackChanged());
         _time.Advance(Settle, steps: 2);
 
-        Assert.Empty(Sent<SetMarqueeCommand>());
+        Assert.Empty(Sent<SetScreenComponentCommand>());
+        Assert.Empty(Sent<SetScreenStateCommand>());
     }
 
-    /// <summary>Through the real code service: a venue moving its codes reaches the screen on its own.</summary>
+    /// <summary>Through the real code service: a venue moving its code reaches the screen as layout,
+    /// and the code itself still rides with it.</summary>
     [Fact]
-    public async Task SelectedVenueChanged_RedrawsWhereTheCodesSit()
+    public async Task SelectedVenueChanged_RedrawsWhereTheCodeSits()
     {
         var venue = new Venue.VenueSettings { QrCodeSource = "example" };
         _venues.ReadSelectedVenueAsync().Returns(_ => new Venue { Name = "The Bar", Settings = venue });
@@ -792,13 +800,15 @@ public class LocalScreenDisplayProviderTests
             Payload = "https://example.test/",
             Caption = "example",
         });
+        Assert.True(await WaitForComponentAsync<QrCodeContent>(ScreenItem.GuestQrCode));
         _screenServer.ClearReceivedCalls();
 
         venue.QrCodeCorner = OverlayCorner.TopLeft;
         _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForSentAsync<SetScreenQrCodesCommand>(
-            codes => codes.Codes.Count == 1 && codes.Codes[0].Corner == OverlayCorner.TopLeft));
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(
+            layout => LayoutOf(layout).CornerOf(ScreenItem.GuestQrCode) == OverlayCorner.TopLeft));
+        Assert.True(await WaitForComponentAsync<QrCodeContent>(ScreenItem.GuestQrCode, code => code.Caption == "example"));
     }
 
     // --- the QR code ---
@@ -809,24 +819,26 @@ public class LocalScreenDisplayProviderTests
         Caption = caption,
     };
 
-    /// <summary>The single code the screen was last sent, or null when it was sent none.</summary>
-    private async Task<ScreenQrCodePlacement?> DrawnCodeAsync(LocalScreenDisplayProvider provider, QrCodeOffer? offer)
+    /// <summary>The code the screen was last sent, or null when it was sent nothing to show.</summary>
+    private async Task<QrCodeContent?> DrawnCodeAsync(QrCodeOffer? offer)
     {
         _qrCodes.ReadOfferAsync(Arg.Any<CancellationToken>()).Returns(offer);
+        var before = Components(ScreenItem.GuestQrCode).Count;
 
         await _realBroker.PublishAsync(new QrCodeOfferChanged());
 
-        return Sent<SetScreenQrCodesCommand>().Last().Codes.SingleOrDefault();
+        Assert.True(await _time.AdvanceUntilAsync(Settle, () => Components(ScreenItem.GuestQrCode).Count > before));
+        return (QrCodeContent?)Components(ScreenItem.GuestQrCode).Last().Content;
     }
 
     /// <summary>Sent even with nothing offered: it is the whole state, and clears a code left up.</summary>
     [Fact]
-    public async Task NoOffer_SendsAnEmptySet()
+    public async Task NoOffer_SendsNothingToShow()
     {
         using var provider = DrawingProvider();
 
-        Assert.Null(await DrawnCodeAsync(provider, null));
-        Assert.Single(Sent<SetScreenQrCodesCommand>());
+        Assert.Null(await DrawnCodeAsync(null));
+        Assert.Single(Components(ScreenItem.GuestQrCode));
     }
 
     [Fact]
@@ -834,68 +846,49 @@ public class LocalScreenDisplayProviderTests
     {
         using var provider = DrawingProvider();
 
-        Assert.Equal("Scan me", (await DrawnCodeAsync(provider, Offer()))?.Caption);
+        Assert.Equal("Scan me", (await DrawnCodeAsync(Offer()))?.Caption);
     }
 
-    /// <summary>A venue that has never been asked still has to put a code somewhere sensible.</summary>
+    /// <summary>A venue that has never been asked still gets a margin a phone can read.</summary>
     [Fact]
-    public async Task AnOfferWithNoPlacement_LandsBottomRightAtMediumWithTheHostsOwnInset()
+    public async Task AnOfferWithNoSafeZone_TakesOneModule()
     {
         using var provider = DrawingProvider();
 
-        var placed = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer()));
-
-        Assert.Equal(OverlayCorner.BottomRight, placed.Corner);
-        Assert.Equal(QrCodeSize.Medium, placed.Size);
-        Assert.Equal(1, placed.SafeZone);
-        Assert.Equal(0.2, placed.Offset);
+        Assert.Equal(1, Assert.IsType<QrCodeContent>(await DrawnCodeAsync(Offer())).SafeZone);
     }
 
-    /// <summary>It is the venue's screen, so its choice stands over the fallback.</summary>
     [Fact]
-    public async Task AnOfferWithAPlacement_IsDrawnWhereTheVenueSaid()
+    public async Task AnOfferWithASafeZone_KeepsIt()
     {
         using var provider = DrawingProvider();
 
-        var placed = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer() with
+        Assert.Equal(4, Assert.IsType<QrCodeContent>(await DrawnCodeAsync(Offer() with { SafeZone = 4 })).SafeZone);
+    }
+
+    /// <summary>The layout leaving the code off sends nothing to show, whatever is offered.</summary>
+    [Fact]
+    public async Task AnOffer_TheLayoutLeavingTheCodeOff_SendsNothingToShow()
+    {
+        _settings.ScreenLayout = new ScreenLayout
         {
-            Corner = OverlayCorner.TopLeft,
-            Size = QrCodeSize.Large,
-            SafeZone = 4,
-            Offset = 3.5,
-        }));
-
-        Assert.Equal(OverlayCorner.TopLeft, placed.Corner);
-        Assert.Equal(QrCodeSize.Large, placed.Size);
-        Assert.Equal(4, placed.SafeZone);
-        Assert.Equal(3.5, placed.Offset);
-    }
-
-    /// <summary>ExtraLarge is the step appended after Large, and must reach the screen unmapped to
-    /// anything smaller.</summary>
-    [Fact]
-    public async Task AnOfferWithExtraLarge_IsDrawnAtExtraLarge()
-    {
+            Items = [new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Bottom, Moments = ScreenMoments.All }],
+        };
         using var provider = DrawingProvider();
 
-        var placed = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer() with
-        {
-            Size = QrCodeSize.ExtraLarge,
-        }));
-
-        Assert.Equal(QrCodeSize.ExtraLarge, placed.Size);
+        Assert.Null(await DrawnCodeAsync(Offer()));
     }
 
-    /// <summary>SVG, not pixels: in a corner a few centimetres across, module edges decide whether a phone reads it.</summary>
+    /// <summary>SVG, not pixels: in a badge a few centimetres across, module edges decide whether a phone reads it.</summary>
     [Fact]
     public async Task AnOffer_IsDrawnAsAVector()
     {
         using var provider = DrawingProvider();
 
-        var placed = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer()));
+        var code = Assert.IsType<QrCodeContent>(await DrawnCodeAsync(Offer()));
 
-        Assert.StartsWith("data:image/svg+xml;base64,", placed.ImageUrl);
-        Assert.Contains("<svg", Decode(placed.ImageUrl), StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith("data:image/svg+xml;base64,", code.ImageUrl);
+        Assert.Contains("<svg", Decode(code.ImageUrl), StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The picture carries no quiet zone, so module count is what is actually drawn.</summary>
@@ -904,15 +897,15 @@ public class LocalScreenDisplayProviderTests
     {
         using var provider = DrawingProvider();
 
-        var placed = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer()));
-        var svg = Decode(placed.ImageUrl);
+        var code = Assert.IsType<QrCodeContent>(await DrawnCodeAsync(Offer()));
+        var svg = Decode(code.ImageUrl);
 
         // One unit per module, so the SVG's declared size is the module count.
-        Assert.Contains($"width=\"{placed.Modules}\"", svg);
-        Assert.Contains($"height=\"{placed.Modules}\"", svg);
+        Assert.Contains($"width=\"{code.Modules}\"", svg);
+        Assert.Contains($"height=\"{code.Modules}\"", svg);
 
         // 21 modules is the smallest a QR can be, before its four-module quiet zone.
-        Assert.True(placed.Modules >= 21, $"Expected a real module count, got {placed.Modules}");
+        Assert.True(code.Modules >= 21, $"Expected a real module count, got {code.Modules}");
     }
 
     /// <summary>A longer payload needs more modules, the reason the count is sent at all.</summary>
@@ -921,8 +914,8 @@ public class LocalScreenDisplayProviderTests
     {
         using var provider = DrawingProvider();
 
-        var shortCode = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer("https://k.test/a")));
-        var longCode = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider,
+        var shortCode = Assert.IsType<QrCodeContent>(await DrawnCodeAsync(Offer("https://k.test/a")));
+        var longCode = Assert.IsType<QrCodeContent>(await DrawnCodeAsync(
             Offer("https://app.example.com/remote/join?channel=" + new string('x', 180))));
 
         Assert.True(longCode.Modules > shortCode.Modules);
@@ -933,8 +926,8 @@ public class LocalScreenDisplayProviderTests
     {
         using var provider = DrawingProvider();
 
-        var first = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer("https://k.test/same")));
-        var second = Assert.IsType<ScreenQrCodePlacement>(await DrawnCodeAsync(provider, Offer("https://k.test/same")));
+        var first = Assert.IsType<QrCodeContent>(await DrawnCodeAsync(Offer("https://k.test/same")));
+        var second = Assert.IsType<QrCodeContent>(await DrawnCodeAsync(Offer("https://k.test/same", caption: "Again")));
 
         Assert.Equal(first.ImageUrl, second.ImageUrl);
     }
@@ -968,14 +961,25 @@ public class LocalScreenDisplayProviderTests
         _breakMusic.CurrentTrack.Returns(title is null ? null : new BreakMusicTrack { Title = title, Artist = artist });
     }
 
-    private async Task<SetBreakMusicCardCommand> DrawnCardAsync()
+    private async Task<BreakMusicCardContent?> DrawnCardAsync()
     {
         using var provider = DrawingProvider();
 
         _realBroker.Announce(new BreakMusicChanged());
 
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
-        return Assert.Single(Sent<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.BreakMusicCard));
+        return (BreakMusicCardContent?)Assert.Single(Components(ScreenItem.BreakMusicCard)).Content;
+    }
+
+    /// <summary>The layout the venue's settings send, read back as a layout.</summary>
+    private async Task<ScreenLayout> DrawnLayoutAsync()
+    {
+        using var provider = DrawingProvider();
+
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>());
+        return LayoutOf(Sent<SetScreenLayoutCommand>().Last());
     }
 
     [Fact]
@@ -983,9 +987,8 @@ public class LocalScreenDisplayProviderTests
     {
         ArrangeBreakMusic();
 
-        var card = await DrawnCardAsync();
+        var card = Assert.IsType<BreakMusicCardContent>(await DrawnCardAsync());
 
-        Assert.True(card.Enabled);
         Assert.Equal("Free Fallin'", card.Title);
         Assert.Equal("Tom Petty", card.Artist);
     }
@@ -1000,7 +1003,7 @@ public class LocalScreenDisplayProviderTests
     {
         ArrangeBreakMusic(state: state);
 
-        Assert.False((await DrawnCardAsync()).Enabled);
+        Assert.Null(await DrawnCardAsync());
     }
 
     /// <summary>The venue's choice beats whatever is playing.</summary>
@@ -1009,7 +1012,7 @@ public class LocalScreenDisplayProviderTests
     {
         ArrangeBreakMusic(enabled: false);
 
-        Assert.False((await DrawnCardAsync()).Enabled);
+        Assert.Null(await DrawnCardAsync());
     }
 
     /// <summary>Off for a venue never asked, so the missing setting needed no backfill.</summary>
@@ -1019,7 +1022,7 @@ public class LocalScreenDisplayProviderTests
         ArrangeBreakMusic();
         _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "The Bar", Settings = new Venue.VenueSettings() });
 
-        Assert.False((await DrawnCardAsync()).Enabled);
+        Assert.Null(await DrawnCardAsync());
     }
 
     /// <summary>No venue is nobody to have asked, so it is the same answer rather than a default.</summary>
@@ -1029,7 +1032,7 @@ public class LocalScreenDisplayProviderTests
         ArrangeBreakMusic();
         _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
 
-        Assert.False((await DrawnCardAsync()).Enabled);
+        Assert.Null(await DrawnCardAsync());
     }
 
     /// <summary>A provider driving another app need not report an artist.</summary>
@@ -1038,53 +1041,70 @@ public class LocalScreenDisplayProviderTests
     {
         ArrangeBreakMusic(artist: "");
 
-        var card = await DrawnCardAsync();
+        var card = Assert.IsType<BreakMusicCardContent>(await DrawnCardAsync());
 
-        Assert.True(card.Enabled);
         Assert.Null(card.Artist);
     }
 
-    /// <summary>A provider with nothing to say has nothing worth a corner of the picture.</summary>
+    /// <summary>A provider with nothing to say has nothing worth a place on the picture.</summary>
     [Fact]
     public async Task BreakMusicCard_NoTitleReported_SaysNothing()
     {
         ArrangeBreakMusic(title: "");
 
-        Assert.False((await DrawnCardAsync()).Enabled);
+        Assert.Null(await DrawnCardAsync());
     }
 
-    /// <summary>Away from the codes' own default, so the two do not share a corner uninvited.</summary>
+    /// <summary>Away from the code's own default, so the two do not share a corner uninvited.</summary>
     [Fact]
-    public async Task BreakMusicCard_VenueNeverChoseACorner_TakesBottomLeft()
+    public async Task BreakMusicCard_VenueNeverChoseACorner_SitsBottomLeft()
     {
         ArrangeBreakMusic();
 
-        Assert.Equal(OverlayCorner.BottomLeft, (await DrawnCardAsync()).Corner);
+        Assert.Equal(OverlayCorner.BottomLeft, (await DrawnLayoutAsync()).CornerOf(ScreenItem.BreakMusicCard));
     }
 
     [Fact]
-    public async Task BreakMusicCard_VenueChoseACorner_UsesIt()
+    public async Task BreakMusicCard_VenueChoseACorner_SitsThere()
     {
         ArrangeBreakMusic(corner: OverlayCorner.TopRight);
 
-        Assert.Equal(OverlayCorner.TopRight, (await DrawnCardAsync()).Corner);
+        Assert.Equal(OverlayCorner.TopRight, (await DrawnLayoutAsync()).CornerOf(ScreenItem.BreakMusicCard));
     }
 
-    /// <summary>The inset belongs to the corner, not what sits in it: a card and a code must agree.</summary>
+    /// <summary>The old QR offset is the edge margin of both rows now: every badge keeps it.</summary>
     [Fact]
-    public async Task BreakMusicCard_VenueSetAnInset_SharesItWithTheCodes()
+    public async Task TheVenueSetAnInset_IsTheLayoutsEdgeMargin()
     {
         ArrangeBreakMusic(offset: 6.5);
+        using var provider = DrawingProvider();
 
-        Assert.Equal(6.5, (await DrawnCardAsync()).Offset, 3);
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout => Math.Abs(layout.EdgeMargin - 6.5) < 0.001));
     }
 
     [Fact]
-    public async Task BreakMusicCard_VenueNeverSetAnInset_TakesTheHostsOwn()
+    public async Task TheVenueNeverSetAnInset_TakesTheHostsOwnEdgeMargin()
     {
         ArrangeBreakMusic(offset: 0);
+        using var provider = DrawingProvider();
 
-        Assert.Equal(0.2, (await DrawnCardAsync()).Offset, 3);
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout => Math.Abs(layout.EdgeMargin - 0.2) < 0.001));
+    }
+
+    /// <summary>ExtraLarge is the step appended after Large, and must reach the screen unmapped to
+    /// anything smaller.</summary>
+    [Fact]
+    public async Task ACodeAtExtraLarge_IsLaidOutAtExtraLarge()
+    {
+        _settings.QrCodeSize = QrCodeSize.ExtraLarge;
+
+        var layout = await DrawnLayoutAsync();
+
+        Assert.Equal(ScreenItemSize.ExtraLarge, layout.Find(ScreenItem.GuestQrCode).Size);
     }
 
     // --- the picture ---
@@ -1116,7 +1136,7 @@ public class LocalScreenDisplayProviderTests
         _screenServer.ClearReceivedCalls();
 
         _realBroker.Announce(new PlaybackChanged());
-        Assert.True(await WaitForSentAsync<SetScreenQrCodesCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.SingerName));
         _time.Advance(Settle, steps: 2);
 
         Assert.Empty(Sent<ShowImageCommand>());
@@ -1200,7 +1220,7 @@ public class LocalScreenDisplayProviderTests
         using var provider = DrawingProvider();
 
         _realBroker.Announce(new SelectedVenueChanged());
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.VenueLogo));
         _time.Advance(Settle, steps: 2);
 
         Assert.Empty(Sent<ShowImageCommand>());
@@ -1241,7 +1261,7 @@ public class LocalScreenDisplayProviderTests
         using var provider = DrawingProvider();
 
         RaiseConnected(Connection("Screen 1", "conn-a"));
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.VenueLogo));
 
         Assert.Empty(Sent<HideImageCommand>());
         Assert.Empty(Sent<ShowImageCommand>());
@@ -1254,7 +1274,7 @@ public class LocalScreenDisplayProviderTests
         _playback.CurrentProgram.Returns(Song());
         using var provider = DrawingProvider();
         RaiseConnected(Connection("Screen 1", "conn-a"));
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.VenueLogo));
 
         await provider.LoadAsync(new DisplayLoad { StreamUrl = "http://host/s.m3u8" });
 
@@ -1268,7 +1288,7 @@ public class LocalScreenDisplayProviderTests
         using var provider = DrawingProvider();
 
         RaiseConnected(Connection("Screen 1", "conn-a"));
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.VenueLogo));
         _time.Advance(Settle, steps: 2);
 
         Assert.Single(Sent<SetVolumeCommand>());
@@ -1843,6 +1863,175 @@ public class LocalScreenDisplayProviderTests
 
         return id;
     }
+
+    // --- the layout and what it places ---
+
+    [Fact]
+    public async Task SelectedVenueChanged_SendsTheVenuesLayout()
+    {
+        _settings.ScreenLayout = new ScreenLayout
+        {
+            Items =
+            [
+                new() { Item = ScreenItem.SongTitle, Slot = ScreenSlot.Top, Order = 1, Size = ScreenItemSize.Large, Moments = ScreenMoments.Singing },
+                new() { Item = ScreenItem.SingerName, Slot = ScreenSlot.Top, Order = 0, Moments = ScreenMoments.Singing },
+                new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Bottom, Moments = ScreenMoments.All },
+            ],
+            TopGap = 1,
+            BottomGap = 0,
+        };
+        using var provider = DrawingProvider();
+
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>());
+        var layout = Sent<SetScreenLayoutCommand>().Last();
+        Assert.Equal(ScreenLayouts.Items, layout.Items.Select(i => i.Item));
+        var song = layout.Items.Single(i => i.Item == ScreenItem.SongTitle);
+        Assert.Equal((ScreenSlot.Top, 1, ScreenItemSize.Large, ScreenMoments.Singing), (song.Slot, song.Order, song.Size, song.Moments));
+        Assert.Equal(0, layout.Items.Single(i => i.Item == ScreenItem.SingerName).Order);
+        Assert.Equal(ScreenSlot.Off, layout.Items.Single(i => i.Item == ScreenItem.GuestQrCode).Slot);
+        Assert.Equal((1, 0), (layout.TopGap, layout.BottomGap));
+    }
+
+    /// <summary>A layout being edited shows on the screen as it changes, and clearing it puts the
+    /// saved layout back.</summary>
+    [Fact]
+    public async Task ScreenLayoutDraft_ForTheSelectedVenue_IsWhatTheScreenShowsUntilCleared()
+    {
+        var venue = new Venue { Id = Guid.NewGuid(), Name = "The Bar", Settings = _settings };
+        _venues.ReadSelectedVenueAsync().Returns(venue);
+        var drafts = new ScreenLayoutDraftService(_realBroker);
+        using var provider = DrawingProvider(ServicesWith(drafts));
+
+        await drafts.ShowAsync(venue.Id, new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Top, Moments = ScreenMoments.All }],
+        });
+
+        // Sent as a draft, so the screen shows everything placed even with nothing to say yet.
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout =>
+            layout.Draft && layout.Items.Single(i => i.Item == ScreenItem.Marquee).Slot == ScreenSlot.Top));
+        Assert.True(await WaitForMarqueeAsync(marquee => marquee.Message == "Tonight"));
+        _screenServer.ClearReceivedCalls();
+
+        await drafts.ClearAsync();
+
+        // The venue's own: marquee on (the fixture's), along the bottom; no longer a draft.
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout =>
+            !layout.Draft && layout.Items.Single(i => i.Item == ScreenItem.Marquee).Slot == ScreenSlot.Bottom));
+    }
+
+    /// <summary>A draft leaving a component off sends it nothing to show, even with plenty to say.</summary>
+    [Fact]
+    public async Task ScreenLayoutDraft_LeavingAComponentOff_SendsItNothing()
+    {
+        var venue = new Venue { Id = Guid.NewGuid(), Name = "The Bar", Settings = _settings };
+        _venues.ReadSelectedVenueAsync().Returns(venue);
+        var drafts = new ScreenLayoutDraftService(_realBroker);
+        using var provider = DrawingProvider(ServicesWith(drafts));
+
+        await drafts.ShowAsync(venue.Id, new ScreenLayout());
+
+        Assert.True(await WaitForComponentAsync(ScreenItem.Marquee));
+        Assert.All(Components(ScreenItem.Marquee), sent => Assert.Null(sent.Content));
+    }
+
+    /// <summary>A draft for a venue that is not the one selected never reaches the screen.</summary>
+    [Fact]
+    public async Task ScreenLayoutDraft_ForAnotherVenue_LeavesTheSavedLayout()
+    {
+        _venues.ReadSelectedVenueAsync().Returns(new Venue { Id = Guid.NewGuid(), Name = "The Bar", Settings = _settings });
+        var drafts = new ScreenLayoutDraftService(_realBroker);
+        using var provider = DrawingProvider(ServicesWith(drafts));
+
+        await drafts.ShowAsync(Guid.NewGuid(), new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Top, Moments = ScreenMoments.All }],
+        });
+
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>());
+        Assert.All(Sent<SetScreenLayoutCommand>(), layout =>
+            Assert.Equal(ScreenSlot.Bottom, layout.Items.Single(i => i.Item == ScreenItem.Marquee).Slot));
+    }
+
+    [Fact]
+    public async Task PlaybackChanged_TellsTheScreenWhoIsOn()
+    {
+        _settings.ScreenLayout = ScreenLayouts.Templates.Single(t => t.Id == "classic").Layout;
+        using var provider = DrawingProvider();
+        _playback.CurrentPerformance.Returns(new Performance());
+        _playback.CurrentSingerName.Returns("Jess");
+        _playback.CurrentMedia.Returns(new Media { Title = "Neon Harbour", Artist = "The Static Hours", FilePath = "/song.mp4" });
+
+        _realBroker.Announce(new PlaybackChanged());
+
+        Assert.True(await WaitForComponentAsync<SingerNameContent>(ScreenItem.SingerName, singer => singer.Name == "Jess"));
+        Assert.True(await WaitForComponentAsync<SongTitleContent>(ScreenItem.SongTitle,
+            song => song is { Title: "Neon Harbour", Artist: "The Static Hours" }));
+    }
+
+    [Fact]
+    public async Task UpNextChanged_TellsTheScreenWhoIsNext()
+    {
+        _settings.ScreenLayout = ScreenLayouts.Templates.Single(t => t.Id == "bar-tv").Layout;
+        _upNext.ReadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns((IReadOnlyList<UpNextEntry>)[new UpNextEntry { Position = 1, Singer = "Marco", Title = "Paper Comets" }]);
+        using var provider = DrawingProvider();
+
+        _realBroker.Announce(new UpNextChanged());
+
+        Assert.True(await WaitForComponentAsync<UpNextContent>(ScreenItem.UpNext, next => next is { Singer: "Marco", Song: "Paper Comets" }));
+    }
+
+    [Fact]
+    public async Task ALogoPlaced_IsSentTheVenuesPicture()
+    {
+        var card = Branding();
+        var settings = (await _venues.ReadSelectedVenueAsync())!.Settings;
+        settings.ScreenLayout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.VenueLogo, Slot = ScreenSlot.Top, Moments = ScreenMoments.All }],
+        };
+        using var provider = DrawingProvider();
+
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForComponentAsync<VenueLogoContent>(ScreenItem.VenueLogo, logo => logo.ImageUrl.Contains(card.ToString())));
+    }
+
+    private IServiceProvider ServicesWith(IScreenLayoutDraftService drafts) => new ServiceCollection()
+        .AddSingleton(_upNext).AddSingleton(_qrCodes).AddSingleton(_breakMusic).AddSingleton(_playback)
+        .AddSingleton(_library).AddSingleton(_streams).AddSingleton(_timedLyrics)
+        .AddSingleton(drafts)
+        .BuildServiceProvider();
+
+    /// <summary>A layout command read back as a layout, so the layout rules can answer about it.</summary>
+    private static ScreenLayout LayoutOf(SetScreenLayoutCommand command) => new()
+    {
+        Items = [.. command.Items.Select(i => new ScreenLayoutItem { Item = i.Item, Slot = i.Slot, Order = i.Order, Size = i.Size, Moments = i.Moments })],
+        TopGap = command.TopGap,
+        BottomGap = command.BottomGap,
+    };
+
+    /// <summary>What the screen was sent for one component, in order.</summary>
+    private List<SetScreenComponentCommand> Components(ScreenItem item)
+        => [.. Sent<SetScreenComponentCommand>().Where(command => command.Item == item)];
+
+    /// <summary>Every marquee the screen was sent that had something to show.</summary>
+    private List<MarqueeContent> Marquees()
+        => [.. Components(ScreenItem.Marquee).Select(command => command.Content).OfType<MarqueeContent>()];
+
+    private Task<bool> WaitForComponentAsync(ScreenItem item)
+        => WaitForSentAsync<SetScreenComponentCommand>(command => command.Item == item);
+
+    private Task<bool> WaitForComponentAsync<TContent>(ScreenItem item, Func<TContent, bool>? matches = null)
+        where TContent : ScreenComponentContent
+        => WaitForSentAsync<SetScreenComponentCommand>(command =>
+            command.Item == item && command.Content is TContent content && (matches?.Invoke(content) ?? true));
+
+    private Task<bool> WaitForMarqueeAsync(Func<MarqueeContent, bool>? matches = null)
+        => WaitForComponentAsync(ScreenItem.Marquee, matches);
 
     private List<TCommand> Sent<TCommand>() where TCommand : IScreenCommand
         => [.. _screenServer.ReceivedCalls()

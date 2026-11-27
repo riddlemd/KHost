@@ -73,7 +73,16 @@
     <EmbeddedResource Include="screen-ui\title-bar.js" LogicalName="screen-ui/title-bar.js" />
     <EmbeddedResource Include="screen-ui\lyrics-overlay.js" LogicalName="screen-ui/lyrics-overlay.js" />
     <EmbeddedResource Include="screen-ui\intro-card.js" LogicalName="screen-ui/intro-card.js" />
+    <EmbeddedResource Include="screen-ui\screen-components.js" LogicalName="screen-ui/screen-components.js" />
+    <EmbeddedResource Include="screen-ui\components\marquee.js" LogicalName="screen-ui/components/marquee.js" />
     <EmbeddedResource Include="screen-ui\lyric-progress.js" LogicalName="screen-ui/lyric-progress.js" />
+    <EmbeddedResource Include="screen-ui\components\guest-qr-code.js" LogicalName="screen-ui/components/guest-qr-code.js" />
+    <EmbeddedResource Include="screen-ui\components\song-title.js" LogicalName="screen-ui/components/song-title.js" />
+    <EmbeddedResource Include="screen-ui\components\singer-name.js" LogicalName="screen-ui/components/singer-name.js" />
+    <EmbeddedResource Include="screen-ui\components\up-next.js" LogicalName="screen-ui/components/up-next.js" />
+    <EmbeddedResource Include="screen-ui\components\break-music-card.js" LogicalName="screen-ui/components/break-music-card.js" />
+    <EmbeddedResource Include="screen-ui\components\venue-logo.js" LogicalName="screen-ui/components/venue-logo.js" />
+    <EmbeddedResource Include="screen-ui\screen-layout.js" LogicalName="screen-ui/screen-layout.js" />
     <EmbeddedResource Include="screen-ui\lead-in.js" LogicalName="screen-ui/lead-in.js" />
     <EmbeddedResource Include="screen-ui\stem-mixer.js" LogicalName="screen-ui/stem-mixer.js" />
     <EmbeddedResource Include="screen-ui\wake-watch.js" LogicalName="screen-ui/wake-watch.js" />
@@ -82,6 +91,8 @@
     <EmbeddedResource Include="screen-ui\visualiser.js" LogicalName="screen-ui/visualiser.js" />
     <EmbeddedResource Include="screen-ui\eq-visualisers.js" LogicalName="screen-ui/eq-visualisers.js" />
     <EmbeddedResource Include="screen-ui\screen-chrome.js" LogicalName="screen-ui/screen-chrome.js" />
+    <!-- Only a preview's: ScreenPage.Build inlines it for the venue editor, never for a screen. -->
+    <EmbeddedResource Include="screen-ui\preview-host.js" LogicalName="screen-ui/preview-host.js" />
     <EmbeddedResource Include="screen-ui\player.js" LogicalName="screen-ui/player.js" />
     <!-- Not copied into screen-ui: the console's file is the one source of truth for both windows. -->
     <EmbeddedResource Include="..\KHost.UserInterface\wwwroot\js\browser-keys.js" LogicalName="screen-ui/browser-keys.js" />

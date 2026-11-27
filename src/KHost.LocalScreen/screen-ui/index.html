@@ -24,7 +24,7 @@
 
         /* An invisible strip along the top that moves the window, since a chromeless window has no
            title bar; title-bar.js wires it. Above the picture and below the edges. Nothing at the
-           top of the picture takes a click (the marquee is pointer-events: none, a corner's code or
+           top of the picture takes a click (the layout is pointer-events: none, and a badge's code or
            card is only looked at), so the strip costs it nothing but the double-click, which
            maximises here and goes full screen everywhere else. */
         .kh-titlebar {
@@ -141,68 +141,160 @@
 
         #visualiser[hidden], #visualiser-eq[hidden], #visualiser-video[hidden] { display: none; }
 
-        /* The venue's lyric progress: bars across an edge, or the outro box. Its own layer so a
-           stop's fade dims it with the words. Placed in the page's order with the words, so a still,
-           a card or "Lost the host" covers it; it keeps clear of the marquee by moving in past it. */
-        #lyric-progress {
+        /* The screen layout (screen-layout.js places into it): a row along the top edge, the words,
+           and a row along the bottom edge. A row is one line of components left to right, as tall as
+           its tallest; empty, it is no row at all. The words take everything between the rows at full
+           width, so nothing placed ever sits over a line: the words' canvas and the intro card fit
+           their area every frame, and a taller row is smaller words. Placed in the page's order with
+           the words and no stacking context of its own, so a still, the next-singer card and "Lost the
+           host" cover the words and bars, while the marquee and badges keep their own z-index above
+           them, as the room expects. */
+        #screen-layout {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            pointer-events: none;
+        }
+
+        .kh-row {
+            position: relative;
+            flex: none;
+            display: flex;
+            gap: var(--kh-row-gap);
+            min-width: 0;
+        }
+
+        /* The top row hangs from the top edge, the bottom row stands on the bottom edge. */
+        .kh-row[data-row="top"] { align-items: flex-start; }
+        .kh-row[data-row="bottom"] { align-items: flex-end; }
+
+        /* The words' area: the canvas, the intro card and the outro box all fit this. */
+        #words {
+            position: relative;
+            flex: 1 1 0;
+            min-height: 0;
+        }
+
+        /* The intro card's and outro box's own layers, so a stop's fade can dim them while their
+           timing sets the card and box. */
+        #intro-layer, #lyric-outro {
             position: absolute;
             inset: 0;
             pointer-events: none;
-            overflow: hidden;
         }
 
-        /* The words' area stops short of whatever holds an edge, so no line can run under the
-           marquee or the bars: the overlay fits the page to its box every frame, so a shorter box
-           is smaller words and nothing more. Each part is worked out from what sizes it (the band
-           from its font size, the bar from the screen's height, as lyric-progress.js draws it),
-           so it follows a venue's change the moment the screen does. */
+        /* Components that are off wait here, out of the flow. */
+        .kh-parked { display: none; }
+
+        /* The bands of a row (marquee, lyric bar) share one stretching column and stack in it, first in
+           the row's order on top; badges beside the column shorten every band in it. */
+        .kh-bandstack {
+            flex: 1 1 0;
+            min-width: 14vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .kh-row[data-row="top"] > .kh-bandstack { align-self: flex-start; }
+        .kh-row[data-row="bottom"] > .kh-bandstack { align-self: flex-end; }
+
+        /* In a row with no band shown, the gap takes the spare width: components before it sit at the
+           left, after it at the right. A band takes the space instead, so the gap goes. */
+        .kh-gap { flex: 1 1 0; align-self: stretch; }
+        .kh-gap[data-idle="true"] { display: none; }
+
+        /* Badges are as wide as they are, inset from the screen's edges by the venue's edge margin and
+           held a little off the words: a page's line sits on its box's edge and its outline reaches past
+           it. Above the marquee and a still, as the corners always were: a band covering a code stops it
+           scanning with no sign why. */
+        .kh-row > [data-kind="badge"] {
+            position: relative;
+            z-index: 11;
+            flex: none;
+        }
+
+        .kh-row[data-row="top"] > [data-kind="badge"] { margin-top: var(--kh-edge-margin, 0.2vmin); margin-bottom: var(--kh-badge-words-gap); }
+        .kh-row[data-row="bottom"] > [data-kind="badge"] { margin-bottom: var(--kh-edge-margin, 0.2vmin); margin-top: var(--kh-badge-words-gap); }
+        .kh-row > [data-kind="badge"][data-edge-start="true"] { margin-left: var(--kh-edge-margin, 0.2vmin); }
+        .kh-row > [data-kind="badge"][data-edge-end="true"] { margin-right: var(--kh-edge-margin, 0.2vmin); }
+
+        /* A component's size step (S/M/L/XL). */
+        [data-component][data-size="small"] { --kh-item-scale: 0.78; }
+        [data-component][data-size="medium"] { --kh-item-scale: 1; }
+        [data-component][data-size="large"] { --kh-item-scale: 1.35; }
+        [data-component][data-size="extra-large"] { --kh-item-scale: 1.7; }
+
+        /* A draft layout's stand-in for a component with nothing to show right now: its name in a
+           dashed outline, shaped like it, so the host sees where it goes on an idle screen. Badges
+           take a typical badge's room at their size; a band a marquee's height across its column. */
+        .kh-draft-stand-in {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            border: max(2px, 0.25vmin) dashed rgba(255, 255, 255, 0.7);
+            border-radius: 1.2vh;
+            background: rgba(133, 88, 250, 0.22);
+            color: #fff;
+            font: 600 calc(2.4vh * var(--kh-item-scale, 1))/1.1 system-ui, -apple-system, "Segoe UI", sans-serif;
+            text-align: center;
+            white-space: nowrap;
+            padding: 0 1.4vh;
+        }
+        .kh-draft-stand-in[data-kind="badge"] {
+            width: calc(20vh * var(--kh-item-scale, 1));
+            height: calc(9vh * var(--kh-item-scale, 1));
+        }
+        .kh-draft-stand-in[data-kind="band"] {
+            width: 100%;
+            height: 6vh;
+            border-radius: 0.6vh;
+        }
+
+        /* The room each band takes, worked out from what sizes it (the marquee from its font size, the
+           bar from the screen's height, as lyric-progress.js draws it), so it follows a venue's change
+           the moment the screen does. Values that restate a drawing constant are held together with it
+           by a test. */
         :root {
-            --kh-words-marquee-top: 0px;
-            --kh-words-marquee-bottom: 0px;
-            --kh-words-bars-top: 0px;
-            --kh-words-bars-bottom: 0px;
-            /* lyric-progress.js PROGRESS_BAR_HEIGHTS, as vh; a test holds them together. */
-            --kh-progress-bar-h: 4.2vh;
-            /* lyric-progress.js PROGRESS_EDGE_GAP, kept either side of the bar. */
+            /* lyric-progress.js PROGRESS_EDGE_GAP, kept between a bare edge and the bar. */
             --kh-progress-gap: 2.8vh;
-            /* lyric-progress.js PROGRESS_MARQUEE_GAP: the bar to the marquee, when they share an edge. */
+            /* lyric-progress.js PROGRESS_MARQUEE_GAP: the bar to the marquee, when they share a column. */
             --kh-progress-marquee-gap: 1.4vh;
             /* From the bar to the words: wider than the bar's own gaps, since a page's last line
                sits on the very bottom of its box and its outline reaches past it. */
             --kh-words-bars-gap: 4.2vh;
+            /* From a badge to the words, for the same outline; badges are small, so less. */
+            --kh-badge-words-gap: 1.4vh;
+            /* Between two things side by side in a row. */
+            --kh-row-gap: 1.4vh;
         }
 
-        /* One line at line-height 1 and 0.62em above and below it; pinned, the label is padded
-           to the same height. */
-        :root:has(#marquee[data-position="top"]:not([hidden])) {
-            --kh-words-marquee-top: calc(var(--marquee-font-size, 28px) * 2.24);
-        }
-        :root:has(#marquee[data-position="bottom"]:not([hidden])) {
-            --kh-words-marquee-bottom: calc(var(--marquee-font-size, 28px) * 2.24);
-        }
-
-        :root:has(#lyric-progress[data-size="small"]) { --kh-progress-bar-h: 2.6vh; }
-        :root:has(#lyric-progress[data-size="large"]) { --kh-progress-bar-h: 6.6vh; }
-
-        :root:has(#lyric-progress[data-bars="top"]) {
-            --kh-words-bars-top: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-gap) + var(--kh-words-bars-gap));
-        }
-        :root:has(#lyric-progress[data-bars="bottom"]) {
-            --kh-words-bars-bottom: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-gap) + var(--kh-words-bars-gap));
+        /* The lyric bar: the bars in their row's band column. Its own layer so a stop's fade dims it
+           with the words; the room it takes is only ever the bars' (the outro box goes in the words'
+           area, #lyric-outro, once the words are done). */
+        .kh-progress {
+            position: relative;
+            flex: none;
+            height: 0;
+            pointer-events: none;
+            /* lyric-progress.js PROGRESS_BAR_HEIGHTS, as vh; a test holds them together. */
+            --kh-progress-bar-h: 4.2vh;
+            --kh-progress-edge-gap: var(--kh-progress-gap);
+            --kh-progress-words-gap: var(--kh-words-bars-gap);
         }
 
-        /* Against the marquee the bar sits closer in, so it takes less of the words' room. */
-        :root:has(#marquee[data-position="top"]:not([hidden])):has(#lyric-progress[data-bars="top"]) {
-            --kh-words-bars-top: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-marquee-gap) + var(--kh-words-bars-gap));
-        }
-        :root:has(#marquee[data-position="bottom"]:not([hidden])):has(#lyric-progress[data-bars="bottom"]) {
-            --kh-words-bars-bottom: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-marquee-gap) + var(--kh-words-bars-gap));
-        }
+        .kh-progress[data-size="small"] { --kh-progress-bar-h: 2.6vh; }
+        .kh-progress[data-size="large"] { --kh-progress-bar-h: 6.6vh; }
+        .kh-progress[data-size="extra-large"] { --kh-progress-bar-h: 8.4vh; }
 
-        #lyrics {
-            top: calc(var(--kh-words-marquee-top) + var(--kh-words-bars-top));
-            bottom: calc(var(--kh-words-marquee-bottom) + var(--kh-words-bars-bottom));
-            height: auto;
+        /* Against the marquee the bar sits closer in, so it takes less of the words' room: on the
+           edge side, the marquee holds the bar off the edge; on the words' side, it holds the words off. */
+        .kh-progress[data-beside-marquee="true"] { --kh-progress-edge-gap: var(--kh-progress-marquee-gap); }
+        .kh-progress[data-marquee-inside="true"] { --kh-progress-words-gap: var(--kh-progress-marquee-gap); }
+
+        .kh-progress[data-bars] {
+            height: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-edge-gap) + var(--kh-progress-words-gap));
         }
 
         .kh-progress__bars { position: absolute; display: block; }
@@ -256,14 +348,6 @@
         }
 
         .kh-progress__outro-meter i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
-
-        /* The intro card's own layer, so a stop's fade can dim it while the card's timing sets
-           the card. Over the song's picture and under a still, like the words. */
-        #intro-layer {
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-        }
 
         /* No backdrop: it sits over whatever the song plays over, so the outline is what keeps it
            legible, the same dark edge the words are drawn with. Sized in a unit the script sets
@@ -386,11 +470,11 @@
         #hostlost[hidden] { display: none; }
 
         /* Above a full-bleed still: the room reads it while an ad card or the venue card is up,
-           which is most of the night. Below the corners, though; see .kh-corner. */
-        #marquee {
-            position: absolute;
-            left: 0;
-            right: 0;
+           which is most of the night. Below the badges, though. In its column's flow, so the row is
+           as tall as it is. */
+        .kh-marquee {
+            position: relative;
+            flex: none;
             z-index: 10;
             overflow: hidden;
             white-space: nowrap;
@@ -406,7 +490,7 @@
 
         /* The venue's colour as a layer rather than the band's own background: it can then be held
            under full opacity without taking the text down with it. */
-        #marquee::before {
+        .kh-marquee::before {
             content: '';
             position: absolute;
             inset: 0;
@@ -415,36 +499,19 @@
             opacity: var(--marquee-bg-opacity, 0.82);
         }
 
-        #marquee[hidden] { display: none; }
-
-        /* One stack per corner, shared by the code and the break card; both sit above the marquee
-           so a band pinned to the edge never covers a code or slices the card. */
-        .kh-corner {
-            position: absolute;
-            z-index: 11;
-            display: flex;
-            flex-direction: column;
-            gap: 1vmin;
-        }
-
-        .kh-corner:empty { display: none; }
-
-        .kh-corner[data-corner="bottomright"] { right: var(--kh-corner-offset, 0.2vmin); bottom: var(--kh-corner-offset, 0.2vmin); align-items: flex-end; }
-        .kh-corner[data-corner="bottomleft"]  { left:  var(--kh-corner-offset, 0.2vmin); bottom: var(--kh-corner-offset, 0.2vmin); align-items: flex-start; }
-        .kh-corner[data-corner="topright"]    { right: var(--kh-corner-offset, 0.2vmin); top:    var(--kh-corner-offset, 0.2vmin); align-items: flex-end; }
-        .kh-corner[data-corner="topleft"]     { left:  var(--kh-corner-offset, 0.2vmin); top:    var(--kh-corner-offset, 0.2vmin); align-items: flex-start; }
+        .kh-marquee[hidden] { display: none; }
 
         /* What is playing between singers. Sized off the shorter side like the code beside it, so
-           the pair hold their proportions together on any screen. */
+           the pair hold their proportions together on any screen, times the layout's size step. */
         .kh-break-music {
-            max-width: 40vmin;
-            padding: 0.9vmin 1.4vmin;
-            border-radius: 0.6vmin;
+            --kh-s: var(--kh-item-scale, 1);
+            max-width: calc(40vmin * var(--kh-s));
+            padding: calc(0.9vmin * var(--kh-s)) calc(1.4vmin * var(--kh-s));
+            border-radius: calc(0.6vmin * var(--kh-s));
             background: color-mix(in srgb, var(--break-bg, #101014) 82%, transparent);
             box-shadow: 0 0.4vmin 1.6vmin rgba(0, 0, 0, 0.45);
             color: var(--break-fg, #fff);
-            font: 400 2vmin/1.25 system-ui, -apple-system, "Segoe UI", sans-serif;
-            text-align: inherit;
+            font: 400 calc(2vmin * var(--kh-s))/1.25 system-ui, -apple-system, "Segoe UI", sans-serif;
         }
 
         /* The title carries the weight; the artist is the quieter half of the same line of
@@ -452,6 +519,59 @@
         .kh-break-music__title { display: block; font-weight: 600; }
 
         .kh-break-music__artist { display: block; opacity: 0.75; font-size: 0.82em; }
+        .kh-break-music__artist[hidden] { display: none; }
+
+        /* The song, singer and up-next components: a label in small capitals the eye skips to
+           the line that matters, on the "Up next" card's panel so they follow the venue's theme.
+           Sized off the screen's height, times the layout's size step. */
+        .kh-chip {
+            --kh-s: var(--kh-item-scale, 1);
+            display: flex;
+            flex-direction: column;
+            gap: 0.3vh;
+            max-width: 30vw;
+            box-sizing: border-box;
+            padding: calc(1.2vh * var(--kh-s)) calc(2vh * var(--kh-s));
+            border-radius: calc(1.4vh * var(--kh-s));
+            background: color-mix(in srgb, var(--next-panel, #000) 62%, transparent);
+            color: var(--next-fg, #fff);
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .kh-chip__label {
+            font-size: calc(1.8vh * var(--kh-s));
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            opacity: 0.7;
+        }
+
+        /* A long title or name ends in an ellipsis rather than pushing into the next component. */
+        .kh-chip__main, .kh-chip__sub { overflow: hidden; text-overflow: ellipsis; }
+        .kh-chip__sub[hidden] { display: none; }
+
+        .kh-chip__main { font-size: calc(3.2vh * var(--kh-s)); font-weight: 700; }
+
+        .kh-chip__sub { font-size: calc(2.4vh * var(--kh-s)); opacity: 0.78; }
+
+        /* The singer in the sung words' colour, the next singer in the up-next card's name colour,
+           each with the screen's own when the venue has no theme. */
+        .kh-chip--singer .kh-chip__main { color: var(--lyrics-sung, #8558fa); }
+        .kh-chip--next .kh-chip__main { color: var(--next-name-fg, #33ccff); }
+
+        /* The venue's branding image, its height the size step; as wide as its shape makes it, to a
+           limit so a banner cannot take a row. */
+        .kh-logo {
+            display: block;
+            height: calc(7vh * var(--kh-item-scale, 1));
+            width: auto;
+            max-width: 30vw;
+            object-fit: contain;
+        }
+
+        .kh-logo[hidden] { display: none; }
 
         /* Who is up. Fills the picture rather than taking a corner: it is the thing being looked
            at, not an annotation on something else. Clear, over the venue's picture or a
@@ -518,17 +638,11 @@
             border-radius: 0.15vmin;
             background: var(--qr-frame, #fff);
             box-shadow: 0 0.4vmin 1.6vmin rgba(0, 0, 0, 0.45);
-            --kh-qr-size: 9.5vmin;
+            /* Medium, times the layout's size step. */
+            --kh-qr-size: calc(9.5vmin * var(--kh-item-scale, 1));
         }
 
-        /* Extra large is for a room wide enough that a table-scale code is unreadable from the far
-           wall; every vmin it takes is one the words are drawn around, so it stops well short of
-           crowding the corner. The steps below are for a room close enough that even large is more
-           than it needs. */
-        .kh-qr[data-size="small"] { --kh-qr-size: 7.5vmin; }
-        .kh-qr[data-size="medium"] { --kh-qr-size: 9.5vmin; }
-        .kh-qr[data-size="large"] { --kh-qr-size: 12vmin; }
-        .kh-qr[data-size="extralarge"] { --kh-qr-size: 18vmin; }
+        .kh-qr figcaption[hidden] { display: none; }
 
         /* Three pixels a module is about where a phone camera stops reading one, so a long payload
            holds the code above the venue's requested size rather than shrinking past scannable. */
@@ -547,12 +661,9 @@
         }
 
 
-        #marquee[data-position="top"] { top: 0; }
-        #marquee[data-position="bottom"] { bottom: 0; }
-
         /* A hairline of the text colour on the edge facing the picture. It reads as the band
            having a lit edge rather than as a box someone drew a border around. */
-        #marquee::after {
+        .kh-marquee::after {
             content: '';
             position: absolute;
             left: 0;
@@ -562,12 +673,12 @@
             opacity: 0.35;
         }
 
-        #marquee[data-position="top"]::after { bottom: 0; }
-        #marquee[data-position="bottom"]::after { top: 0; }
+        .kh-marquee[data-row="top"]::after { bottom: 0; }
+        .kh-marquee[data-row="bottom"]::after { top: 0; }
 
         /* The one change that dates it most: text sliding under a hard edge reads as a 90s ticker,
            while the same text dissolving at both ends reads as depth. */
-        #marquee-viewport {
+        .kh-marquee__viewport {
             position: relative;
             overflow: hidden;
             mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
@@ -575,7 +686,7 @@
 
         /* Pinned: the label holds the leading edge and the text runs past it, so a room glancing up
            always sees what the list is. It modifies the band rather than styling it. */
-        #marquee-pin {
+        .kh-marquee__pin {
             position: relative;
             z-index: 1;
             display: none;
@@ -595,15 +706,15 @@
             padding: 1.15em 0;
         }
 
-        #marquee[data-pinned="true"] {
+        .kh-marquee[data-pinned="true"] {
             display: flex;
             align-items: stretch;
             padding: 0;
         }
 
-        #marquee[data-pinned="true"] #marquee-pin { display: block; }
+        .kh-marquee[data-pinned="true"] .kh-marquee__pin { display: block; }
 
-        #marquee[data-pinned="true"] #marquee-viewport {
+        .kh-marquee[data-pinned="true"] .kh-marquee__viewport {
             flex: 1 1 auto;
             min-width: 0;
             padding: 0.62em 0 0.62em 1.1em;
@@ -614,7 +725,7 @@
 
         /* Copies chase each other so the text never leaves a gap the width of the screen; how many
            there are is measured, not assumed: two of a short line would not reach across a full screen. */
-        #marquee-track {
+        .kh-marquee__track {
             display: inline-block;
             /* Restated rather than inherited: the band is fixed to an edge of the picture, so a
                second line would grow it over the video rather than push the page down. */
@@ -623,7 +734,7 @@
             animation: marquee-scroll var(--marquee-duration, 30s) linear infinite;
         }
 
-        #marquee-track > span {
+        .kh-marquee__track > span {
             display: inline-block;
             white-space: nowrap;
             padding-right: 4rem;
@@ -674,8 +785,15 @@
         /* A scrolling band is the worst case for anyone who asked the OS to stop motion, so it
            holds still and shows the text from the start instead of hiding it. */
         @media (prefers-reduced-motion: reduce) {
-            #marquee-track { animation: none; }
+            .kh-marquee__track { animation: none; }
         }
+
+        /* What the layout says of a component at this moment. Off takes no room (it is parked);
+           reserved keeps its room while not drawn, for one shown at another moment of the same song,
+           so the words are fitted once per song rather than every time it comes or goes. Last, so they
+           win over a component's own display. */
+        #screen-layout [data-layout-state="off"] { display: none; }
+        #screen-layout [data-layout-state="reserved"] { visibility: hidden; }
 
     </style>
 </head>
@@ -713,11 +831,20 @@
         <video id="visualiser-video" muted loop playsinline preload="auto" hidden></video>
         <!-- The native path's picture. Sits with the video elements because it stands in their place:
              a song is drawn here or streamed there, never both. -->
-        <canvas id="lyrics" class="video" hidden></canvas>
-        <!-- The song's title and singer until its words start; filled by intro-card.js. -->
-        <div id="intro-layer"></div>
-        <!-- The venue's lyric progress, beside the words; filled by lyric-progress.js. -->
-        <div id="lyric-progress"></div>
+        <!-- Every component around the words, in a row along each edge, and the words between;
+             placed by screen-layout.js. Here in the page's order, under the still and the cards; the
+             marquee and badges rise above those on their own z-index. -->
+        <div id="screen-layout">
+            <div class="kh-row" id="screen-row-top" data-row="top"></div>
+            <div id="words">
+                <canvas id="lyrics" class="video" hidden></canvas>
+                <!-- The song's title and singer until its words start; filled by intro-card.js. -->
+                <div id="intro-layer"></div>
+                <!-- The lyric bar's outro box, once the words are done; filled by lyric-progress.js. -->
+                <div id="lyric-outro"></div>
+            </div>
+            <div class="kh-row" id="screen-row-bottom" data-row="bottom"></div>
+        </div>
         <!-- Break music and an ad's own bed. Audio-only and plays across the gap
              between songs, so it is a separate element rather than a second source on the video above. -->
         <audio id="background"></audio>
@@ -733,26 +860,22 @@
         </div>
         <div id="blanked" hidden>Video off</div>
         <div id="hostlost" hidden>Lost the host<small>Paused until KHost comes back</small></div>
-        <!-- Next singers and the venue's own line. Hidden until a venue turns it on. -->
-        <div id="marquee" hidden data-position="bottom">
-            <div id="marquee-pin">Up next</div>
-            <div id="marquee-viewport">
-                <div id="marquee-track"><span></span><span></span></div>
-            </div>
-        </div>
-        <!-- One stack per corner, filled by the host with whatever the venue put there; stays out of
-             the picture while empty. -->
-        <div class="kh-corner" data-corner="topleft"></div>
-        <div class="kh-corner" data-corner="topright"></div>
-        <div class="kh-corner" data-corner="bottomleft"></div>
-        <div class="kh-corner" data-corner="bottomright"></div>
     </div>
     <script src="browser-keys.js"></script>
     <script src="hls.light.min.js"></script>
     <script src="title-bar.js"></script>
     <script src="lyrics-overlay.js"></script>
     <script src="intro-card.js"></script>
+    <script src="screen-components.js"></script>
+    <script src="components/marquee.js"></script>
     <script src="lyric-progress.js"></script>
+    <script src="components/guest-qr-code.js"></script>
+    <script src="components/song-title.js"></script>
+    <script src="components/singer-name.js"></script>
+    <script src="components/up-next.js"></script>
+    <script src="components/break-music-card.js"></script>
+    <script src="components/venue-logo.js"></script>
+    <script src="screen-layout.js"></script>
     <script src="lead-in.js"></script>
     <script src="stem-mixer.js"></script>
     <script src="wake-watch.js"></script>
@@ -761,6 +884,7 @@
     <script src="eq-visualisers.js"></script>
     <script src="visualiser.js"></script>
     <script src="screen-chrome.js"></script>
+    <!-- preview-host.js: inlined here only in a preview (ScreenPage.Build). -->
     <script src="player.js"></script>
 </body>
 </html>

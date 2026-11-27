@@ -14,9 +14,9 @@ namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 public class EditVenueDialogQrCodeTests : BunitContext
 {
     private const string SourceSelector = "#venue-qr-source";
-    private const string CornerSelector = "#venue-qr-corner";
-    private const string SizeSelector = "#venue-qr-size";
-    private const string HideSelector = "#venue-qr-hide-during-song";
+    // Placement moved to the Screen layout section's Guest QR code row.
+    private const string LayoutRow = "tr[data-item=GuestQrCode]";
+    private const string WhereSelector = LayoutRow + " select";
 
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
     private readonly IMediaPoolService _mediaPools = Substitute.For<IMediaPoolService>();
@@ -44,6 +44,7 @@ public class EditVenueDialogQrCodeTests : BunitContext
         this.AddKHostTestDefaults(flash: _flash);
 
         Services.AddAppSettings();
+        Services.AddScreenLayoutDrafts();
 
         _mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
             .Returns(new List<MediaPool>());
@@ -76,8 +77,7 @@ public class EditVenueDialogQrCodeTests : BunitContext
 
         // A venue that has never chosen stores null, which the select renders as its None option.
         Assert.True(string.IsNullOrEmpty(cut.Find(SourceSelector).GetAttribute("value")));
-        Assert.Empty(cut.FindAll(CornerSelector));
-        Assert.Empty(cut.FindAll(SizeSelector));
+        Assert.Empty(cut.FindAll("#venue-qr-offset"));
     }
 
     private const string DownloadSelector = ".kh-venue-qr-codes__download";
@@ -227,15 +227,47 @@ public class EditVenueDialogQrCodeTests : BunitContext
         Assert.Equal(missing, saved!.Settings.QrCodeSource);
     }
 
-    /// <summary>A select can't show null "no preference", so it offers what a code would take.</summary>
+    /// <summary>The corner, size and hide-during-song moved to the Screen layout section.</summary>
+    [Theory]
+    [InlineData("#venue-qr-corner")]
+    [InlineData("#venue-qr-size")]
+    [InlineData("#venue-qr-hide-during-song")]
+    public void TheSection_NoLongerPlacesTheCode(string control)
+        => Assert.Empty(Render(new Venue.VenueSettings { QrCodeSource = "any" }).FindAll(control));
+
+    /// <summary>The offset became the layout's edge margin: it moved to the Screen layout section.</summary>
+    [Fact]
+    public void TheSection_NoLongerOffsetsTheCode()
+    {
+        var cut = Render(new Venue.VenueSettings { QrCodeSource = "any" });
+
+        Assert.Empty(cut.FindAll("#venue-qr-offset"));
+        Assert.DoesNotContain(cut.FindAll(".kh-venue-settings-group__title"), title => title.TextContent == "Placement");
+    }
+
+    /// <summary>The edge margin is still kept in the venue's QR offset, so older readers agree.</summary>
+    [Fact]
+    public async Task TheEdgeMargin_ReachesTheSavedVenue()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { QrCodeSource = "any", QrCodeOffset = 1.5 }, venue => saved = venue);
+
+        cut.Find("#venue-screen-edge-margin").Input("3.5");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.NotNull(saved);
+        Assert.Equal(3.5, saved!.Settings.QrCodeOffset);
+    }
+
+    /// <summary>A venue that never placed its code opens on where a code would go anyway.</summary>
     [Fact]
     public void AVenueThatHasNeverBeenAsked_ShowsWhatACodeWouldTakeAnyway()
     {
         var cut = Render(new Venue.VenueSettings { QrCodeSource = "any" });
 
-        Assert.Equal(nameof(OverlayCorner.BottomRight), cut.Find(CornerSelector).GetAttribute("value"));
-        Assert.Equal(nameof(QrCodeSize.Medium), cut.Find(SizeSelector).GetAttribute("value"));
-        Assert.False(cut.Find(HideSelector).HasAttribute("checked"));
+        Assert.Equal("Bottom-Right", cut.Find(WhereSelector).GetAttribute("value"));
+        Assert.Equal("true", cut.Find($"{LayoutRow} button[data-size={nameof(ScreenItemSize.Medium)}]").GetAttribute("aria-pressed"));
+        Assert.True(cut.Find($"{LayoutRow} td[data-moment={nameof(ScreenMoments.Singing)}] input").HasAttribute("checked"));
     }
 
     [Fact]
@@ -249,20 +281,21 @@ public class EditVenueDialogQrCodeTests : BunitContext
             QrCodeHideDuringSong = true,
         });
 
-        Assert.Equal(nameof(OverlayCorner.TopLeft), cut.Find(CornerSelector).GetAttribute("value"));
-        Assert.Equal(nameof(QrCodeSize.Large), cut.Find(SizeSelector).GetAttribute("value"));
-        Assert.True(cut.Find(HideSelector).HasAttribute("checked"));
+        Assert.Equal("Top-Left", cut.Find(WhereSelector).GetAttribute("value"));
+        Assert.Equal("true", cut.Find($"{LayoutRow} button[data-size={nameof(ScreenItemSize.Large)}]").GetAttribute("aria-pressed"));
+        Assert.False(cut.Find($"{LayoutRow} td[data-moment={nameof(ScreenMoments.Singing)}] input").HasAttribute("checked"));
     }
 
+    /// <summary>Placed in the layout, and mirrored into the older settings anything else still reads.</summary>
     [Fact]
     public async Task WhatTheHostPicks_ReachesTheSavedVenue()
     {
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings { QrCodeSource = "any" }, venue => saved = venue);
 
-        cut.Find(CornerSelector).Change(nameof(OverlayCorner.TopRight));
-        cut.Find(SizeSelector).Change(nameof(QrCodeSize.Small));
-        cut.Find(HideSelector).Change(true);
+        cut.Find(WhereSelector).Change("Top-Right");
+        cut.Find($"{LayoutRow} button[data-size={nameof(ScreenItemSize.Small)}]").Click();
+        cut.Find($"{LayoutRow} td[data-moment={ScreenMoments.Singing}] input").Change(false);
         await cut.Find("form").SubmitAsync();
 
         Assert.NotNull(saved);
@@ -278,10 +311,7 @@ public class EditVenueDialogQrCodeTests : BunitContext
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings { QrCodeSource = "any" }, venue => saved = venue);
 
-        var options = cut.FindAll($"{SizeSelector} option").Select(o => o.GetAttribute("value"));
-        Assert.Contains(nameof(QrCodeSize.ExtraLarge), options);
-
-        cut.Find(SizeSelector).Change(nameof(QrCodeSize.ExtraLarge));
+        cut.Find($"{LayoutRow} button[data-size={nameof(ScreenItemSize.ExtraLarge)}]").Click();
         await cut.Find("form").SubmitAsync();
 
         Assert.NotNull(saved);

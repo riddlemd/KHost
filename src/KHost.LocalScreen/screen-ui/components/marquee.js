@@ -1,0 +1,218 @@
+// The marquee: a band scrolling who is up next and the venue's own line. A band, so it stretches
+// across whatever its row leaves and stacks with the lyric bar when they share a row; its text size
+// is its own setting, not the layout's size step.
+
+// Pixels per second the band travels when a venue has not chosen. A rate, not a lap time, so a
+// long line does not race to keep the same pace as a short one.
+const MARQUEE_SPEED = 90;
+const MARQUEE_SPEED_MIN = 15;
+const MARQUEE_SPEED_MAX = 400;
+
+// A ceiling on the tiling. A one-word band on a wide screen would otherwise ask for dozens of
+// copies, and past a point the band is full either way. What it buys is nodes, not smoothness.
+const MARQUEE_COPIES_MAX = 12;
+
+// The band sits on an edge of the picture: a size past the ceiling covers the picture rather than
+// sitting on it.
+const MARQUEE_FONT_SIZE_MIN_PX = 12;
+const MARQUEE_FONT_SIZE_MAX_PX = 96;
+
+// A floor on one lap, so a short line at a high speed does not flicker past.
+const MARQUEE_LAP_MIN_SECONDS = 4;
+
+// A drag reports every frame, and re-tiling replaces the track's children, which restarts the scroll.
+const MARQUEE_RETILE_SETTLE_MS = 150;
+
+// Kind -> the class that colours it; 'other' and 'separator' are handled separately below.
+const MARQUEE_SEGMENT_CLASSES = { singer: 'marquee-singer', song: 'marquee-song' };
+
+/// Each band's parts and what it last drew, kept off the element so nothing else can reach them.
+const marqueeParts = new WeakMap();
+
+function marqueeChip(doc, text, className) {
+    const el = doc.createElement('span');
+    el.className = className;
+    el.textContent = text;
+    return el;
+}
+
+/// Re-tiles the track so one copy's width is never less than the band it has to cross, and times a
+/// lap at the venue's speed; restarts the scroll only when either moved. One copy is window-wide,
+/// a fraction of one on a television, so this is asked again whenever the band changes width.
+function measureMarquee(parts) {
+    const { band, track, viewport } = parts;
+    const first = track.firstElementChild;
+    if (!first || band.hidden) return;
+
+    const copyWidth = first.getBoundingClientRect().width;
+    const width = (viewport && viewport.clientWidth) || band.clientWidth;
+
+    // A copy with no width yet, or a band with none, is nothing to divide by. Two is right as soon
+    // as one copy is wider than the band anyway.
+    let copies = 2;
+    if (copyWidth > 0 && width > 0) copies = Math.min(MARQUEE_COPIES_MAX, Math.ceil(width / copyWidth) + 1);
+
+    if (copies !== track.childElementCount) {
+        const template = first.cloneNode(true);
+        const all = [];
+        for (let i = 0; i < copies; i++) all.push(template.cloneNode(true));
+        track.replaceChildren(...all);
+    }
+    band.style.setProperty('--marquee-copies', String(copies));
+
+    // One copy's width: the distance a lap actually travels, which is what the venue's speed is in
+    // pixels a second of.
+    const distance = track.scrollWidth / copies;
+    const duration = `${Math.max(MARQUEE_LAP_MIN_SECONDS, distance / parts.speed)}s`;
+    const durationChanged = duration !== band.style.getPropertyValue('--marquee-duration');
+    band.style.setProperty('--marquee-duration', duration);
+
+    // Otherwise new or differently-timed text inherits however far the old lap had already run. The
+    // animation lives in the stylesheet; clearing it and forcing a reflow restarts its clock.
+    if (parts.restart || durationChanged) {
+        parts.restart = false;
+        track.style.animation = 'none';
+        void track.offsetWidth;
+        track.style.animation = '';
+    }
+}
+
+registerComponent('marquee', {
+    band: true,
+    sized: false,
+
+    // Held through a song whose queue runs dry, so the words do not grow under the last singer.
+    placeholder: { message: '\u00a0' },
+
+    create(doc, ctx = {}) {
+        const band = doc.createElement('div');
+        band.className = 'kh-marquee';
+        band.hidden = true;
+
+        const pin = marqueeChip(doc, 'Up next', 'kh-marquee__pin');
+        const viewport = doc.createElement('div');
+        viewport.className = 'kh-marquee__viewport';
+        const track = doc.createElement('div');
+        track.className = 'kh-marquee__track';
+        viewport.appendChild(track);
+        band.appendChild(pin);
+        band.appendChild(viewport);
+
+        const parts = { doc, band, track, viewport, signature: null, speed: MARQUEE_SPEED, restart: false };
+        marqueeParts.set(band, parts);
+
+        // The band's width is not fixed: a resized window or a badge placed beside it leaves the
+        // copies that covered it a moment ago covering only a fraction. Debounced: once the drag
+        // settles is the only time worth restarting the scroll.
+        const ResizeObserverType = ctx.ResizeObserverType;
+        if (ResizeObserverType) {
+            const setTimer = ctx.setTimer || setTimeout;
+            const clearTimer = ctx.clearTimer || clearTimeout;
+            let pending = 0;
+            new ResizeObserverType(() => {
+                clearTimer(pending);
+                pending = setTimer(() => measureMarquee(parts), MARQUEE_RETILE_SETTLE_MS);
+            }).observe(viewport);
+        }
+
+        return band;
+    },
+
+    update(band, content) {
+        const parts = marqueeParts.get(band);
+        const entries = content && Array.isArray(content.entries) ? content.entries : [];
+        const hasEntries = entries.length > 0;
+
+        // Nothing to say is not a band across the screen. A venue can leave the message empty and
+        // run zero singers, and the room should just see the video.
+        if (!content || (!hasEntries && !content.message)) {
+            band.hidden = true;
+            parts.signature = null;
+            return false;
+        }
+
+        const doc = parts.doc;
+        const glyph = content.dividerGlyph || '';
+
+        // Pinned only means anything while there are names to label; a message-only band pins nothing.
+        const pinned = content.pinLabel === true && hasEntries;
+
+        // Built as nodes, not markup: a venue types the message and a singer types their own name,
+        // and neither may reach innerHTML.
+        const build = () => {
+            const span = doc.createElement('span');
+
+            if (hasEntries) {
+                // Held at the edge instead when pinned, so it must not also scroll past.
+                if (!pinned) span.appendChild(marqueeChip(doc, 'Up next', 'marquee-label'));
+
+                for (const segment of entries) {
+                    if (segment.kind === 'separator') {
+                        if (glyph) span.appendChild(marqueeChip(doc, glyph, 'marquee-sep'));
+                        continue;
+                    }
+
+                    const className = MARQUEE_SEGMENT_CLASSES[segment.kind];
+                    span.appendChild(className ? marqueeChip(doc, segment.text, className) : doc.createTextNode(segment.text));
+                }
+            }
+
+            if (content.message) {
+                if (hasEntries && glyph) span.appendChild(marqueeChip(doc, glyph, 'marquee-sep'));
+                span.appendChild(marqueeChip(doc, content.message, 'marquee-message'));
+            }
+
+            return span;
+        };
+
+        // Rebuilt only when what it reads actually changed: swapping in identical nodes still restarts
+        // the scroll, which showed as the band jumping back every few seconds. The glyph is in here
+        // too: a shape-only edit leaves entries untouched but draws a different character.
+        const signature = JSON.stringify([entries, pinned, content.message || '', glyph]);
+        if (signature !== parts.signature) {
+            parts.signature = signature;
+            parts.track.replaceChildren(build(), build());
+            parts.restart = true;
+        }
+
+        band.dataset.pinned = pinned ? 'true' : 'false';
+        band.style.setProperty('--marquee-bg', content.backgroundColor || '#000000');
+        band.style.setProperty('--marquee-fg', content.textColor || '#f2f2f5');
+
+        // Unset takes the CSS default (today's look); each is independent of the others.
+        const optional = (name, value) => (value ? band.style.setProperty(name, value) : band.style.removeProperty(name));
+        optional('--marquee-singer-fg', content.singerColor);
+        optional('--marquee-song-fg', content.songColor);
+
+        // A chosen divider colour draws at full strength; the default currentColor is what carries the
+        // dimming instead (see the stylesheet), so an explicit colour is not washed out by it too.
+        optional('--marquee-sep-fg', content.dividerColor);
+        optional('--marquee-sep-opacity', content.dividerColor ? '1' : null);
+
+        // Null means never chosen, not zero: zero is a real, fully-transparent choice.
+        const opacity = content.backgroundOpacityPercent;
+        optional('--marquee-bg-opacity', typeof opacity === 'number' && Number.isFinite(opacity)
+            ? String(Math.min(100, Math.max(0, opacity)) / 100)
+            : null);
+
+        // Zero means the venue never chose one, so the stylesheet's own size stands.
+        const size = Number(content.fontSizePixels) || 0;
+        optional('--marquee-font-size', size > 0
+            ? `${Math.min(MARQUEE_FONT_SIZE_MAX_PX, Math.max(MARQUEE_FONT_SIZE_MIN_PX, size))}px`
+            : null);
+
+        // Clamped: a speed of zero never finishes a lap, and one past the cap is unreadable.
+        const chosen = Number(content.scrollSpeed) || 0;
+        parts.speed = chosen > 0 ? Math.min(MARQUEE_SPEED_MAX, Math.max(MARQUEE_SPEED_MIN, chosen)) : MARQUEE_SPEED;
+
+        band.hidden = false;
+        // Measured after unhiding, or the track has no width to measure.
+        measureMarquee(parts);
+        return true;
+    },
+
+    /// A band changes width when it moves row or a badge joins it.
+    placed(band, placement) {
+        if (placement.state !== 'off') measureMarquee(marqueeParts.get(band));
+    },
+});

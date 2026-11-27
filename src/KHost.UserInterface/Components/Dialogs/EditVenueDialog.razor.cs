@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.Displays;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -8,7 +9,7 @@ using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
-public partial class EditVenueDialog
+public partial class EditVenueDialog : IAsyncDisposable
 {
     private const string _rootClassName = "kh-venue-edit-dialog";
 
@@ -21,10 +22,15 @@ public partial class EditVenueDialog
     [Inject] private IVisualisationPlaylistService VisualisationPlaylists { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
+    [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
 
     private bool _isNew;
     private EditVenueModel _model = new();
     private EditContext _editContext = default!;
+
+    // Whether the screen is showing this dialog's unsaved layout. Held here rather than in the
+    // section, since however the dialog goes (Save, Cancel, the X, torn down) the draft goes with it.
+    private bool _showingDraft;
 
     // Set by a refused save and acted on once the messages are on the page: they are not until the
     // render that follows it.
@@ -102,13 +108,39 @@ public partial class EditVenueDialog
         // DialogHost closes after awaiting this itself; closing again here would also fire
         // OnClose's onCancel, marking a successful save as a cancel.
         await OnSave.InvokeAsync(venue);
+
+        // After the save, so the screen goes from the draft straight to the same layout saved.
+        await ClearDraftAsync();
     }
 
     public async Task CloseAsync()
     {
+        // Cancel puts the saved layout back on the screen.
+        await ClearDraftAsync();
+
         IsOpen = false;
 
         await OnClose.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await ClearDraftAsync();
+        GC.SuppressFinalize(this);
+    }
+
+    private async Task ClearDraftAsync()
+    {
+        if (!_showingDraft) return;
+
+        _showingDraft = false;
+        await Drafts.ClearAsync();
+    }
+
+    /// <summary>Nothing to do: an EventCallback re-renders this dialog, which redraws every section
+    /// reading the layout (the marquee's content shows once the layout places it).</summary>
+    private static void RedrawSections()
+    {
     }
 
     public record DialogRequest : EditDialogRequest<Venue>

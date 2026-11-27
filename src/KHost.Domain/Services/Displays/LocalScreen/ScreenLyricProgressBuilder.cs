@@ -1,4 +1,5 @@
 using KHost.Abstractions.Models;
+using KHost.Common.Display;
 using KHost.Common.Lyrics;
 using KHost.IPC.SignalR.Contracts;
 
@@ -9,12 +10,19 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 internal static class ScreenLyricProgressBuilder
 {
     /// <summary>What to send beside <paramref name="lyrics"/>, or null for nothing.</summary>
-    /// <remarks>Null when the venue has it off, when nothing in the words is sung (there is no last
-    /// word to count from), and for bars when the song's length is unknown, since a timeline needs
-    /// both ends. The song's length is the library's, else the timing's own.</remarks>
-    internal static ScreenLyricProgress? Build(Venue.VenueSettings? settings, TimedLyrics? lyrics, Media media)
+    /// <remarks>Null when the venue has it off, when the layout places it nowhere or at no moment of a
+    /// song, when nothing in the words is sung (there is no last word to count from), and for bars
+    /// when the song's length is unknown, since a timeline needs both ends. The song's length is the
+    /// library's, else the timing's own. <paramref name="layout"/> is the one on screen (a draft
+    /// included); null reads the venue's own. Where the bar goes and how big is the layout's, sent
+    /// apart in <c>SetScreenLayoutCommand</c>.</remarks>
+    internal static ScreenLyricProgress? Build(Venue.VenueSettings? settings, TimedLyrics? lyrics, Media media, ScreenLayout? layout = null)
     {
         if (settings is not { LyricProgress: LyricProgress.Outro or LyricProgress.Bars } || lyrics is null)
+            return null;
+
+        var placed = (layout ?? ScreenLayouts.Resolve(settings)).Find(ScreenItem.LyricProgress);
+        if (placed.Slot == ScreenSlot.Off || (placed.Moments & ScreenMoments.Singing) == 0)
             return null;
 
         if (LyricLanes.SungSpansAsOneLane(lyrics) is not { } sung)
@@ -27,8 +35,6 @@ internal static class ScreenLyricProgressBuilder
         return new ScreenLyricProgress
         {
             Mode = settings.LyricProgress,
-            Position = settings.LyricProgressPosition,
-            Size = settings.LyricProgressSize ?? LyricProgressSize.Medium,
             LastWordSeconds = sung.Spans[^1].EndSeconds,
             DurationSeconds = duration,
             Lanes = settings.LyricProgress == LyricProgress.Bars
