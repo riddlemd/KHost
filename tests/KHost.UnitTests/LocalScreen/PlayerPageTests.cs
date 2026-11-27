@@ -5,22 +5,32 @@ namespace KHost.UnitTests.LocalScreen;
 
 public class PlayerPageTests
 {
+    private static string Page() => ScreenPage.Build(ScreenPageMode.Screen);
+
     [Fact]
-    public void BuildPlayerPage_Always_InlinesThePlayerScript()
+    public void Build_Always_InlinesThePlayerScript()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         // A marker from player.js itself: the page must carry the source, not a reference to it.
         Assert.Contains("window.khostScreen.send", page);
         Assert.DoesNotContain("<script src=\"player.js\"></script>", page);
     }
 
+    // Every tag is swapped for its source; one left behind is a script the page asks a file:// URL
+    // for, which is nothing, so the screen throws before it says ready.
+    [Theory]
+    [InlineData(ScreenPageMode.Screen)]
+    [InlineData(ScreenPageMode.Preview)]
+    public void Build_EitherMode_LeavesNoScriptTagBehind(ScreenPageMode mode)
+        => Assert.DoesNotMatch(new Regex("<script src="), ScreenPage.Build(mode));
+
     // The screen is a page like the console: F5 reloads it, and the reloaded player never
     // reconnects. The console's own module is embedded, so both windows cancel the same keys.
     [Fact]
-    public void BuildPlayerPage_Always_InlinesTheBrowserKeyBlocks()
+    public void Build_Always_InlinesTheBrowserKeyBlocks()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("KHostBrowserKeys", page, StringComparison.Ordinal);
         Assert.Contains("data-kh-surface=\"native\"", page, StringComparison.Ordinal);
@@ -30,9 +40,9 @@ public class PlayerPageTests
     // Chromium has no native HLS, so a page that ships without the library plays nothing on
     // Windows. The failure is a black screen, not a build error.
     [Fact]
-    public void BuildPlayerPage_Always_InlinesHlsJs()
+    public void Build_Always_InlinesHlsJs()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         // An event name from the library itself, not one player.js uses: the page must carry
         // the source rather than a reference to it.
@@ -43,9 +53,9 @@ public class PlayerPageTests
     // The overlay draws the words over the song, so it ships the same way the rest does. Missing,
     // a song with lyrics would play with nothing drawn and no error to say why.
     [Fact]
-    public void BuildPlayerPage_Always_InlinesTheLyricsOverlay()
+    public void Build_Always_InlinesTheLyricsOverlay()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("function createLyricsOverlay", page, StringComparison.Ordinal);
         Assert.DoesNotContain("<script src=\"lyrics-overlay.js\"></script>", page, StringComparison.Ordinal);
@@ -54,9 +64,9 @@ public class PlayerPageTests
     // player.js builds the overlay as it loads, not on a command, so it has to be defined by then
     // — the same ordering rule hls.js is held to below.
     [Fact]
-    public void BuildPlayerPage_Always_PutsTheLyricsOverlayBeforeThePlayer()
+    public void Build_Always_PutsTheLyricsOverlayBeforeThePlayer()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var overlay = page.IndexOf("function createLyricsOverlay", StringComparison.Ordinal);
         var player = page.IndexOf("createLyricsOverlay(lyricsCanvas", StringComparison.Ordinal);
@@ -68,9 +78,9 @@ public class PlayerPageTests
 
     // player.js builds the intro card as it loads, the same ordering rule the overlay is held to.
     [Fact]
-    public void BuildPlayerPage_Always_PutsTheIntroCardBeforeThePlayer()
+    public void Build_Always_PutsTheIntroCardBeforeThePlayer()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var card = page.IndexOf("function createIntroCard", StringComparison.Ordinal);
         var player = page.IndexOf("createIntroCard(introLayer", StringComparison.Ordinal);
@@ -81,26 +91,37 @@ public class PlayerPageTests
         Assert.DoesNotContain("<script src=\"intro-card.js\"></script>", page, StringComparison.Ordinal);
     }
 
-    // player.js builds the lyric progress as it loads, the same ordering rule the intro card is held to.
+    // Each component registers as its file loads, so the registry comes first; the layout builds
+    // every registered component when the player creates it, so every component comes before that.
     [Fact]
-    public void BuildPlayerPage_Always_PutsTheLyricProgressBeforeThePlayer()
+    public void Build_Always_PutsTheRegistryThenEveryComponentBeforeTheLayoutIsBuilt()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
-        var progress = page.IndexOf("function createLyricProgress", StringComparison.Ordinal);
-        var player = page.IndexOf("createLyricProgress(progressLayer", StringComparison.Ordinal);
+        var registry = page.IndexOf("function registerComponent(", StringComparison.Ordinal);
+        var layout = page.IndexOf("function createScreenLayout(", StringComparison.Ordinal);
+        var built = page.IndexOf("createScreenLayout({ doc: document", StringComparison.Ordinal);
 
-        Assert.True(progress >= 0, "the lyric progress is missing from the page");
-        Assert.True(player >= 0, "the player never builds the lyric progress");
-        Assert.True(progress < player, "the player would call a lyric progress that is not defined yet");
-        Assert.DoesNotContain("<script src=\"lyric-progress.js\"></script>", page, StringComparison.Ordinal);
+        Assert.True(registry >= 0, "the component registry is missing from the page");
+        Assert.True(layout > registry, "the layout would read a registry that is not defined yet");
+        Assert.True(built > layout, "the player would build a layout that is not defined yet");
+
+        foreach (var key in new[] { "marquee", "lyric-progress", "guest-qr-code", "song-title", "singer-name", "up-next", "break-music-card", "venue-logo" })
+        {
+            var registered = page.IndexOf($"registerComponent('{key}'", StringComparison.Ordinal);
+            Assert.True(registered > registry, $"{key} registers before the registry exists, or not at all");
+            Assert.True(registered < built, $"{key} registers after the layout has built its components");
+        }
+
+        // The lyric bar's drawing is defined in its own file before it registers.
+        Assert.True(page.IndexOf("function createLyricProgress", StringComparison.Ordinal) < page.IndexOf("registerComponent('lyric-progress'", StringComparison.Ordinal));
     }
 
     // player.js builds the lead-in hold as it loads; missing, a page throws before it ever says ready.
     [Fact]
-    public void BuildPlayerPage_Always_PutsTheLeadInBeforeThePlayer()
+    public void Build_Always_PutsTheLeadInBeforeThePlayer()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var leadIn = page.IndexOf("function createLeadInHold", StringComparison.Ordinal);
         var player = page.IndexOf("createLeadInHold(() =>", StringComparison.Ordinal);
@@ -113,9 +134,9 @@ public class PlayerPageTests
 
     // hls.js has to be defined before player.js reads it to choose a playback path.
     [Fact]
-    public void BuildPlayerPage_Always_PutsHlsJsBeforeThePlayer()
+    public void Build_Always_PutsHlsJsBeforeThePlayer()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var library = page.IndexOf("MEDIA_ATTACHED", StringComparison.Ordinal);
         var player = page.IndexOf("Hls.isSupported", StringComparison.Ordinal);
@@ -127,9 +148,9 @@ public class PlayerPageTests
 
     // player.js builds the wake watch as it loads; missing, a page throws before it ever says ready.
     [Fact]
-    public void BuildPlayerPage_Always_PutsTheWakeWatchBeforeThePlayer()
+    public void Build_Always_PutsTheWakeWatchBeforeThePlayer()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var watch = page.IndexOf("function createWakeWatch", StringComparison.Ordinal);
         var player = page.IndexOf("createWakeWatch((", StringComparison.Ordinal);
@@ -140,12 +161,51 @@ public class PlayerPageTests
         Assert.DoesNotContain("<script src=\"wake-watch.js\"></script>", page, StringComparison.Ordinal);
     }
 
+    // The screen talks to its host through the preload's bridge; the preview's stand-in would
+    // replace it and the screen would never hear a command.
+    [Fact]
+    public void Build_Screen_CarriesNoPreviewHost()
+    {
+        var page = Page();
+
+        Assert.DoesNotContain("function createPreviewHost", page, StringComparison.Ordinal);
+        Assert.DoesNotContain(ScreenPage.PreviewHostMarker, page, StringComparison.Ordinal);
+    }
+
+    // The console's preview has no host and no preload: its bridge has to be there before player.js
+    // looks for one, which it does once, as it loads.
+    [Fact]
+    public void Build_Preview_PutsThePreviewHostBeforeThePlayerAndAfterWhatItReads()
+    {
+        var page = ScreenPage.Build(ScreenPageMode.Preview);
+
+        var host = page.IndexOf("function createPreviewHost", StringComparison.Ordinal);
+        var bridge = page.IndexOf("window.khostScreen = screenPreview.bridge;", StringComparison.Ordinal);
+        var player = page.IndexOf("if (window.khostScreen) window.khostScreen.receive(handleCommand);", StringComparison.Ordinal);
+
+        Assert.True(host >= 0, "the preview host is missing from the preview");
+        Assert.True(bridge > host && player > bridge, "player.js would look for a bridge the preview has not put up yet");
+        Assert.True(host > page.IndexOf("function lyricProgressOutroFrom", StringComparison.Ordinal), "the preview reads the outro's start to land the outro moment");
+        Assert.True(host > page.IndexOf("function introCardFirstPageAt", StringComparison.Ordinal), "the preview reads the first page to land the intro moment");
+    }
+
+    // Everything else is the same page: a preview that differed would show a layout the screen would not.
+    [Fact]
+    public void Build_Preview_IsTheScreenPagePlusThePreviewHost()
+    {
+        var screen = ScreenPage.Build(ScreenPageMode.Screen);
+        var preview = ScreenPage.Build(ScreenPageMode.Preview);
+        var hostScript = $"<script>{ScreenPage.ReadResource("screen-ui/preview-host.js")}</script>";
+
+        Assert.Equal(screen, preview.Replace(hostScript, string.Empty, StringComparison.Ordinal));
+    }
+
     // canPlayType answers 'maybe' for mpegurl on both web views, so it can never pick a path,
     // and with the native fallback gone there is no second path for it to pick.
     [Fact]
-    public void BuildPlayerPage_Always_BranchesOnHlsSupportRatherThanCanPlayType()
+    public void Build_Always_BranchesOnHlsSupportRatherThanCanPlayType()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("if (!window.Hls || !Hls.isSupported())", page, StringComparison.Ordinal);
         Assert.DoesNotContain("canPlayType", page, StringComparison.Ordinal);
@@ -154,18 +214,18 @@ public class PlayerPageTests
     // hls.js owns the MediaSource and its URL: a second attach path is how the screen went black
     // once, and srcObject left behind outlives a teardown that only clears src.
     [Fact]
-    public void BuildPlayerPage_Always_LetsHlsAttachTheElementItself()
+    public void Build_Always_LetsHlsAttachTheElementItself()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("instance.attachMedia(el);", page, StringComparison.Ordinal);
         Assert.DoesNotContain("srcObject", page, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void BuildPlayerPage_Always_KeepsTheElementsThePlayerDrives()
+    public void Build_Always_KeepsTheElementsThePlayerDrives()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         // Two players, stacked: a rebuilt stream is brought up behind the one still sounding and
         // swapped for it, so the room never hears the join.
@@ -183,9 +243,9 @@ public class PlayerPageTests
     // The bed is a second element rather than a second source on the video: it plays across the
     // gap between songs, and sharing the element would have a song load cut it off.
     [Fact]
-    public void BuildPlayerPage_Always_HandlesTheBackgroundChannelCommands()
+    public void Build_Always_HandlesTheBackgroundChannelCommands()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("'bg-load'", page);
         Assert.Contains("'bg-play'", page);
@@ -196,20 +256,35 @@ public class PlayerPageTests
     }
 
     [Fact]
-    public void BuildPlayerPage_Always_HandlesTheStillCommands()
+    public void Build_Always_HandlesTheStillCommands()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("'show-image'", page);
         Assert.Contains("'hide-image'", page);
     }
 
+    // The three messages StreamMediaPlayer sends for the components; the older per-thing messages
+    // are gone, so a handler left for one would be dead code a reader trusts.
+    [Fact]
+    public void Build_Always_HandlesTheComponentMessagesAndNoneOfTheOldOnes()
+    {
+        var page = Page();
+
+        Assert.Contains("'screen-layout': screenLayout.setLayout", page, StringComparison.Ordinal);
+        Assert.Contains("'screen-component': onScreenComponent", page, StringComparison.Ordinal);
+        Assert.Contains("'screen-state': screenLayout.setState", page, StringComparison.Ordinal);
+
+        foreach (var old in new[] { "'marquee':", "'qr-codes':", "'break-music-card':", "'now-showing':" })
+            Assert.DoesNotContain(old, page, StringComparison.Ordinal);
+    }
+
     // A screen is rarely the same shape as the picture, so the host's choice has to reach the
     // element as an object-fit rather than the page assuming one.
     [Fact]
-    public void BuildPlayerPage_Always_MapsEveryScalingModeToAnObjectFit()
+    public void Build_Always_MapsEveryScalingModeToAnObjectFit()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("objectFit", page);
         Assert.Contains("fit: 'contain'", page);
@@ -221,9 +296,9 @@ public class PlayerPageTests
     // A stop that leaves a pending handover running lets the swap land mid-fade: the replacement
     // arrives at full volume unramped, so the room hears no fade and the song cuts off in one step.
     [Fact]
-    public void BuildPlayerPage_Always_DropsAPendingHandoverBeforeFadingOut()
+    public void Build_Always_DropsAPendingHandoverBeforeFadingOut()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var fade = page[page.IndexOf("async function fadeOutAndStop", StringComparison.Ordinal)..];
 
@@ -239,9 +314,9 @@ public class PlayerPageTests
     // newer stream before it has sound; and the older crossfade's retire lands on the element the
     // newer handover has just attached to, so the rebuild never arrives.
     [Fact]
-    public void BuildPlayerPage_Always_LetsNoSupersededHandoverSwapOrRetire()
+    public void Build_Always_LetsNoSupersededHandoverSwapOrRetire()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var handOver = page[page.IndexOf("function handOver(arriving)", StringComparison.Ordinal)..];
         handOver = handOver[..handOver.IndexOf("\n}", StringComparison.Ordinal)];
@@ -262,9 +337,9 @@ public class PlayerPageTests
     // Checked only after the ramp, a fade the host has already superseded goes on pulling the
     // volume down over the song that replaced it, which arrives and then quietly disappears.
     [Fact]
-    public void BuildPlayerPage_Always_AbandonsAFadeTheHostHasSuperseded()
+    public void Build_Always_AbandonsAFadeTheHostHasSuperseded()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var ramp = page[page.IndexOf("async function fadeOutAndStop", StringComparison.Ordinal)..];
         ramp = ramp[..ramp.IndexOf("teardown();", StringComparison.Ordinal)];
@@ -282,9 +357,9 @@ public class PlayerPageTests
     // player.js builds the visualiser as it loads, from the engine and the presets; any of the three
     // missing or late and the page throws before it says ready, which is a screen that never comes up.
     [Fact]
-    public void BuildPlayerPage_Always_PutsTheVisualiserAndItsEngineBeforeThePlayer()
+    public void Build_Always_PutsTheVisualiserAndItsEngineBeforeThePlayer()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var engine = page.IndexOf("t.butterchurn=e()", StringComparison.Ordinal);
         var presets = page.IndexOf("const VISUALISER_PRESETS", StringComparison.Ordinal);
@@ -299,9 +374,9 @@ public class PlayerPageTests
 
     // Under the words and over the song's own elements: the other way round it covers the lyrics.
     [Fact]
-    public void BuildPlayerPage_Always_DrawsTheVisualiserUnderTheWords()
+    public void Build_Always_DrawsTheVisualiserUnderTheWords()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var videoB = page.IndexOf("<video id=\"video-b\"", StringComparison.Ordinal);
         var visualiser = page.IndexOf("<canvas id=\"visualiser\"", StringComparison.Ordinal);
@@ -313,9 +388,9 @@ public class PlayerPageTests
 
     // A library video in the visualiser's place: on the stage over the song's own elements, under the words.
     [Fact]
-    public void BuildPlayerPage_Always_PlaysTheBackdropVideoUnderTheWords()
+    public void Build_Always_PlaysTheBackdropVideoUnderTheWords()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var stage = page.IndexOf("<div id=\"stage\">", StringComparison.Ordinal);
         var videoB = page.IndexOf("<video id=\"video-b\"", StringComparison.Ordinal);
@@ -328,9 +403,9 @@ public class PlayerPageTests
 
     // Unmuted or without playsinline, a web view refuses to start it unprompted.
     [Fact]
-    public void BuildPlayerPage_Always_MakesTheBackdropVideoMutedLoopingAndInline()
+    public void Build_Always_MakesTheBackdropVideoMutedLoopingAndInline()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         var tag = Regex.Match(page, "<video id=\"visualiser-video\"[^>]*>").Value;
 
@@ -340,9 +415,9 @@ public class PlayerPageTests
 
     // The window is chromeless, so a page shipped without the bar has no way to move or close it.
     [Fact]
-    public void BuildPlayerPage_Always_InlinesTheTitleBar()
+    public void Build_Always_InlinesTheTitleBar()
     {
-        var page = Program.BuildPlayerPage();
+        var page = Page();
 
         Assert.Contains("function createTitleBar", page, StringComparison.Ordinal);
         Assert.DoesNotContain("<script src=\"title-bar.js\"></script>", page, StringComparison.Ordinal);

@@ -229,6 +229,12 @@ public class Venue : RepositoryModel
         /// <summary>How big the lyric progress is drawn. Null takes medium.</summary>
         public LyricProgressSize? LyricProgressSize { get; set; }
 
+        /// <summary>Where everything on the screen goes, how big, and when. Null for a venue that has
+        /// never saved one: its placement then comes from the older settings above (marquee
+        /// position, QR corner and size, break music card corner, lyric progress position and size,
+        /// and the two "hide during song" switches), which a saved layout also writes back.</summary>
+        public ScreenLayout? ScreenLayout { get; set; }
+
         // The venue's theme: four colours every screen colour below falls back to when the venue
         // leaves its own unset. Each is #rrggbb, or null for none; a colour with neither its own
         // setting nor its theme colour takes the screen's own.
@@ -288,13 +294,14 @@ public class Venue : RepositoryModel
         /// <summary>The words under a QR code, on its frame. Null takes the theme's shadow.</summary>
         public string? QrCodeCaptionColor { get; set; }
 
-        /// <summary>An independent copy, including its own <see cref="QueueRotation"/>; changing
-        /// one never affects the other.</summary>
+        /// <summary>An independent copy, including its own <see cref="QueueRotation"/> and
+        /// <see cref="ScreenLayout"/>; changing one never affects the other.</summary>
         public VenueSettings Clone()
         {
             var clone = (VenueSettings)MemberwiseClone();
 
             clone.QueueRotation = QueueRotation?.Clone();
+            clone.ScreenLayout = ScreenLayout?.Clone();
 
             return clone;
         }

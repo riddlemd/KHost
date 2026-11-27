@@ -787,7 +787,46 @@ namespace KHost.DataAccess.Migrations
                                         .HasForeignKey("VenueSettingsVenueId");
                                 });
 
+                            b1.OwnsOne("KHost.Abstractions.Models.ScreenLayout", "ScreenLayout", b2 =>
+                                {
+                                    b2.Property<Guid>("VenueSettingsVenueId");
+
+                                    b2.HasKey("VenueSettingsVenueId");
+
+                                    b2.ToTable("Venues");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("VenueSettingsVenueId");
+
+                                    b2.OwnsMany("KHost.Abstractions.Models.ScreenLayoutItem", "Items", b3 =>
+                                        {
+                                            b3.Property<Guid>("ScreenLayoutVenueSettingsVenueId");
+
+                                            b3.Property<int>("__synthesizedOrdinal")
+                                                .ValueGeneratedOnAddOrUpdate();
+
+                                            b3.Property<int>("Item");
+
+                                            b3.Property<int>("Moments");
+
+                                            b3.Property<int>("Size");
+
+                                            b3.Property<int>("Slot");
+
+                                            b3.HasKey("ScreenLayoutVenueSettingsVenueId", "__synthesizedOrdinal");
+
+                                            b3.ToTable("Venues");
+
+                                            b3.WithOwner()
+                                                .HasForeignKey("ScreenLayoutVenueSettingsVenueId");
+                                        });
+
+                                    b2.Navigation("Items");
+                                });
+
                             b1.Navigation("QueueRotation");
+
+                            b1.Navigation("ScreenLayout");
                         });
 
                     b.Navigation("Settings")

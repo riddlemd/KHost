@@ -63,7 +63,9 @@ function stubCanvas() {
 
 /// A fresh context per call: no test sees another's globals. player.js is left out by default,
 /// since its top level wires the whole page (see the README section in the spike report).
-function loadScreen({ exclude = ['player.js'] } = {}) {
+/// `include` adds scripts the page's tags do not name, after the rest (preview-host.js, which only a
+/// preview's page carries).
+function loadScreen({ exclude = ['player.js'], include = [] } = {}) {
     const sources = scriptSources();
     const document = stubElement({
         documentElement: stubElement(),
@@ -86,7 +88,7 @@ function loadScreen({ exclude = ['player.js'] } = {}) {
     const context = vm.createContext(sandbox);
     vm.runInContext('globalThis.window = globalThis; window.addEventListener = () => {};', context);
 
-    for (const name of scriptOrder()) {
+    for (const name of [...scriptOrder(), ...include]) {
         if (exclude.includes(name)) continue;
         const file = sources.get(name);
         if (!file) throw new Error(`index.html names ${name}, which the csproj does not embed`);

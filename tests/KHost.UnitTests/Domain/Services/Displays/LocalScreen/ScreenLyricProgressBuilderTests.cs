@@ -1,4 +1,5 @@
 using KHost.Abstractions.Models;
+using KHost.Common.Display;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.IPC.SignalR.Contracts;
 
@@ -16,6 +17,60 @@ public class ScreenLyricProgressBuilderTests
     public void Build_AVenueThatNeverChose_SendsNothing()
     {
         Assert.Null(ScreenLyricProgressBuilder.Build(new Venue.VenueSettings(), Duet(), ASong));
+    }
+
+    /// <summary>The layout decides where it goes and whether it goes anywhere at all.</summary>
+    [Fact]
+    public void Build_LayoutPlacesItNowhere_SendsNothing()
+    {
+        var settings = Settings(LyricProgress.Bars);
+        settings.ScreenLayout = new ScreenLayout();
+
+        Assert.Null(ScreenLyricProgressBuilder.Build(settings, Duet(), ASong));
+    }
+
+    /// <summary>Where the bar goes is the layout's, sent apart; the progress is the same in either row.</summary>
+    [Theory]
+    [InlineData(ScreenSlot.Top)]
+    [InlineData(ScreenSlot.Bottom)]
+    public void Build_PlacedInEitherRow_SendsTheProgress(ScreenSlot row)
+    {
+        var layout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.LyricProgress, Slot = row, Size = ScreenItemSize.Small, Moments = ScreenMoments.Singing }],
+        };
+
+        var progress = ScreenLyricProgressBuilder.Build(Settings(LyricProgress.Bars), Duet(), ASong, layout);
+
+        Assert.NotNull(progress);
+        Assert.Equal(150, progress.LastWordSeconds);
+    }
+
+    /// <summary>A bar ticked at no moment of a song has nothing to draw, so nothing rides the words.</summary>
+    [Fact]
+    public void Build_LayoutShowsItAtNoSongMoment_SendsNothing()
+    {
+        var layout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.LyricProgress, Slot = ScreenSlot.Bottom, Moments = ScreenMoments.BetweenSingers }],
+        };
+
+        Assert.Null(ScreenLyricProgressBuilder.Build(Settings(LyricProgress.Bars), Duet(), ASong, ScreenLayouts.Normalise(layout)));
+    }
+
+    /// <summary>A draft on screen wins over the venue's saved layout.</summary>
+    [Fact]
+    public void Build_TheLayoutGiven_WinsOverTheVenuesOwn()
+    {
+        var settings = Settings(LyricProgress.Bars);
+        settings.ScreenLayout = new ScreenLayout();
+
+        var layout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.LyricProgress, Slot = ScreenSlot.Top, Moments = ScreenMoments.Singing }],
+        };
+
+        Assert.NotNull(ScreenLyricProgressBuilder.Build(settings, Duet(), ASong, layout));
     }
 
     [Fact]
@@ -72,26 +127,14 @@ public class ScreenLyricProgressBuilderTests
         Assert.Null(Assert.Single(progress.Lanes).Color);
     }
 
+    /// <summary>A venue that never saved a layout places the bar from its older settings.</summary>
     [Fact]
-    public void Build_TheVenuesPlacementAndSize_RideAlong()
+    public void Build_NoLayoutSaved_PlacesItFromTheOlderSettings()
     {
-        var settings = Settings(LyricProgress.Bars);
+        var settings = Settings(LyricProgress.Outro);
         settings.LyricProgressPosition = LyricProgressPosition.Top;
-        settings.LyricProgressSize = LyricProgressSize.Large;
 
-        var progress = ScreenLyricProgressBuilder.Build(settings, Duet(), ASong);
-
-        Assert.NotNull(progress);
-        Assert.Equal((LyricProgressPosition.Top, LyricProgressSize.Large), (progress.Position, progress.Size));
-    }
-
-    [Fact]
-    public void Build_NoSizeChosen_DrawsMedium()
-    {
-        var progress = ScreenLyricProgressBuilder.Build(Settings(LyricProgress.Outro), Duet(), ASong);
-
-        Assert.NotNull(progress);
-        Assert.Equal(LyricProgressSize.Medium, progress.Size);
+        Assert.NotNull(ScreenLyricProgressBuilder.Build(settings, Duet(), ASong));
     }
 
     /// <summary>The library's length is the file's; the timing's stands in where the library has none.</summary>

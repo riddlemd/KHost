@@ -16,7 +16,11 @@ internal sealed class SqliteTestDatabase : IDbContextFactory<DefaultContext>, ID
         _connection = new SqliteConnection("DataSource=:memory:");
         _connection.Open();
 
-        var builder = new DbContextOptionsBuilder<DefaultContext>().UseSqlite(_connection);
+        // No tracking by default, as the app's own contexts (AddDataAccess), so a repository that
+        // forgets to ask for tracking fails here and not only in the real app.
+        var builder = new DbContextOptionsBuilder<DefaultContext>()
+            .UseSqlite(_connection)
+            .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
         configure?.Invoke(builder);
         _options = builder.Options;
 

@@ -1,6 +1,7 @@
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Display;
 using KHost.IPC.SignalR.Contracts;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
@@ -89,7 +90,7 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
         await playback.LoadAsync(performance, media);
         await playback.PlayAsync();
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => Named(marquee) == "Bo, Cy"));
+        Assert.True(await WaitForMarqueeAsync("Bo, Cy"));
         _time.Advance(Settle, steps: 2);
         _screenServer.ClearReceivedCalls();
 
@@ -97,13 +98,13 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
 
         // Every step of the stop is in before the clock moves, so they share one window by construction.
         await _rotated.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => Named(marquee) == "Bo, Cy, Ada"));
+        Assert.True(await WaitForMarqueeAsync("Bo, Cy, Ada"));
         _time.Advance(Settle, steps: 2);
 
-        Assert.Equal("Bo, Cy, Ada", Named(Assert.Single(Sent<SetMarqueeCommand>())));
+        Assert.Equal("Bo, Cy, Ada", Named(Assert.Single(Components(ScreenItem.Marquee))));
     }
 
-    /// <summary>The other one: the break card sent twice within 2ms, both off, when a provider said
+    /// <summary>The other one: the break card sent twice within 2ms, both empty, when a provider said
     /// its track moved. The provider's own message and break music's relay of it both redraw.</summary>
     [Fact]
     public async Task AProviderTrackChange_AfterTheScreenJoined_SendsNoCardItAlreadyHas()
@@ -125,7 +126,7 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
         _screenServer.ClearReceivedCalls();
 
         Connect("conn-a");
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.BreakMusicCard));
 
         var relayed = 0;
         using var relay = _broker.Subscribe<BreakMusicChanged>(_ => Interlocked.Increment(ref relayed));
@@ -135,7 +136,7 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
         Assert.True(await WaitUntilAsync(() => Volatile.Read(ref relayed) > 0));
         _time.Advance(Settle, steps: 2);
 
-        Assert.False(Assert.Single(Sent<SetBreakMusicCardCommand>()).Enabled);
+        Assert.Null(Assert.Single(Components(ScreenItem.BreakMusicCard)).Content);
     }
 
     /// <summary>A screen that registers again holds nothing, so it is sent all of it, even what
@@ -146,22 +147,25 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
         PlaybackOverTheScreen(Substitute.For<IBreakMusicService>());
         var first = Connect("conn-a");
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>());
+        Assert.True(await WaitForComponentAsync(ScreenItem.Marquee));
         _time.Advance(Settle, steps: 2);
 
         Disconnect(first);
         _screenServer.ClearReceivedCalls();
         Connect("conn-b");
 
-        Assert.True(await WaitForSentAsync<SetMarqueeCommand>(marquee => Named(marquee) == "Bo, Cy"));
-        Assert.True(await WaitForSentAsync<SetScreenQrCodesCommand>());
-        Assert.True(await WaitForSentAsync<SetBreakMusicCardCommand>());
+        Assert.True(await WaitForMarqueeAsync("Bo, Cy"));
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>());
+        Assert.True(await WaitForSentAsync<SetScreenStateCommand>());
+        Assert.True(await _time.AdvanceUntilAsync(Settle, () => ScreenLayouts.Items.All(item => Components(item).Count > 0)));
     }
 
     // Names only: these tests never queue a song, so each turn is one plain Singer segment and the
     // real divider (a "•", not ", ") never enters into what this compares.
-    private static string Named(SetMarqueeCommand marquee)
-        => string.Join(", ", marquee.Entries.Where(s => s.Kind != MarqueeSegmentKind.Separator).Select(s => s.Text));
+    private static string Named(SetScreenComponentCommand marquee)
+        => marquee.Content is MarqueeContent content
+            ? string.Join(", ", content.Entries.Where(s => s.Kind != MarqueeSegmentKind.Separator).Select(s => s.Text))
+            : "";
 
     private async Task RotateAsync()
     {
@@ -262,6 +266,16 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
             .Where(call => call.GetMethodInfo().Name == nameof(IScreenServer.BroadcastCommandAsync))
             .Select(call => call.GetArguments()[0])
             .OfType<TCommand>()];
+
+    /// <summary>What the screen was sent for one component, in order.</summary>
+    private List<SetScreenComponentCommand> Components(ScreenItem item)
+        => [.. Sent<SetScreenComponentCommand>().Where(command => command.Item == item)];
+
+    private Task<bool> WaitForComponentAsync(ScreenItem item)
+        => WaitForSentAsync<SetScreenComponentCommand>(command => command.Item == item);
+
+    private Task<bool> WaitForMarqueeAsync(string named)
+        => WaitForSentAsync<SetScreenComponentCommand>(command => command.Item == ScreenItem.Marquee && Named(command) == named);
 
     private Task<bool> WaitForSentAsync<TCommand>(Func<TCommand, bool>? matches = null)
         where TCommand : IScreenCommand

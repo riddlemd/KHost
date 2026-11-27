@@ -19,13 +19,13 @@ namespace KHost.IPC.SignalR.Contracts;
 [JsonDerivedType(typeof(SetBackgroundVolumeCommand), "setBackgroundVolume")]
 [JsonDerivedType(typeof(ShowImageCommand), "showImage")]
 [JsonDerivedType(typeof(HideImageCommand), "hideImage")]
-[JsonDerivedType(typeof(SetMarqueeCommand), "setMarquee")]
-[JsonDerivedType(typeof(SetScreenQrCodesCommand), "setQrCodes")]
-[JsonDerivedType(typeof(SetBreakMusicCardCommand), "setBreakMusicCard")]
 [JsonDerivedType(typeof(ShowNextSingerCommand), "showNextSinger")]
 [JsonDerivedType(typeof(SetTimedLyricsCommand), "setTimedLyrics")]
 [JsonDerivedType(typeof(SetVisualiserCommand), "setVisualiser")]
 [JsonDerivedType(typeof(SetScreenThemeCommand), "setScreenTheme")]
+[JsonDerivedType(typeof(SetScreenLayoutCommand), "setScreenLayout")]
+[JsonDerivedType(typeof(SetScreenComponentCommand), "setScreenComponent")]
+[JsonDerivedType(typeof(SetScreenStateCommand), "setScreenState")]
 public abstract class ScreenCommandBase : IScreenCommand { }
 
 /// <summary>Loads one song or clip, ready to play but not playing: a stream to play end to end,
@@ -168,57 +168,6 @@ public sealed class ShowNextSingerCommand : ScreenCommandBase
     public SetVisualiserCommand? Visualiser { get; init; }
 }
 
-/// <summary>Every QR code on screen, sent whole on change, like <see cref="SetMarqueeCommand"/>.</summary>
-public sealed class SetScreenQrCodesCommand : ScreenCommandBase
-{
-    /// <summary>Every code currently shown; empty takes every code off the screen.</summary>
-    public IReadOnlyList<ScreenQrCodePlacement> Codes { get; init; } = [];
-}
-
-/// <summary>One code with the venue's defaults resolved; the screen decides nothing itself.</summary>
-public sealed class ScreenQrCodePlacement
-{
-    /// <summary>The finished picture, an SVG data URI; the screen holds no QR library.</summary>
-    public required string ImageUrl { get; init; }
-
-    /// <summary>Text shown beside the code. Null shows the code alone.</summary>
-    public string? Caption { get; init; }
-
-    /// <summary>Which corner it sits in.</summary>
-    public OverlayCorner Corner { get; init; }
-
-    /// <summary>How big it is drawn.</summary>
-    public QrCodeSize Size { get; init; }
-
-    /// <summary>Modules across; the picture carries no quiet zone (see <see cref="SafeZone"/>).</summary>
-    public int Modules { get; init; }
-
-    /// <summary>White margin around the code, in modules, resolved from the venue; never zero.</summary>
-    public int SafeZone { get; init; }
-
-    /// <summary>Inset from the screen's edges, as a percentage of the shorter side.</summary>
-    public double Offset { get; init; }
-}
-
-/// <summary>What's playing between singers; pushed whole on change like the marquee.</summary>
-public sealed class SetBreakMusicCardCommand : ScreenCommandBase
-{
-    /// <summary>False takes the card off; false when the room isn't actually hearing break music.</summary>
-    public required bool Enabled { get; init; }
-
-    /// <summary>The track, already composed: a screen holds no library to resolve an id against.</summary>
-    public string? Title { get; init; }
-
-    /// <summary>Empty where the provider could not say. An external app need not report one.</summary>
-    public string? Artist { get; init; }
-
-    /// <summary>Which corner it sits in; shares the corner rather than covering what's there.</summary>
-    public OverlayCorner Corner { get; init; }
-
-    /// <summary>Inset from the edges as a percent of the shorter side; a property of the corner.</summary>
-    public double Offset { get; init; }
-}
-
 /// <summary>What one run of marquee text is, so the screen can colour it without knowing karaoke.</summary>
 public enum MarqueeSegmentKind
 {
@@ -232,7 +181,7 @@ public enum MarqueeSegmentKind
     Song,
 
     /// <summary>The divider between two turns; its text is empty, the glyph is
-    /// <see cref="SetMarqueeCommand.DividerGlyph"/>.</summary>
+    /// <see cref="MarqueeContent.DividerGlyph"/>.</summary>
     Separator,
 }
 
@@ -240,61 +189,10 @@ public enum MarqueeSegmentKind
 public sealed class MarqueeSegment
 {
     /// <summary>Empty for <see cref="MarqueeSegmentKind.Separator"/>, whose glyph is
-    /// <see cref="SetMarqueeCommand.DividerGlyph"/> instead.</summary>
+    /// <see cref="MarqueeContent.DividerGlyph"/> instead.</summary>
     public required string Text { get; init; }
 
     public MarqueeSegmentKind Kind { get; init; }
-}
-
-/// <summary>The marquee band. Singers arrive as names; a screen has no library to resolve ids.</summary>
-public sealed class SetMarqueeCommand : ScreenCommandBase
-{
-    /// <summary>False takes the band off the screen entirely; the rest is then ignored.</summary>
-    public required bool Enabled { get; init; }
-
-    /// <summary>Every upcoming turn's segments run together in queue order, a
-    /// <see cref="MarqueeSegmentKind.Separator"/> between two turns; composed host-side so the
-    /// screen never parses <see cref="Venue.VenueSettings.MarqueeEntryFormat"/> itself.</summary>
-    public IReadOnlyList<MarqueeSegment> Entries { get; init; } = [];
-
-    /// <summary>The venue's own line, e.g. a drink special. Null shows only singers.</summary>
-    public string? Message { get; init; }
-
-    /// <summary>Which edge of the screen the band sits against.</summary>
-    public MarqueePosition Position { get; init; }
-
-    /// <summary>Null leaves the screen's own default; sent as CSS colours for the screen to draw with.</summary>
-    public string? BackgroundColor { get; init; }
-
-    /// <summary>Null leaves the screen's own default; sent as CSS colours for the screen to draw with.</summary>
-    public string? TextColor { get; init; }
-
-    /// <summary>Colours a <see cref="MarqueeSegmentKind.Singer"/> run; null takes <see cref="TextColor"/>.</summary>
-    public string? SingerColor { get; init; }
-
-    /// <summary>Colours a <see cref="MarqueeSegmentKind.Song"/> run; null takes <see cref="TextColor"/>.</summary>
-    public string? SongColor { get; init; }
-
-    /// <summary>Colours the divider glyph; null leaves the screen's own dimmed default.</summary>
-    public string? DividerColor { get; init; }
-
-    /// <summary>The divider glyph resolved host-side from the venue's chosen shape; null or empty
-    /// draws no divider at all (shape "None"), for a <see cref="MarqueeSegmentKind.Separator"/> and
-    /// for the divider the screen draws of its own accord before <see cref="Message"/>.</summary>
-    public string? DividerGlyph { get; init; }
-
-    /// <summary>Percent of the band that is colour rather than picture; null leaves the screen's
-    /// own default.</summary>
-    public int? BackgroundOpacityPercent { get; init; }
-
-    /// <summary>Text height in pixels; zero leaves the screen's own size.</summary>
-    public int FontSizePixels { get; init; }
-
-    /// <summary>Pixels a second; zero leaves the screen's own speed.</summary>
-    public int ScrollSpeed { get; init; }
-
-    /// <summary>Holds the "Up next" label at the leading edge instead of scrolling it past.</summary>
-    public bool PinLabel { get; init; }
 }
 
 /// <summary>The words to draw over this song, or null to draw none.</summary>
@@ -339,12 +237,6 @@ public sealed class ScreenLyricProgress
     /// <summary><see cref="LyricProgress.Outro"/> or <see cref="LyricProgress.Bars"/>; never Off,
     /// which sends no progress at all.</summary>
     public required LyricProgress Mode { get; init; }
-
-    /// <summary>Which edge of the screen it sits against.</summary>
-    public LyricProgressPosition Position { get; init; }
-
-    /// <summary>How big it is drawn.</summary>
-    public LyricProgressSize Size { get; init; } = LyricProgressSize.Medium;
 
     /// <summary>Song position the last word ends at; from there on the song is outro.</summary>
     public required double LastWordSeconds { get; init; }
@@ -528,4 +420,189 @@ public sealed class ScreenPlaybackState : ScreenStateBase
     /// <summary>Whether the screen is holding the song back before its start, so a singer is led in.
     /// <see cref="Position"/> is then the song's zero and does not move until the hold runs out.</summary>
     public bool IsHolding { get; init; }
+}
+
+/// <summary>Where every component goes, how big, and at which moments: two rows, each ordered left
+/// to right. Sent whole on connect and on every venue change (a draft being edited included). The
+/// screen decides the moment from its own clock and shows each component only then.</summary>
+public sealed class SetScreenLayoutCommand : ScreenCommandBase
+{
+    /// <summary>One entry per component, every component listed; one that is off has
+    /// <see cref="ScreenSlot.Off"/>.</summary>
+    public IReadOnlyList<ScreenLayoutPlacement> Items { get; init; } = [];
+
+    /// <summary>How many of the top row's components sit before its gap.</summary>
+    public int TopGap { get; init; }
+
+    /// <summary>How many of the bottom row's components sit before its gap.</summary>
+    public int BottomGap { get; init; }
+
+    /// <summary>Inset of the rows from the screen's edges, as a percent of its shorter side.</summary>
+    public double EdgeMargin { get; init; }
+
+    /// <summary>A layout being edited, not yet saved: the screen shows every placed component
+    /// whatever the moment, with a labelled stand-in for one that has nothing to show right now, so
+    /// the host sees where everything goes on an idle screen.</summary>
+    public bool Draft { get; init; }
+}
+
+/// <summary>One component's place, as <see cref="SetScreenLayoutCommand"/> carries it.</summary>
+public sealed class ScreenLayoutPlacement
+{
+    /// <summary>The component.</summary>
+    public required ScreenItem Item { get; init; }
+
+    /// <summary>Its row.</summary>
+    public ScreenSlot Slot { get; init; }
+
+    /// <summary>Its place in its row, left to right, from 0.</summary>
+    public int Order { get; init; }
+
+    /// <summary>How big.</summary>
+    public ScreenItemSize Size { get; init; }
+
+    /// <summary>When it shows.</summary>
+    public ScreenMoments Moments { get; init; }
+}
+
+/// <summary>What one component shows now; sent whole whenever it changes. Null content means it has
+/// nothing to show, so it takes no room.</summary>
+/// <remarks>Where it goes is <see cref="SetScreenLayoutCommand"/>'s; this is only what it says. The
+/// lyric bar is the exception: it is worked out from a song's words and rides
+/// <see cref="SetTimedLyricsCommand.Progress"/>, so one song's bars can never sit over another's
+/// words.</remarks>
+public sealed class SetScreenComponentCommand : ScreenCommandBase
+{
+    /// <summary>The component.</summary>
+    public required ScreenItem Item { get; init; }
+
+    /// <summary>What it shows, or null for nothing.</summary>
+    public ScreenComponentContent? Content { get; init; }
+}
+
+/// <summary>What the screen needs to tell the moments of the night apart, besides its own clock:
+/// whether someone is singing, and whether break music is playing.</summary>
+public sealed class SetScreenStateCommand : ScreenCommandBase
+{
+    /// <summary>A singer's turn is loaded, playing or paused. An ad is not a performance.</summary>
+    public bool PerformanceUnderWay { get; init; }
+
+    /// <summary>Break music is playing (not paused or suspended).</summary>
+    public bool BreakMusicPlaying { get; init; }
+}
+
+/// <summary>What a component shows; one type per component, so each is drawn from its own fields.</summary>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
+[JsonDerivedType(typeof(MarqueeContent), "marquee")]
+[JsonDerivedType(typeof(QrCodeContent), "qrCode")]
+[JsonDerivedType(typeof(BreakMusicCardContent), "breakMusicCard")]
+[JsonDerivedType(typeof(SongTitleContent), "songTitle")]
+[JsonDerivedType(typeof(SingerNameContent), "singerName")]
+[JsonDerivedType(typeof(UpNextContent), "upNext")]
+[JsonDerivedType(typeof(VenueLogoContent), "venueLogo")]
+public abstract class ScreenComponentContent { }
+
+/// <summary>The marquee band. Singers arrive as names; a screen has no library to resolve ids.</summary>
+public sealed class MarqueeContent : ScreenComponentContent
+{
+    /// <summary>Every upcoming turn's segments run together in queue order, a
+    /// <see cref="MarqueeSegmentKind.Separator"/> between two turns; composed host-side so the
+    /// screen never parses <see cref="Venue.VenueSettings.MarqueeEntryFormat"/> itself.</summary>
+    public IReadOnlyList<MarqueeSegment> Entries { get; init; } = [];
+
+    /// <summary>The venue's own line, e.g. a drink special. Null shows only singers.</summary>
+    public string? Message { get; init; }
+
+    /// <summary>Null leaves the screen's own default; sent as CSS colours for the screen to draw with.</summary>
+    public string? BackgroundColor { get; init; }
+
+    /// <summary>Null leaves the screen's own default; sent as CSS colours for the screen to draw with.</summary>
+    public string? TextColor { get; init; }
+
+    /// <summary>Colours a <see cref="MarqueeSegmentKind.Singer"/> run; null takes <see cref="TextColor"/>.</summary>
+    public string? SingerColor { get; init; }
+
+    /// <summary>Colours a <see cref="MarqueeSegmentKind.Song"/> run; null takes <see cref="TextColor"/>.</summary>
+    public string? SongColor { get; init; }
+
+    /// <summary>Colours the divider glyph; null leaves the screen's own dimmed default.</summary>
+    public string? DividerColor { get; init; }
+
+    /// <summary>The divider glyph resolved host-side from the venue's chosen shape; null or empty
+    /// draws no divider at all (shape "None"), for a <see cref="MarqueeSegmentKind.Separator"/> and
+    /// for the divider the screen draws of its own accord before <see cref="Message"/>.</summary>
+    public string? DividerGlyph { get; init; }
+
+    /// <summary>Percent of the band that is colour rather than picture; null leaves the screen's
+    /// own default.</summary>
+    public int? BackgroundOpacityPercent { get; init; }
+
+    /// <summary>Text height in pixels; zero leaves the screen's own size.</summary>
+    public int FontSizePixels { get; init; }
+
+    /// <summary>Pixels a second; zero leaves the screen's own speed.</summary>
+    public int ScrollSpeed { get; init; }
+
+    /// <summary>Holds the "Up next" label at the leading edge instead of scrolling it past.</summary>
+    public bool PinLabel { get; init; }
+}
+
+/// <summary>The guest QR code, with the venue's defaults resolved; the screen decides nothing itself.</summary>
+public sealed class QrCodeContent : ScreenComponentContent
+{
+    /// <summary>The finished picture, an SVG data URI; the screen holds no QR library.</summary>
+    public required string ImageUrl { get; init; }
+
+    /// <summary>Text shown beside the code. Null shows the code alone.</summary>
+    public string? Caption { get; init; }
+
+    /// <summary>Modules across; the picture carries no quiet zone (see <see cref="SafeZone"/>).</summary>
+    public int Modules { get; init; }
+
+    /// <summary>White margin around the code, in modules, resolved from the venue; never zero.</summary>
+    public int SafeZone { get; init; }
+}
+
+/// <summary>What the break music is playing, already composed. Sent only while it plays.</summary>
+public sealed class BreakMusicCardContent : ScreenComponentContent
+{
+    /// <summary>The track's title.</summary>
+    public required string Title { get; init; }
+
+    /// <summary>Null where the provider could not say.</summary>
+    public string? Artist { get; init; }
+}
+
+/// <summary>The song being sung.</summary>
+public sealed class SongTitleContent : ScreenComponentContent
+{
+    /// <summary>The song's title.</summary>
+    public required string Title { get; init; }
+
+    /// <summary>Null where the song has no artist recorded.</summary>
+    public string? Artist { get; init; }
+}
+
+/// <summary>Who is on the mic, as the room should see them (the alias where the venue allows one).</summary>
+public sealed class SingerNameContent : ScreenComponentContent
+{
+    /// <summary>The name.</summary>
+    public required string Name { get; init; }
+}
+
+/// <summary>The next singer, as the marquee names them.</summary>
+public sealed class UpNextContent : ScreenComponentContent
+{
+    /// <summary>The next singer's name.</summary>
+    public required string Singer { get; init; }
+
+    /// <summary>Their next song's title; null with nothing queued.</summary>
+    public string? Song { get; init; }
+}
+
+/// <summary>The venue's branding image.</summary>
+public sealed class VenueLogoContent : ScreenComponentContent
+{
+    /// <summary>Where the screen loads the picture from.</summary>
+    public required string ImageUrl { get; init; }
 }

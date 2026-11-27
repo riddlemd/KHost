@@ -1,16 +1,17 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Display;
 using KHost.Domain.Services;
-using KHost.Domain.Services.Displays.LocalScreen;
+using KHost.Domain.Services.Displays.LocalScreen.Components;
 using KHost.IPC.SignalR.Contracts;
 using KHost.Abstractions.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
+namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen.Components;
 
-/// <summary>What the local screen's marquee says, composed by its provider from the venue and who is next.</summary>
-public class LocalScreenMarqueeTests
+/// <summary>What the local screen's marquee says, composed by its source from the venue and who is next.</summary>
+public class MarqueeSourceTests
 {
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly ISingerQueueService _queue = Substitute.For<ISingerQueueService>();
@@ -18,21 +19,33 @@ public class LocalScreenMarqueeTests
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
 
-    // Through the real up-next list, which is where the singers the band names come from.
-    private async Task<SetMarqueeCommand> BuildAsync()
-        => await ScreenOverlayBuilders.BuildMarqueeAsync(
-            (await _venues.ReadSelectedVenueAsync())?.Settings,
-            new UpNextService(
-                NullLogger<UpNextService>.Instance, Substitute.For<IMessageBroker>(), _venues, _queue, _performances, _media,
-                new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), TimeProvider.System));
+    // Through the real up-next list, which is where the singers the band names come from, and the
+    // one gate the provider applies (a layout leaving it off).
+    private async Task<MarqueeContent?> ReadAsync()
+    {
+        var venue = await _venues.ReadSelectedVenueAsync();
+        var upNext = new UpNextService(
+            NullLogger<UpNextService>.Instance, Substitute.For<IMessageBroker>(), _venues, _queue, _performances, _media,
+            new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), TimeProvider.System);
+        var services = new ServiceCollection().AddSingleton<IUpNextService>(upNext).BuildServiceProvider();
 
-    public LocalScreenMarqueeTests()
+        var context = new ScreenComponentContext(
+            venue, ScreenLayouts.Resolve(venue?.Settings), services, _playback.CurrentPerformance is not null);
+
+        return (MarqueeContent?)await new MarqueeSource().ReadPlacedAsync(context);
+    }
+
+    /// <summary>The band as drawn, for a venue that shows one.</summary>
+    private async Task<MarqueeContent> BuildAsync()
+        => Assert.IsType<MarqueeContent>(await ReadAsync());
+
+    public MarqueeSourceTests()
         // NSubstitute hands back a task wrapping null otherwise, and the composition .Where()s it.
         => _performances.ReadQueuedAsync().Returns([]);
 
     /// <summary>A venue that left the marquee's colours to its theme gets them from the theme.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_ColoursLeftUnset_ComeFromTheVenuesTheme()
+    public async Task ReadAsync_ColoursLeftUnset_ComeFromTheVenuesTheme()
     {
         Arrange(new Venue.VenueSettings
         {
@@ -51,7 +64,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>The venue's own marquee colour wins over its theme.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_AnOwnColour_WinsOverTheTheme()
+    public async Task ReadAsync_AnOwnColour_WinsOverTheTheme()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, ThemePrimaryColor = "#222222", MarqueeSingerColor = "#abcdef" });
 
@@ -59,23 +72,42 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_NoVenueSelected_IsDisabled()
+    public async Task ReadAsync_NoVenueSelected_ShowsNothing()
     {
         _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
 
-        Assert.False((await BuildAsync()).Enabled);
+        Assert.Null(await ReadAsync());
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_VenueHasMarqueeOff_IsDisabled()
+    public async Task ReadAsync_VenueHasMarqueeOff_ShowsNothing()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = false, MarqueeMessage = "Ignored" });
 
-        Assert.False((await BuildAsync()).Enabled);
+        Assert.Null(await ReadAsync());
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_MarqueeOn_TakesOnlyTheVenuesSingerCountInQueueOrder()
+    public async Task ReadAsync_LayoutLeavesItOff_ShowsNothingWhateverTheOlderSetting()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true, ScreenLayout = new ScreenLayout() });
+
+        Assert.Null(await ReadAsync());
+    }
+
+    /// <summary>The screen applies the moments: a venue hiding the band during a song still sends
+    /// it, so the screen has it the moment the song ends.</summary>
+    [Fact]
+    public async Task ReadAsync_HiddenDuringSongs_StillSentWhileOneIsPlaying()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeHideDuringSong = true, MarqueeMessage = "Tonight" });
+        Singing(Singer("Ada"));
+
+        Assert.Equal("Tonight", (await BuildAsync()).Message);
+    }
+
+    [Fact]
+    public async Task ReadAsync_MarqueeOn_TakesOnlyTheVenuesSingerCountInQueueOrder()
     {
         Arrange(
             new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 2 },
@@ -88,7 +120,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>The room is looking for the song as much as the name, so the band leads with it.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SingerHasASongQueued_ReadsSongThenSinger()
+    public async Task ReadAsync_SingerHasASongQueued_ReadsSongThenSinger()
     {
         var ada = Singer("Ada");
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, ada);
@@ -99,7 +131,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>A host's own wording replaces "{song} - {singer}", tag for tag.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_CustomEntryFormat_UsesTheVenuesWording()
+    public async Task ReadAsync_CustomEntryFormat_UsesTheVenuesWording()
     {
         var ada = Singer("Ada");
         Arrange(
@@ -112,7 +144,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Numbering starts at one, matching how a host would read the list aloud.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_EntryFormatUsesPosition_NumbersFromOne()
+    public async Task ReadAsync_EntryFormatUsesPosition_NumbersFromOne()
     {
         var ada = Singer("Ada");
         var grace = Singer("Grace");
@@ -127,7 +159,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Tags read the same regardless of how a host capitalises them while typing.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_EntryFormatTagsAreCaseInsensitive()
+    public async Task ReadAsync_EntryFormatTagsAreCaseInsensitive()
     {
         var ada = Singer("Ada");
         Arrange(
@@ -142,7 +174,7 @@ public class LocalScreenMarqueeTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task BuildMarqueeAsync_BlankEntryFormat_FallsBackToTheDefault(string blank)
+    public async Task ReadAsync_BlankEntryFormat_FallsBackToTheDefault(string blank)
     {
         var ada = Singer("Ada");
         Arrange(
@@ -155,7 +187,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>A singer with nothing queued must still show, or the band disagrees with the queue.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SingerHasNoSongQueued_NamesThemAlone()
+    public async Task ReadAsync_SingerHasNoSongQueued_NamesThemAlone()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, Singer("Ada"));
 
@@ -164,7 +196,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Each singer gets their own song, not the first one in the queue.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SeveralSingers_PairsEachWithTheirOwnSong()
+    public async Task ReadAsync_SeveralSingers_PairsEachWithTheirOwnSong()
     {
         var ada = Singer("Ada");
         var grace = Singer("Grace");
@@ -177,7 +209,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>A media row that has lost its title must not read as " - Ada".</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_QueuedSongHasNoTitle_NamesTheSingerAlone()
+    public async Task ReadAsync_QueuedSongHasNoTitle_NamesTheSingerAlone()
     {
         var ada = Singer("Ada");
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, ada);
@@ -188,7 +220,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>The band is one line; a pasted message keeps its words and loses its shape.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_MessageSpansLines_ArrivesAsOneLine()
+    public async Task ReadAsync_MessageSpansLines_ArrivesAsOneLine()
     {
         Arrange(new Venue.VenueSettings
         {
@@ -201,7 +233,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>A modifier, not a look: it composes with whatever else the venue chose.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_CarriesWhetherTheLabelIsPinned()
+    public async Task ReadAsync_CarriesWhetherTheLabelIsPinned()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueePinLabel = true });
 
@@ -209,7 +241,7 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_LabelNotPinned_SaysSo()
+    public async Task ReadAsync_LabelNotPinned_SaysSo()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -217,7 +249,7 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_NoScrollSpeedChosen_LeavesItToTheScreen()
+    public async Task ReadAsync_NoScrollSpeedChosen_LeavesItToTheScreen()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -225,7 +257,7 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_CarriesTheVenuesScrollSpeed()
+    public async Task ReadAsync_CarriesTheVenuesScrollSpeed()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeScrollSpeed = 140 });
 
@@ -234,7 +266,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Zero is a message-only band, not a broken one; the venue asked for no names.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_ZeroSingerCount_KeepsTheMessageAndNamesNobody()
+    public async Task ReadAsync_ZeroSingerCount_KeepsTheMessageAndNamesNobody()
     {
         Arrange(
             new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 0, MarqueeMessage = "Happy hour" },
@@ -242,14 +274,13 @@ public class LocalScreenMarqueeTests
 
         var command = await BuildAsync();
 
-        Assert.True(command.Enabled);
         Assert.Empty(Turns(command));
         Assert.Equal("Happy hour", command.Message);
     }
 
     /// <summary>A count past the queue's length is a quiet night, not an exception.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_MoreSingersWantedThanQueued_TakesWhatThereIs()
+    public async Task ReadAsync_MoreSingersWantedThanQueued_TakesWhatThereIs()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 5 }, Singer("Ada"));
 
@@ -258,7 +289,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Zero is "the screen decides", and the screen is what holds that default.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_NoFontSizeChosen_LeavesItToTheScreen()
+    public async Task ReadAsync_NoFontSizeChosen_LeavesItToTheScreen()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -266,15 +297,16 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_CarriesTheVenuesFontSize()
+    public async Task ReadAsync_CarriesTheVenuesFontSize()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeFontSizePixels = 44 });
 
         Assert.Equal(44, (await BuildAsync()).FontSizePixels);
     }
 
+    /// <summary>Where it rides is the layout's, sent apart; the band carries only its look.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_CarriesPositionAndColours()
+    public async Task ReadAsync_CarriesTheColours()
     {
         Arrange(new Venue.VenueSettings
         {
@@ -286,7 +318,6 @@ public class LocalScreenMarqueeTests
 
         var command = await BuildAsync();
 
-        Assert.Equal(MarqueePosition.Top, command.Position);
         Assert.Equal("#101820", command.BackgroundColor);
         Assert.Equal("#f2f2f5", command.TextColor);
     }
@@ -295,7 +326,7 @@ public class LocalScreenMarqueeTests
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task BuildMarqueeAsync_BlankColoursAndMessage_ArriveAsNull(string blank)
+    public async Task ReadAsync_BlankColoursAndMessage_ArriveAsNull(string blank)
     {
         Arrange(new Venue.VenueSettings
         {
@@ -314,7 +345,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>"Up next" over who the room is already watching reads as the band a song behind.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SomeoneIsSinging_LeavesThemOutOfUpNext()
+    public async Task ReadAsync_SomeoneIsSinging_LeavesThemOutOfUpNext()
     {
         var ada = Singer("Ada");
         var grace = Singer("Grace");
@@ -326,7 +357,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Dropping the singer must not cost the venue a slot on the band.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SomeoneIsSinging_StillFillsTheVenuesSingerCount()
+    public async Task ReadAsync_SomeoneIsSinging_StillFillsTheVenuesSingerCount()
     {
         var ada = Singer("Ada");
         Arrange(
@@ -339,7 +370,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Nothing playing is the ordinary case: the whole queue is up next.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_NothingPlaying_NamesEveryQueuedSinger()
+    public async Task ReadAsync_NothingPlaying_NamesEveryQueuedSinger()
     {
         Arrange(
             new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 2 },
@@ -350,7 +381,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>A one-singer room has nothing up next; the screen hides, not a bare label.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_TheOnlySingerIsSinging_NamesNobody()
+    public async Task ReadAsync_TheOnlySingerIsSinging_NamesNobody()
     {
         var ada = Singer("Ada");
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 3 }, ada);
@@ -362,7 +393,7 @@ public class LocalScreenMarqueeTests
     /// <summary>Rejoins each turn's segments back into the string the old flat <c>Singers</c> list
     /// carried, splitting on the <see cref="MarqueeSegmentKind.Separator"/> the provider now sends
     /// between turns instead of the screen inserting one itself.</summary>
-    private static IReadOnlyList<string> Turns(SetMarqueeCommand command)
+    private static IReadOnlyList<string> Turns(MarqueeContent command)
     {
         if (command.Entries.Count == 0) return [];
 
@@ -450,7 +481,7 @@ public class LocalScreenMarqueeTests
     /// <summary>The default format's song then singer, each in its own kind, with the literal
     /// " - " between them kept as plain text so it takes the band's own colour, not either one's.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SingerHasASong_SegmentsSongThenSinger()
+    public async Task ReadAsync_SingerHasASong_SegmentsSongThenSinger()
     {
         var ada = Singer("Ada");
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, ada);
@@ -465,7 +496,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Nothing queued is one plain singer segment — there is no song run to colour.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SingerHasNoSong_SegmentsSingerAlone()
+    public async Task ReadAsync_SingerHasNoSong_SegmentsSingerAlone()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, Singer("Ada"));
 
@@ -476,7 +507,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Two turns carry one separator between them, and none at either end.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_SeveralSingers_OneSeparatorBetweenTurns()
+    public async Task ReadAsync_SeveralSingers_OneSeparatorBetweenTurns()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 2 }, Singer("Ada"), Singer("Grace"));
 
@@ -490,7 +521,7 @@ public class LocalScreenMarqueeTests
     /// <summary>The venue's own line is "other" wording; it never becomes a segment array of its
     /// own, so it keeps the band's plain colour regardless of the singer/song choices.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_MessageOnly_CarriesNoEntrySegments()
+    public async Task ReadAsync_MessageOnly_CarriesNoEntrySegments()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 0, MarqueeMessage = "Happy hour" });
 
@@ -501,7 +532,7 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_NoColoursChosen_LeaveSingerSongAndDividerColourNull()
+    public async Task ReadAsync_NoColoursChosen_LeaveSingerSongAndDividerColourNull()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -513,7 +544,7 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_CarriesTheVenuesSingerSongAndDividerColours()
+    public async Task ReadAsync_CarriesTheVenuesSingerSongAndDividerColours()
     {
         Arrange(new Venue.VenueSettings
         {
@@ -531,7 +562,7 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_NoOpacityChosen_LeavesItToTheScreen()
+    public async Task ReadAsync_NoOpacityChosen_LeavesItToTheScreen()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -540,7 +571,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Zero is a real, fully-transparent choice, not "unset" the way the pixel settings use it.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_OpacitySetToZero_IsCarriedAsZeroNotNull()
+    public async Task ReadAsync_OpacitySetToZero_IsCarriedAsZeroNotNull()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeBackgroundOpacity = 0 });
 
@@ -548,7 +579,7 @@ public class LocalScreenMarqueeTests
     }
 
     [Fact]
-    public async Task BuildMarqueeAsync_CarriesTheVenuesOpacity()
+    public async Task ReadAsync_CarriesTheVenuesOpacity()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeBackgroundOpacity = 40 });
 
@@ -557,7 +588,7 @@ public class LocalScreenMarqueeTests
 
     /// <summary>Dot is the zero value: an old row with no divider shape reads as today's look.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_NoDividerShapeChosen_ResolvesToTheDot()
+    public async Task ReadAsync_NoDividerShapeChosen_ResolvesToTheDot()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 2 }, Singer("Ada"), Singer("Grace"));
 
@@ -571,7 +602,7 @@ public class LocalScreenMarqueeTests
     [InlineData(MarqueeDividerShape.Slash, "/")]
     [InlineData(MarqueeDividerShape.Pipe, "|")]
     [InlineData(MarqueeDividerShape.Note, "♪")]
-    public async Task BuildMarqueeAsync_EachDividerShape_ResolvesItsOwnGlyph(MarqueeDividerShape shape, string glyph)
+    public async Task ReadAsync_EachDividerShape_ResolvesItsOwnGlyph(MarqueeDividerShape shape, string glyph)
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 2, MarqueeDividerShape = shape }, Singer("Ada"), Singer("Grace"));
 
@@ -581,7 +612,7 @@ public class LocalScreenMarqueeTests
     /// <summary>"None" removes the divider entirely — no glyph, and no separator segment either,
     /// since a screen given neither has nothing to draw one with.</summary>
     [Fact]
-    public async Task BuildMarqueeAsync_DividerShapeNone_SendsNoGlyphAndNoSeparatorSegments()
+    public async Task ReadAsync_DividerShapeNone_SendsNoGlyphAndNoSeparatorSegments()
     {
         Arrange(
             new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 2, MarqueeDividerShape = MarqueeDividerShape.None },

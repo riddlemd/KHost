@@ -57,4 +57,28 @@ public class HintTests : BunitContext
 
         Assert.NotEqual(first, second);
     }
+
+    [Fact]
+    public void ATitle_LeadsTheText()
+    {
+        var cut = Render<Hint>(p => p.Add(h => h.Title, "Singing").Add(h => h.Text, "While the words are on screen."));
+
+        Assert.Equal("Singing", cut.Find(".kh-hint__text .kh-hint__title").TextContent);
+        Assert.Equal("SingingWhile the words are on screen.", cut.Find(".kh-hint__text").TextContent);
+    }
+
+    /// <summary>Around a control that takes focus itself, the wrapper is no second tab stop.</summary>
+    [Fact]
+    public void AroundAControl_IsNoTabStopOfItsOwn()
+    {
+        var cut = Render<Hint>(p => p
+            .Add(h => h.Text, "Shown while the words are on screen.")
+            .Add(h => h.Focusable, false)
+            .Add(h => h.ChildContent, (RenderFragment)(b => b.AddMarkupContent(0, "<input type=\"checkbox\" />"))));
+
+        var hint = cut.Find(".kh-hint");
+        Assert.False(hint.HasAttribute("tabindex"));
+        Assert.Contains("kh-hint--around", hint.ClassList);
+        Assert.Equal("tooltip", cut.Find(".kh-hint__text").GetAttribute("role"));
+    }
 }

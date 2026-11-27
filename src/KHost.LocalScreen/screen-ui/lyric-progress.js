@@ -5,22 +5,30 @@
 // worked out there), so a song's progress can never sit over another song's words. It reads the
 // same clock the words do, so seeks, rebuilt streams, tempo and the lead-in hold all land where
 // the words land.
+//
+// It is the 'lyric-progress' component: a band the screen layout (screen-layout.js) puts in a row
+// and stacks with the marquee. The bars draw in the element the layout places, which the stylesheet
+// sizes from the data attributes set here; the outro box sits at that row's edge of the words' area.
 
 /// How long after the last word the outro box comes up: a held final note is still the song.
 const OUTRO_SETTLE_SECONDS = 0.4;
 
 /// Bar height per size, as a share of the screen's height, so a bar holds its proportion from a
-/// laptop lid to a projector. index.html's --kh-progress-bar-h restates these (as vh) to keep the
-/// words clear of the bar; a test holds the two together.
-const PROGRESS_BAR_HEIGHTS = { small: 0.026, medium: 0.042, large: 0.066 };
+/// laptop lid to a projector. index.html's --kh-progress-bar-h restates these (as vh) to give the
+/// bar its room in the band; a test holds the two together.
+const PROGRESS_BAR_HEIGHTS = { small: 0.026, medium: 0.042, large: 0.066, 'extra-large': 0.084 };
 
 /// The outro box's scale per size.
-const PROGRESS_BOX_SCALES = { small: 0.8, medium: 1, large: 1.35 };
+const PROGRESS_BOX_SCALES = { small: 0.8, medium: 1, large: 1.35, 'extra-large': 1.7 };
 
-/// Gap from the screen's edge, as a share of the screen's height.
+/// The outro box's gap from its edge of the words' area, as a share of the screen's height.
+const PROGRESS_BOX_GAP = 0.04;
+
+/// Gap from the screen's edge, as a share of the screen's height. index.html restates it.
 const PROGRESS_EDGE_GAP = 0.028;
 
 /// Gap from the marquee when the bar shares its edge: the band already holds the bar off the edge.
+/// index.html restates it.
 const PROGRESS_MARQUEE_GAP = 0.014;
 
 /// Inset from the screen's sides, as a share of its width.
@@ -39,12 +47,21 @@ function lyricProgressPhase(t, progress) {
     if (progress.mode === 'bars') return lyricProgressHasBars(progress) ? 'bars' : 'none';
 
     if (progress.mode !== 'outro') return 'none';
-    if (t < progress.lastWordSeconds + OUTRO_SETTLE_SECONDS) return 'none';
-    // The last page can stay up past its last word; the box waits for it rather than covering it.
-    if (typeof progress.wordsUntilSeconds === 'number' && t <= progress.wordsUntilSeconds) return 'none';
+    const from = lyricProgressOutroFrom(progress);
+    if (from === null || t <= from) return 'none';
     if (progress.durationSeconds > 0 && t >= progress.durationSeconds) return 'none';
 
     return 'outro';
+}
+
+/// When the outro begins: once the last word has settled (a held final note is still the song) and
+/// the last page has left, since a page can stay up past its last word. Either alone will do; null
+/// with neither. The screen layout's Outro moment starts here too, so the box and the moment agree.
+function lyricProgressOutroFrom({ lastWordSeconds, wordsUntilSeconds } = {}) {
+    let from = null;
+    if (typeof lastWordSeconds === 'number') from = lastWordSeconds + OUTRO_SETTLE_SECONDS;
+    if (typeof wordsUntilSeconds === 'number') from = from === null ? wordsUntilSeconds : Math.max(from, wordsUntilSeconds);
+    return from;
 }
 
 /// Whether these bars will draw at all: the words make room only for bars that will.
@@ -89,11 +106,13 @@ function formatProgressClock(seconds) {
 }
 
 /// `clock` answers the song position in seconds, or null when nothing is holding the song.
-/// `marqueeInset(edge)` answers how far in from that edge the marquee reaches, in pixels, 0 when
-/// it is not there.
+/// `layer` is the bars' element in their row; `boxLayer` the words' area, where the outro box goes
+/// (the layer itself, where there is no separate one). `screenHeight` is what the bars' and gaps'
+/// shares are of, as the stylesheet's vh are.
 function createLyricProgress(layer, clock, {
     doc = document,
-    marqueeInset = () => 0,
+    boxLayer = layer,
+    screenHeight = () => (doc.documentElement && doc.documentElement.clientHeight) || layer.clientHeight || 0,
     requestFrame = (f) => requestAnimationFrame(f),
     now = () => performance.now(),
     pixelRatio = () => (typeof window !== 'undefined' && window.devicePixelRatio) || 1,
@@ -121,16 +140,41 @@ function createLyricProgress(layer, clock, {
     box.appendChild(meter);
 
     layer.appendChild(canvas);
-    layer.appendChild(box);
+    boxLayer.appendChild(box);
 
     let progress = null;
     let sungColour = PROGRESS_OWN_COLOUR;
     let frame = 0;
     let lastDrawn = -Infinity;
 
-    function edgeOf() { return progress && progress.position === 'top' ? 'top' : 'bottom'; }
+    // The screen layout's say: the row's edge and the size step; whether the marquee sits between
+    // the bar and the screen's edge (the bar then sits closer in, against the marquee) or between
+    // the bar and the words (the words' wider gap is the marquee's to keep then); and whether the
+    // layout shows it at all at this moment, which the outro box in the words' area follows.
+    let placement = { edge: 'bottom', size: 'medium', besideMarquee: false, marqueeInside: false, shown: true };
 
-    function place(el, offset) {
+    function edgeOf() {
+        return placement.edge === 'top' ? 'top' : 'bottom';
+    }
+
+    function sizeOf() {
+        return PROGRESS_BAR_HEIGHTS[placement.size] ? placement.size : 'medium';
+    }
+
+    /// Read by the page's stylesheet, which gives the bars their room in the row; bars that will not
+    /// draw take none. The size step itself is the layout's data-size on the same element.
+    function mark() {
+        if (lyricProgressHasBars(progress)) layer.dataset.bars = edgeOf();
+        else delete layer.dataset.bars;
+
+        if (placement.besideMarquee) layer.dataset.besideMarquee = 'true';
+        else delete layer.dataset.besideMarquee;
+
+        if (placement.marqueeInside) layer.dataset.marqueeInside = 'true';
+        else delete layer.dataset.marqueeInside;
+    }
+
+    function pinToEdge(el, offset) {
         if (edgeOf() === 'top') {
             el.style.top = `${offset}px`;
             el.style.bottom = '';
@@ -152,9 +196,9 @@ function createLyricProgress(layer, clock, {
     }
 
     function drawBars(t) {
-        const height = layer.clientHeight || 0;
+        const height = screenHeight();
         const width = layer.clientWidth || 0;
-        const trackH = Math.max(4, height * (PROGRESS_BAR_HEIGHTS[progress.size] || PROGRESS_BAR_HEIGHTS.medium));
+        const trackH = Math.max(4, height * PROGRESS_BAR_HEIGHTS[sizeOf()]);
         const inset = width * PROGRESS_SIDE_INSET;
         const trackW = Math.max(0, width - inset * 2);
         const ratio = pixelRatio();
@@ -162,8 +206,8 @@ function createLyricProgress(layer, clock, {
         canvas.style.left = `${inset}px`;
         canvas.style.width = `${trackW}px`;
         canvas.style.height = `${trackH}px`;
-        const band = marqueeInset(edgeOf());
-        place(canvas, height * (band > 0 ? PROGRESS_MARQUEE_GAP : PROGRESS_EDGE_GAP) + band);
+        // From the band's outer side: the screen's edge, or the marquee's inner edge beside it.
+        pinToEdge(canvas, height * (placement.besideMarquee ? PROGRESS_MARQUEE_GAP : PROGRESS_EDGE_GAP));
 
         const pixelW = Math.round(trackW * ratio);
         const pixelH = Math.round(trackH * ratio);
@@ -247,9 +291,9 @@ function createLyricProgress(layer, clock, {
     }
 
     function drawOutro(t) {
-        const height = layer.clientHeight || 0;
-        box.style.setProperty('--kh-progress-scale', String(PROGRESS_BOX_SCALES[progress.size] || 1));
-        place(box, height * 0.04 + marqueeInset(edgeOf()));
+        box.style.setProperty('--kh-progress-scale', String(PROGRESS_BOX_SCALES[sizeOf()]));
+        // From the words' edge on the bars' side, so it clears the band and any spot row there.
+        pinToEdge(box, screenHeight() * PROGRESS_BOX_GAP);
 
         const secondsLeft = lyricProgressSecondsLeft(t, progress);
         left.textContent = secondsLeft === null ? '' : formatProgressClock(secondsLeft);
@@ -265,7 +309,7 @@ function createLyricProgress(layer, clock, {
         const phase = lyricProgressPhase(t, progress);
 
         canvas.hidden = phase !== 'bars';
-        box.dataset.on = phase === 'outro' ? 'true' : 'false';
+        box.dataset.on = phase === 'outro' && placement.shown ? 'true' : 'false';
 
         if (phase === 'bars') drawBars(t);
         else if (phase === 'outro') drawOutro(t);
@@ -295,19 +339,24 @@ function createLyricProgress(layer, clock, {
         /// The host's progress for the words just received; null clears it.
         set(next) {
             progress = next && (next.mode === 'bars' || next.mode === 'outro') ? next : null;
-
-            // Read by the page's stylesheet, which shrinks the words away from a bar's edge.
-            if (lyricProgressHasBars(progress)) {
-                layer.dataset.bars = progress.position === 'top' ? 'top' : 'bottom';
-                layer.dataset.size = PROGRESS_BAR_HEIGHTS[progress.size] ? progress.size : 'medium';
-            } else {
-                delete layer.dataset.bars;
-                delete layer.dataset.size;
-            }
+            mark();
 
             lastDrawn = -Infinity;
             tick();
             if (progress && !frame) frame = requestFrame(loop);
+        },
+
+        /// Where the screen layout puts it: `edge` ('top' or 'bottom', its row), `size` (its step),
+        /// `besideMarquee` (the marquee is between it and the screen's edge), `marqueeInside` (the
+        /// marquee is between it and the words) and `shown` (on screen at this moment).
+        place({ edge = 'bottom', size = 'medium', besideMarquee = false, marqueeInside = false, shown = true } = {}) {
+            const next = { edge, size, besideMarquee, marqueeInside, shown };
+            if (Object.keys(next).every((k) => placement[k] === next[k])) return;
+
+            placement = next;
+            mark();
+            lastDrawn = -Infinity;
+            tick();
         },
 
         /// The venue's sung-words colour, for lanes the song gave none; null puts the screen's own back.
@@ -316,3 +365,38 @@ function createLyricProgress(layer, clock, {
         },
     };
 }
+
+// The component: the layout places the element; its content is the progress the host sends with the
+// words (the timed-lyrics message), never a screen-component message of its own.
+registerComponent('lyric-progress', {
+    band: true,
+    moments: SCREEN_SONG_MOMENTS,
+
+    create(doc, ctx = {}) {
+        const layer = doc.createElement('div');
+        layer.className = 'kh-progress';
+        layer.khProgress = createLyricProgress(layer, ctx.clock || (() => null), {
+            doc,
+            boxLayer: ctx.wordsLayer || layer,
+            ...(ctx.requestFrame ? { requestFrame: ctx.requestFrame } : {}),
+        });
+        return layer;
+    },
+
+    update(layer, content, ctx = {}) {
+        // The venue's sung colour, for lanes the song gave none.
+        layer.khProgress.setColours({ sung: ctx.theme && ctx.theme.lyricsSung });
+        layer.khProgress.set(content || null);
+        return !!content;
+    },
+
+    placed(layer, placement) {
+        layer.khProgress.place({
+            edge: placement.row === 'top' ? 'top' : 'bottom',
+            size: placement.size,
+            besideMarquee: placement.outer === 'marquee',
+            marqueeInside: placement.inner === 'marquee',
+            shown: placement.state === 'on',
+        });
+    },
+});

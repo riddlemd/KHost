@@ -15,7 +15,7 @@ public class EditVenueDialogSectionsTests : BunitContext
 {
     private static readonly string[] SectionTitles =
     [
-        "General", "Theme", "Screen colours", "Screen marquee", "Lyric progress", "Screen QR codes", "Visualisations", "Break music", "Ads", "Queue behavior",
+        "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "Visualisations", "Break music", "Ads", "Queue behavior",
         "Guests on their phones", "Tipping", "Require confirmation when removing", "Notes",
     ];
 
@@ -24,6 +24,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         this.AddKHostTestDefaults();
 
         Services.AddAppSettings();
+        Services.AddScreenLayoutDrafts();
 
         var mediaPools = Substitute.For<IMediaPoolService>();
         mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>()).Returns(new List<MediaPool>());
@@ -81,14 +82,12 @@ public class EditVenueDialogSectionsTests : BunitContext
         {
             "Screen marquee",
             [
-                "Show a marquee on the screen",
                 "Message", "Entry format", "Singers to show",
-                "Position", "Hold “Up next” at the edge instead of scrolling it", "Hide while a song is playing",
-                "Text size", "Scroll speed", "Divider",
+                "Text size", "Scroll speed", "Divider", "Hold “Up next” at the edge instead of scrolling it",
             ]
         },
         { "General", ["Placeholder image", "Behind the “Up next” card"] },
-        { "Break music", ["Break music playlist", "Break music label", "Label corner"] },
+        { "Break music", ["Break music playlist"] },
         { "Ads", ["Ad playlist"] },
         {
             "Queue behavior",

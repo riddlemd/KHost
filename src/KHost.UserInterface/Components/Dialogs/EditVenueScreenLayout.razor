@@ -1,0 +1,226 @@
+@using KHost.Abstractions.Models
+@using KHost.Common.Display
+@using KHost.UserInterface.Endpoints
+@using KHost.UserInterface.Models
+
+<VenueSettingsSection Title="Screen layout">
+    <div class="@RootClass">
+        <div class="@(RootClass)__templates">
+            <span class="kh-form-label">Start from</span>
+            @foreach (var template in ScreenLayouts.Templates)
+            {
+                <Hint Focusable="false" Title="@template.Name" Text="@template.Description">
+                    <button type="button" class="kh-button kh-button--outline-secondary @(RootClass)__template"
+                            data-template="@template.Id"
+                            aria-pressed="@(Model.Layout.SameAs(template.Layout) ? "true" : "false")"
+                            @onclick="() => ApplyTemplateAsync(template)">
+                        @template.Name
+                    </button>
+                </Hint>
+            }
+        </div>
+
+        <div class="@(RootClass)__editor">
+            <div class="@(RootClass)__preview-column">
+                <div class="@(RootClass)__moments" role="group" aria-label="Preview at">
+                    @foreach (var (info, _) in MomentColumns)
+                    {
+                        <Hint Focusable="false" Title="@info.Name" Text="@info.Description">
+                            <button type="button" class="@(RootClass)__moment" data-moment="@info.Moment"
+                                    aria-pressed="@(_moment == info.Moment ? "true" : "false")"
+                                    @onclick="() => ShowMoment(info.Moment)">
+                                @info.Name
+                            </button>
+                        </Hint>
+                    }
+                </div>
+
+                @* The screen's own page, so what the host sees here is what the room will. Sandboxed with no
+                   origin of its own: it holds nothing of the console's. *@
+                <div class="@(RootClass)__screen" data-moment="@_moment">
+                    <iframe class="@(RootClass)__frame" src="@PreviewSrc" sandbox="allow-scripts"
+                            title="Screen preview" @ref="_frameRef"></iframe>
+                </div>
+
+                <div class="@(RootClass)__readout">
+                    <span>Words area: <b class="@(RootClass)__words-share">@(_wordsPercent is { } share ? $"{share}%" : "\u2013")</b> of the screen height</span>
+                    @foreach (var warning in Warnings)
+                    {
+                        <span class="@(RootClass)__warning">@warning</span>
+                    }
+                </div>
+
+                <div class="@(RootClass)__draft @(ShowingDraft ? $"{RootClass}__draft--live" : "")">
+                    <span class="@(RootClass)__draft-text">@DraftText</span>
+                    @if (VenueId is null)
+                    {
+                        <Hint Class="kh-hint--end" Text="Save the venue first: only a saved venue can show a draft on the screen.">
+                            <label class="kh-form-check @(RootClass)__draft-switch">
+                                <span class="kh-form-check-label">Show draft on screen</span>
+                                <input id="venue-screen-layout-draft" type="checkbox" class="kh-form-check-input" disabled />
+                            </label>
+                        </Hint>
+                    }
+                    else
+                    {
+                        <label class="kh-form-check @(RootClass)__draft-switch">
+                            <span class="kh-form-check-label">Show draft on screen</span>
+                            <input id="venue-screen-layout-draft" type="checkbox" class="kh-form-check-input"
+                                   checked="@ShowingDraft" @onchange="ToggleDraftAsync" />
+                        </label>
+                    }
+                </div>
+            </div>
+
+            <div class="@(RootClass)__list-column">
+                <table class="@(RootClass)__items">
+                    <thead>
+                        <tr>
+                            <th colspan="4"></th>
+                            <th colspan="@MomentColumns.Count" class="@(RootClass)__group">
+                                <Hint Class="kh-hint--end" Title="@WhenToShowTitle" Text="@WhenToShowText">@WhenToShowTitle</Hint>
+                            </th>
+                        </tr>
+                        <tr>
+                            <th>Component</th>
+                            <th>Place</th>
+                            <th>Order</th>
+                            <th>Size</th>
+                            @for (var i = 0; i < MomentColumns.Count; i++)
+                            {
+                                var (info, letter) = MomentColumns[i];
+                                <th class="@(RootClass)__moment-head @(info.Moment == _moment ? $"{RootClass}__moment-head--current" : "")"
+                                    data-moment="@info.Moment">
+                                    <Hint Class="@(i >= 2 ? "kh-hint--end" : "")" Title="@info.Name" Text="@info.Description">@letter</Hint>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var line in TableLines())
+                        {
+                            if (line.IsHeading)
+                            {
+                                <tr class="@(RootClass)__section" data-row="@line.Row">
+                                    <td colspan="@(4 + MomentColumns.Count)">
+                                        @RowName(line.Row)
+                                        @if (line.Row != ScreenSlot.Off)
+                                        {
+                                            <span class="@(RootClass)__section-note">left to right</span>
+                                        }
+                                    </td>
+                                </tr>
+                                continue;
+                            }
+
+                            var item = line.Item!.Value;
+                            var info = ScreenComponents.Info(item);
+                            var entry = Entry(item);
+                            var place = PlaceOf(Model.Layout, item);
+                            var name = info.Name;
+                            var along = place.Side is { } side
+                                ? $"the {side.ToString().ToLowerInvariant()} side of the {RowName(line.Row).ToLowerInvariant()}"
+                                : $"the {RowName(line.Row).ToLowerInvariant()}";
+                            var reason = entry.Slot == ScreenSlot.Off ? null : ScreenPreviewMessages.NothingShownReason(entry.Item, Model);
+                            <tr class="@(RootClass)__row @(entry.Slot == ScreenSlot.Off ? $"{RootClass}__row--off" : "") @(_picked == item ? $"{RootClass}__row--picked" : "")"
+                                data-item="@item" data-side="@place.Side">
+                                <td class="@(RootClass)__name">
+                                    <Hint Title="@info.Name" Text="@info.Description">@info.Name</Hint>
+                                    @if (reason is not null)
+                                    {
+                                        <span class="@(RootClass)__reason">@reason</span>
+                                    }
+                                </td>
+                                <td>
+                                    <select class="kh-form-select @(RootClass)__where" aria-label="@($"{info.Name} place")"
+                                            value="@place.Value" @onchange="e => SetPlaceAsync(item, e.Value)">
+                                        @foreach (var option in PlacesFor(item))
+                                        {
+                                            <option value="@option.Value">@option.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    @if (line.Row != ScreenSlot.Off)
+                                    {
+                                        <span class="@(RootClass)__arrows" role="group" aria-label="@($"Move {name} along {along}")">
+                                            <Hint Focusable="false" Title="Move left" Text="@($"One place to the left along {along}.")">
+                                                <button type="button" class="@(RootClass)__arrow" data-move="left" aria-label="@($"Move {name} left")"
+                                                        disabled="@(line.Place == 0)" @onclick="() => NudgeAsync(item, -1)">&#9664;</button>
+                                            </Hint>
+                                            <Hint Focusable="false" Class="kh-hint--end" Title="Move right" Text="@($"One place to the right along {along}.")">
+                                                <button type="button" class="@(RootClass)__arrow" data-move="right" aria-label="@($"Move {name} right")"
+                                                        disabled="@(line.Place == line.Count - 1)" @onclick="() => NudgeAsync(item, 1)">&#9654;</button>
+                                            </Hint>
+                                        </span>
+                                    }
+                                </td>
+                                @{
+                                    <td>
+                                        @if (info.HasSize)
+                                        {
+                                            <span class="@(RootClass)__sizes" role="group" aria-label="@($"{info.Name} size")">
+                                                @foreach (var (size, key, label) in Sizes)
+                                                {
+                                                    <button type="button" class="@(RootClass)__size" aria-label="@label" data-size="@size"
+                                                            aria-pressed="@(entry.Size == size ? "true" : "false")"
+                                                            @onclick="() => SetSizeAsync(info.Item, size)">
+                                                        @key
+                                                    </button>
+                                                }
+                                            </span>
+                                        }
+                                        else
+                                        {
+                                            <Hint Class="kh-screen-layout__none" Title="@info.Name" Text="@NoSizeText">&ndash;</Hint>
+                                        }
+                                    </td>
+                                    @for (var i = 0; i < MomentColumns.Count; i++)
+                                    {
+                                        var moment = MomentColumns[i].Info;
+                                        var end = i >= 2 ? "kh-hint--end" : "";
+                                        <td class="@(RootClass)__tick @(moment.Moment == _moment ? $"{RootClass}__tick--current" : "")"
+                                            data-moment="@moment.Moment">
+                                            @if ((info.Moments & moment.Moment) == 0)
+                                            {
+                                                <Hint Class="@($"{end} {RootClass}__none")" Title="@($"{info.Name} \u00b7 {moment.Name}")"
+                                                      Text="@(info.NothingThen ?? "Nothing to show then.")">&ndash;</Hint>
+                                            }
+                                            else
+                                            {
+                                                var shown = (entry.Moments & moment.Moment) != 0;
+                                                <Hint Focusable="false" Class="@end" Title="@($"{info.Name} \u00b7 {moment.Name}")" Text="@TickText(moment, shown)">
+                                                    <input type="checkbox" class="kh-form-check-input" checked="@shown"
+                                                           aria-label="@($"Show {info.Name} during {moment.Name}")"
+                                                           @onchange="e => SetMomentAsync(info.Item, moment.Moment, e.Value is true)" />
+                                                </Hint>
+                                            }
+                                        </td>
+                                    }
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <p class="kh-note">
+                    Each row reads left to right: its left side, then a marquee and lyric bar
+                    (stacked, the first on top, stretching across the space between), then its right
+                    side. Drag a component on the preview to move it.
+                </p>
+
+                <div class="kh-venue-settings__row @(RootClass)__edge">
+                    <label for="venue-screen-edge-margin" class="kh-form-label">
+                        <Hint Title="Edge margin" Text="@EdgeMarginText">Edge margin</Hint>
+                    </label>
+                    <span class="@(RootClass)__slider">
+                        <input id="venue-screen-edge-margin" type="range" class="@(RootClass)__range"
+                               min="0" max="20" step="0.1"
+                               value="@Model.QrCodeOffset.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                               @oninput="SetEdgeMargin" />
+                        <span class="@(RootClass)__value">@EdgeMarginLabel</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</VenueSettingsSection>

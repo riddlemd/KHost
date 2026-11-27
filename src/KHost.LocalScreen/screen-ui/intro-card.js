@@ -3,6 +3,7 @@
 // Only for a song whose words this screen draws itself: the host sends a card only beside a
 // timing, since a picture that carries its own words carries its own intro. It reads the same
 // clock the words do, so a seek past the first page takes it down and a seek back puts it up.
+// Its layer is the words' area of the screen layout's grid, so it fits where the words will.
 
 /// Seconds the card takes to go, ending as the first page shows: the page's lines may land where
 /// the card was, and words drawn through a card read as neither.
@@ -12,6 +13,13 @@ const INTRO_FADE_SECONDS = 0.6;
 function introCardOpacity(t, firstPageAt) {
     if (t === null || t === undefined || firstPageAt === null) return 0;
     return Math.max(0, Math.min(1, (firstPageAt - t) / INTRO_FADE_SECONDS));
+}
+
+/// When the first page of these words shows, or null with none. The card is up until then, and the
+/// screen layout's Intro moment ends there too.
+function introCardFirstPageAt(timing) {
+    const pages = (timing && timing.pages) || [];
+    return pages.length === 0 ? null : Math.min(...pages.map((page) => page.showFromSeconds));
 }
 
 /// The band of the lyric page the card may use, in the timing's own units: the whole page, or the
@@ -126,7 +134,7 @@ function createIntroCard(layer, clock) {
             }
 
             lyrics = timing;
-            firstPageAt = Math.min(...pages.map((page) => page.showFromSeconds));
+            firstPageAt = introCardFirstPageAt(timing);
 
             // Nodes, not markup: a singer types their own name.
             card.appendChild(line('kh-intro__title', intro.title));

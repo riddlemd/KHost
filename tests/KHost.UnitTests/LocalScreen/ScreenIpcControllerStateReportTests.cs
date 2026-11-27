@@ -43,7 +43,9 @@ public class ScreenIpcControllerStateReportTests : IAsyncDisposable
 
     public static TheoryData<IScreenCommand> OverlayCommands => new()
     {
-        new SetMarqueeCommand { Enabled = false },
+        new SetScreenComponentCommand { Item = ScreenItem.Marquee },
+        new SetScreenLayoutCommand(),
+        new SetScreenStateCommand { PerformanceUnderWay = true },
         new HideImageCommand(),
         new ShowImageCommand { Url = "http://host/media/image/abc", Scaling = ImageScaling.Fill },
     };

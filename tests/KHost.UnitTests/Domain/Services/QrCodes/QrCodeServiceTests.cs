@@ -317,6 +317,73 @@ public class QrCodeServiceTests
         Assert.Null(await service.ReadOfferAsync());
     }
 
+    [Fact]
+    public async Task ReadOfferAsync_LayoutPlacesTheCodeNowhere_OffersNothing()
+    {
+        Arrange(new Venue.VenueSettings { ScreenLayout = new ScreenLayout() });
+        var service = Service();
+
+        await service.RegisterAsync(Code("example"));
+
+        Assert.Null(await service.ReadOfferAsync());
+    }
+
+    /// <summary>A layout saved when a song had its own outro moment (8), showing the code only then:
+    /// that now reads as Singing, so the code stays offered while a song plays.</summary>
+    [Fact]
+    public async Task ReadOfferAsync_LayoutSavedShowingItOnlyInTheOldOutro_StillOffersItWhileOneIsPlaying()
+    {
+        Arrange(new Venue.VenueSettings
+        {
+            ScreenLayout = new ScreenLayout
+            {
+                Items = [new() { Item = ScreenItem.GuestQrCode, Slot = ScreenSlot.Top, Moments = (ScreenMoments)8 }],
+            },
+        });
+        _playback.CurrentPerformance.Returns(new Performance { SingerId = Guid.NewGuid(), MediaId = Guid.NewGuid() });
+        var service = Service();
+
+        await service.RegisterAsync(Code("example"));
+
+        Assert.NotNull(await service.ReadOfferAsync());
+    }
+
+    /// <summary>Ticked at no moment of a song, the code is down while someone sings, for every display.</summary>
+    [Fact]
+    public async Task ReadOfferAsync_LayoutShowsItAtNoSongMoment_OffersNothingWhileOneIsPlaying()
+    {
+        Arrange(new Venue.VenueSettings
+        {
+            ScreenLayout = new ScreenLayout
+            {
+                Items = [new() { Item = ScreenItem.GuestQrCode, Slot = ScreenSlot.Bottom, Moments = ScreenMoments.BetweenSingers }],
+            },
+        });
+        _playback.CurrentPerformance.Returns(new Performance { SingerId = Guid.NewGuid(), MediaId = Guid.NewGuid() });
+        var service = Service();
+
+        await service.RegisterAsync(Code("example"));
+
+        Assert.Null(await service.ReadOfferAsync());
+    }
+
+    [Fact]
+    public async Task ReadOfferAsync_LayoutShowsItAtNoSongMoment_OffersItBetweenSingers()
+    {
+        Arrange(new Venue.VenueSettings
+        {
+            ScreenLayout = new ScreenLayout
+            {
+                Items = [new() { Item = ScreenItem.GuestQrCode, Slot = ScreenSlot.Bottom, Moments = ScreenMoments.BetweenSingers }],
+            },
+        });
+        var service = Service();
+
+        await service.RegisterAsync(Code("example"));
+
+        Assert.NotNull(await service.ReadOfferAsync());
+    }
+
     /// <summary>A sign-up code goes down with sign-ups: scanning it would lead nowhere.</summary>
     [Fact]
     public async Task ReadOfferAsync_ASignupCode_SignupsClosed_OffersNothing()

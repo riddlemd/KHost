@@ -19,6 +19,7 @@ public class EditVenueDialogThemeTests : BunitContext
         this.AddKHostTestDefaults();
 
         Services.AddAppSettings();
+        Services.AddScreenLayoutDrafts();
 
         var mediaPools = Substitute.For<IMediaPoolService>();
         mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>()).Returns(new List<MediaPool>());

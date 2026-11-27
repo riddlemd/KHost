@@ -9,12 +9,12 @@ using KHost.Domain.Services.QrCodes;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>The marquee's controls stay hidden until switched on, checked via the checkbox.</summary>
+/// <summary>The marquee's content and look stay hidden until the screen layout places it.</summary>
 public class EditVenueDialogMarqueeTests : BunitContext
 {
-    private const string EnabledSelector = "#venue-marquee-enabled";
+    private const string OffNoteSelector = "#venue-marquee-off";
+    private const string LayoutWhereSelector = "tr[data-item=Marquee] select";
     private const string SingerCountSelector = "#marquee-singer-count";
-    private const string PositionSelector = "#marquee-position";
     private const string FontSizeSelector = "#marquee-font-size";
     private const string SpeedSelector = "#marquee-speed";
     private const string PinSelector = "#venue-marquee-pin-label";
@@ -25,7 +25,6 @@ public class EditVenueDialogMarqueeTests : BunitContext
     private const string SongColorSelector = "#marquee-song-color";
     private const string DividerColorSelector = "#marquee-divider-color";
     private const string DividerShapeSelector = "#marquee-divider-shape";
-    private const string HideDuringSongSelector = "#venue-marquee-hide-during-song";
 
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
     private readonly IMediaPoolService _mediaPools = Substitute.For<IMediaPoolService>();
@@ -35,6 +34,7 @@ public class EditVenueDialogMarqueeTests : BunitContext
         this.AddKHostTestDefaults();
 
         Services.AddAppSettings();
+        Services.AddScreenLayoutDrafts();
 
         _mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
             .Returns(new List<MediaPool>());
@@ -59,14 +59,35 @@ public class EditVenueDialogMarqueeTests : BunitContext
         Services.AddSingleton(plugins);
     }
 
-    /// <summary>Nothing but the switch until the venue wants one; the rest is noise otherwise.</summary>
+    /// <summary>Nothing but a pointer to where it is placed until the venue places one; the rest
+    /// is noise otherwise.</summary>
     [Fact]
-    public void MarqueeOff_ShowsOnlyTheSwitch()
+    public void MarqueeOff_ShowsOnlyWhereToPlaceIt()
     {
         var cut = Render(new Venue.VenueSettings());
 
-        Assert.Single(cut.FindAll(EnabledSelector));
+        Assert.Contains("Screen layout", cut.Find(OffNoteSelector).TextContent);
         Assert.Empty(cut.FindAll(SingerCountSelector));
+    }
+
+    /// <summary>The switch and the placement moved to the Screen layout section.</summary>
+    [Theory]
+    [InlineData("#venue-marquee-enabled")]
+    [InlineData("#marquee-position")]
+    [InlineData("#venue-marquee-hide-during-song")]
+    public void TheSection_NoLongerPlacesTheMarquee(string control)
+        => Assert.Empty(Render(new Venue.VenueSettings { MarqueeEnabled = true }).FindAll(control));
+
+    /// <summary>The sections are siblings: placing the marquee in the layout must redraw this one.</summary>
+    [Fact]
+    public void PlacingItInTheScreenLayout_ShowsTheSettings()
+    {
+        var cut = Render(new Venue.VenueSettings());
+
+        cut.Find(LayoutWhereSelector).Change(nameof(ScreenSlot.Top));
+
+        Assert.Single(cut.FindAll(SingerCountSelector));
+        Assert.Empty(cut.FindAll(OffNoteSelector));
     }
 
     [Fact]
@@ -75,17 +96,16 @@ public class EditVenueDialogMarqueeTests : BunitContext
         var cut = Render(new Venue.VenueSettings { MarqueeEnabled = true });
 
         Assert.Single(cut.FindAll(SingerCountSelector));
-        Assert.Single(cut.FindAll(PositionSelector));
         Assert.Single(cut.FindAll(BackgroundSelector));
     }
 
     /// <summary>A never-enabled marquee stores zero singers, which would band-name nobody.</summary>
     [Fact]
-    public void MarqueeNeverEnabled_SwitchingItOn_OffersSingersRatherThanNone()
+    public void MarqueeNeverEnabled_PlacingIt_OffersSingersRatherThanNone()
     {
         var cut = Render(new Venue.VenueSettings { MarqueeEnabled = false, MarqueeSingerCount = 0 });
 
-        cut.Find(EnabledSelector).Change(true);
+        cut.Find(LayoutWhereSelector).Change(nameof(ScreenSlot.Bottom));
 
         Assert.NotEqual("0", cut.Find(SingerCountSelector).GetAttribute("value"));
     }
@@ -300,41 +320,6 @@ public class EditVenueDialogMarqueeTests : BunitContext
         Assert.Equal("#00ffaa", saved.Settings.MarqueeSongColor);
         Assert.Equal("#8888ff", saved.Settings.MarqueeDividerColor);
         Assert.Equal(MarqueeDividerShape.Star, saved.Settings.MarqueeDividerShape);
-    }
-
-    [Fact]
-    public void MarqueeOn_HideDuringSongUnset_StartsUnchecked()
-    {
-        var cut = Render(new Venue.VenueSettings { MarqueeEnabled = true });
-
-        Assert.False(cut.Find(HideDuringSongSelector).HasAttribute("checked"));
-    }
-
-    [Fact]
-    public async Task CheckingHideDuringSong_ReachesTheSavedVenue()
-    {
-        Venue? saved = null;
-        var cut = Render(new Venue.VenueSettings { MarqueeEnabled = true }, venue => saved = venue);
-
-        cut.Find(HideDuringSongSelector).Change(true);
-        await cut.Find("form").SubmitAsync();
-
-        Assert.NotNull(saved);
-        Assert.True(saved!.Settings.MarqueeHideDuringSong);
-    }
-
-    [Fact]
-    public async Task UncheckingHideDuringSong_ReachesTheSavedVenue()
-    {
-        Venue? saved = null;
-        var cut = Render(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeHideDuringSong = true }, venue => saved = venue);
-
-        Assert.True(cut.Find(HideDuringSongSelector).HasAttribute("checked"));
-        cut.Find(HideDuringSongSelector).Change(false);
-        await cut.Find("form").SubmitAsync();
-
-        Assert.NotNull(saved);
-        Assert.False(saved!.Settings.MarqueeHideDuringSong);
     }
 
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)

@@ -1,3 +1,4 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -13,13 +14,33 @@ public class VenuesRepositoryTests : IDisposable
     public VenuesRepositoryTests()
         => _repository = new VenuesRepository(_database, NullLogger<BaseRepository<Venue>>.Instance);
 
+    // A DbUpdateException out of a Blazor event handler is an unhandled exception: the console shows
+    // its error bar. A name already in use is the host's to correct, so it is said plainly.
     [Fact]
     public async Task CreateAsync_RejectsADuplicateName()
     {
         await _repository.CreateAsync(new Venue { Name = "The Alley" });
 
-        await Assert.ThrowsAsync<DbUpdateException>(
+        var taken = await Assert.ThrowsAsync<KHostException>(
             () => _repository.CreateAsync(new Venue { Name = "The Alley" }));
+
+        Assert.Contains("The Alley", taken.WhatHappened);
+        Assert.Equal("KH-VENUE-NAME-TAKEN", taken.ReferenceCode);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RejectsRenamingOntoAnotherVenuesName()
+    {
+        await _repository.CreateAsync(new Venue { Name = "The Alley" });
+        var annex = await _repository.CreateAsync(new Venue { Name = "The Annex" });
+
+        var renamed = (await _repository.ReadAsync(annex.Id))!;
+        renamed.Name = "The Alley";
+
+        var taken = await Assert.ThrowsAsync<KHostException>(() => _repository.UpdateAsync(renamed));
+
+        Assert.Equal("KH-VENUE-NAME-TAKEN", taken.ReferenceCode);
+        Assert.Equal("The Annex", (await _repository.ReadAsync(annex.Id))!.Name);
     }
 
     [Fact]
@@ -121,6 +142,69 @@ public class VenuesRepositoryTests : IDisposable
 
         var settings = (await _repository.ReadAsync(venue.Id))!.Settings;
         Assert.Equal(QrCodeSize.ExtraLarge, settings.QrCodeSize);
+    }
+
+    /// <summary>The console saves a venue it read earlier (not tracked), so the layout's components
+    /// arrive as a fresh list; saving must replace the stored one, however many there were.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task UpdateAsync_AVenueReadEarlier_SavesItsNewLayout(int savedBefore)
+    {
+        var venue = await _repository.CreateAsync(new Venue
+        {
+            Name = "The Alley",
+            Settings = new Venue.VenueSettings
+            {
+                ScreenLayout = savedBefore == 0 ? null : new ScreenLayout
+                {
+                    Items = [.. Enumerable.Range(0, savedBefore).Select(i => new ScreenLayoutItem
+                        { Item = ScreenItem.Marquee + i, Slot = ScreenSlot.Bottom, Order = i })],
+                },
+            },
+        });
+
+        var edited = (await _repository.ReadAsync(venue.Id))!;
+        edited.Settings.MarqueeMessage = "Last call";
+        edited.Settings.ScreenLayout = new ScreenLayout
+        {
+            TopGap = 1,
+            Items =
+            [
+                new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Top, Order = 0, Moments = ScreenMoments.All },
+                new() { Item = ScreenItem.GuestQrCode, Slot = ScreenSlot.Top, Order = 1, Size = ScreenItemSize.Large },
+                new() { Item = ScreenItem.LyricProgress, Slot = ScreenSlot.Bottom, Order = 0 },
+            ],
+        };
+
+        await _repository.UpdateAsync(edited);
+
+        var settings = (await _repository.ReadAsync(venue.Id))!.Settings;
+        Assert.Equal("Last call", settings.MarqueeMessage);
+        Assert.Equal(1, settings.ScreenLayout!.TopGap);
+        Assert.Equal(
+            [(ScreenItem.Marquee, ScreenSlot.Top), (ScreenItem.GuestQrCode, ScreenSlot.Top), (ScreenItem.LyricProgress, ScreenSlot.Bottom)],
+            settings.ScreenLayout.Items.Select(i => (i.Item, i.Slot)));
+        Assert.Equal(ScreenItemSize.Large, settings.ScreenLayout.Items[1].Size);
+
+        // And saved again, unchanged: the console's second Save of the same dialog.
+        await _repository.UpdateAsync((await _repository.ReadAsync(venue.Id))!);
+        Assert.Equal(3, (await _repository.ReadAsync(venue.Id))!.Settings.ScreenLayout!.Items.Count);
+    }
+
+    /// <summary>A copy's layout is its own: moving a component in it leaves the original alone.</summary>
+    [Fact]
+    public void SettingsClone_CopiesTheLayout()
+    {
+        var settings = new Venue.VenueSettings
+        {
+            ScreenLayout = new ScreenLayout { Items = [new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Bottom }] },
+        };
+
+        var clone = settings.Clone();
+        clone.ScreenLayout!.Items[0].Slot = ScreenSlot.Top;
+
+        Assert.Equal(ScreenSlot.Bottom, settings.ScreenLayout.Items[0].Slot);
     }
 
     public void Dispose() => _database.Dispose();

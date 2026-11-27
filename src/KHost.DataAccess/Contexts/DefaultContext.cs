@@ -201,6 +201,7 @@ internal class DefaultContext : DbContext
             {
                 settings.ToJson();
                 settings.OwnsOne(s => s.QueueRotation);
+                settings.OwnsOne(s => s.ScreenLayout, layout => layout.OwnsMany(l => l.Items));
             });
 
             entity.HasIndex(e => e.Name)

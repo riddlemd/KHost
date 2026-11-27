@@ -1,6 +1,7 @@
 using System.Reflection;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.QueueRotation;
+using KHost.Common.Display;
 using KHost.UserInterface.Models;
 
 namespace KHost.UnitTests.UserInterface.Models;
@@ -12,6 +13,11 @@ public class EditVenueModelTests
     /// <see cref="EditVenueModel.ApplyTo"/> fails this test instead of quietly not saving. Every
     /// value below is deliberately non-default and non-boundary, so none of the model's own
     /// null/zero fallbacks or clamps kick in and mask a missing mapping.</summary>
+    /// <remarks>The older placement settings (<see cref="LegacyPlacement"/>) are no longer edited on
+    /// their own: the model reads them only through the layout and writes them back from it
+    /// (<see cref="ScreenLayouts.WriteLegacy"/>). The source therefore holds them exactly as
+    /// WriteLegacy would write its layout, so they still round-trip here; that they follow the layout
+    /// is checked on its own below.</remarks>
     [Fact]
     public void FromThenApplyTo_RoundTripsEveryVenueSetting()
     {
@@ -23,9 +29,9 @@ public class EditVenueModelTests
 
         foreach (var property in typeof(Venue.VenueSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            // QueueRotation is cloned, so it gets its own check below rather than a reference
-            // comparison here.
-            if (property.Name is nameof(Venue.VenueSettings.QueueRotation))
+            // QueueRotation and ScreenLayout are copied, so each gets its own check below rather
+            // than a reference comparison here.
+            if (property.Name is nameof(Venue.VenueSettings.QueueRotation) or nameof(Venue.VenueSettings.ScreenLayout))
                 continue;
 
             var expected = property.GetValue(source.Settings);
@@ -36,6 +42,126 @@ public class EditVenueModelTests
         }
 
         Assert.Equal(source.Settings.QueueRotation!.StrategyId, target.Settings.QueueRotation!.StrategyId);
+        Assert.True(source.Settings.ScreenLayout!.SameAs(target.Settings.ScreenLayout!), "ScreenLayout did not round-trip");
+    }
+
+    /// <summary>The settings a venue placed things with before the layout. The layout owns them now:
+    /// the model writes each from it on save.</summary>
+    private static readonly string[] LegacyPlacement =
+    [
+        nameof(Venue.VenueSettings.MarqueeEnabled), nameof(Venue.VenueSettings.MarqueePosition),
+        nameof(Venue.VenueSettings.MarqueeHideDuringSong), nameof(Venue.VenueSettings.QrCodeCorner),
+        nameof(Venue.VenueSettings.QrCodeSize), nameof(Venue.VenueSettings.QrCodeHideDuringSong),
+        nameof(Venue.VenueSettings.BreakMusicCardEnabled), nameof(Venue.VenueSettings.BreakMusicCardCorner),
+        nameof(Venue.VenueSettings.LyricProgressPosition), nameof(Venue.VenueSettings.LyricProgressSize),
+    ];
+
+    /// <summary>The model holds no copy of the older placement settings to drift from the layout.</summary>
+    [Fact]
+    public void TheModel_HasNoPlacementOfItsOwn()
+    {
+        var properties = typeof(EditVenueModel).GetProperties().Select(p => p.Name).ToHashSet();
+
+        Assert.All(LegacyPlacement, name => Assert.DoesNotContain(name, properties));
+    }
+
+    /// <summary>A layout edited in the dialog is saved whole, as a copy, and the older placement
+    /// settings are written from it so anything still reading them agrees with the screen.</summary>
+    [Fact]
+    public void ApplyTo_SavesACopyOfTheLayout_AndMirrorsItIntoTheOlderSettings()
+    {
+        var venue = new Venue { Name = "Layout Room" };
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null));
+        model.Layout = ScreenLayouts.Templates.Single(t => t.Id == "stage").Layout.Copy();
+        // The code first in the bottom row, before its lyric bar: bottom-left to anything reading corners.
+        model.Layout.Find(ScreenItem.GuestQrCode).Order = -1;
+        model.Layout.Find(ScreenItem.GuestQrCode).Moments = ScreenMoments.All;
+        model.Layout.Find(ScreenItem.BreakMusicCard).Slot = ScreenSlot.Off;
+        model.Layout = ScreenLayouts.Normalise(model.Layout);
+
+        model.ApplyTo(venue);
+
+        var saved = venue.Settings;
+        Assert.NotSame(model.Layout, saved.ScreenLayout);
+        Assert.True(model.Layout.SameAs(saved.ScreenLayout!));
+        Assert.Equal(
+            (true, MarqueePosition.Top, false),
+            (saved.MarqueeEnabled, saved.MarqueePosition, saved.MarqueeHideDuringSong));
+        Assert.Equal(
+            ((OverlayCorner?)OverlayCorner.BottomLeft, (QrCodeSize?)QrCodeSize.Small, false),
+            (saved.QrCodeCorner, saved.QrCodeSize, saved.QrCodeHideDuringSong));
+        Assert.False(saved.BreakMusicCardEnabled);
+        Assert.Equal(LyricProgressPosition.Bottom, saved.LyricProgressPosition);
+
+        // A later edit in a still-open dialog never reaches what was saved.
+        model.Layout.Find(ScreenItem.Marquee).Slot = ScreenSlot.Off;
+        Assert.Equal(ScreenSlot.Top, saved.ScreenLayout!.Find(ScreenItem.Marquee).Slot);
+    }
+
+    /// <summary>A venue saved before layouts opens on the layout its older settings describe, so
+    /// saving it unchanged changes nothing on the screen.</summary>
+    [Fact]
+    public void From_AVenueWithNoLayout_ReadsItsOlderPlacement()
+    {
+        var venue = new Venue
+        {
+            Name = "Old Room",
+            Settings = new Venue.VenueSettings
+            {
+                MarqueeEnabled = true,
+                MarqueePosition = MarqueePosition.Top,
+                QrCodeCorner = OverlayCorner.TopLeft,
+                QrCodeHideDuringSong = true,
+            },
+        };
+
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null));
+
+        Assert.Equal(ScreenSlot.Top, model.Layout.Find(ScreenItem.Marquee).Slot);
+        Assert.Equal(ScreenSlot.Top, model.Layout.Find(ScreenItem.GuestQrCode).Slot);
+        Assert.Equal(ScreenRowSide.Left, model.Layout.SideOf(ScreenItem.GuestQrCode));
+        Assert.False(model.Layout.ShowsAt(ScreenItem.GuestQrCode, ScreenMoments.Singing));
+    }
+
+    /// <summary>Each row's order and where its gap sits are the layout's alone: they come back as
+    /// saved, and the dialog's edits to them reach the venue.</summary>
+    [Fact]
+    public void FromThenApplyTo_KeepsEachRowsOrderAndGap()
+    {
+        var layout = ScreenLayouts.Normalise(new ScreenLayout
+        {
+            Items =
+            [
+                new() { Item = ScreenItem.VenueLogo, Slot = ScreenSlot.Top, Order = 0, Moments = ScreenMoments.All },
+                new() { Item = ScreenItem.SingerName, Slot = ScreenSlot.Top, Order = 1, Moments = ScreenMoments.Singing },
+                new() { Item = ScreenItem.GuestQrCode, Slot = ScreenSlot.Top, Order = 2, Moments = ScreenMoments.All },
+                new() { Item = ScreenItem.UpNext, Slot = ScreenSlot.Bottom, Order = 0, Moments = ScreenMoments.Singing },
+                new() { Item = ScreenItem.SongTitle, Slot = ScreenSlot.Bottom, Order = 1, Moments = ScreenMoments.Singing },
+            ],
+            TopGap = 1,
+            BottomGap = 2,
+        });
+        var source = new Venue { Name = "Rows Room", Settings = new Venue.VenueSettings { ScreenLayout = layout } };
+        var target = new Venue { Name = "Target Room" };
+
+        var model = EditVenueModel.From(source, new NewVenueDefaults(Guid.NewGuid(), null));
+        model.ApplyTo(target);
+
+        var saved = target.Settings.ScreenLayout!;
+        Assert.Equal(
+            [ScreenItem.VenueLogo, ScreenItem.SingerName, ScreenItem.GuestQrCode],
+            saved.Row(ScreenSlot.Top).Select(e => e.Item));
+        Assert.Equal([ScreenItem.UpNext, ScreenItem.SongTitle], saved.Row(ScreenSlot.Bottom).Select(e => e.Item));
+        Assert.Equal((1, 2), (saved.TopGap, saved.BottomGap));
+    }
+
+    /// <summary>A new venue starts on the layout a venue with every default would have.</summary>
+    [Fact]
+    public void From_ANewVenue_StartsOnTheDefaultLayout()
+    {
+        var model = EditVenueModel.From(null, new NewVenueDefaults(Guid.NewGuid(), null));
+
+        Assert.True(model.Layout.SameAs(ScreenLayouts.Resolve(new Venue.VenueSettings())));
     }
 
     /// <summary>A brand-new venue — the dialog's Add path — starts on the playlist and placeholder
@@ -152,5 +278,41 @@ public class EditVenueModelTests
         BrandingImageScaling = ImageScaling.Fill,
         BreakMusicCardEnabled = true,
         BreakMusicCardCorner = OverlayCorner.TopRight,
+        ScreenLayout = DistinctLayout(),
     };
+
+    /// <summary>A layout whose older settings, as WriteLegacy writes them, are the ones
+    /// <see cref="DistinctSettings"/> gives: marquee on top hidden during songs, large bars on top,
+    /// a large QR top-left hidden during songs, the break card top-right; plus an item only the layout
+    /// knows (the logo, left of the bottom row's gap) and gaps away from their defaults.</summary>
+    private static ScreenLayout DistinctLayout()
+    {
+        var notDuringSongs = ScreenMoments.All & ~ScreenMoments.Singing;
+        var layout = ScreenLayouts.Normalise(new ScreenLayout
+        {
+            Items =
+            [
+                new() { Item = ScreenItem.GuestQrCode, Slot = ScreenSlot.Top, Order = 0, Size = ScreenItemSize.Large, Moments = notDuringSongs },
+                new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Top, Order = 1, Moments = notDuringSongs },
+                new() { Item = ScreenItem.LyricProgress, Slot = ScreenSlot.Top, Order = 2, Size = ScreenItemSize.Large, Moments = ScreenMoments.Singing },
+                new() { Item = ScreenItem.BreakMusicCard, Slot = ScreenSlot.Top, Order = 3, Moments = ScreenMoments.BetweenSingers },
+                new() { Item = ScreenItem.VenueLogo, Slot = ScreenSlot.Bottom, Order = 0, Size = ScreenItemSize.Small, Moments = ScreenMoments.BetweenSingers },
+            ],
+            TopGap = 2,
+            BottomGap = 1,
+        });
+
+        // Holds the two together: a change to either that breaks the pairing fails here, not as a
+        // confusing mismatch in the round trip.
+        var written = new Venue.VenueSettings();
+        ScreenLayouts.WriteLegacy(written, layout);
+        Assert.Equal(
+            (true, MarqueePosition.Top, true, (OverlayCorner?)OverlayCorner.TopLeft, (QrCodeSize?)QrCodeSize.Large, true),
+            (written.MarqueeEnabled, written.MarqueePosition, written.MarqueeHideDuringSong, written.QrCodeCorner, written.QrCodeSize, written.QrCodeHideDuringSong));
+        Assert.Equal(
+            (true, (OverlayCorner?)OverlayCorner.TopRight, LyricProgressPosition.Top, (LyricProgressSize?)LyricProgressSize.Large),
+            (written.BreakMusicCardEnabled, written.BreakMusicCardCorner, written.LyricProgressPosition, written.LyricProgressSize));
+
+        return layout;
+    }
 }

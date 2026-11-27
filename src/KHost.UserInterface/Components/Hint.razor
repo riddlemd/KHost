@@ -1,5 +1,19 @@
-<span class="kh-hint @Class" tabindex="0" aria-describedby="@_id"
-      @onclick="Toggle" @onfocusout="Close">
-    @ChildContent
-    <span class="kh-hint__text @(_open ? "kh-hint__text--open" : "")" role="tooltip" id="@_id">@Text</span>
-</span>
+@if (Focusable)
+{
+    <span class="kh-hint @Class" tabindex="0" aria-describedby="@_id"
+          @onclick="Toggle" @onfocusout="Close">
+        @ChildContent
+        <span class="kh-hint__text @(_open ? "kh-hint__text--open" : "")" role="tooltip" id="@_id">@if (Title is not null)
+            {<b class="kh-hint__title">@Title</b>}@Text</span>
+    </span>
+}
+else
+{
+    @* What it wraps takes focus itself, so the wrapper is no second tab stop and needs no tap:
+       focusing the control shows the text. *@
+    <span class="kh-hint kh-hint--around @Class">
+        @ChildContent
+        <span class="kh-hint__text" role="tooltip" id="@_id">@if (Title is not null)
+            {<b class="kh-hint__title">@Title</b>}@Text</span>
+    </span>
+}

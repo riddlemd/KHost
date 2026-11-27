@@ -21,23 +21,6 @@
 
     @if (Model.LyricProgress != LyricProgress.Off)
     {
-        <VenueSettingsGroup Title="Placement">
-            <div class="kh-venue-settings__row">
-                <label for="venue-lyric-progress-position" class="kh-form-label">Position</label>
-                <InputSelect id="venue-lyric-progress-position" class="kh-form-select" @bind-Value="Model.LyricProgressPosition">
-                    <option value="@LyricProgressPosition.Bottom">Bottom of the screen</option>
-                    <option value="@LyricProgressPosition.Top">Top of the screen</option>
-                </InputSelect>
-            </div>
-
-            <div class="kh-venue-settings__row">
-                <label for="venue-lyric-progress-size" class="kh-form-label">Size</label>
-                <InputSelect id="venue-lyric-progress-size" class="kh-form-select" @bind-Value="Model.LyricProgressSize">
-                    <option value="@LyricProgressSize.Small">Small</option>
-                    <option value="@LyricProgressSize.Medium">Medium</option>
-                    <option value="@LyricProgressSize.Large">Large</option>
-                </InputSelect>
-            </div>
-        </VenueSettingsGroup>
+        <p id="venue-lyric-progress-placement" class="kh-note">Where, how big and when: Screen layout.</p>
     }
 </VenueSettingsSection>
