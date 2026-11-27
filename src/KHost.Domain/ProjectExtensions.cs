@@ -198,7 +198,11 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IPluginDirectories, PluginDirectories>();
             // Chosen for the machine, honest when it has nowhere safe: a venue that cannot protect a
             // secret is asked instead. Registered here since a plugin context builds during discovery.
-            serviceCollection.AddSingleton(_ => KHost.Secrets.SecretStores.ForThisMachine());
+            // On macOS these are owner-only files beside the screen keys unless Secrets:Store says
+            // Keychain: see FileSecretStore for why a keychain item does not survive an update.
+            serviceCollection.AddSingleton(sp => KHost.Secrets.SecretStores.ForThisMachine(
+                Path.Combine(KHost.Common.Storage.AppPaths.Cache, "secrets"),
+                sp.GetService<Microsoft.Extensions.Configuration.IConfiguration>()?["Secrets:Store"]));
 
             serviceCollection.AddSingleton<Services.Plugins.Secrets.IPluginSecretStore,
                 Services.Plugins.Secrets.PluginSecretStore>();
