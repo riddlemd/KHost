@@ -24,6 +24,7 @@ public sealed class PluginSecretStore : IPluginSecretStore
     }
 
     /// <summary>What the secret is filed under: the plugin id, not its changeable name.</summary>
-    /// <remarks>Legible enough for Keychain Access to show who put it there.</remarks>
+    /// <remarks>Legible enough for Credential Manager, or Keychain Access where a Mac opts back into the
+    /// keychain, to show who put it there; the macOS files are named by a hash of it instead.</remarks>
     private static string ServiceFor(string pluginId) => $"KHost plugin {pluginId}";
 }
