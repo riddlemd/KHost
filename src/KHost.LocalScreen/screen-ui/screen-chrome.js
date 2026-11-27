@@ -369,13 +369,16 @@ function createScreenChrome({
         else
             marquee.style.removeProperty('--marquee-bg-opacity');
 
-        // Zero means the venue never chose one, so the stylesheet's own size stands.
+        // Zero means the venue never chose one, so the stylesheet's own size stands. Set on the
+        // page rather than the band: the band's height follows from it, and the words read it to
+        // keep clear of the band.
         const size = Number(message.fontSizePixels) || 0;
+        const rootStyle = doc.documentElement.style;
         if (size > 0) {
             const clamped = Math.min(MARQUEE_FONT_SIZE_MAX_PX, Math.max(MARQUEE_FONT_SIZE_MIN_PX, size));
-            marquee.style.setProperty('--marquee-font-size', `${clamped}px`);
+            rootStyle.setProperty('--marquee-font-size', `${clamped}px`);
         } else {
-            marquee.style.removeProperty('--marquee-font-size');
+            rootStyle.removeProperty('--marquee-font-size');
         }
 
         marquee.hidden = false;

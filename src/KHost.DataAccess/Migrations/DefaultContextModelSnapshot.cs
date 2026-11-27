@@ -15,7 +15,7 @@ namespace KHost.DataAccess.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.7");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
 
             modelBuilder.Entity("KHost.Abstractions.Models.KHostUser", b =>
                 {
@@ -646,6 +646,12 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<string>("IntroOutlineColor");
 
                             b1.Property<string>("IntroTextColor");
+
+                            b1.Property<int>("LyricProgress");
+
+                            b1.Property<int>("LyricProgressPosition");
+
+                            b1.Property<int?>("LyricProgressSize");
 
                             b1.Property<string>("LyricsOutlineColor");
 

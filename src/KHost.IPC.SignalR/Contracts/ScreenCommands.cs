@@ -326,7 +326,45 @@ public sealed class SetTimedLyricsCommand : ScreenCommandBase
     /// <remarks>The song carries on under them: a hold already running or already spent stays as it
     /// is, so a replacement never starts the lead-in again or brings the intro card back.</remarks>
     public bool Replacing { get; init; }
+
+    /// <summary>What the venue shows of where these words are in the song, or null for nothing.</summary>
+    /// <remarks>Worked out from these words and sent with them, as the intro card is, so the screen
+    /// can never hold one song's bars over another song's words.</remarks>
+    public ScreenLyricProgress? Progress { get; init; }
 }
+
+/// <summary>The venue's <see cref="LyricProgress"/> for one song's words, worked out on the host.</summary>
+public sealed class ScreenLyricProgress
+{
+    /// <summary><see cref="LyricProgress.Outro"/> or <see cref="LyricProgress.Bars"/>; never Off,
+    /// which sends no progress at all.</summary>
+    public required LyricProgress Mode { get; init; }
+
+    /// <summary>Which edge of the screen it sits against.</summary>
+    public LyricProgressPosition Position { get; init; }
+
+    /// <summary>How big it is drawn.</summary>
+    public LyricProgressSize Size { get; init; } = LyricProgressSize.Medium;
+
+    /// <summary>Song position the last word ends at; from there on the song is outro.</summary>
+    public required double LastWordSeconds { get; init; }
+
+    /// <summary>The song's length in seconds, or null where it is not known.</summary>
+    /// <remarks>Bars are only sent with one. The outro box shows no countdown without one.</remarks>
+    public double? DurationSeconds { get; init; }
+
+    /// <summary>Who sings where, one lane per singer in the order they are first heard; empty for
+    /// <see cref="LyricProgress.Outro"/>.</summary>
+    public IReadOnlyList<ScreenLyricLane> Lanes { get; init; } = [];
+}
+
+/// <summary>One singer's stretches of the song, as the console's lanes draw them.</summary>
+/// <param name="Color">The singer's colour as <c>#rrggbb</c>, or null for the screen's own.</param>
+/// <param name="Spans">The stretches sung, in time order and never overlapping.</param>
+public sealed record ScreenLyricLane(string? Color, IReadOnlyList<ScreenSungSpan> Spans);
+
+/// <summary>A stretch of the song during which a singer is singing, in song seconds.</summary>
+public sealed record ScreenSungSpan(double StartSeconds, double EndSeconds);
 
 /// <summary>Whether the screen draws a music-reactive visualiser under the loaded song's words, which
 /// preset, and how.</summary>

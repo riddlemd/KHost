@@ -1562,6 +1562,135 @@ public class LocalScreenDisplayProviderTests
         Assert.Same(secondWords, Sent<SetTimedLyricsCommand>().Last().Lyrics);
     }
 
+    // --- the lyric progress ---
+
+    /// <summary>One singer, sung from 10 s to 20 s, in a 90 s timing.</summary>
+    private TimedLyrics SungWordsFor(PlaybackProgram.Playing song)
+    {
+        var words = new TimedLyrics
+        {
+            DurationSeconds = 90,
+            Bounds = new LyricBox(0, 0, 640, 360),
+            Pages =
+            [
+                new LyricPage
+                {
+                    ShowFromSeconds = 9,
+                    ShowUntilSeconds = 21,
+                    Lines = [new LyricLine { Syllables = [new(10, 15, "la"), new(15, 20, "la")] }],
+                },
+            ],
+        };
+        _timedLyrics.GetTimedLyricsAsync(song.Media.FilePath, Arg.Any<CancellationToken>()).Returns(words);
+        return words;
+    }
+
+    /// <summary>Sent with the words, so a song's bars can never sit over another song's words.</summary>
+    [Fact]
+    public async Task LoadAsync_AVenueShowingBars_SendsTheBarsWithTheWords()
+    {
+        _settings.LyricProgress = LyricProgress.Bars;
+        var song = Song();
+        SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+
+        await provider.LoadAsync(ALoad);
+
+        var progress = Assert.Single(Sent<SetTimedLyricsCommand>()).Progress;
+        Assert.NotNull(progress);
+        Assert.Equal((LyricProgress.Bars, 20d, 90d), (progress.Mode, progress.LastWordSeconds, progress.DurationSeconds));
+        Assert.Equal([new ScreenSungSpan(10, 20)], Assert.Single(progress.Lanes).Spans);
+    }
+
+    [Fact]
+    public async Task LoadAsync_AVenueWithLyricProgressOff_SendsTheWordsAlone()
+    {
+        var song = Song();
+        SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+
+        await provider.LoadAsync(ALoad);
+
+        Assert.Null(Assert.Single(Sent<SetTimedLyricsCommand>()).Progress);
+    }
+
+    /// <summary>A venue edit reaches the song already up, without restarting anything on it.</summary>
+    [Fact]
+    public async Task SelectedVenueChanged_LyricProgressTurnedOnMidSong_ReplacesTheWordsWithIt()
+    {
+        var song = Song();
+        SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        await provider.LoadAsync(ALoad);
+
+        _settings.LyricProgress = LyricProgress.Outro;
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForSentAsync<SetTimedLyricsCommand>(command =>
+            command.Replacing && command.Progress?.Mode == LyricProgress.Outro));
+    }
+
+    /// <summary>An ad restarts the song clock: left on the screen, the last song's words and bars
+    /// would draw over it.</summary>
+    [Fact]
+    public async Task LoadAsync_AVideoAdAfterASong_ClearsTheSongsWords()
+    {
+        _settings.LyricProgress = LyricProgress.Bars;
+        var song = Song();
+        SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+        await provider.LoadAsync(ALoad);
+
+        _playback.CurrentProgram.Returns(new PlaybackProgram.Playing(new Media { Title = "Ad", FilePath = "/ad.mp4" }, null));
+        await provider.LoadAsync(ALoad);
+
+        var cleared = Sent<SetTimedLyricsCommand>().Last();
+        Assert.Equal(2, Sent<SetTimedLyricsCommand>().Count);
+        Assert.Null(cleared.Lyrics);
+        Assert.Null(cleared.Progress);
+    }
+
+    /// <summary>Once cleared there is nothing more to take down.</summary>
+    [Fact]
+    public async Task LoadAsync_TwoAdsAfterASong_ClearsTheWordsOnce()
+    {
+        var song = Song();
+        SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+        await provider.LoadAsync(ALoad);
+
+        _playback.CurrentProgram.Returns(new PlaybackProgram.Playing(new Media { Title = "Ad", FilePath = "/ad.mp4" }, null));
+        await provider.LoadAsync(ALoad);
+        await provider.LoadAsync(ALoad);
+
+        Assert.Equal(2, Sent<SetTimedLyricsCommand>().Count);
+    }
+
+    /// <summary>The song after the ad is read and sent afresh, not taken for one the screen holds.</summary>
+    [Fact]
+    public async Task LoadAsync_TheSameSongAfterAnAd_SendsItsWordsAgain()
+    {
+        var song = Song();
+        var words = SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        await provider.LoadAsync(ALoad);
+
+        _playback.CurrentProgram.Returns(new PlaybackProgram.Playing(new Media { Title = "Ad", FilePath = "/ad.mp4" }, null));
+        await provider.LoadAsync(ALoad);
+        _playback.CurrentProgram.Returns(song);
+        await provider.LoadAsync(ALoad);
+
+        Assert.Same(words, Sent<SetTimedLyricsCommand>().Last().Lyrics);
+    }
+
     // --- the lead-in grace ---
 
     private void WordsStartingAt(PlaybackProgram.Playing song, double firstWords)

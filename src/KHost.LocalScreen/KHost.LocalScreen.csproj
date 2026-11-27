@@ -73,6 +73,7 @@
     <EmbeddedResource Include="screen-ui\title-bar.js" LogicalName="screen-ui/title-bar.js" />
     <EmbeddedResource Include="screen-ui\lyrics-overlay.js" LogicalName="screen-ui/lyrics-overlay.js" />
     <EmbeddedResource Include="screen-ui\intro-card.js" LogicalName="screen-ui/intro-card.js" />
+    <EmbeddedResource Include="screen-ui\lyric-progress.js" LogicalName="screen-ui/lyric-progress.js" />
     <EmbeddedResource Include="screen-ui\lead-in.js" LogicalName="screen-ui/lead-in.js" />
     <EmbeddedResource Include="screen-ui\stem-mixer.js" LogicalName="screen-ui/stem-mixer.js" />
     <EmbeddedResource Include="screen-ui\wake-watch.js" LogicalName="screen-ui/wake-watch.js" />

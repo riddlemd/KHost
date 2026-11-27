@@ -470,7 +470,15 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     /// and a song with none still sends, or the screen keeps lighting the last song's.</remarks>
     private async Task SendTimedLyricsAsync()
     {
-        if (_services?.GetService<IPlaybackService>()?.CurrentProgram is not PlaybackProgram.Playing { Performance: not null } song)
+        var program = _services?.GetService<IPlaybackService>()?.CurrentProgram;
+
+        if (program is PlaybackProgram.Playing { Performance: null })
+        {
+            await ClearSongWordsAsync();
+            return;
+        }
+
+        if (program is not PlaybackProgram.Playing { Performance: not null } song)
             return;
 
         await _lyricsLock.WaitAsync();
@@ -495,7 +503,31 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
                 Lyrics = _lyrics,
                 Intro = BuildIntroCard(song.Media, _lyrics),
                 LeadInSeconds = LeadInGrace.PreRollSeconds(_lyrics, LeadInGraceSeconds()),
+                Progress = await BuildLyricProgressAsync(song.Media, _lyrics),
             });
+        }
+        finally
+        {
+            _lyricsLock.Release();
+        }
+    }
+
+    /// <summary>Takes a song's words off a screen that is about to play an ad.</summary>
+    /// <remarks>The words and their progress run on the song clock, which an ad restarts: left in
+    /// place, the last song's bars would draw over the ad from its first frame. Sent only when a
+    /// song's words were sent, so an ad after an ad, or on a fresh screen, sends nothing.</remarks>
+    private async Task ClearSongWordsAsync()
+    {
+        await _lyricsLock.WaitAsync();
+        try
+        {
+            if (_lyricsFor is null) return;
+
+            _lyricsFor = null;
+            _lyrics = null;
+            _lyricsSentOn = null;
+
+            await SendAsync(new SetTimedLyricsCommand { Lyrics = null });
         }
         finally
         {
@@ -530,6 +562,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
                 Intro = BuildIntroCard(song.Media, lyrics),
                 LeadInSeconds = LeadInGrace.PreRollSeconds(lyrics, LeadInGraceSeconds()),
                 Replacing = true,
+                Progress = await BuildLyricProgressAsync(song.Media, lyrics),
             });
         }
         finally
@@ -582,6 +615,21 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             Background = background,
             Visualiser = visualiser,
         });
+    }
+
+    /// <summary>The venue's lyric progress for these words, read on every send: a venue edit reaches
+    /// the song already up through <see cref="SelectedVenueChanged"/>, which replaces the words.</summary>
+    /// <remarks>A venue that cannot be read costs the progress, never the words.</remarks>
+    private async Task<ScreenLyricProgress?> BuildLyricProgressAsync(Media media, TimedLyrics? lyrics)
+    {
+        if (lyrics is null) return null;
+
+        try { return ScreenLyricProgressBuilder.Build(await ReadVenueSettingsAsync(), lyrics, media); }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Showing '{Title}' without its lyric progress: the venue could not be read", media.Title);
+            return null;
+        }
     }
 
     /// <summary>The machine's grace, read on every send so an App Settings change needs no restart.</summary>
