@@ -1,0 +1,43 @@
+@using KHost.Abstractions.Models
+@using KHost.UserInterface.Models
+
+<VenueSettingsSection Title="Lyric progress">
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-lyric-progress" class="kh-form-label">Show</label>
+            <span class="kh-note">
+                Beside the words on the local screen, for songs whose words KHost draws.
+                Outro says when the last word has been sung; Bars show who sings where across
+                the whole song, as the console does.
+            </span>
+        </span>
+        <InputSelect id="venue-lyric-progress" class="kh-form-select" @bind-Value="Model.LyricProgress">
+            <option value="@LyricProgress.Off">Off</option>
+            <option value="@LyricProgress.Outro">Outro</option>
+            <option value="@LyricProgress.Bars">Bars</option>
+        </InputSelect>
+    </div>
+
+    @if (Model.LyricProgress != LyricProgress.Off)
+    {
+        <VenueSettingsGroup Title="Placement">
+            <div class="kh-venue-settings__row">
+                <label for="venue-lyric-progress-position" class="kh-form-label">Position</label>
+                <InputSelect id="venue-lyric-progress-position" class="kh-form-select" @bind-Value="Model.LyricProgressPosition">
+                    <option value="@LyricProgressPosition.Bottom">Bottom of the screen</option>
+                    <option value="@LyricProgressPosition.Top">Top of the screen</option>
+                </InputSelect>
+            </div>
+
+            <div class="kh-venue-settings__row">
+                <label for="venue-lyric-progress-size" class="kh-form-label">Size</label>
+                <InputSelect id="venue-lyric-progress-size" class="kh-form-select" @bind-Value="Model.LyricProgressSize">
+                    <option value="@LyricProgressSize.Small">Small</option>
+                    <option value="@LyricProgressSize.Medium">Medium</option>
+                    <option value="@LyricProgressSize.Large">Large</option>
+                </InputSelect>
+            </div>
+        </VenueSettingsGroup>
+    }
+</VenueSettingsSection>

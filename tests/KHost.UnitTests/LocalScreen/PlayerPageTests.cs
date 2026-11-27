@@ -81,6 +81,21 @@ public class PlayerPageTests
         Assert.DoesNotContain("<script src=\"intro-card.js\"></script>", page, StringComparison.Ordinal);
     }
 
+    // player.js builds the lyric progress as it loads, the same ordering rule the intro card is held to.
+    [Fact]
+    public void BuildPlayerPage_Always_PutsTheLyricProgressBeforeThePlayer()
+    {
+        var page = Program.BuildPlayerPage();
+
+        var progress = page.IndexOf("function createLyricProgress", StringComparison.Ordinal);
+        var player = page.IndexOf("createLyricProgress(progressLayer", StringComparison.Ordinal);
+
+        Assert.True(progress >= 0, "the lyric progress is missing from the page");
+        Assert.True(player >= 0, "the player never builds the lyric progress");
+        Assert.True(progress < player, "the player would call a lyric progress that is not defined yet");
+        Assert.DoesNotContain("<script src=\"lyric-progress.js\"></script>", page, StringComparison.Ordinal);
+    }
+
     // player.js builds the lead-in hold as it loads; missing, a page throws before it ever says ready.
     [Fact]
     public void BuildPlayerPage_Always_PutsTheLeadInBeforeThePlayer()

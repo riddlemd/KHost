@@ -215,8 +215,27 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
             command.Lyrics is null ? "cleared" : $"{(command.Replacing ? "replaced" : "set")}, {command.Lyrics.Pages.Count} page(s)");
 
         // Sent whole, as the host's own model: the page draws it and nothing here reshapes it.
-        Send(new { type = "timed-lyrics", lyrics = command.Lyrics, intro = command.Intro, leadInSeconds = command.LeadInSeconds, replacing = command.Replacing });
+        Send(new
+        {
+            type = "timed-lyrics", lyrics = command.Lyrics, intro = command.Intro, leadInSeconds = command.LeadInSeconds,
+            replacing = command.Replacing, progress = ProgressMessage(command.Progress),
+        });
     }
+
+    /// <summary>The page's own shape for the lyric progress, enums lowercased as the marquee's are.</summary>
+    private static object? ProgressMessage(ScreenLyricProgress? progress) => progress is null ? null : new
+    {
+        mode = progress.Mode.ToString().ToLowerInvariant(),
+        position = progress.Position.ToString().ToLowerInvariant(),
+        size = progress.Size.ToString().ToLowerInvariant(),
+        lastWordSeconds = progress.LastWordSeconds,
+        durationSeconds = progress.DurationSeconds,
+        lanes = progress.Lanes.Select(lane => new
+        {
+            color = lane.Color,
+            spans = lane.Spans.Select(span => new { start = span.StartSeconds, end = span.EndSeconds }),
+        }),
+    };
 
     public void SetVisualiser(SetVisualiserCommand command)
     {

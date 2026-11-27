@@ -33,6 +33,48 @@ public class StreamMediaPlayerTimedLyricsTests
     }
 
     [Fact]
+    public void SetTimedLyrics_WithBars_CarriesThemToThePageInItsOwnWords()
+    {
+        _player.SetTimedLyrics(new SetTimedLyricsCommand
+        {
+            Lyrics = new TimedLyrics { DurationSeconds = 90, Bounds = new LyricBox(0, 0, 640, 360) },
+            Progress = new ScreenLyricProgress
+            {
+                Mode = LyricProgress.Bars,
+                Position = LyricProgressPosition.Top,
+                Size = LyricProgressSize.Large,
+                LastWordSeconds = 72.5,
+                DurationSeconds = 90,
+                Lanes = [new ScreenLyricLane("#0080ff", [new ScreenSungSpan(10, 20)]), new ScreenLyricLane(null, [])],
+            },
+        });
+
+        var progress = JsonDocument.Parse(_sentToPage[^1]).RootElement.GetProperty("progress");
+        var lanes = progress.GetProperty("lanes");
+        var span = lanes[0].GetProperty("spans")[0];
+
+        Assert.Equal(("bars", "top", "large"),
+            (progress.GetProperty("mode").GetString(), progress.GetProperty("position").GetString(), progress.GetProperty("size").GetString()));
+        Assert.Equal((72.5, 90d), (progress.GetProperty("lastWordSeconds").GetDouble(), progress.GetProperty("durationSeconds").GetDouble()));
+        Assert.Equal("#0080ff", lanes[0].GetProperty("color").GetString());
+        Assert.Equal(JsonValueKind.Null, lanes[1].GetProperty("color").ValueKind);
+        Assert.Equal((10d, 20d), (span.GetProperty("start").GetDouble(), span.GetProperty("end").GetDouble()));
+    }
+
+    [Fact]
+    public void SetTimedLyrics_WithNoProgress_SendsNullSoThePageClearsItsOwn()
+    {
+        _player.SetTimedLyrics(new SetTimedLyricsCommand
+        {
+            Lyrics = new TimedLyrics { DurationSeconds = 90, Bounds = new LyricBox(0, 0, 640, 360) },
+        });
+
+        var message = JsonDocument.Parse(_sentToPage[^1]).RootElement;
+
+        Assert.Equal(JsonValueKind.Null, message.GetProperty("progress").ValueKind);
+    }
+
+    [Fact]
     public void SetTimedLyrics_WithALeadIn_CarriesItToThePage()
     {
         _player.SetTimedLyrics(new SetTimedLyricsCommand

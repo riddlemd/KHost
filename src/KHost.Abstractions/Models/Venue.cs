@@ -218,6 +218,17 @@ public class Venue : RepositoryModel
         /// <summary>Which corner names it; null takes bottom-left, not the QR's bottom-right.</summary>
         public OverlayCorner? BreakMusicCardCorner { get; set; }
 
+        /// <summary>What the screen shows of where the words are in the song: nothing, the outro
+        /// once the last word is sung, or who sings where across the whole song. Off when unset.</summary>
+        /// <remarks>Only a display that draws the words itself shows it; burned-in words go without.</remarks>
+        public LyricProgress LyricProgress { get; set; }
+
+        /// <summary>Which edge of the screen the lyric progress sits against.</summary>
+        public LyricProgressPosition LyricProgressPosition { get; set; }
+
+        /// <summary>How big the lyric progress is drawn. Null takes medium.</summary>
+        public LyricProgressSize? LyricProgressSize { get; set; }
+
         // The venue's theme: four colours every screen colour below falls back to when the venue
         // leaves its own unset. Each is #rrggbb, or null for none; a colour with neither its own
         // setting nor its theme colour takes the screen's own.

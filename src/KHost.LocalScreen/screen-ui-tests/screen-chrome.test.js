@@ -193,10 +193,11 @@ test('setMarquee_Colours_AreSetAsCssVariablesAndRemovedWhenUnset', () => {
 });
 
 test('setMarquee_FontSize_IsClampedToTheBandAndUnsetAtZero', () => {
-    const { chrome, elements } = chromePage();
+    // On the page, not the band: the words read it to keep clear of the band.
+    const { chrome, root } = chromePage();
     const sizeFor = (fontSizePixels) => {
         chrome.setMarquee({ enabled: true, message: 'Hi', fontSizePixels });
-        return marqueeVar(elements, '--marquee-font-size');
+        return root.style.getPropertyValue('--marquee-font-size');
     };
 
     assert.deepEqual([sizeFor(200), sizeFor(5), sizeFor(40), sizeFor(96), sizeFor(12), sizeFor(0)],

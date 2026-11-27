@@ -146,6 +146,14 @@ public class EditVenueModel
 
     public QrCodeSize QrCodeSize { get; set; } = QrCodeSize.Medium;
 
+    public LyricProgress LyricProgress { get; set; }
+
+    public LyricProgressPosition LyricProgressPosition { get; set; }
+
+    /// <summary>Not nullable here, unlike how the venue stores it: the dialog shows the size the
+    /// screen would draw anyway, so saving back changes nothing.</summary>
+    public LyricProgressSize LyricProgressSize { get; set; } = LyricProgressSize.Medium;
+
     public bool QrCodeHideDuringSong { get; set; }
 
     /// <summary>White around the code, in its own modules. Zero takes the screen's own.</summary>
@@ -252,6 +260,9 @@ public class EditVenueModel
             BreakMusicCardCorner = settings.BreakMusicCardCorner ?? OverlayCorner.BottomLeft,
             QrCodeCorner = settings.QrCodeCorner ?? OverlayCorner.BottomRight,
             QrCodeSize = settings.QrCodeSize ?? QrCodeSize.Medium,
+            LyricProgress = settings.LyricProgress,
+            LyricProgressPosition = settings.LyricProgressPosition,
+            LyricProgressSize = settings.LyricProgressSize ?? LyricProgressSize.Medium,
             QrCodeHideDuringSong = settings.QrCodeHideDuringSong,
             QrCodeSafeZone = settings.QrCodeSafeZone,
             QrCodeOffset = settings.QrCodeOffset,
@@ -325,6 +336,9 @@ public class EditVenueModel
         venue.Settings.BreakMusicCardCorner = BreakMusicCardCorner;
         venue.Settings.QrCodeCorner = QrCodeCorner;
         venue.Settings.QrCodeSize = QrCodeSize;
+        venue.Settings.LyricProgress = LyricProgress;
+        venue.Settings.LyricProgressPosition = LyricProgressPosition;
+        venue.Settings.LyricProgressSize = LyricProgressSize;
         venue.Settings.QrCodeHideDuringSong = QrCodeHideDuringSong;
         venue.Settings.QrCodeSafeZone = QrCodeSafeZone;
         venue.Settings.QrCodeOffset = QrCodeOffset;

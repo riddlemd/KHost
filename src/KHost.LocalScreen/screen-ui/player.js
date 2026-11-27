@@ -54,6 +54,18 @@ const titleBar = createTitleBar({ doc: document, send, requestFrame: (f) => requ
 const introLayer = document.getElementById('intro-layer');
 const introCard = createIntroCard(introLayer, songClock);
 
+// The venue's lyric progress, beside the words and on their clock. It moves in past the marquee
+// when the two share an edge, rather than drawing over the band or under it.
+const progressLayer = document.getElementById('lyric-progress');
+const marqueeBand = document.getElementById('marquee');
+const lyricProgress = createLyricProgress(progressLayer, songClock, {
+    marqueeInset: (edge) => {
+        if (!marqueeBand || marqueeBand.hidden) return 0;
+        const bandEdge = marqueeBand.dataset.position === 'top' ? 'top' : 'bottom';
+        return bandEdge === edge ? marqueeBand.offsetHeight : 0;
+    },
+});
+
 // Runs out into the song: the element or the mix is started only once the hold is over.
 // Reported at once either way, so the host's clock holds with it rather than a report later.
 const leadIn = createLeadInHold(() => {
@@ -120,7 +132,7 @@ function loadVisualiserLevels(url) {
 }
 
 // Everything drawn over the song rather than streamed: a stop dims these with the sound.
-const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyricsCanvas, introLayer];
+const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyricsCanvas, introLayer, progressLayer];
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
@@ -638,6 +650,16 @@ function onTimedLyrics(message) {
     // still at its top.
     words = receiveWords(words, message, leadIn);
     showLyrics(words.led);
+    // Worked out from these words on the host, so it comes and goes with them. The outro box
+    // waits for the last page to leave, so it never sits over words still up.
+    lyricProgress.set(message.progress
+        ? { ...message.progress, wordsUntilSeconds: lyricProgressWordsUntil(words.lyrics) }
+        : null);
+}
+
+function onScreenTheme(message) {
+    screenChrome.setScreenTheme(message);
+    lyricProgress.setColours({ sung: message.lyricsSung });
 }
 
 function onPlay() {
@@ -777,7 +799,7 @@ const commandHandlers = {
     'show-image': onShowImage,
     'window-state': onWindowState,
     'hide-image': onHideImage,
-    'screen-theme': screenChrome.setScreenTheme,
+    'screen-theme': onScreenTheme,
     'marquee': screenChrome.setMarquee,
     'qr-codes': screenChrome.setQrCodes,
     'break-music-card': screenChrome.setBreakMusicCard,

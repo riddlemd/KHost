@@ -141,6 +141,122 @@
 
         #visualiser[hidden], #visualiser-eq[hidden], #visualiser-video[hidden] { display: none; }
 
+        /* The venue's lyric progress: bars across an edge, or the outro box. Its own layer so a
+           stop's fade dims it with the words. Placed in the page's order with the words, so a still,
+           a card or "Lost the host" covers it; it keeps clear of the marquee by moving in past it. */
+        #lyric-progress {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        /* The words' area stops short of whatever holds an edge, so no line can run under the
+           marquee or the bars: the overlay fits the page to its box every frame, so a shorter box
+           is smaller words and nothing more. Each part is worked out from what sizes it (the band
+           from its font size, the bar from the screen's height, as lyric-progress.js draws it),
+           so it follows a venue's change the moment the screen does. */
+        :root {
+            --kh-words-marquee-top: 0px;
+            --kh-words-marquee-bottom: 0px;
+            --kh-words-bars-top: 0px;
+            --kh-words-bars-bottom: 0px;
+            /* lyric-progress.js PROGRESS_BAR_HEIGHTS, as vh; a test holds them together. */
+            --kh-progress-bar-h: 4.2vh;
+            /* lyric-progress.js PROGRESS_EDGE_GAP, kept either side of the bar. */
+            --kh-progress-gap: 2.8vh;
+            /* lyric-progress.js PROGRESS_MARQUEE_GAP: the bar to the marquee, when they share an edge. */
+            --kh-progress-marquee-gap: 1.4vh;
+            /* From the bar to the words: wider than the bar's own gaps, since a page's last line
+               sits on the very bottom of its box and its outline reaches past it. */
+            --kh-words-bars-gap: 4.2vh;
+        }
+
+        /* One line at line-height 1 and 0.62em above and below it; pinned, the label is padded
+           to the same height. */
+        :root:has(#marquee[data-position="top"]:not([hidden])) {
+            --kh-words-marquee-top: calc(var(--marquee-font-size, 28px) * 2.24);
+        }
+        :root:has(#marquee[data-position="bottom"]:not([hidden])) {
+            --kh-words-marquee-bottom: calc(var(--marquee-font-size, 28px) * 2.24);
+        }
+
+        :root:has(#lyric-progress[data-size="small"]) { --kh-progress-bar-h: 2.6vh; }
+        :root:has(#lyric-progress[data-size="large"]) { --kh-progress-bar-h: 6.6vh; }
+
+        :root:has(#lyric-progress[data-bars="top"]) {
+            --kh-words-bars-top: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-gap) + var(--kh-words-bars-gap));
+        }
+        :root:has(#lyric-progress[data-bars="bottom"]) {
+            --kh-words-bars-bottom: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-gap) + var(--kh-words-bars-gap));
+        }
+
+        /* Against the marquee the bar sits closer in, so it takes less of the words' room. */
+        :root:has(#marquee[data-position="top"]:not([hidden])):has(#lyric-progress[data-bars="top"]) {
+            --kh-words-bars-top: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-marquee-gap) + var(--kh-words-bars-gap));
+        }
+        :root:has(#marquee[data-position="bottom"]:not([hidden])):has(#lyric-progress[data-bars="bottom"]) {
+            --kh-words-bars-bottom: calc(max(4px, var(--kh-progress-bar-h)) + var(--kh-progress-marquee-gap) + var(--kh-words-bars-gap));
+        }
+
+        #lyrics {
+            top: calc(var(--kh-words-marquee-top) + var(--kh-words-bars-top));
+            bottom: calc(var(--kh-words-marquee-bottom) + var(--kh-words-bars-bottom));
+            height: auto;
+        }
+
+        .kh-progress__bars { position: absolute; display: block; }
+        .kh-progress__bars[hidden] { display: none; }
+
+        /* Shaped like the "Up next" card's panel, so it reads as the same family; sized off the
+           screen's height and the venue's size step. */
+        .kh-progress__outro {
+            --kh-progress-scale: 1;
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: calc(1vh * var(--kh-progress-scale));
+            min-width: calc(34vw * var(--kh-progress-scale));
+            box-sizing: border-box;
+            padding: calc(1.6vh * var(--kh-progress-scale)) calc(2.8vh * var(--kh-progress-scale)) calc(1.8vh * var(--kh-progress-scale));
+            border-radius: calc(1.4vh * var(--kh-progress-scale));
+            background: color-mix(in srgb, var(--next-panel, #000) 62%, transparent);
+            color: var(--next-fg, #fff);
+            font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+            opacity: 0;
+            transition: opacity 0.45s;
+        }
+
+        .kh-progress__outro[data-on="true"] { opacity: 1; }
+
+        .kh-progress__outro-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: calc(3vh * var(--kh-progress-scale));
+        }
+
+        .kh-progress__outro-label { font: 650 calc(3.6vh * var(--kh-progress-scale))/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+        .kh-progress__outro-left {
+            font: 500 calc(3.2vh * var(--kh-progress-scale))/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+            font-variant-numeric: tabular-nums;
+            opacity: 0.8;
+        }
+
+        .kh-progress__outro-left[hidden], .kh-progress__outro-meter[hidden] { display: none; }
+
+        .kh-progress__outro-meter {
+            height: calc(0.7vh * var(--kh-progress-scale));
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.18);
+            overflow: hidden;
+        }
+
+        .kh-progress__outro-meter i { display: block; height: 100%; border-radius: inherit; background: currentColor; }
+
         /* The intro card's own layer, so a stop's fade can dim it while the card's timing sets
            the card. Over the song's picture and under a still, like the words. */
         #intro-layer {
@@ -600,6 +716,8 @@
         <canvas id="lyrics" class="video" hidden></canvas>
         <!-- The song's title and singer until its words start; filled by intro-card.js. -->
         <div id="intro-layer"></div>
+        <!-- The venue's lyric progress, beside the words; filled by lyric-progress.js. -->
+        <div id="lyric-progress"></div>
         <!-- Break music and an ad's own bed. Audio-only and plays across the gap
              between songs, so it is a separate element rather than a second source on the video above. -->
         <audio id="background"></audio>
@@ -634,6 +752,7 @@
     <script src="title-bar.js"></script>
     <script src="lyrics-overlay.js"></script>
     <script src="intro-card.js"></script>
+    <script src="lyric-progress.js"></script>
     <script src="lead-in.js"></script>
     <script src="stem-mixer.js"></script>
     <script src="wake-watch.js"></script>
