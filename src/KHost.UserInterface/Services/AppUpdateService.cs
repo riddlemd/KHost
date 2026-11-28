@@ -37,9 +37,8 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         updater.SetFeedUrl(feedUrl!);
         updater.UpdateDownloaded += (_, e) =>
         {
-            ReadyVersion = e.ReleaseName;
             logger.LogInformation("Update {Version} downloaded from {Feed}; waiting for a restart", e.ReleaseName, e.UpdateUrl);
-            Changed?.Invoke();
+            MarkReady(e.ReleaseName);
         };
         updater.UpdateNotAvailable += (_, _) => logger.LogInformation("No update on {Feed}", feedUrl);
 
@@ -52,6 +51,14 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             // A feed that is down or a bad download must not take the host with it.
             logger.LogWarning(ex, "Update check against {Feed} failed", feedUrl);
         }
+    }
+
+    /// <summary>Records <paramref name="version"/> as downloaded and ready, and says so.</summary>
+    /// <remarks>Internal so a test can stand in for a real download.</remarks>
+    internal void MarkReady(string version)
+    {
+        ReadyVersion = version;
+        Changed?.Invoke();
     }
 
     /// <summary>Quits KHost, installs the downloaded update and starts the new version.</summary>

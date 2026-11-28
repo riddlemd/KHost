@@ -2,6 +2,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components;
@@ -21,6 +22,10 @@ public partial class FlashBanner : IDisposable
 
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    // Optional: only the window registers the update service; --headless and tests may not.
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    private AppUpdateService? Updates { get; set; }
 
     private readonly SubscriptionSet _subscriptions = new();
     private readonly HashSet<Guid> _counting = [];
@@ -28,7 +33,13 @@ public partial class FlashBanner : IDisposable
     protected override void OnInitialized()
     {
         _subscriptions.Add(Broker.Subscribe<FlashChanged>(OnFlashChanged));
+        Updates = Services.GetService<AppUpdateService>();
+        if (Updates is not null) Updates.Changed += OnUpdateChanged;
     }
+
+    private void OnUpdateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void RestartToUpdate() => Updates?.RestartToUpdate();
 
     private void OnFlashChanged(FlashChanged flashChanged)
     {
@@ -55,5 +66,9 @@ public partial class FlashBanner : IDisposable
         Flash.Dismiss(message);
     }
 
-    public void Dispose() => _subscriptions.Dispose();
+    public void Dispose()
+    {
+        _subscriptions.Dispose();
+        if (Updates is not null) Updates.Changed -= OnUpdateChanged;
+    }
 }
