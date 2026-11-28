@@ -5,6 +5,8 @@ using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components;
+using KHost.UserInterface.Services;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -115,5 +117,57 @@ public class FlashBannerTests : BunitContext
         cut.WaitForAssertion(() => Assert.Equal(
             ["Second."],
             cut.FindAll(".kh-flash__text").Select(e => e.TextContent)));
+    }
+    /// <summary>The update card is drawn by this component, inside its own stack: its scoped SCSS
+    /// reaches only markup it renders itself, which is how the card shipped unstyled in 2.1.0 when a
+    /// separate component drew it.</summary>
+    [Fact]
+    public void AnUpdateReady_ShowsInTheSameStackAsTheNotices()
+    {
+        var updates = RegisterUpdates();
+        var cut = Render<FlashBanner>();
+
+        updates.MarkReady("9.9.9");
+        _flash.Show("App settings saved.");
+
+        cut.WaitForAssertion(() =>
+        {
+            var stack = Assert.Single(cut.FindAll(".kh-flash-stack"));
+            var cards = stack.QuerySelectorAll(".kh-flash");
+            Assert.Equal(2, cards.Length);
+            Assert.Contains("KHost 9.9.9 is ready to install", cards[0].TextContent);
+            Assert.Equal("Restart to update", cards[0].QuerySelector("button")!.TextContent.Trim());
+        });
+    }
+
+    [Fact]
+    public void AnUpdateReady_ShowsWithNoOtherNotice_AndStays()
+    {
+        var updates = RegisterUpdates();
+        var cut = Render<FlashBanner>();
+        Assert.Empty(cut.FindAll(".kh-flash-stack"));
+
+        updates.MarkReady("9.9.9");
+
+        cut.WaitForAssertion(() => Assert.Contains("9.9.9", cut.Find(".kh-flash--update").TextContent));
+        Assert.Empty(cut.FindAll(".kh-flash__dismiss"));
+    }
+
+    [Fact]
+    public void WithoutTheUpdateService_NoUpdateCardShows()
+    {
+        var cut = Render<FlashBanner>();
+
+        _flash.Show("App settings saved.");
+
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".kh-flash")));
+        Assert.Empty(cut.FindAll(".kh-flash--update"));
+    }
+
+    private AppUpdateService RegisterUpdates()
+    {
+        var updates = new AppUpdateService(new ConfigurationBuilder().Build(), NullLogger<AppUpdateService>.Instance);
+        Services.AddSingleton(updates);
+        return updates;
     }
 }
