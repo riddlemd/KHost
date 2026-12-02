@@ -19,7 +19,9 @@ public class FirstTimeBoostModifier : IQueueRotationStrategy
         if (!context.Config.FirstTimeBoostEnabled)
             return inner;
 
-        var startOfToday = context.Now.Date;
+        // Local midnight, expressed as UTC, the same "tonight" SongsSungTonight counts from: a UTC
+        // midnight falls mid-afternoon in the Americas, so last night's singers read as today's.
+        var startOfToday = context.Now.ToLocalTime().Date.ToUniversalTime();
 
         var firstTimerIds = context.Queue
             .Where(u => u.Id != context.FinishedSingerId
