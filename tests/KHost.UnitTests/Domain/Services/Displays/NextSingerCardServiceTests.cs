@@ -5,6 +5,7 @@ using KHost.Abstractions.Services;
 using KHost.IPC.SignalR.Contracts;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays;
+using KHost.UnitTests.UserInterface;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -20,6 +21,7 @@ public class NextSingerCardServiceTests
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly Dictionary<Guid, Media> _songs = [];
 
     private readonly KHostUser _ada = new() { Id = Guid.NewGuid(), Name = "Ada" };
     private readonly KHostUser _ben = new() { Id = Guid.NewGuid(), Name = "Ben" };
@@ -30,6 +32,7 @@ public class NextSingerCardServiceTests
         _venues.ReadSelectedVenueAsync().Returns(_ => _venue);
         _queue.Users.Returns(_ => []);
         _performances.ReadQueuedAsync().Returns(_ => []);
+        _media.ReadsMany(_songs.GetValueOrDefault);
     }
 
     [Fact]
@@ -154,13 +157,13 @@ public class NextSingerCardServiceTests
         _performances.ReadQueuedAsync().Returns(_ =>
             [new Performance { SingerId = singer.Id, MediaId = mediaId, SungAs = sungAs }]);
 
-        _media.ReadAsync(mediaId).Returns(_ => new Media
+        _songs[mediaId] = new Media
         {
             Id = mediaId,
             Title = title,
             Artist = artist,
             FilePath = "/x.mp4",
-        });
+        };
     }
 
     // A real up-next list over the same substitutes: the card is its first entry, so these tests

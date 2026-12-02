@@ -4,6 +4,7 @@ using KHost.Common.Display;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen.Components;
 using KHost.IPC.SignalR.Contracts;
+using KHost.UnitTests.UserInterface;
 using KHost.Abstractions.Messaging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -18,6 +19,7 @@ public class MarqueeSourceTests
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly Dictionary<Guid, Media> _songs = [];
 
     // Through the real up-next list, which is where the singers the band names come from, and the
     // one gate the provider applies (a layout leaving it off).
@@ -40,8 +42,11 @@ public class MarqueeSourceTests
         => Assert.IsType<MarqueeContent>(await ReadAsync());
 
     public MarqueeSourceTests()
+    {
         // NSubstitute hands back a task wrapping null otherwise, and the composition .Where()s it.
-        => _performances.ReadQueuedAsync().Returns([]);
+        _performances.ReadQueuedAsync().Returns([]);
+        _media.ReadsMany(_songs.GetValueOrDefault);
+    }
 
     /// <summary>A venue that left the marquee's colours to its theme gets them from the theme.</summary>
     [Fact]
@@ -435,7 +440,7 @@ public class MarqueeSourceTests
 
         queued.Add(new Performance { SingerId = singer.Id, MediaId = mediaId, SungAs = sungAs });
         _performances.ReadQueuedAsync().Returns(queued);
-        _media.ReadAsync(mediaId).Returns(new Media { Id = mediaId, Title = title, Artist = artist, FilePath = "/x.mp4" });
+        _songs[mediaId] = new Media { Id = mediaId, Title = title, Artist = artist, FilePath = "/x.mp4" };
     }
 
     [Fact]

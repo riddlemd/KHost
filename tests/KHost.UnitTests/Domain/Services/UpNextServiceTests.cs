@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
+using KHost.UnitTests.UserInterface;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -22,12 +23,14 @@ public class UpNextServiceTests : IDisposable
     private readonly FakeTimeProvider _time = new();
     private readonly List<UpNextService> _built = [];
     private readonly List<IDisposable> _subscriptions = [];
+    private readonly Dictionary<Guid, Media> _songs = [];
 
     public UpNextServiceTests()
     {
         // NSubstitute hands back a task wrapping null otherwise, and the list .FirstOrDefault()s it.
         _performances.ReadQueuedAsync().Returns([]);
         _queue.Users.Returns([]);
+        _media.ReadsMany(_songs.GetValueOrDefault);
         ArrangeVenue(aliases: false);
     }
 
@@ -119,6 +122,35 @@ public class UpNextServiceTests : IDisposable
 
         Assert.Equal("Africa", entry.Title);
         Assert.Null(entry.Artist);
+    }
+
+    /// <summary>Read on every change by each component showing the list, so its songs come in one query.</summary>
+    [Fact]
+    public async Task ReadAsync_ReadsEverySingersSongInOneCall()
+    {
+        var ada = Singer("Ada");
+        var bo = Singer("Bo");
+        var cy = Singer("Cy");
+        Waiting(ada, bo, cy);
+        Queued(ada, "Africa", "Toto");
+        Queued(bo, "Jolene", "Dolly Parton");
+        Queued(cy, "Hallelujah", "Leonard Cohen");
+
+        var entries = await Service().ReadAsync(3);
+
+        Assert.Equal(["Africa", "Jolene", "Hallelujah"], entries.Select(entry => entry.Title));
+        await _media.Received(1).ReadManyAsync(Arg.Any<IEnumerable<Guid>>());
+        await _media.DidNotReceive().ReadAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task ReadAsync_NobodyHasASongQueued_ReadsNoMedia()
+    {
+        Waiting(Singer("Ada"), Singer("Bo"));
+
+        await Service().ReadAsync(2);
+
+        await _media.DidNotReceive().ReadManyAsync(Arg.Any<IEnumerable<Guid>>());
     }
 
     [Fact]
@@ -279,7 +311,7 @@ public class UpNextServiceTests : IDisposable
 
         queued.Add(new Performance { SingerId = singer.Id, MediaId = mediaId, SungAs = sungAs });
         _performances.ReadQueuedAsync().Returns(queued);
-        _media.ReadAsync(mediaId).Returns(new Media { Id = mediaId, Title = title, Artist = artist, FilePath = "/x.mp4" });
+        _songs[mediaId] = new Media { Id = mediaId, Title = title, Artist = artist, FilePath = "/x.mp4" };
     }
 
     private static async Task<bool> WaitUntilAsync(Func<bool> condition)
