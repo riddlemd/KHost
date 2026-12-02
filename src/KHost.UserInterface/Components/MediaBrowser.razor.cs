@@ -37,6 +37,10 @@ public partial class MediaBrowser : IDisposable
     private bool _breadcrumbEditMode = false;
     private readonly Dictionary<string, (string Title, string? Artist)> _parsedMetadataCache = new(StringComparer.OrdinalIgnoreCase);
     private List<FileEntry> _entries = [];
+
+    /// <summary>The open folder's files, so each row's type pairs against one listing rather than
+    /// listing the folder again for every row on every render.</summary>
+    private SiblingFiles _siblings = new([]);
     private readonly HashSet<string> _selectedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _selectedFolderPaths = new(StringComparer.OrdinalIgnoreCase);
     private ImportState _prevImportState = ImportState.Idle;
@@ -261,6 +265,9 @@ public partial class MediaBrowser : IDisposable
                 null))
             .OrderBy(e => e.Name)
             .ToList();
+
+        // Every supported file, .cdg and audio included, which is all a pairing reads.
+        _siblings = new SiblingFiles(listing.Files.Select(f => f.FullPath));
 
         var parent = Directory.GetParent(path);
         var parentEntry = new FileEntry(parent?.FullName ?? string.Empty, "..", true, string.Empty, false, 0, DateTime.MinValue, null, null);
@@ -542,13 +549,13 @@ public partial class MediaBrowser : IDisposable
     private MediaType TypeFor(FileEntry entry)
         => ImportService.TypeOverrides.TryGetValue(entry.FullPath, out var chosen)
             ? chosen
-            : MediaFormats.TypeForFile(entry.FullPath, VideoIsKaraoke);
+            : MediaFormats.TypeForFile(entry.FullPath, _siblings, VideoIsKaraoke);
 
     /// <summary>Flips to the batch answer, not the other one; agreeing with it clears the mark.</summary>
     private void FlipTypeFor(FileEntry entry)
     {
         var flipped = TypeFor(entry) == MediaType.Karaoke ? MediaType.Video : MediaType.Karaoke;
-        var batch = MediaFormats.TypeForFile(entry.FullPath, VideoIsKaraoke);
+        var batch = MediaFormats.TypeForFile(entry.FullPath, _siblings, VideoIsKaraoke);
 
         if (flipped == batch)
             ImportService.TypeOverrides.Remove(entry.FullPath);

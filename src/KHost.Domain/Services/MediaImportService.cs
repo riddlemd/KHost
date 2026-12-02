@@ -131,11 +131,16 @@ public class MediaImportService : BaseService, IMediaImportService
     /// <remarks>A .cdg proves the pair is karaoke; an .mp3 alone proves nothing, which is why the
     /// graphics file is the one that becomes the row. Imported on its own the .mp3 is a second row
     /// for the same song that plays the backing track against a blank screen. A zipped pair carries
-    /// its audio inside, so it is never an audio file here and always passes.</remarks>
+    /// its audio inside, so it is never an audio file here and always passes. Each folder is listed
+    /// once, not once per file.</remarks>
     internal static IEnumerable<string> WithoutPairedAudio(IEnumerable<string> filePaths)
-        => filePaths.Where(path =>
+    {
+        var listings = new FolderListings();
+
+        return filePaths.Where(path =>
             !MediaFormats.AudioExtensions.Contains(Path.GetExtension(path).ToLowerInvariant())
-            || MediaFormats.FindKaraokeGraphics(path) is null);
+            || MediaFormats.FindKaraokeGraphics(path, listings.For(path)) is null);
+    }
 
     /// <summary>Said once per run: without ffprobe every row imports with no length or tags, and a
     /// warning per file in a log nobody reads is how that went unnoticed.</summary>
@@ -208,13 +213,13 @@ public class MediaImportService : BaseService, IMediaImportService
             // the host's own answer for this file beats anything worked out from its name.
             var type = TypeOverrides.TryGetValue(candidate.Path, out var chosen)
                 ? chosen
-                : MediaFormats.TypeForFile(candidate.Path, VideoIsKaraoke);
+                : FolderListings.TypeForFile(candidate.Path, VideoIsKaraoke);
 
             // Half a song is not a row. A .cdg carries the words and no sound, so without the audio
             // beside it there is nothing to play — and imported anyway it reached the room as
             // silence, which is the one symptom that never points at its own cause.
             if (MediaFormats.IsGraphicsOnlyKaraoke(candidate.Path)
-                && MediaFormats.FindKaraokeAudio(candidate.Path) is null)
+                && FolderListings.FindKaraokeAudio(candidate.Path) is null)
             {
                 FailedCount++;
                 _analytics.RecordImportFilesProcessed(1, "failed");
@@ -265,6 +270,9 @@ public class MediaImportService : BaseService, IMediaImportService
         var ct = cts.Token;
         var sw = System.Diagnostics.Stopwatch.StartNew();
         using var activity = _analytics.StartActivity(AnalyticActivities.ImportBatch);
+
+        // Every file of a folder is paired against one listing of it, the probe's ask included.
+        using var listings = FolderListings.Share();
 
         try
         {
