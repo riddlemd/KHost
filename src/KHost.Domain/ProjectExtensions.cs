@@ -27,11 +27,14 @@ namespace KHost.Domain
 {
     public static class ProjectExtensions
     {
+        /// <summary>What KHost's own HTTP clients call themselves to the services they ask.</summary>
+        private const string UserAgent = "KHost/2.0 (+https://github.com/riddlemd/KHost)";
+
         public static IServiceCollection AddDomain(this IServiceCollection serviceCollection)
         {
             serviceCollection.AddLrcLib(options =>
             {
-                options.UserAgent = "KHost/2.0 (+https://github.com/riddlemd/KHost)";
+                options.UserAgent = UserAgent;
             });
 
             serviceCollection.AddOptions<MediaFileParsingService.ServiceOptions>()
@@ -75,21 +78,21 @@ namespace KHost.Domain
             serviceCollection.AddHttpClient(PluginCatalogService.HttpClientName, http =>
             {
                 http.Timeout = TimeSpan.FromSeconds(20);
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("KHost/2.0 (+https://github.com/riddlemd/KHost)");
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             });
 
             serviceCollection.AddHttpClient(PluginInstallerService.HttpClientName, http =>
             {
                 // No overall timeout: it would cap the whole download, not the time between bytes.
                 http.Timeout = Timeout.InfiniteTimeSpan;
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("KHost/2.0 (+https://github.com/riddlemd/KHost)");
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             });
 
             serviceCollection.AddHttpClient(FFmpegService.HttpClientName, http =>
             {
                 // No overall timeout, as for plugins: the Windows build is over 100 MB on a venue's wifi.
                 http.Timeout = Timeout.InfiniteTimeSpan;
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("KHost/2.0 (+https://github.com/riddlemd/KHost)");
+                http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             });
 
             serviceCollection.AddSingleton(TimeProvider.System);
