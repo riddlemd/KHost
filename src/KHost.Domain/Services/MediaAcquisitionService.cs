@@ -190,21 +190,7 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
             return existing.Id;
         }
 
-        var created = await _mediaService.CreateAsync(new Media
-        {
-            FilePath = request.FilePath,
-            Title = request.Title,
-            Artist = request.Artist,
-            Duration = request.Duration,
-            Notes = request.Notes,
-            Format = Path.GetExtension(request.FilePath).TrimStart('.').ToUpperInvariant(),
-            Source = request.Source,
-            SourceKey = request.SourceKey,
-            IsEphemeral = request.IsEphemeral,
-            IsSingleUse = request.IsSingleUse,
-            Status = MediaStatus.Ready,
-            DateAdded = DateTime.UtcNow,
-        });
+        var created = await _mediaService.CreateAsync(NewRow(request, MediaStatus.Ready));
 
         return created.Id;
     }
@@ -221,21 +207,7 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
             return new ImportTicket { MediaId = existing.Id, Cancellation = TokenFor(existing, request) };
         }
 
-        var created = await _mediaService.CreateAsync(new Media
-        {
-            FilePath = request.FilePath,
-            Title = request.Title,
-            Artist = request.Artist,
-            Duration = request.Duration,
-            Notes = request.Notes,
-            Format = Path.GetExtension(request.FilePath).TrimStart('.').ToUpperInvariant(),
-            Source = request.Source,
-            SourceKey = request.SourceKey,
-            IsEphemeral = request.IsEphemeral,
-            IsSingleUse = request.IsSingleUse,
-            Status = MediaStatus.Downloading,
-            DateAdded = DateTime.UtcNow,
-        });
+        var created = await _mediaService.CreateAsync(NewRow(request, MediaStatus.Downloading));
 
         var token = _downloadsService.Register(created.Id, request.Title, request.Artist, request.Source);
 
@@ -264,6 +236,23 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
         // BaseRepositoryService.UpdateAsync announces the change itself.
         await _mediaService.UpdateAsync(media);
     }
+
+    /// <summary>The library row a provider's import request describes, in <paramref name="status"/>.</summary>
+    private static Media NewRow(MediaImportRequest request, MediaStatus status) => new()
+    {
+        FilePath = request.FilePath,
+        Title = request.Title,
+        Artist = request.Artist,
+        Duration = request.Duration,
+        Notes = request.Notes,
+        Format = Path.GetExtension(request.FilePath).TrimStart('.').ToUpperInvariant(),
+        Source = request.Source,
+        SourceKey = request.SourceKey,
+        IsEphemeral = request.IsEphemeral,
+        IsSingleUse = request.IsSingleUse,
+        Status = status,
+        DateAdded = DateTime.UtcNow,
+    };
 
     public sealed class ServiceOptions
     {
