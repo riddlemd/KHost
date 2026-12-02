@@ -310,6 +310,24 @@ public class PlayerPageTests
         Assert.Contains("cancelHandover();", fade[..600], StringComparison.Ordinal);
     }
 
+    // A context that lived through a sleep can read 'running' and deliver silence; the tap on an
+    // encoded song (or the card's break music) would then hold the visualiser on silence all night,
+    // since a tap always wins over the host's levels.
+    [Fact]
+    public void Build_Always_RebuildsTheVisualiserTapOnAFreshContextAfterAWake()
+    {
+        var page = Page();
+
+        var wake = page[page.IndexOf("const watchForWake = createWakeWatch(", StringComparison.Ordinal)..];
+        wake = wake[..wake.IndexOf("\n});", StringComparison.Ordinal)];
+        Assert.Contains("rebuildElementTapAfterWake();", wake, StringComparison.Ordinal);
+
+        var rebuild = page[page.IndexOf("function rebuildElementTapAfterWake()", StringComparison.Ordinal)..];
+        rebuild = rebuild[..rebuild.IndexOf("\n}", StringComparison.Ordinal)];
+        Assert.Contains("elementTapContext = null;", rebuild, StringComparison.Ordinal);
+        Assert.Contains("dead.close()", rebuild, StringComparison.Ordinal);
+    }
+
     // Two loads inside one crossfade: the older handover's timer outlives it, and would swap in the
     // newer stream before it has sound; and the older crossfade's retire lands on the element the
     // newer handover has just attached to, so the rebuild never arrives.

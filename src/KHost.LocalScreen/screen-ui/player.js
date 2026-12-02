@@ -362,6 +362,24 @@ function releaseElementTap() {
     elementTap = null;
 }
 
+/// A context that lived through a sleep can read 'running' and deliver silence, and a tap always
+/// wins over the host's levels, so the visualiser would draw nothing for the rest of the night.
+/// The tap is rebuilt on a fresh context, listening to the same element as before.
+function rebuildElementTapAfterWake() {
+    if (!elementTapContext) return;
+
+    const tapped = elementTap ? elementTap.el : null;
+    releaseElementTap();
+
+    const dead = elementTapContext;
+    elementTapContext = null;
+    try { Promise.resolve(dead.close()).catch(() => {}); } catch { /* already closed */ }
+
+    if (!tapped) return;
+    if (tapped === current.el) retapVisualiser();
+    else visualiser.setAudio(elementAudioSource(tapped));
+}
+
 /// Points the visualiser at whatever the room is hearing now. Asked on every change of that.
 function retapVisualiser() {
     // A video is drawn muted and follows nothing it could hear.
@@ -880,7 +898,8 @@ background.addEventListener('error', () => {
 });
 
 /// A context that lived through a sleep can keep its clock running and play nothing, so a stem
-/// mix is rebuilt on a fresh one. An element's stream is left alone: each load gets its own.
+/// mix is rebuilt on a fresh one. An element's stream is left alone (each load gets its own); only
+/// the visualiser's tap on it is rebuilt (rebuildElementTapAfterWake).
 async function rebuildStemsAfterWake() {
     const old = stemMixer;
     const create = (stems) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume);
@@ -911,6 +930,7 @@ const watchForWake = createWakeWatch((asleepMs) => {
         holding: stemMixer ? 'stems' : current.hls ? 'stream' : 'nothing',
     });
 
+    rebuildElementTapAfterWake();
     if (stemMixer) rebuildStemsAfterWake();
 });
 
