@@ -1,3 +1,4 @@
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -32,6 +33,37 @@ public class JsonFileCacheServiceTests : IDisposable
         var result = await _service.LoadAsync<List<string>>("strings");
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task LoadEntryAsync_ForAKeyNeverSaved_IsMissing()
+    {
+        var entry = await _service.LoadEntryAsync<List<string>>("strings");
+
+        Assert.Equal(CacheEntryStatus.Missing, entry.Status);
+        Assert.Null(entry.Value);
+    }
+
+    [Fact]
+    public async Task LoadEntryAsync_ForASavedKey_IsLoadedWithItsValue()
+    {
+        await _service.SaveAsync("strings", new List<string> { "a" });
+
+        var entry = await _service.LoadEntryAsync<List<string>>("strings");
+
+        Assert.Equal(CacheEntryStatus.Loaded, entry.Status);
+        Assert.Equal(["a"], entry.Value!);
+    }
+
+    [Fact]
+    public async Task LoadEntryAsync_ForADamagedFile_IsUnreadable_NotMissing()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_cacheDir, "strings.json"), "[\"a\", \"b");
+
+        var entry = await _service.LoadEntryAsync<List<string>>("strings");
+
+        Assert.Equal(CacheEntryStatus.Unreadable, entry.Status);
+        Assert.Null(entry.Value);
     }
 
     [Fact]

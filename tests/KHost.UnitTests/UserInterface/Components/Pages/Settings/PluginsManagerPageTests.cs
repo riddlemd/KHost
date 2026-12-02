@@ -1,5 +1,6 @@
 using AngleSharp.Html.Dom;
 using Bunit;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
@@ -177,6 +178,20 @@ public class PluginsManagerPageTests : BunitContext
 
         _pluginsService.Received(1).SetEnabledAsync(PluginId.ToString(), true);
         Assert.True(((IHtmlInputElement)cut.Find(EnableToggleSelector)).IsChecked);
+    }
+
+    [Fact]
+    public void EnableSwitch_WhenTheServiceRefusesTheSave_ShowsWhyAndStaysOff()
+    {
+        Arrange(Plugin(PluginStatus.Disabled), enabled: false);
+        var refusal = new KHostException("Couldn't read.", "Repair it.", "KH-PLUGINS-STATE-UNREADABLE");
+        _pluginsService.SetEnabledAsync(PluginId.ToString(), true).Returns(Task.FromException(refusal));
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(EnableToggleSelector).Change(true);
+
+        _dialogs.Received(1).ShowErrorAsync(refusal, Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>());
+        Assert.False(((IHtmlInputElement)cut.Find(EnableToggleSelector)).IsChecked);
     }
 
     [Fact]

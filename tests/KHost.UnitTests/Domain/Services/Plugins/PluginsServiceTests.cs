@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Configuration;
+using KHost.Abstractions.Exceptions;
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.Plugins;
 using KHost.Abstractions.Messaging.Messages;
@@ -20,10 +23,15 @@ public class PluginsServiceTests
     private readonly PluginsService _service;
 
     private PluginsState? _savedState;
+    private bool _stateUnreadable;
 
     public PluginsServiceTests()
     {
         _cache.LoadAsync<PluginsState>(PluginsState.CacheKey).Returns(_ => _savedState);
+        _cache.LoadEntryAsync<PluginsState>(PluginsState.CacheKey).Returns(_ =>
+            _stateUnreadable ? new CacheEntry<PluginsState>(CacheEntryStatus.Unreadable, null)
+            : _savedState is null ? new CacheEntry<PluginsState>(CacheEntryStatus.Missing, null)
+            : new CacheEntry<PluginsState>(CacheEntryStatus.Loaded, _savedState));
         _cache.SaveAsync(PluginsState.CacheKey, Arg.Do<PluginsState>(s => _savedState = s))
             .Returns(Task.CompletedTask);
 
@@ -131,6 +139,57 @@ public class PluginsServiceTests
         await _service.SaveSettingsAsync("khost.spotify", new() { ["b"] = JsonSerializer.SerializeToElement(2) });
 
         Assert.Equal(2, _savedState!.Settings.Count);
+    }
+
+    // ── a plugins.json that cannot be read ─────────────────────────────────────────────
+
+    [Fact]
+    public async Task SaveSettingsAsync_WhenTheSavedStateCannotBeRead_RefusesRatherThanOverwriteIt()
+    {
+        _stateUnreadable = true;
+
+        var refusal = await Assert.ThrowsAsync<KHostException>(() =>
+            _service.SaveSettingsAsync(PluginId, new() { ["a"] = JsonSerializer.SerializeToElement(1) }));
+
+        Assert.Equal("KH-PLUGINS-STATE-UNREADABLE", refusal.ReferenceCode);
+        await _cache.DidNotReceive().SaveAsync(PluginsState.CacheKey, Arg.Any<PluginsState>());
+    }
+
+    [Fact]
+    public async Task SetEnabledAsync_WhenTheSavedStateCannotBeRead_RefusesAndAsksForNoRestart()
+    {
+        _stateUnreadable = true;
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PluginsChanged>(_ => announced++);
+
+        await Assert.ThrowsAsync<KHostException>(() => _service.SetEnabledAsync("khost.youtube", true));
+
+        await _cache.DidNotReceive().SaveAsync(PluginsState.CacheKey, Arg.Any<PluginsState>());
+        Assert.False(_service.RestartRequired);
+        Assert.Equal(0, announced);
+    }
+
+    [Fact]
+    public async Task ADamagedPluginsFile_IsLeftAsItWas_WhenASaveIsRefused()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"khost-plugins-state-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var cache = new JsonFileCacheService(NullLogger<JsonFileCacheService>.Instance, Substitute.For<IAnalyticsService>(), directory);
+            var service = new PluginsService(_logger, cache, _registry, _broker, _settings);
+            var file = Path.Combine(directory, "plugins.json");
+            const string damaged = """{ "enabledPluginIds": ["khost.youtube"], "settings": { "khost.youtube": { "apiKey": "ab""";
+            await File.WriteAllTextAsync(file, damaged);
+
+            await Assert.ThrowsAsync<KHostException>(() => service.SetEnabledAsync("khost.spotify", true));
+
+            Assert.Equal(damaged, await File.ReadAllTextAsync(file));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]

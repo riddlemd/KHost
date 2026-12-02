@@ -1,3 +1,4 @@
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -22,9 +23,12 @@ public class JsonFileCacheService : ICacheService
         _directory = directory ?? AppPaths.Cache;
     }
 
+    public async Task<T?> LoadAsync<T>(string key)
+        => (await LoadEntryAsync<T>(key)).Value;
+
     /// <remarks>Read under the write lock: a read beside a save would otherwise race the rename
     /// (refused on Windows while the file is open).</remarks>
-    public async Task<T?> LoadAsync<T>(string key)
+    public async Task<CacheEntry<T>> LoadEntryAsync<T>(string key)
     {
         var filePath = GetCacheLocation(key);
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -35,17 +39,17 @@ public class JsonFileCacheService : ICacheService
         try
         {
             if (!File.Exists(filePath))
-                return default;
+                return new CacheEntry<T>(CacheEntryStatus.Missing, default);
 
             var json = await File.ReadAllTextAsync(filePath);
             var result = JsonSerializer.Deserialize<T>(json, JsonSerializerOptions.Web);
             hit = result is not null;
-            return result;
+            return new CacheEntry<T>(CacheEntryStatus.Loaded, result);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load cache from {FilePath}", filePath);
-            return default;
+            return new CacheEntry<T>(CacheEntryStatus.Unreadable, default);
         }
         finally
         {
