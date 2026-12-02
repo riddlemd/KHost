@@ -138,7 +138,7 @@ public class MediaImportService : BaseService, IMediaImportService
         var listings = new FolderListings();
 
         return filePaths.Where(path =>
-            !MediaFormats.AudioExtensions.Contains(Path.GetExtension(path).ToLowerInvariant())
+            !MediaFormats.IsAudioFile(path)
             || MediaFormats.FindKaraokeGraphics(path, listings.For(path)) is null);
     }
 

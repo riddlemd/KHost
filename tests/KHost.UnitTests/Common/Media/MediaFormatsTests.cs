@@ -32,6 +32,16 @@ public class MediaFormatsTests
     public void IsImage_NothingAtAll_IsNotAnImage(string? format)
         => Assert.False(MediaFormats.IsImage(format));
 
+    [Theory]
+    [InlineData("/songs/a.mp3", true)]
+    [InlineData("/songs/A.FLAC", true)]
+    [InlineData("/songs/a.Opus", true)]
+    [InlineData("/songs/a.mp4", false)]
+    [InlineData("/songs/a.cdg", false)]
+    [InlineData("/songs/mp3", false)]
+    public void IsAudioFile_IsAnyAudioExtension_WhateverItsCase(string path, bool expected)
+        => Assert.Equal(expected, MediaFormats.IsAudioFile(path));
+
     // Media.Format is stored without a dot, but Path.GetExtension hands one over with it.
     [Fact]
     public void IsImage_LeadingDot_IsAccepted()

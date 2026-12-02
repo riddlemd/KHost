@@ -33,5 +33,5 @@ public static class SongBackdrops
     /// <summary>Whether a song with timed words may show any picture from <paramref name="sourcePath"/>:
     /// never from an audio file, whatever it carries.</summary>
     public static bool MayShowPictureFrom(string sourcePath)
-        => !MediaFormats.AudioExtensions.Contains(Path.GetExtension(sourcePath), StringComparer.OrdinalIgnoreCase);
+        => !MediaFormats.IsAudioFile(sourcePath);
 }

@@ -86,9 +86,8 @@ public static class SongLevels
         if (MediaFormats.IsGraphicsOnlyKaraoke(filePath))
             return MediaFormats.FindKaraokeAudio(filePath) is { } audio ? [new SongLevelsInput(audio)] : null;
 
-        var extension = Path.GetExtension(filePath).ToLowerInvariant();
-
-        return MediaFormats.AudioExtensions.Contains(extension) || MediaFormats.VideoExtensions.Contains(extension)
+        return MediaFormats.IsAudioFile(filePath)
+               || MediaFormats.VideoExtensions.Contains(Path.GetExtension(filePath).ToLowerInvariant())
             ? [new SongLevelsInput(filePath)]
             : null;
     }

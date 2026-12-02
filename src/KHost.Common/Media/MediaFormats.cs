@@ -47,6 +47,12 @@ public static class MediaFormats
     /// <summary>Whether <paramref name="format"/> (an extension, with or without its leading dot) is a still.</summary>
     public static bool IsImage(string? format) => ContentTypeFor(format) is not null;
 
+    /// <summary>Whether <paramref name="filePath"/> is an audio file by its extension, whatever its
+    /// case: a record, or the audio half of a karaoke pair.</summary>
+    /// <remarks>Says nothing of which; ask <see cref="TypeForFile(string, bool)"/> for that.</remarks>
+    public static bool IsAudioFile(string filePath)
+        => AudioExtensions.Contains(Path.GetExtension(filePath), StringComparer.OrdinalIgnoreCase);
+
     /// <summary>Whether this is the graphics half of a pair, which carries no sound of its own.</summary>
     /// <remarks>A loose <c>.cdg</c> only. Ask <see cref="IsCompactDiscGraphics"/> of a library
     /// row, which may be the pair zipped.</remarks>
@@ -220,9 +226,7 @@ public static class MediaFormats
 
     private static MediaType TypeForFile(string filePath, bool videoIsKaraoke, Func<string, bool> isKaraokeTrack)
     {
-        var extension = Path.GetExtension(filePath);
-
-        if (IsImage(extension))
+        if (IsImage(Path.GetExtension(filePath)))
             return MediaType.Image;
 
         // Asked before the audio check, and of the path rather than the extension: the .cdg beside
@@ -230,7 +234,7 @@ public static class MediaFormats
         if (isKaraokeTrack(filePath))
             return MediaType.Karaoke;
 
-        if (AudioExtensions.Contains(extension.ToLowerInvariant()))
+        if (IsAudioFile(filePath))
             return MediaType.Audio;
 
         return videoIsKaraoke ? MediaType.Karaoke : MediaType.Video;
