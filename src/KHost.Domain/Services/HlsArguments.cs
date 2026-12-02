@@ -33,8 +33,6 @@ internal sealed record EncodeInputs(string FilePath, TimeSpan StartOffset, int P
 /// carry the song on past.</param>
 internal readonly record struct PlaylistPart(TimeSpan After, bool LeftOpen)
 {
-    public static readonly PlaylistPart Whole = default;
-
     public bool Appends => After > TimeSpan.Zero;
 }
 
