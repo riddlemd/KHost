@@ -23,6 +23,12 @@ public partial class PluginTableDialog : IDisposable
     internal string? _error;
     internal bool _busy;
 
+    /// <summary>Counts reads started, so only the latest one's answer is drawn: changes close
+    /// together start overlapping reads, and the first can answer last with older rows.</summary>
+    private int _reads;
+
+    private const string ReadFailed = "Could not read the list.";
+
     internal IReadOnlyList<PluginTableRow> Rows => _content.Rows;
 
     private IReadOnlyList<PluginTableAction> TableActions => [.. _content.Actions];
@@ -39,9 +45,12 @@ public partial class PluginTableDialog : IDisposable
 
     internal async Task ReloadAsync()
     {
+        var read = ++_reads;
+        PluginTableContent content;
+
         try
         {
-            _content = await Request.LoadAsync(_closing.Token);
+            content = await Request.LoadAsync(_closing.Token);
         }
         catch (OperationCanceledException)
         {
@@ -51,9 +60,17 @@ public partial class PluginTableDialog : IDisposable
         catch (Exception)
         {
             // A plugin that cannot list its rows leaves the table as it was rather than emptying it.
-            _error = "Could not read the list.";
+            if (read != _reads) return;
+            _error = ReadFailed;
+            StateHasChanged();
+            return;
         }
 
+        if (read != _reads) return;
+
+        _content = content;
+        // A read that works answers an earlier one that did not; an action's own failure stays.
+        if (_error == ReadFailed) _error = null;
         StateHasChanged();
     }
 
