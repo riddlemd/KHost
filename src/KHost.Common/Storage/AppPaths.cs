@@ -58,7 +58,9 @@ public static class AppPaths
 
     /// <summary>Copies a build's data from beside its executable into a new <paramref name="dataRoot"/>, once.</summary>
     /// <remarks>Only while <paramref name="dataRoot"/> holds no data yet: a later run must never overwrite the
-    /// library with an old copy.</remarks>
+    /// library with an old copy. Each folder is copied beside its place and moved in whole, the cache last, so a
+    /// copy cut off part-way leaves no partial cache to be taken for the library and is made again next time.
+    /// Run it only while holding the instance lock: two runs at once would copy over each other.</remarks>
     /// <param name="legacyRoot">Where the data used to live: the executable's folder.</param>
     /// <param name="dataRoot">Where it lives now.</param>
     /// <returns>Whether anything was copied.</returns>
@@ -68,11 +70,18 @@ public static class AppPaths
         if (Directory.Exists(Path.Combine(dataRoot, "cache"))) return false;
 
         var copied = false;
-        foreach (var folder in new[] { "cache", "plugins" })
+        // The cache last: its presence is what says the data is here.
+        foreach (var folder in new[] { "plugins", "cache" })
         {
             var from = Path.Combine(legacyRoot, folder);
-            if (!Directory.Exists(from)) continue;
-            CopyDirectory(from, Path.Combine(dataRoot, folder));
+            var to = Path.Combine(dataRoot, folder);
+            // Already moved in by a run cut off before the cache was.
+            if (!Directory.Exists(from) || Directory.Exists(to)) continue;
+
+            var staging = Path.Combine(dataRoot, $".adopting-{folder}");
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            CopyDirectory(from, staging);
+            Directory.Move(staging, to);
             copied = true;
         }
         return copied;

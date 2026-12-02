@@ -124,6 +124,28 @@ public sealed class AppPathsTests : IDisposable
     public void AdoptLegacyData_NothingToAdopt_ReportsNothing()
         => Assert.False(AppPaths.AdoptLegacyData(Path.Combine(_root, "empty"), Path.Combine(_root, "data")));
 
+    /// <summary>A copy cut off part-way (a kill, a full disk, a file it cannot read) leaves no partial
+    /// cache to be taken for the library, so the next start copies the whole of it.</summary>
+    [Fact]
+    public void AdoptLegacyData_ACopyCutOffPartWay_IsCopiedWholeOnTheNextStart()
+    {
+        var legacy = Path.Combine(_root, "legacy");
+        var data = Path.Combine(_root, "data");
+        Write(Path.Combine(legacy, "cache", "settings.json"), "settings");
+        Write(Path.Combine(legacy, "cache", "khost.db"), "library");
+        Write(Path.Combine(legacy, "plugins", "lrclib", "plugin.dll"), "plugin");
+
+        using (new FileStream(Path.Combine(legacy, "cache", "khost.db"), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.ThrowsAny<IOException>(() => AppPaths.AdoptLegacyData(legacy, data));
+
+        Assert.True(AppPaths.AdoptLegacyData(legacy, data));
+
+        Assert.Equal("library", File.ReadAllText(Path.Combine(data, "cache", "khost.db")));
+        Assert.Equal("settings", File.ReadAllText(Path.Combine(data, "cache", "settings.json")));
+        Assert.Equal("plugin", File.ReadAllText(Path.Combine(data, "plugins", "lrclib", "plugin.dll")));
+        Assert.Equal(["cache", "plugins"], Directory.GetDirectories(data).Select(Path.GetFileName).Order());
+    }
+
     private static void Write(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
