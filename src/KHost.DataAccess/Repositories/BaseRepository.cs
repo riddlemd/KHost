@@ -4,6 +4,7 @@ using KHost.Abstractions.Models;
 using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories.Components;
 using KHost.Telemetry;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -12,6 +13,9 @@ namespace KHost.DataAccess.Repositories;
 internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryModel
 {
     private static readonly string _entityTypeName = typeof(T).Name;
+
+    /// <summary>SQLITE_CONSTRAINT covers every constraint, so the columns have to be checked as well.</summary>
+    private const int SqliteConstraintViolation = 19;
 
     private readonly SearchableDbSetComponent<T, DefaultContext> _searchableComponent;
 
@@ -26,6 +30,14 @@ internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryM
         PaginationComponent = new(maxPageSize, defaultPageSize);
         _searchableComponent = new(ContextFactory, PaginationComponent);
     }
+
+    /// <summary>Whether SQLite refused the save because it broke the unique index on
+    /// <paramref name="columns"/>, named as SQLite's message names them (<c>"Venues.Name"</c>,
+    /// <c>"Table.A, Table.B"</c>). A repository turns that into a <c>KHostException</c> the host can
+    /// read; an untranslated <see cref="DbUpdateException"/> reaches Blazor as an unhandled error.</summary>
+    protected static bool IsUniqueViolation(DbUpdateException ex, string columns)
+        => ex.InnerException is SqliteException { SqliteErrorCode: SqliteConstraintViolation } sqlite
+           && sqlite.Message.Contains(columns, StringComparison.Ordinal);
 
     public virtual async Task<T> CreateAsync(T entity)
     {
@@ -148,7 +160,7 @@ internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryM
         var sw = Stopwatch.StartNew();
         try
         {
-            var result = await _searchableComponent.SearchAsync(query, pageNumber, pageSize, q => ApplySort(filter(q), sort));
+            var result = await _searchableComponent.SearchAsync(pageNumber, pageSize, q => ApplySort(filter(q), sort));
             Logger.LogDebug("SearchAsync<{EntityType}> q={Query} sort={Sort} elapsed={ElapsedMs}ms results={ResultCount}",
                 _entityTypeName, query, sort?.Column, sw.ElapsedMilliseconds, result.TotalCount);
             return result;

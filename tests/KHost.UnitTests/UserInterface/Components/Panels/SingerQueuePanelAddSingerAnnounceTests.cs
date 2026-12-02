@@ -1,7 +1,6 @@
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services.QueueRotation;
 using Microsoft.Extensions.Logging.Abstractions;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.QueueRotation;
@@ -10,7 +9,6 @@ using KHost.Abstractions.Services.QueueRotation;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
-using KHost.UserInterface.Services;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -53,8 +51,8 @@ public class SingerQueuePanelAddSingerAnnounceTests : BunitContext
             _userDb.TryGetValue((Guid)callInfo[0], out var user);
             return Task.FromResult(user);
         });
-        // The panel's own add flow: no match by exact name, so it creates a new singer.
-        users.SearchAsync(Arg.Any<string>()).Returns(new PaginatedResult<KHostUser>());
+        // The panel's own add flow: no singer by that name, so it creates a new one.
+        users.FindByNameAsync(Arg.Any<string>()).Returns((KHostUser?)null);
         users.SearchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<SortDescriptor?>(), Arg.Any<UserSearchOptions?>())
             .Returns(new PaginatedResult<KHostUser>());
         users.CreateAsync(Arg.Any<KHostUser>()).Returns(callInfo =>
@@ -72,7 +70,7 @@ public class SingerQueuePanelAddSingerAnnounceTests : BunitContext
         rotationFactory.Resolve(Arg.Any<QueueRotationConfig>()).Returns(strategy);
 
         var queue = new SingerQueueService(
-            NullLogger<SingerQueueService>.Instance, cache, performances, UsersReadFrom(_userDb), LastSungNever(), venues, analytics, rotationFactory, _broker);
+            NullLogger<SingerQueueService>.Instance, cache, performances, UsersReadFrom(_userDb), LastSungNever(), venues, analytics, rotationFactory, Substitute.For<IShowNightClock>(), _broker);
 
         Services.AddSingleton<ISingerQueueService>(queue);
         Services.AddSingleton(venues);

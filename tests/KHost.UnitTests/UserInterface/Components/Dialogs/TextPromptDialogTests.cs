@@ -74,8 +74,9 @@ public class TextPromptDialogTests : BunitContext
         Assert.Equal("hunter2", submitted?["password"]);
     }
 
+    /// <summary>Closing is the host's, after the answer: OnClose reports a cancel.</summary>
     [Fact]
-    public async Task Submit_ClosesTheDialog()
+    public async Task Submit_DoesNotAlsoReportAClose()
     {
         var closed = false;
         var cut = Render(LoginFields, onClose: () => closed = true);
@@ -84,7 +85,7 @@ public class TextPromptDialogTests : BunitContext
         cut.Find("#kh-text-prompt-dialog-password").Input("hunter2");
         await cut.Find(".kh-text-prompt-dialog__submit-btn").ClickAsync();
 
-        Assert.True(closed);
+        Assert.False(closed);
     }
 
     /// <summary>The hidden Enter-submit button isn't disabled, so the guard must live in code.</summary>

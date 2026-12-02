@@ -1,8 +1,6 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Abstractions.Services.QueueRotation;
 using KHost.Domain.Services.QueueRotation;
 using KHost.UserInterface.Components.Dialogs;
 using KHost.UserInterface.Models;
@@ -30,8 +28,7 @@ public class EditVenueQueueBehaviourTests : BunitContext
         Services.AddAppSettings();
         Services.AddScreenLayoutDrafts();
 
-        _mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
-            .Returns(new List<MediaPool>());
+        _mediaPools.ListsPools();
         _breakMusic.Providers.Returns(new List<IBreakMusicProvider>());
 
         Services.AddSingleton(_breakMusic);
@@ -41,7 +38,7 @@ public class EditVenueQueueBehaviourTests : BunitContext
 
         // The dialog reads the visualisation playlists as it opens; none is all these need.
         var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ReadAllWithEntriesAsync().Returns(new List<VisualisationPlaylist>());
+        visualisations.ListsPlaylists();
         Services.AddSingleton(visualisations);
 
         var plugins = Substitute.For<IPluginRegistry>();

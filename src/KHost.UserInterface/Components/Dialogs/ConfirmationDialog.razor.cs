@@ -13,33 +13,16 @@ public partial class ConfirmationDialog
     [Parameter] public string TitleIcon { get; set; } = "exclamation-triangle-fill";
     [Parameter] public string Message { get; set; } = "Are you sure?";
     [Parameter] public string ConfirmText { get; set; } = "Confirm";
-    [Parameter] public string Class { get; set; } = "";
-    [Parameter] public bool CloseOnScrimClick { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback OnConfirm { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
+    // DialogHost closes after each answer itself; closing again here would also fire OnClose,
+    // which reports a cancel: after a confirm, or a second time after Cancel.
+    public Task ConfirmAsync() => OnConfirm.InvokeAsync();
 
-        await OnClose.InvokeAsync();
-    }
-
-    public async Task ConfirmAsync()
-    {
-        await OnConfirm.InvokeAsync();
-
-        await CloseAsync();
-    }
-
-    public async Task CancelAsync()
-    {
-        await OnCancel.InvokeAsync();
-
-        await CloseAsync();
-    }
+    public Task CancelAsync() => OnCancel.InvokeAsync();
 
     private string GetConfirmButtonClassName()
         => JsonNamingPolicy.KebabCaseLower.ConvertName(ConfirmText);
@@ -60,5 +43,6 @@ public partial class ConfirmationDialog
         public string ConfirmText { get; }
         public Func<Task> OnConfirm { get; }
         public Action? OnCancel { get; }
+        public override Action? OnDismiss => OnCancel;
     }
 }

@@ -1,3 +1,4 @@
+@inherits EditDialogBase
 @using System.ComponentModel.DataAnnotations
 @using KHost.UserInterface.Models
 
@@ -6,7 +7,7 @@
         <Icon Name="geo-alt-fill" /> @(_isNew ? "Add Venue" : "Edit Venue")
     </Header>
     <Body>
-        <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" OnInvalidSubmit="RevealErrors" class="kh-venue-settings kh-venue-settings--columns">
+        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmit" class="kh-venue-settings kh-venue-settings--columns">
             <DataAnnotationsValidator />
             <div class="kh-venue-settings__section kh-venue-settings__section--head">
                 <div class="kh-venue-settings__field">
@@ -45,16 +46,11 @@
                             Settings &rsaquo; Visualisations Manager.
                         </span>
                     </span>
-                    <ComboBox TItem="VisualisationPlaylist"
-                              Class="kh-venue-settings__picker"
-                              Value="_visualisationPlaylist"
-                              ValueChanged="OnVisualisationPlaylistChanged"
-                              @bind-Text="_visualisationPlaylistText"
-                              Search="SearchVisualisationPlaylistsAsync"
-                              DisplayName="@(playlist => playlist.Name)"
-                              MinimumSearchLength="0"
-                              OpenWhenEmpty="true"
-                              Placeholder="None: black under the words" />
+                    <VenuePlaylistPicker TItem="VisualisationPlaylist"
+                                         Items="_visualisationPlaylists"
+                                         Name="@(playlist => playlist.Name)"
+                                         @bind-SelectedId="_model.VisualisationPlaylistId"
+                                         Placeholder="None: black under the words" />
                 </div>
             </VenueSettingsSection>
 
@@ -101,22 +97,8 @@
 
             <VenueSettingsSection Title="Require confirmation when removing">
 
-                <div class="kh-venue-settings__prompt-grid">
-                    <label class="kh-venue-settings__prompt-item kh-form-check">
-                        <span class="kh-venue-settings__prompt-item-label">
-                            <Icon Name="person-x-fill" />
-                            <span class="kh-form-check-label">Singer from queue</span>
-                        </span>
-                        <InputCheckbox class="kh-form-check-input" @bind-Value="_model.PromptBeforeRemovingSinger" />
-                    </label>
-                    <label class="kh-venue-settings__prompt-item kh-form-check">
-                        <span class="kh-venue-settings__prompt-item-label">
-                            <Icon Name="music-note-beamed" />
-                            <span class="kh-form-check-label">Song from queue</span>
-                        </span>
-                        <InputCheckbox class="kh-form-check-input" @bind-Value="_model.PromptBeforeRemovingPerformance" />
-                    </label>
-                </div>
+                <VenueRemovalPrompts @bind-Singer="_model.PromptBeforeRemovingSinger"
+                                     @bind-Song="_model.PromptBeforeRemovingPerformance" />
             </VenueSettingsSection>
 
             <VenueSettingsSection Title="Notes">

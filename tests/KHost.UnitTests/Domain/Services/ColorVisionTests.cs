@@ -1,5 +1,4 @@
 using KHost.Abstractions.Models;
-using KHost.Domain.Services;
 using static KHost.Domain.Services.ColorVision;
 
 namespace KHost.UnitTests.Domain.Services;

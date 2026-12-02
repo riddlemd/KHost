@@ -8,17 +8,13 @@
 const LEAD_IN_STEPS = 4;
 const LEAD_IN_STEP_SECONDS = 1;
 
-/// When the first page shows, or null for a timing with none.
-function firstPageAt(lyrics) {
-    const pages = (lyrics && lyrics.pages) || [];
-    return pages.length > 0 ? Math.min(...pages.map((page) => page.showFromSeconds)) : null;
-}
+// When the first page shows is intro-card.js's introCardFirstPageAt, which the card reads too.
 
 /// The timing with one bar running from `-seconds` to the first page: a count-in the song already
 /// opens with is started earlier, and a song with none gets one. Either way there is one bar and one
 /// countdown, never two. Returns the timing unchanged when there is nothing to lead in to.
 function withLeadInCountIn(lyrics, seconds) {
-    const pageAt = firstPageAt(lyrics);
+    const pageAt = introCardFirstPageAt(lyrics);
     if (!(seconds > 0) || pageAt === null) return lyrics;
 
     const countIns = lyrics.countIns || [];
@@ -163,6 +159,6 @@ function receiveWords(held, message, hold) {
     }
 
     hold.cancel();
-    if (firstPageAt(next.lyrics) !== null) hold.arm(next.leadInSeconds);
+    if (introCardFirstPageAt(next.lyrics) !== null) hold.arm(next.leadInSeconds);
     return next;
 }

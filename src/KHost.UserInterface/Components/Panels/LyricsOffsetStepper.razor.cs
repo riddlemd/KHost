@@ -82,16 +82,17 @@ public partial class LyricsOffsetStepper : IDisposable
         await _saveLock.WaitAsync();
         try
         {
-            // The whole snapshot goes back, as the settings page sends it, with this one value moved.
-            if (AppSettings.Current is not { } settings || settings.LyricsOffsetMilliseconds == _offset) return;
+            if (AppSettings.Current?.LyricsOffsetMilliseconds == _offset) return;
 
-            settings.LyricsOffsetMilliseconds = _offset;
-
-            var result = await AppSettings.SaveAsync(settings);
-
-            if (!result.Saved)
+            try
             {
-                Flash.Show(result.Error ?? "The lyrics offset could not be saved.", FlashType.Warning);
+                // This one key alone: the whole snapshot would pin every default into the overlay
+                // of a host who never opened App Settings.
+                await AppSettings.SaveLyricsOffsetAsync(_offset);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Flash.Show("The lyrics offset could not be saved.", FlashType.Warning);
                 ReadSaved();
             }
         }

@@ -1,3 +1,5 @@
+using KHost.Abstractions.Exceptions;
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -66,15 +68,29 @@ public class PluginsService : BaseService, IPluginsService
     }
 
     private async Task<PluginsState> LoadStateAsync()
-        => await _cache.LoadAsync<PluginsState>(PluginsState.CacheKey) ?? new PluginsState();
+        => (await _cache.LoadEntryAsync<PluginsState>(PluginsState.CacheKey)).Value ?? new PluginsState();
 
+    /// <exception cref="KHostException">The saved state is there but cannot be read: saving over it
+    /// would replace every plugin's settings with this one change, so nothing is written.</exception>
     private async Task MutateStateAsync(Action<PluginsState> mutate, bool restart = true)
     {
         await _lock.WaitAsync();
 
         try
         {
-            var state = await LoadStateAsync();
+            var entry = await _cache.LoadEntryAsync<PluginsState>(PluginsState.CacheKey);
+            if (entry.Status == CacheEntryStatus.Unreadable)
+            {
+                Logger.LogError(
+                    "Refused to save plugin state: the saved plugins.json in the cache folder cannot be read, and saving would replace every plugin's settings. Repair or remove the file, then restart");
+
+                throw new KHostException(
+                    "KHost couldn't read its saved plugin settings, so it didn't save this change over them.",
+                    "Repair or remove plugins.json in KHost's cache folder, then restart KHost.",
+                    "KH-PLUGINS-STATE-UNREADABLE");
+            }
+
+            var state = entry.Value ?? new PluginsState();
 
             mutate(state);
 

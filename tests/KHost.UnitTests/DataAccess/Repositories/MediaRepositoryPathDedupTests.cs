@@ -1,11 +1,9 @@
 using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
 using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using KHost.Domain.Services;
 
 namespace KHost.UnitTests.DataAccess.Repositories;
 
@@ -129,6 +127,28 @@ public class MediaRepositoryPathDedupTests : IDisposable
         var result = await _repository.GetExistingFilePathsAsync(["/library/söng.mp4"]);
 
         Assert.Equal(FoldsCase, result.Contains("/library/söng.mp4"));
+    }
+
+    [Fact]
+    public async Task GetExistingFilePathsAsync_FindsCaseVariant_WhenPathHoldsAnEmoji()
+    {
+        // An emoji is two UTF-16 chars but one SQLite character, so a length prefilter has to
+        // count the way SQLite does or this row is skipped and the file re-imports.
+        await SeedAsync(MakeMedia("/library/😀 SONG.mp4"), MakeMedia("/library/other.mp4"));
+
+        var result = await _repository.GetExistingFilePathsAsync(["/library/😀 song.mp4", "/library/missing.mp4"]);
+
+        Assert.Equal(FoldsCase, result.SetEquals(["/library/😀 song.mp4"]));
+    }
+
+    [Fact]
+    public async Task FindByFilePathAsync_CaseVariant_WhenPathHoldsAnEmoji_MatchesOnlyWhenPlatformFoldsCase()
+    {
+        await SeedAsync(MakeMedia("/library/😀 song.mp4"));
+
+        var result = await _repository.FindByFilePathAsync("/library/😀 SONG.mp4");
+
+        Assert.Equal(FoldsCase, result is not null);
     }
 
     [Fact]

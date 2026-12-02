@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace KHost.Abstractions.Models
+﻿namespace KHost.Abstractions.Models
 {
     /// <summary>Lyrics found for a song, to show a host who asked for the words.</summary>
     public class Lyrics

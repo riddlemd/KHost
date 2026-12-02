@@ -55,7 +55,7 @@ public static class PluginCatalogExtensions
             .Where(release => RunsOn(release, host)
                            && release.IsInstallable
                            && PluginRid.MatchesThisHost(release.Rid))
-            .OrderByDescending(release => PluginVersion.Parse(release.Version))
+            .OrderByDescending(release => release.Version, Comparer<string?>.Create(PluginVersion.Compare))
             // Version first, platform second: a newer neutral build beats an older one built for
             // this OS, and at the same version the platform build is the more capable package.
             .ThenByDescending(release => string.IsNullOrWhiteSpace(release.Rid) ? 0 : 1)

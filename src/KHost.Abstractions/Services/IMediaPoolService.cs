@@ -20,6 +20,14 @@ public interface IMediaPoolService : IRepositoryService<MediaPool>
     /// <paramref name="venueId"/> gets only those.</remarks>
     Task<IReadOnlyList<MediaPool>> ReadAllWithEntriesAsync(PoolPurpose purpose, Guid? venueId);
 
+    /// <summary>The same pools as <see cref="ReadAllWithEntriesAsync"/>, without reading their
+    /// entries: what a list of names needs.</summary>
+    /// <remarks>The host reads no entries and orders by name. This body answers through
+    /// <see cref="ReadAllWithEntriesAsync"/>, entries and all, so an implementation written before
+    /// the member existed still answers.</remarks>
+    Task<IReadOnlyList<MediaPool>> ReadAllWithoutEntriesAsync(PoolPurpose purpose, Guid? venueId)
+        => ReadAllWithEntriesAsync(purpose, venueId);
+
     /// <summary>Replaces a pool's entries; refused if the result lets the pool reach itself.</summary>
     /// <returns>False when the pool does not exist or the entries would close a loop through nested
     /// pools; nothing is saved then.</returns>

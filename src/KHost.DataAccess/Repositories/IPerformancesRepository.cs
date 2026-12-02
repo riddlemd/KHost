@@ -53,6 +53,10 @@ public interface IPerformancesRepository : IRepository<Performance>
     /// <summary>Most recent venue per singer; one with none recorded is absent, not null.</summary>
     Task<IReadOnlyDictionary<Guid, RecentVenueVisit>> ReadLastVenueBySingersAsync(IEnumerable<Guid> singerIds);
 
+    /// <summary>When one song was last sung (its newest sung performance's creation time, UTC), or
+    /// null when it never has been.</summary>
+    Task<DateTime?> ReadLastSungAtAsync(Guid mediaId);
+
     /// <summary>One page of the performances of one song, newest first.</summary>
     Task<PaginatedResult<Performance>> ReadByMediaIdAsync(Guid mediaId, int pageNumber = 0, int pageSize = 0, PerformanceFilter filter = PerformanceFilter.UnQueued);
 

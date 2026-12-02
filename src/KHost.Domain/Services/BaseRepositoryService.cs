@@ -3,6 +3,7 @@ using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.DataAccess.Repositories;
 using Microsoft.Extensions.Logging;
+using KHost.Common.Repositories;
 
 namespace KHost.Domain.Services;
 
@@ -16,6 +17,11 @@ public abstract class BaseRepositoryService<TClass, TRepository> : BaseService, 
     // of the library, the venues or the users just moved.
     private readonly IMessageBroker _broker;
     private readonly object _changeMessage;
+
+    /// <summary>What this service's rows are called in a log line, when the host ships built-in rows
+    /// of them (<see cref="RepositoryModels.IsBuiltIn"/>) that <see cref="DeleteAsync"/> must refuse;
+    /// null, the default, when it ships none.</summary>
+    protected virtual string? BuiltInKind => null;
 
     protected BaseRepositoryService(ILogger logger, TRepository repository, IMessageBroker broker,
         object changeMessage)
@@ -49,6 +55,12 @@ public abstract class BaseRepositoryService<TClass, TRepository> : BaseService, 
 
     public virtual async Task<bool> DeleteAsync(Guid id)
     {
+        if (BuiltInKind is { } kind && RepositoryModels.IsBuiltIn(id))
+        {
+            Logger.LogWarning("Refused to delete built-in {Kind} {Id}", kind, id);
+            return false;
+        }
+
         var success = await Repository.DeleteAsync(id);
 
         if (success)

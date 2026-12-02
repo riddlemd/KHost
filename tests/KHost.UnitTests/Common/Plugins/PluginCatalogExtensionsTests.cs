@@ -5,6 +5,15 @@ namespace KHost.UnitTests.Common.Plugins;
 
 public class PluginCatalogExtensionsTests
 {
+    /// <summary>Catalog entries are never removed, so a listed beta must not shadow its release.</summary>
+    [Fact]
+    public void LatestCompatibleRelease_PrefersAReleaseOverItsPrerelease()
+    {
+        var entry = EntryWith(Release("1.2.0-beta"), Release("1.2.0"), Release("1.1.0"));
+
+        Assert.Equal("1.2.0", entry.LatestCompatibleRelease()?.Version);
+    }
+
     [Fact]
     public void LatestCompatible_SeveralReleases_ReturnsHighestVersion()
     {

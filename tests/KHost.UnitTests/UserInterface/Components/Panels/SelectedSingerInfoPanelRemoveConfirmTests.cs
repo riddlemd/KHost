@@ -1,5 +1,4 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Panels;
@@ -37,7 +36,7 @@ public class SelectedSingerInfoPanelRemoveConfirmTests : BunitContext
         _performances.ReadQueuedAsync().Returns(_ => [_performance]);
 
         var mediaService = Substitute.For<IMediaService>();
-        mediaService.ReadAsync(_media.Id).Returns(_media);
+        mediaService.ReadsMany(id => id == _media.Id ? _media : null);
 
         Services.AddSingleton(_queue);
         Services.AddSingleton(_performances);

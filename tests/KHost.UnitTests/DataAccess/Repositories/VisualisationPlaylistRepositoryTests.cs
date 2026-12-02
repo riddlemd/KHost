@@ -350,6 +350,22 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         Assert.Empty(all.Single(p => p.Name == "alpha").Entries);
     }
 
+    // The venue dialog lists playlists by name only; reading every entry for that was the cost this
+    // read exists to avoid.
+    [Fact]
+    public async Task ReadAllWithoutEntriesAsync_EveryPlaylistByNameWithNoEntries()
+    {
+        var zed = await _repository.CreateAsync(new VisualisationPlaylist { Name = "Zed" });
+        await _repository.CreateAsync(new VisualisationPlaylist { Name = "alpha" });
+        await _repository.ReplaceEntriesAsync(zed.Id, [new() { PresetName = "Z1" }]);
+
+        var all = await _repository.ReadAllWithoutEntriesAsync();
+
+        // The shipped playlists are migration-seeded with entries of their own.
+        Assert.Equal(["Advanced Backgrounds", "alpha", "Basic Backgrounds", "Zed"], all.Select(p => p.Name));
+        Assert.All(all, playlist => Assert.Empty(playlist.Entries));
+    }
+
     [Fact]
     public async Task DeleteAsync_TakesTheEntriesWithIt()
     {

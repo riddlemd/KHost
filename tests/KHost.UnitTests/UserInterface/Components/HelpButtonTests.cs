@@ -1,7 +1,6 @@
 using Bunit;
 using KHost.UserInterface.Components;
 using KHost.UserInterface.Services;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components;
 

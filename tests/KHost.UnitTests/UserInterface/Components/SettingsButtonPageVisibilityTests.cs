@@ -2,7 +2,6 @@ using AngleSharp.Dom;
 using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Abstractions.Messaging;
 using KHost.UserInterface.Components;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.Configuration;

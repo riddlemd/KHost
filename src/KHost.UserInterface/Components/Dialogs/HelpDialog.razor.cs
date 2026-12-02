@@ -18,12 +18,6 @@ public partial class HelpDialog
 
     [Inject] private IControlState ControlState { get; set; } = default!;
 
-    [Parameter] public bool IsOpen { get; set; }
-    [Parameter] public string Class { get; set; } = "";
-    [Parameter] public bool CloseOnScrimClick { get; set; }
-
-    [Parameter] public EventCallback OnClose { get; set; }
-
     private static IReadOnlyList<KeyboardShortcutGroup> Shortcuts => KeyboardShortcuts.All;
 
     protected override void OnInitialized()
@@ -55,13 +49,6 @@ public partial class HelpDialog
         "Pick a screen or receiver from the menu's Display section to send video and audio out.",
         "Break music plays on its own between singers; its controls sit in the band above Now Playing.",
     ];
-
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
-
-        await OnClose.InvokeAsync();
-    }
 
     public record DialogRequest(Action? OnClose) : BaseDialogRequest(OnClose);
 }

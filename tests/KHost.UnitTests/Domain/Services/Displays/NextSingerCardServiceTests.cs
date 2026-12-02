@@ -2,8 +2,10 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Services;
-using KHost.IPC.SignalR.Contracts;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Displays;
+using KHost.UnitTests.UserInterface;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.Domain.Services.Displays;
@@ -18,6 +20,7 @@ public class NextSingerCardServiceTests
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly Dictionary<Guid, Media> _songs = [];
 
     private readonly KHostUser _ada = new() { Id = Guid.NewGuid(), Name = "Ada" };
     private readonly KHostUser _ben = new() { Id = Guid.NewGuid(), Name = "Ben" };
@@ -28,6 +31,7 @@ public class NextSingerCardServiceTests
         _venues.ReadSelectedVenueAsync().Returns(_ => _venue);
         _queue.Users.Returns(_ => []);
         _performances.ReadQueuedAsync().Returns(_ => []);
+        _media.ReadsMany(_songs.GetValueOrDefault);
     }
 
     [Fact]
@@ -127,6 +131,22 @@ public class NextSingerCardServiceTests
         await _broker.DidNotReceive().PublishAsync(Arg.Any<NextSingerAnnounced>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>The card names exactly what the marquee's up-next reads: trimmed, and no artist
+    /// promised without a song.</summary>
+    [Fact]
+    public async Task TheCard_ReadsTheSongAsUpNextDoes_TrimmedAndNoArtistWithoutATitle()
+    {
+        Queue(_ada);
+        Queued(_ada, "  Africa ", " Toto ");
+        Assert.Equal(("Africa", "Toto"), ((await Service().BuildAsync())!.Song, (await Service().BuildAsync())!.Artist));
+
+        Queued(_ada, " ", "Toto");
+        var untitled = await Service().BuildAsync();
+
+        Assert.Null(untitled!.Song);
+        Assert.Null(untitled.Artist);
+    }
+
     private void Queue(params KHostUser[] singers) => _queue.Users.Returns(singers);
 
     private void Queued(KHostUser singer, string title, string artist, string? sungAs = null)
@@ -136,16 +156,21 @@ public class NextSingerCardServiceTests
         _performances.ReadQueuedAsync().Returns(_ =>
             [new Performance { SingerId = singer.Id, MediaId = mediaId, SungAs = sungAs }]);
 
-        _media.ReadAsync(mediaId).Returns(_ => new Media
+        _songs[mediaId] = new Media
         {
             Id = mediaId,
             Title = title,
             Artist = artist,
             FilePath = "/x.mp4",
-        });
+        };
     }
 
+    // A real up-next list over the same substitutes: the card is its first entry, so these tests
+    // still say who and what the card names.
     private NextSingerCardService Service() => new(
         NullLogger<NextSingerCardService>.Instance,
-        _broker, _venues, _queue, _performances, _media, _playback);
+        _broker,
+        new UpNextService(NullLogger<UpNextService>.Instance, _broker, _venues, _queue, _performances, _media,
+            new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), TimeProvider.System),
+        _playback);
 }

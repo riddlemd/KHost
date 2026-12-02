@@ -38,13 +38,10 @@ public class FlashService : IFlashService
 
     public void Dismiss()
     {
-        FlashMessage message;
-
         lock (_gate)
         {
             if (_messages.Count == 0) return;
 
-            message = _messages[^1];
             _messages.RemoveAt(_messages.Count - 1);
         }
 

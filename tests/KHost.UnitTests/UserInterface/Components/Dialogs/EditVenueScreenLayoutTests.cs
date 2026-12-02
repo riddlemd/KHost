@@ -9,6 +9,7 @@ using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
@@ -450,6 +451,24 @@ public class EditVenueScreenLayoutTests : BunitContext
         Assert.Equal($"http://localhost:5251{ScreenPreviewEndpoints.Path}", frame.GetAttribute("src"));
     }
 
+    /// <summary>Closing the venue dialog while the preview's script is still loading must not hook
+    /// the closed dialog up to the frame once it lands.</summary>
+    [Fact]
+    public async Task ClosedBeforeThePreviewScriptLoads_NeverHooksUpTheFrame()
+    {
+        var import = new TaskCompletionSource<IJSObjectReference>();
+        var module = new RecordingModule();
+        Services.AddSingleton<IJSRuntime>(new PendingImportRuntime(import.Task));
+        Render(Model());
+
+        await DisposeComponentsAsync();
+        import.SetResult(module);
+        SpinWait.SpinUntil(() => module.Disposed || module.Calls.Count > 0, TimeSpan.FromSeconds(5));
+
+        Assert.DoesNotContain("attach", module.Calls);
+        Assert.True(module.Disposed);
+    }
+
     [Fact]
     public void ThePreview_IsSentEverythingToDraw_ThenEditableAtTheChosenMoment()
     {
@@ -694,4 +713,43 @@ public class EditVenueScreenLayoutTests : BunitContext
         => Render<EditVenueScreenLayout>(ps => ps
             .Add(p => p.Model, model)
             .Add(p => p.VenueId, venueId));
+
+    /// <summary>Answers the import with a task the test completes; bunit's own interop answers
+    /// a module import at once.</summary>
+    private sealed class PendingImportRuntime(Task<IJSObjectReference> import) : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+            => identifier == "import" ? new ValueTask<TValue>((Task<TValue>)(object)import) : default;
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+            => InvokeAsync<TValue>(identifier, args);
+    }
+
+    /// <summary>The preview's script, handed over by a test: records what it is asked.</summary>
+    private sealed class RecordingModule : IJSObjectReference
+    {
+        private readonly List<string> _calls = [];
+
+        public IReadOnlyList<string> Calls
+        {
+            get { lock (_calls) return [.. _calls]; }
+        }
+
+        public bool Disposed { get; private set; }
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+        {
+            lock (_calls) _calls.Add(identifier);
+            return default;
+        }
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+            => InvokeAsync<TValue>(identifier, args);
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            return default;
+        }
+    }
 }

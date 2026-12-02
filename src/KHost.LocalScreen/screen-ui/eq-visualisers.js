@@ -720,7 +720,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
     // A plain array, not a Float32Array: the band average must keep double precision.
     const bandHeights = [];
     // Each dropped when the palette changes: parsed colours, palette-coloured gradients keyed by
-    // where they run (so a new canvas size makes new ones), and the embers' glow sprites.
+    // where they run (so a new canvas size makes new ones), and the embers' and bokeh's glow sprites.
     let palette = null;
     let fieldColours = null;
     const gradients = new Map();
@@ -1006,12 +1006,15 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         for (let y = 0; y < h; y += pitch) ctx.fillRect(0, y, w, line);
     }
 
-    /// The corners fall off into black, as a curved tube's do.
+    /// The corners fall off into black, as a curved tube's do. Made once per size, not every frame.
     function vignette(alpha) {
         const w = canvas.width, h = canvas.height;
-        const g = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, Math.hypot(w, h) / 2);
-        g.addColorStop(0, 'rgba(0,0,0,0)');
-        g.addColorStop(1, `rgba(0,0,0,${alpha})`);
+        const g = cachedGradient(`vignette ${w},${h},${alpha}`, () => {
+            const made = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, Math.hypot(w, h) / 2);
+            made.addColorStop(0, 'rgba(0,0,0,0)');
+            made.addColorStop(1, `rgba(0,0,0,${alpha})`);
+            return made;
+        });
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
     }
@@ -1193,16 +1196,22 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
     }
 
     /// Out-of-focus lights rising slowly and twinkling; the music lifts them a little faster and
-    /// brighter, and a bass note swells them slightly.
+    /// brighter, and a bass note swells them slightly. Each orb keeps its colour, so it is stamped
+    /// from a sprite like the embers rather than given a new gradient every frame.
     function drawBokeh(e, t, palette) {
         const w = canvas.width, h = canvas.height;
+        if (scene.orbPalette !== palette) {
+            for (const orb of scene.items) orb.rgb = ambientColourAt(palette, orb.hue);
+            scene.orbPalette = palette;
+        }
+
         for (const orb of scene.items) {
             orb.y -= orb.rise * (1 + 0.8 * e.level);
             if (orb.y < -orb.size * 2) { orb.y = 1 + orb.size * 2; orb.x = scene.random(); }
 
             const twinkle = 0.5 + 0.5 * Math.sin(t * 0.6 + orb.twinkle);
             const x = (orb.x + 0.03 * Math.sin(t * 0.2 + orb.sway)) * w;
-            glow(x, orb.y * h, orb.size * h * (1 + 0.1 * e.bass), ambientColourAt(palette, orb.hue),
+            spriteGlow(x, orb.y * h, orb.size * h * (1 + 0.1 * e.bass), orb.rgb,
                 ambientAlpha(0.1 + 0.08 * twinkle + 0.15 * e.level), 0.75);
         }
     }

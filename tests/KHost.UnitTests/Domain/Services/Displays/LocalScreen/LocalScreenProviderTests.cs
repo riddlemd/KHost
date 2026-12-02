@@ -211,6 +211,103 @@ public class LocalScreenProviderTests
         Assert.False(provider.IsTracking("Screen 1"));
     }
 
+    [Fact]
+    public async Task LaunchAsync_WhileTheSameScreenIsStillRunning_ClosesTheEarlierOne()
+    {
+        using var screens = new FakeScreenExe();
+        using var provider = Provider(screens.Path);
+
+        await provider.LaunchAsync("Screen 1");
+        var first = provider.TrackedProcessId("Screen 1")!.Value;
+
+        await provider.LaunchAsync("Screen 1");
+
+        AssertGone(first);
+        Assert.NotEqual(first, provider.TrackedProcessId("Screen 1"));
+    }
+
+    [Fact]
+    public async Task CloseSpawnedScreens_AfterARelaunch_LeavesNoScreenRunning()
+    {
+        using var screens = new FakeScreenExe();
+        using var provider = Provider(screens.Path);
+
+        await provider.LaunchAsync("Screen 1");
+        var first = provider.TrackedProcessId("Screen 1")!.Value;
+        await provider.LaunchAsync("Screen 1");
+        var second = provider.TrackedProcessId("Screen 1")!.Value;
+
+        provider.CloseSpawnedScreens();
+
+        AssertGone(first);
+        AssertGone(second);
+    }
+
+    [Fact]
+    public async Task AReplacedScreenExiting_LeavesItsSuccessorTracked()
+    {
+        using var screens = new FakeScreenExe();
+        using var provider = Provider(screens.Path);
+
+        await provider.LaunchAsync("Screen 1");
+        var first = provider.TrackedProcessId("Screen 1")!.Value;
+        await provider.LaunchAsync("Screen 1");
+        var second = provider.TrackedProcessId("Screen 1")!.Value;
+
+        // Kill the first from outside too, then give its Exited handler time to run.
+        TryKill(first);
+        AssertGone(first);
+        await Task.Delay(500);
+
+        Assert.Equal(second, provider.TrackedProcessId("Screen 1"));
+    }
+
+    [Fact]
+    public async Task AScreenThatExitsOnItsOwn_HasItsKeyRevoked()
+    {
+        using var screens = new FakeScreenExe();
+        var keys = new RecordingKeyStore();
+        using var provider = Provider(screens.Path, keys);
+
+        await provider.LaunchAsync("Screen 1");
+        TryKill(provider.TrackedProcessId("Screen 1")!.Value);
+
+        for (var i = 0; i < 200 && provider.IsTracking("Screen 1"); i++) await Task.Delay(25);
+
+        Assert.False(provider.IsTracking("Screen 1"));
+        Assert.False(keys.Holds("Screen 1"));
+    }
+
+    [Fact]
+    public async Task AScreenClosedForARelaunch_LeavesItsSuccessorsKeyInPlace()
+    {
+        using var screens = new FakeScreenExe();
+        var keys = new RecordingKeyStore();
+        using var provider = Provider(screens.Path, keys);
+
+        await provider.LaunchAsync("Screen 1");
+        var first = provider.TrackedProcessId("Screen 1")!.Value;
+        await provider.LaunchAsync("Screen 1");
+
+        AssertGone(first);
+        await Task.Delay(500);
+
+        Assert.True(keys.Holds("Screen 1"));
+    }
+
+    private static void TryKill(int pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            process.Kill();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            // Already gone.
+        }
+    }
+
     // The provider disposes the Process handle once it has killed it, so the original object can no
     // longer answer HasExited. Ask the OS about the pid instead.
     private static void AssertGone(int pid)
@@ -235,11 +332,66 @@ public class LocalScreenProviderTests
         Assert.Fail($"Process {pid} was still running.");
     }
 
-    private static LocalScreenProvider Provider()
+    private static LocalScreenProvider Provider(string? exePath = null, KHost.IPC.SignalR.Contracts.IScreenKeyStore? keys = null)
         => new(
-            Options.Create(new LocalScreenProvider.ServiceOptions()),
-            new NoOpKeyStore(),
+            Options.Create(new LocalScreenProvider.ServiceOptions { ExePath = exePath }),
+            keys ?? new NoOpKeyStore(),
             NullLogger<LocalScreenProvider>.Instance);
+
+    /// <summary>Remembers which screens hold a key: provisioned and not yet revoked.</summary>
+    private sealed class RecordingKeyStore : KHost.IPC.SignalR.Contracts.IScreenKeyStore
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _held = new();
+
+        public bool Holds(string screenId) => _held.ContainsKey(screenId);
+        public string Provision(string screenId) { _held[screenId] = 0; return $"/keys/{screenId}.key"; }
+        public byte[]? GetKey(string screenId) => null;
+        public void Revoke(string screenId) => _held.TryRemove(screenId, out _);
+    }
+
+    /// <summary>A stand-in screen executable that stays up until killed, in a temp folder of its
+    /// own. Disposing kills anything a test left running.</summary>
+    private sealed class FakeScreenExe : IDisposable
+    {
+        private readonly string _directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"khost-fake-screen-{Guid.NewGuid():n}");
+
+        public FakeScreenExe()
+        {
+            Directory.CreateDirectory(_directory);
+            if (OperatingSystem.IsWindows())
+            {
+                Path = System.IO.Path.Combine(_directory, "screen.cmd");
+                File.WriteAllText(Path, "@timeout /t 60 /nobreak >nul\r\n");
+            }
+            else
+            {
+                Path = System.IO.Path.Combine(_directory, "screen.sh");
+                File.WriteAllText(Path, $"#!/bin/sh\necho $$ >> '{PidsFile}'\nexec /bin/sleep 60\n");
+                File.SetUnixFileMode(Path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+
+        public string Path { get; }
+
+        private string PidsFile => System.IO.Path.Combine(_directory, "pids");
+
+        public void Dispose()
+        {
+            // Whatever a failing test left behind must not outlive the run.
+            if (File.Exists(PidsFile))
+            {
+                foreach (var line in File.ReadAllLines(PidsFile))
+                {
+                    if (int.TryParse(line, out var pid))
+                        TryKill(pid);
+                }
+            }
+
+            try { Directory.Delete(_directory, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
 
     // These tests exercise process lifecycle, not keys; a store that does nothing keeps them focused.
     private sealed class NoOpKeyStore : KHost.IPC.SignalR.Contracts.IScreenKeyStore

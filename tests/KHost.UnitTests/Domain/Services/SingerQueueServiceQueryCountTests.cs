@@ -8,7 +8,6 @@ using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.QueueRotation;
 using KHost.UnitTests.DataAccess;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -162,7 +161,7 @@ public class SingerQueueServiceQueryCountTests : IDisposable
         var cache = new JsonFileCacheService(NullLogger<JsonFileCacheService>.Instance, Substitute.For<IAnalyticsService>(), cacheDir);
 
         return new SingerQueueService(NullLogger<SingerQueueService>.Instance, cache, performanceService,
-            usersRepository, performancesRepository, venues, Substitute.For<IAnalyticsService>(), rotation,
+            usersRepository, performancesRepository, venues, Substitute.For<IAnalyticsService>(), rotation, Substitute.For<IShowNightClock>(),
             new MessageBroker(NullLogger<MessageBroker>.Instance));
     }
 

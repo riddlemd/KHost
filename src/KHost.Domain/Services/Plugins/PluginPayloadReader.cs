@@ -1,9 +1,6 @@
 using KHost.Abstractions.Models.Plugins;
-using KHost.Abstractions.Services;
-using KHost.Abstractions.Models;
 using KHost.Common.Plugins;
 using System.IO.Compression;
-using System.Text.Json;
 
 namespace KHost.Domain.Services.Plugins;
 
@@ -58,9 +55,7 @@ public class PluginPayloadReader : IPluginPayloadReader
 
     private static PluginManifest Validate(string root, Guid? expectedId, bool requireThisHostsContracts)
     {
-        var manifestPath = Path.Combine(root, PluginLoader.ManifestFileName);
-
-        var manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(manifestPath), JsonSerializerOptions.Web)
+        var manifest = PluginLoader.ReadManifest(root)
             ?? throw new InvalidOperationException($"{PluginLoader.ManifestFileName} is empty.");
 
         if (expectedId is { } expected && manifest.Id != expected)

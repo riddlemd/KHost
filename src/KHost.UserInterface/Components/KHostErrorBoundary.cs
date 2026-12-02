@@ -2,7 +2,6 @@ using KHost.Abstractions.Exceptions;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components;
 
@@ -11,6 +10,10 @@ public sealed class KHostErrorBoundary : ErrorBoundary
 {
     [Inject] private IDialogService? DialogService { get; set; }
     [Inject] private ILogger<KHostErrorBoundary>? Logger { get; set; }
+
+    /// <summary>Raised once the failure is shown, for a holder that ends what failed rather than
+    /// drawing it again: DialogHost closes the dialog.</summary>
+    [Parameter] public EventCallback OnFailed { get; set; }
 
     protected override async Task OnErrorAsync(Exception exception)
     {
@@ -23,8 +26,17 @@ public sealed class KHostErrorBoundary : ErrorBoundary
 
         await DialogService!.ShowErrorAsync(presentable);
 
+        if (OnFailed.HasDelegate)
+        {
+            await OnFailed.InvokeAsync();
+            return;
+        }
+
         // Without this the boundary stays tripped and swaps the whole page for its error content,
         // which is the wrong outcome when the failure has already been explained in a dialog.
+        // Yielded first: the base marks the boundary tripped only after this method returns, so a
+        // Recover before then finds nothing to undo and the page stays swapped out.
+        await Task.Yield();
         Recover();
     }
 

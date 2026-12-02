@@ -1,12 +1,12 @@
 @if (_venue is not null)
 {
     <button type="button"
-            class="kh-remote-signups-toggle @(_open ? "kh-remote-signups-toggle--on" : "")"
+            class="kh-header-toggle @(_open ? "kh-header-toggle--on" : "")"
             title="@Title"
             aria-label="Remote sign-ups"
             aria-pressed="@(_open ? "true" : "false")"
             disabled="@_saving"
             @onclick="ToggleAsync">
-        <Icon Name="@(_open ? "unlock" : "lock-fill")" Class="kh-remote-signups-toggle__icon" />
+        <Icon Name="@(_open ? "unlock" : "lock-fill")" Class="kh-header-toggle__icon" />
     </button>
 }

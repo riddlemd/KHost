@@ -1,5 +1,4 @@
 using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
 using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +68,21 @@ public class MediaRepositoryFingerprintTests : IDisposable
         Assert.Equal("/unmeasured.mp4", Assert.Single(found).FilePath);
     }
 
+    /// <summary>A row with no file by design was loaded and stat'ed again on every import, forever.</summary>
+    [Theory]
+    [InlineData(MediaStatus.NotDownloaded)]
+    [InlineData(MediaStatus.Downloading)]
+    [InlineData(MediaStatus.Processing)]
+    public async Task GetWithoutFileSizeAsync_SkipsARowWhoseFileIsNotThereByDesign(MediaStatus status)
+    {
+        Seed(("/library.mp4", null));
+        SeedWithStatus("/away.mp4", status);
+
+        var found = await _repository.GetWithoutFileSizeAsync();
+
+        Assert.Equal("/library.mp4", Assert.Single(found).FilePath);
+    }
+
     [Fact]
     public async Task UpdateFingerprintsAsync_PersistsSizeAndBothHashes()
     {
@@ -106,6 +120,39 @@ public class MediaRepositoryFingerprintTests : IDisposable
         Assert.Equal("sampled", stored.SampledHash);
     }
 
+    /// <summary>The import loads rows, hashes for minutes, then saves; a rename in between must stick.</summary>
+    [Fact]
+    public async Task UpdateFingerprintsAsync_KeepsTheSearchAndSortColumnsOfARenameMadeMeanwhile()
+    {
+        Seed(("/a.mp4", 100));
+        var stale = Assert.Single(await _repository.GetByFileSizesAsync([100]));
+
+        using (var edit = _factory.CreateDbContext())
+        {
+            var row = edit.Media.AsTracking().Single();
+            row.Title = "Brand New Name";
+            edit.SaveChanges();
+        }
+
+        stale.SampledHash = "sampled";
+        await _repository.UpdateFingerprintsAsync([stale]);
+
+        using var read = _factory.CreateDbContext();
+        var stored = read.Media
+            .Select(m => new
+            {
+                m.Title,
+                TitleFolded = EF.Property<string>(m, EntityFolding.TitleFolded),
+                ArtistFolded = EF.Property<string>(m, EntityFolding.ArtistFolded),
+                SearchFolded = EF.Property<string>(m, EntityFolding.SearchFolded),
+            })
+            .Single();
+        Assert.Equal("Brand New Name", stored.Title);
+        Assert.Equal("brand new name", stored.TitleFolded);
+        Assert.Equal("artist", stored.ArtistFolded);
+        Assert.Equal("brand new name artist", stored.SearchFolded);
+    }
+
     [Fact]
     public async Task UpdateFingerprintsAsync_DoesNothing_ForAnEmptySet()
     {
@@ -129,6 +176,13 @@ public class MediaRepositoryFingerprintTests : IDisposable
             });
         }
 
+        context.SaveChanges();
+    }
+
+    private void SeedWithStatus(string path, MediaStatus status)
+    {
+        using var context = _factory.CreateDbContext();
+        context.Media.Add(new Media { FilePath = path, Title = "Title", Status = status });
         context.SaveChanges();
     }
 

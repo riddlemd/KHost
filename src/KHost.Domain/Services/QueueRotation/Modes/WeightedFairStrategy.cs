@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Abstractions.Services.QueueRotation;
+using KHost.Common.QueueRotation;
 
 namespace KHost.Domain.Services.QueueRotation.Modes;
 
@@ -24,9 +25,8 @@ public class WeightedFairStrategy : IQueueRotationMode
 
     private static double Score(RotationSinger user, QueueRotationContext context, double waitWeight, double songWeight)
     {
-        var lastSang = user.LastSangOn ?? DateTime.MinValue;
-        var waitMinutes = (context.Now - lastSang).TotalMinutes;
-        var songCount = context.SongsSungTonight.TryGetValue(user.Id, out var c) ? c : 0;
+        var waitMinutes = context.MinutesWaitedBy(user);
+        var songCount = context.SongsSungTonightBy(user.Id);
 
         return (waitMinutes * waitWeight) / ((songCount * songWeight) + 1.0);
     }

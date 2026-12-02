@@ -28,10 +28,10 @@ public class LyricsOffsetStepperTests : BunitContext
     {
         // A fresh snapshot per read, as the real service builds one, so a click cannot edit the saved one.
         _appSettings.Current.Returns(_ => _saved with { });
-        _appSettings.SaveAsync(Arg.Any<AppSettings>()).Returns(call =>
+        _appSettings.SaveLyricsOffsetAsync(Arg.Any<int>()).Returns(call =>
         {
-            _saved = call.Arg<AppSettings>() with { };
-            return new AppSettingsSaveResult(true);
+            _saved = _saved with { LyricsOffsetMilliseconds = call.Arg<int>() };
+            return Task.CompletedTask;
         });
 
         Services.AddSingleton(_appSettings);
@@ -80,8 +80,9 @@ public class LyricsOffsetStepperTests : BunitContext
 
         await cut.Find(button).ClickAsync(new());
 
-        // The rest of the snapshot goes back as it was: this saves one setting, not a form.
-        await _appSettings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.LyricsOffsetMilliseconds == expected && s.SegmentSeconds == 4));
+        // That one key alone: a whole-snapshot save would pin every default into the overlay.
+        await _appSettings.Received(1).SaveLyricsOffsetAsync(expected);
+        await _appSettings.DidNotReceive().SaveAsync(Arg.Any<AppSettings>());
         Assert.Equal(label, cut.Find(Value).TextContent.Trim());
     }
 
@@ -131,7 +132,7 @@ public class LyricsOffsetStepperTests : BunitContext
 
         await cut.Find(Value).ClickAsync(new());
 
-        await _appSettings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.LyricsOffsetMilliseconds == 0));
+        await _appSettings.Received(1).SaveLyricsOffsetAsync(0);
         Assert.Equal("0 ms", cut.Find(Value).TextContent.Trim());
     }
 
@@ -142,20 +143,20 @@ public class LyricsOffsetStepperTests : BunitContext
 
         await cut.Find(Value).ClickAsync(new());
 
-        await _appSettings.DidNotReceive().SaveAsync(Arg.Any<AppSettings>());
+        await _appSettings.DidNotReceive().SaveLyricsOffsetAsync(Arg.Any<int>());
     }
 
     [Fact]
-    public async Task Click_TheSaveIsRefused_GoesBackToTheSavedOffset_AndSaysWhy()
+    public async Task Click_TheSaveFails_GoesBackToTheSavedOffset_AndSaysSo()
     {
         _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = -120 };
-        _appSettings.SaveAsync(Arg.Any<AppSettings>()).Returns(new AppSettingsSaveResult(false, "No admin has a password."));
+        _appSettings.SaveLyricsOffsetAsync(Arg.Any<int>()).Returns(Task.FromException(new IOException("Disk full")));
         var cut = RenderStepper();
 
         await cut.Find(Later).ClickAsync(new());
 
         Assert.Equal("−120 ms", cut.Find(Value).TextContent.Trim());
-        _flash.Received(1).Show("No admin has a password.", FlashType.Warning);
+        _flash.Received(1).Show("The lyrics offset could not be saved.", FlashType.Warning);
     }
 
     /// <summary>Another console, or the App Settings page, saved it: this one follows.</summary>

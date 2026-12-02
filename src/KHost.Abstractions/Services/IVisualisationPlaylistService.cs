@@ -16,6 +16,14 @@ public interface IVisualisationPlaylistService : IRepositoryService<Visualisatio
     /// <summary>Every playlist with its entries, in play order.</summary>
     Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithEntriesAsync();
 
+    /// <summary>Every playlist by name, without reading its entries: what a list of names needs.
+    /// </summary>
+    /// <remarks>The host reads no entries. This body answers through
+    /// <see cref="ReadAllWithEntriesAsync"/>, entries and all, so an implementation written before
+    /// the member existed still answers.</remarks>
+    Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithoutEntriesAsync()
+        => ReadAllWithEntriesAsync();
+
     /// <summary>Replaces a playlist's entries, each held to its settings' ranges.</summary>
     /// <returns>False when there is no such playlist; nothing is saved then.</returns>
     /// <remarks>A saved change starts the playlist's rotation over.</remarks>

@@ -31,28 +31,6 @@ Both fields have defaults and are optional.
 
 ### `ILrcLibClient`
 
-#### `GetAsync(GetLyricsRequest, CancellationToken)`
-
-Fetches a single lyrics record by track name, artist, and optional album/duration. Maps to `GET /api/get`.
-
-```csharp
-var record = await client.GetAsync(new GetLyricsRequest("Mr. Brightside", "The Killers"));
-```
-
-Both `TrackName` and `ArtistName` are required — throws `ArgumentException` if either is blank.
-
-#### `GetCachedAsync(GetLyricsRequest, CancellationToken)`
-
-Same as `GetAsync` but hits `GET /api/get-cached`, which returns a cached result without triggering an upstream fetch on cache miss.
-
-#### `GetByIdAsync(long, CancellationToken)`
-
-Fetches a record by its LRCLIB numeric ID. Maps to `GET /api/get/{id}`.
-
-```csharp
-var record = await client.GetByIdAsync(3396226);
-```
-
 #### `SearchAsync(SearchLyricsRequest, CancellationToken)`
 
 Full-text search across the LRCLIB catalogue. Maps to `GET /api/search`. Either `Query` or `TrackName` must be provided.
@@ -66,15 +44,6 @@ var results = await client.SearchAsync(new SearchLyricsRequest(TrackName: "Mr. B
 Returns `IReadOnlyList<LyricsRecord>`.
 
 ## Models
-
-### `GetLyricsRequest`
-
-| Property | Type | Required | Description |
-|---|---|---|---|
-| `TrackName` | `string` | Yes | Track title |
-| `ArtistName` | `string` | Yes | Artist name |
-| `AlbumName` | `string?` | No | Album name (improves match accuracy) |
-| `Duration` | `double?` | No | Track duration in seconds |
 
 ### `SearchLyricsRequest`
 
@@ -102,6 +71,5 @@ Returns `IReadOnlyList<LyricsRecord>`.
 
 ## Notes
 
-- Returns `null` on 404 (no match found) rather than throwing.
-- Non-404 HTTP errors surface as `HttpRequestException`.
+- No match is an empty list. HTTP errors (a 404 included) surface as `HttpRequestException`.
 - The `UserAgent` header is required by the LRCLIB API's fair-use policy — keep it set to something that identifies your application.

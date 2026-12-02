@@ -1,12 +1,10 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Monetary;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
-using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -40,8 +38,7 @@ public class SelectedSingerInfoPanelRefreshTests : BunitContext
         _queue.SelectedUser.Returns(_singer);
         _queue.SelectedUserId.Returns(_singer.Id);
         _performances.ReadQueuedAsync().Returns(_ => [_first]);
-        _mediaService.ReadAsync(Arg.Any<Guid>())
-            .Returns(args => new Media { Id = (Guid)args[0], FilePath = "/music/song.mp4", Title = "Song", Status = MediaStatus.Ready });
+        _mediaService.ReadsMany(id => new Media { Id = id, FilePath = "/music/song.mp4", Title = "Song", Status = MediaStatus.Ready });
         _venue.Settings.TippingEnabled = true;
         _venues.ReadSelectedVenueAsync().Returns(_ => _venue);
         _tips.GetByUserIdAsync(_singer.Id).Returns(_ => []);
@@ -93,7 +90,7 @@ public class SelectedSingerInfoPanelRefreshTests : BunitContext
 
         await _performances.DidNotReceive().ReadQueuedAsync();
         await _venues.DidNotReceive().ReadSelectedVenueAsync();
-        await _mediaService.DidNotReceive().ReadAsync(Arg.Any<Guid>());
+        await _mediaService.DidNotReceive().ReadManyAsync(Arg.Any<IEnumerable<Guid>>());
         await _tips.DidNotReceive().GetByUserIdAsync(Arg.Any<Guid>());
     }
 
@@ -105,7 +102,7 @@ public class SelectedSingerInfoPanelRefreshTests : BunitContext
 
         await _broker.PublishAsync(new MediaLibraryChanged());
 
-        await _mediaService.Received(1).ReadAsync(_first.MediaId);
+        await _mediaService.Received(1).ReadManyAsync(Arg.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { _first.MediaId })));
         await _performances.DidNotReceive().ReadQueuedAsync();
         await _venues.DidNotReceive().ReadSelectedVenueAsync();
     }

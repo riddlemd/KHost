@@ -1,3 +1,4 @@
+@inherits EditDialogBase
 @using System.ComponentModel.DataAnnotations
 @using KHost.Abstractions.Models
 @using KHost.UserInterface.Models
@@ -9,7 +10,7 @@
         <Icon Name="coin" /> @(_isNew ? "Add Tip" : "Edit Tip")
     </Header>
     <Body>
-        <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync">
+        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync">
             <DataAnnotationsValidator />
 
             @if (UserId is null)

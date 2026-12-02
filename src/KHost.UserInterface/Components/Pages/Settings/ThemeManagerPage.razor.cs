@@ -87,7 +87,7 @@ public partial class ThemeManagerPage : IDisposable
     private async Task StartDeleteAsync(ThemeDefinition theme)
     {
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to delete <span class=\"kh-emphasis\">{theme.Name}</span>?",
+            $"Are you sure you want to delete {DialogMarkup.Emphasis(theme.Name)}?",
             async () => await ThemeService.DeleteAsync(theme.Id),
             "Delete Theme",
             "Delete"

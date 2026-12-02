@@ -3,7 +3,6 @@ using KHost.Abstractions.Services;
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
-using KHost.Domain.Services.Plugins;
 using KHost.Abstractions.Messaging.Messages;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -27,7 +26,7 @@ public class MediaAcquisitionServiceTests
         _mediaService.CreateAsync(Arg.Any<Media>()).Returns(call => call.ArgAt<Media>(0));
         _options.CurrentValue.Returns(new MediaAcquisitionService.ServiceOptions());
 
-        _service = new MediaAcquisitionService(_logger, _repository, _mediaService, _options, _downloads, _broker);
+        _service = new MediaAcquisitionService(_logger, _repository, _mediaService, _options, _downloads);
     }
 
     [Fact]
@@ -304,6 +303,54 @@ public class MediaAcquisitionServiceTests
         await _mediaService.Received(1).UpdateAsync(Arg.Is<Media>(m => m.Id == media.Id && m.Status == MediaStatus.Ready));
     }
 
+    /// <summary>Two imports of one path at once (a double enqueue) both miss the row; without a
+    /// guard the second create breaks the unique path index instead of returning the first ticket.</summary>
+    [Fact]
+    public async Task BeginImportAsync_TwoAtOnceForOnePath_ShareOneRow()
+    {
+        var request = new MediaImportRequest { FilePath = "/downloads/song.mp4", Title = "Song" };
+        ArrangeASlowLibrary();
+
+        var tickets = await Task.WhenAll(_service.BeginImportAsync(request), _service.BeginImportAsync(request));
+
+        await _mediaService.Received(1).CreateAsync(Arg.Any<Media>());
+        Assert.Equal(tickets[0].MediaId, tickets[1].MediaId);
+    }
+
+    [Fact]
+    public async Task ImportAsync_TwoAtOnceForOnePath_ShareOneRow()
+    {
+        var request = new MediaImportRequest { FilePath = "/downloads/song.mp4", Title = "Song" };
+        ArrangeASlowLibrary();
+
+        var ids = await Task.WhenAll(_service.ImportAsync(request), _service.ImportAsync(request));
+
+        await _mediaService.Received(1).CreateAsync(Arg.Any<Media>());
+        Assert.Equal(ids[0], ids[1]);
+    }
+
+    /// <summary>A lookup that answers what was stored when it was asked, a moment later, as a
+    /// database round trip does; the create stores the row.</summary>
+    private void ArrangeASlowLibrary()
+    {
+        Media? stored = null;
+
+        _repository.FindByFilePathAsync(Arg.Any<string>()).Returns(async _ =>
+        {
+            var seen = Volatile.Read(ref stored);
+            await Task.Delay(50);
+            return seen;
+        });
+
+        _mediaService.CreateAsync(Arg.Any<Media>()).Returns(call =>
+        {
+            var media = call.ArgAt<Media>(0);
+            media.Id = Guid.NewGuid();
+            Volatile.Write(ref stored, media);
+            return media;
+        });
+    }
+
     [Fact]
     public async Task CompleteImportAsync_AnnouncesMediaLibraryChanged()
     {
@@ -314,7 +361,7 @@ public class MediaAcquisitionServiceTests
         var media = new Media { Id = Guid.NewGuid(), FilePath = "/downloads/song.mp4", Title = "Song Title", Status = MediaStatus.Downloading };
         repository.ReadAsync(media.Id).Returns(media);
 
-        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads, _broker);
+        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads);
         var raised = 0;
         using var subscription = _broker.Subscribe<MediaLibraryChanged>(_ => raised++);
 
@@ -352,7 +399,7 @@ public class MediaAcquisitionServiceTests
         var media = new Media { Id = Guid.NewGuid(), FilePath = "/downloads/song.mp4", Title = "Song Title", Status = MediaStatus.Downloading };
         repository.ReadAsync(media.Id).Returns(media);
 
-        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads, _broker);
+        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads);
         var raised = 0;
         using var subscription = _broker.Subscribe<MediaLibraryChanged>(_ => raised++);
 
@@ -519,7 +566,7 @@ public class MediaAcquisitionServiceTests
         repository.ReadAsync(media.Id).Returns(media);
         repository.DeleteAsync(media.Id).Returns(true);
 
-        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads, _broker);
+        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads);
         var raised = 0;
         using var subscription = _broker.Subscribe<MediaLibraryChanged>(_ => raised++);
 

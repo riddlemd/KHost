@@ -1,4 +1,3 @@
-using System;
 using KHost.Abstractions.Models;
 using Microsoft.EntityFrameworkCore.Migrations;
 

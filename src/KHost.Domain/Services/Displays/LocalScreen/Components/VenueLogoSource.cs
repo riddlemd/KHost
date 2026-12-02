@@ -1,9 +1,6 @@
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
-using KHost.Common.Media;
 using KHost.IPC.SignalR.Contracts;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.Domain.Services.Displays.LocalScreen.Components;
 
@@ -17,15 +14,7 @@ internal sealed class VenueLogoSource : IScreenComponentSource
     public IDisposable Watch(IMessageBroker broker, Action changed) => new SubscriptionSet();
 
     public async Task<ScreenComponentContent?> ReadAsync(ScreenComponentContext context, CancellationToken cancellationToken = default)
-    {
-        if (context.Venue?.Settings.BrandingImageMediaId is not { } brandingId
-            || context.Services?.GetService<IMediaService>() is not { } library
-            || context.Services.GetService<IMediaStreamService>() is not { } streams)
-            return null;
-
-        // A branding row pointing at a song would be handed over as an image URL serving nothing.
-        return await library.ReadAsync(brandingId) is { } media && MediaFormats.IsImage(media.Format)
-            ? new VenueLogoContent { ImageUrl = streams.BuildImageUrl(media.Id) }
+        => await VenueBrandingImage.ReadAsync(context.Venue, context.Services) is { } branding
+            ? new VenueLogoContent { ImageUrl = branding.Url }
             : null;
-    }
 }

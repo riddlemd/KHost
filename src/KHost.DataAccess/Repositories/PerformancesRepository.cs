@@ -133,6 +133,17 @@ internal class PerformancesRepository : BaseRepository<Performance>, IPerformanc
         return last.ToDictionary(l => l.SingerId, l => l.LastSungOn);
     }
 
+    public async Task<DateTime?> ReadLastSungAtAsync(Guid mediaId)
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        var query = ApplyFilter(context.Set<Performance>().Where(p => p.MediaId == mediaId), PerformanceFilter.UnQueued);
+
+        // The max in SQL: the duplicate-song warning asks on every enqueue, and a popular song's
+        // whole history is a lot of rows to load for one date.
+        return await query.MaxAsync(p => (DateTime?)p.CreatedDate);
+    }
+
     public async Task<IReadOnlyList<RecentVenueVisit>> ReadRecentVenueVisitsBySingerAsync(Guid singerId, int count)
     {
         if (count <= 0)

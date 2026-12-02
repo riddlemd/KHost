@@ -1,3 +1,4 @@
+@inherits EditDialogBase
 @using KHost.Abstractions.Models
 @using KHost.UserInterface.Models
 @using KHost.UserInterface.Services
@@ -9,7 +10,7 @@
         <Icon Name="music-note-beamed" /> Edit Media
     </Header>
     <Body>
-        <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync">
+        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync">
             <DataAnnotationsValidator />
             <div >
                 <label class="kh-form-label">Title</label>

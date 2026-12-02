@@ -60,6 +60,20 @@ public class UserGroupsRepositoryTests : IDisposable
         Assert.False(await _repository.IsUserInGroupAsync(user.Id, Group));
     }
 
+    /// <summary>A double-click on the Regular toggle removes twice; the second must not throw.</summary>
+    [Fact]
+    public async Task RemoveUserFromGroupAsync_ANonMember_IsIdempotent()
+    {
+        var user = User("Mike");
+        await _database.SeedAsync(user);
+        await _repository.AddUserToGroupAsync(user.Id, Group);
+        await _repository.RemoveUserFromGroupAsync(user.Id, Group);
+
+        await _repository.RemoveUserFromGroupAsync(user.Id, Group);
+
+        Assert.False(await _repository.IsUserInGroupAsync(user.Id, Group));
+    }
+
     [Fact]
     public async Task GetAllUsersInGroupAsync_ReturnsMembersAndNotOutsiders()
     {

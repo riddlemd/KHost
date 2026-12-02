@@ -1,9 +1,7 @@
 using KHost.Abstractions.Messaging;
 using System.Buffers.Binary;
 using KHost.Abstractions.Models.Plugins;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Abstractions.Services.QueueRotation;
 using KHost.Common.Plugins;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,7 +36,7 @@ public static class PluginLoader
 
     public static PluginsState ReadState(string cacheDirectory)
     {
-        var filePath = Path.Combine(cacheDirectory, "plugins.json");
+        var filePath = JsonFileCacheService.PathFor(cacheDirectory, PluginsState.CacheKey);
 
         try
         {
@@ -47,12 +45,21 @@ public static class PluginLoader
 
             return JsonSerializer.Deserialize<PluginsState>(File.ReadAllText(filePath), JsonSerializerOptions.Web) ?? new PluginsState();
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            // A corrupt state file means every plugin shows as Disabled rather than the app dying.
+            // A corrupt or unopenable state file (held by a sync client or antivirus) means every
+            // plugin shows as Disabled rather than the app dying. Nothing is written back here, and
+            // PluginsService refuses to save over a file it cannot read.
             return new PluginsState();
         }
     }
+
+    /// <summary>Reads the manifest in a plugin folder; null for a file holding JSON <c>null</c>.</summary>
+    /// <remarks>Throws as the file and JSON readers do: each caller decides what a bad manifest
+    /// means for it (an errored row, a refused install, a folder skipped).</remarks>
+    internal static PluginManifest? ReadManifest(string pluginDirectory)
+        => JsonSerializer.Deserialize<PluginManifest>(
+            File.ReadAllText(Path.Combine(pluginDirectory, ManifestFileName)), JsonSerializerOptions.Web);
 
     public static List<DiscoveredPlugin> Discover(string pluginsDirectory, PluginsState state)
     {
@@ -74,9 +81,9 @@ public static class PluginLoader
     }
 
     public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginsState state)
-        => LoadAndRegister(services, plugins, state, new PluginSettingsConfiguration(state.Settings));
+        => LoadAndRegister(services, plugins, new PluginSettingsConfiguration(state.Settings));
 
-    public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginsState state, PluginSettingsConfiguration settings)
+    public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginSettingsConfiguration settings)
     {
         var configuration = new ConfigurationBuilder().Add(settings).Build();
 
@@ -107,12 +114,15 @@ public static class PluginLoader
 
         try
         {
-            manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(manifestPath), JsonSerializerOptions.Web)
-                ?? throw new JsonException("Manifest is empty.");
+            manifest = ReadManifest(directory) ?? throw new JsonException("Manifest is empty.");
         }
         catch (JsonException ex)
         {
             return Errored(directory, null, $"Invalid {ManifestFileName}: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Errored(directory, null, $"Could not read {ManifestFileName}: {ex.Message}");
         }
 
         if (!seenIds.Add(manifest.Id))
@@ -228,12 +238,18 @@ public static class PluginLoader
         }
 
         var registered = 0;
-        PluginContext CreateContext(IServiceProvider serviceProvider) => new(manifest, plugin,
+
+        // One context per plugin, shared by its entry point and every extension: a context keeps
+        // the record of which warnings it added, so with one each, one part's ClearWarning could
+        // take a line another part still holds. Keyed by an object only this load knows.
+        var contextKey = new object();
+        services.AddKeyedSingleton(contextKey, (serviceProvider, _) => new PluginContext(manifest, plugin,
             serviceProvider.GetRequiredService<Secrets.IPluginSecretStore>(),
             serviceProvider.GetRequiredService<QrCodes.IQrCodeService>(),
             serviceProvider.GetRequiredService<IMessageBroker>(),
             serviceProvider.GetRequiredService<IFlashService>(),
-            serviceProvider.GetRequiredService<ILogger<PluginContext>>());
+            serviceProvider.GetRequiredService<ILogger<PluginContext>>()));
+        PluginContext CreateContext(IServiceProvider serviceProvider) => serviceProvider.GetRequiredKeyedService<PluginContext>(contextKey);
 
         var concreteTypes = types.Where(t => t.IsClass && !t.IsAbstract).ToList();
 

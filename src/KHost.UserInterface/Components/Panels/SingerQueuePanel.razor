@@ -1,6 +1,7 @@
 @using KHost.UserInterface.Components.Dialogs
 @using KHost.UserInterface.Services
 @using Microsoft.Extensions.Options
+@using KHost.Common.Chronography
 
 <div class="kh-singer-queue-panel kh-card">
     <div class="kh-card__header">
@@ -45,15 +46,19 @@
             </div>
         }
 
-        @foreach (var (user, userIdx) in SingerQueueService.Users.Select((u, i) => (u, i)))
+        @{
+            var users = SingerQueueService.Users;
+            var waits = EstimatedWaits(users);
+        }
+        @foreach (var (user, userIdx) in users.Select((u, i) => (u, i)))
         {
             var isCurrentlyPerforming = PlaybackService.CurrentlyPerformingUserId == user.Id;
             var isFirst = userIdx == 0;
             var disableMoveUp = isFirst || isCurrentlyPerforming || (userIdx == 1 && SingerQueueService.IsTopSlotLocked);
-            var disableMoveDown = userIdx == SingerQueueService.Users.Count - 1 || isCurrentlyPerforming;
+            var disableMoveDown = userIdx == users.Count - 1 || isCurrentlyPerforming;
             var disableRemove = isCurrentlyPerforming;
             var mediaCount = _performanceCounts.GetValueOrDefault(user.Id, 0);
-            var ewt = CalculateEwt(userIdx);
+            var ewt = waits[userIdx];
 
             <div class="@GetSingerRowClasses(user.Id, isFirst)"
                  @key="user.Id"
@@ -87,7 +92,7 @@
                         <span class="@(mediaCount <= 0 ? "kh-singer-queue-panel__empty-queue" : null)">@mediaCount @(mediaCount == 1 ? "song" : "songs") queued</span>
                         @if (_showEwt && ewt > TimeSpan.Zero)
                         {
-                            <span>EWT: @FormatEwt(ewt)</span>
+                            <span>EWT: @ewt.ToTotalMinutesAndSeconds()</span>
                         }
                     </div>
                 </div>

@@ -10,7 +10,6 @@ using Microsoft.Extensions.Options;
 using KHost.IPC.SignalR.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 

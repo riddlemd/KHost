@@ -1,4 +1,5 @@
 using KHost.Abstractions.Models;
+using KHost.Common.Chronography;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays.LocalScreen;
@@ -73,6 +74,11 @@ public sealed record AppSettings
     /// <summary>Opens a screen at startup, for a host running the same room nightly.</summary>
     /// <remarks>Off by default: a machine with no second display puts the screen over the console.</remarks>
     public bool LaunchScreenOnStartup { get; set; }
+
+    /// <summary>The local time of day one show night ends and the next begins: tips, songs sung
+    /// tonight and the first-time boost count from it.</summary>
+    /// <remarks>4:00 am by default, so a show running past midnight stays one night.</remarks>
+    public TimeOnly NightEndsAt { get; set; } = ShowNight.DefaultEndsAt;
 
     /// <summary>Which mode Song Search starts in: a loaded provider's <c>SourceName</c> (Local
     /// included, via <see cref="LocalSearchMode"/>), or <see cref="RememberLastSearchMode"/> to
@@ -164,6 +170,14 @@ public interface IAppSettingsService
 
     /// <summary>Writes the overlay.</summary>
     Task<AppSettingsSaveResult> SaveAsync(AppSettings settings);
+
+    /// <summary>Saves <see cref="AppSettings.ColorBlindFriendlyLyrics"/> alone, keeping every other
+    /// key in the overlay as it is: a one-click toggle must not pin every default with it.</summary>
+    Task SaveColorBlindFriendlyLyricsAsync(bool on);
+
+    /// <summary>Saves <see cref="AppSettings.LyricsOffsetMilliseconds"/> alone, clamped, as
+    /// <see cref="SaveColorBlindFriendlyLyricsAsync"/> does.</summary>
+    Task SaveLyricsOffsetAsync(int milliseconds);
 
     /// <summary>Saves <see cref="AppSettings.NewVenueBackgrounds"/> alone, keeping every other key in
     /// the overlay as it is.</summary>

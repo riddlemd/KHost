@@ -97,6 +97,11 @@ public class VisualisationLooksTests
     public void CopyWithinRangesTo_AColour_IsLowercased(string shape)
         => Assert.Equal("#ab12cd", Held(shape, l => l.Colour = "#AB12CD").Colour);
 
+    /// <summary>The same reading of a colour as the venue's own colours, which keep a padded one.</summary>
+    [Theory, MemberData(nameof(Shapes))]
+    public void CopyWithinRangesTo_AColourWithSpacesAround_IsKeptTrimmed(string shape)
+        => Assert.Equal("#ab12cd", Held(shape, l => l.Colour = " #AB12CD ").Colour);
+
     [Theory]
     [InlineData("entry", "#12345")]
     [InlineData("background", "#12345")]

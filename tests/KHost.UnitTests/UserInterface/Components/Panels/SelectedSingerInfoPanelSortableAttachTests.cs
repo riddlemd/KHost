@@ -1,11 +1,9 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
-using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -34,7 +32,7 @@ public class SelectedSingerInfoPanelSortableAttachTests : BunitContext
         _queue.SelectedUser.Returns(_singer);
         _queue.SelectedUserId.Returns(_singer.Id);
         _performances.ReadQueuedAsync().Returns(_ => _queued);
-        _mediaService.ReadAsync(_media.Id).Returns(_ => _media);
+        _mediaService.ReadsMany(id => id == _media.Id ? _media : null);
 
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().Returns(new Venue { Id = Guid.NewGuid(), Name = "Bar" });

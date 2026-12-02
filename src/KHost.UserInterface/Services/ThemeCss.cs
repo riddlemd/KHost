@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -10,14 +11,14 @@ namespace KHost.UserInterface.Services;
 public static partial class ThemeCss
 {
     /// <summary>Chars that would break out of the declaration; a value with one is refused.</summary>
-    private static readonly char[] _forbidden = [';', '{', '}', '<', '>', '\\'];
+    private static readonly SearchValues<char> _forbidden = SearchValues.Create(";{}<>\\");
 
     private const int MaxValueLength = 200;
 
     public static bool IsValidValue(string? value)
         => !string.IsNullOrWhiteSpace(value)
            && value.Length <= MaxValueLength
-           && value.IndexOfAny(_forbidden) < 0
+           && !value.AsSpan().ContainsAny(_forbidden)
            && !value.Contains("/*", StringComparison.Ordinal);
 
     /// <summary>A colour must also be a hex literal: <c>--bs-primary-rgb</c> is computed from it.</summary>

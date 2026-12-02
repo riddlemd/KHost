@@ -1,7 +1,6 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
-using NSubstitute;
 using static KHost.UnitTests.Domain.Services.KaraokeZipFixture;
 
 namespace KHost.UnitTests.Domain.Services;

@@ -62,4 +62,7 @@ public class MediaService : BaseSearchableRepositoryService<Media, IMediaReposit
 
     public Task<IReadOnlyList<Media>> ReadAllByTypesAsync(params MediaType[] types)
         => Repository.ReadAllByTypesAsync(types);
+
+    public Task<IReadOnlyList<Media>> ReadManyAsync(IEnumerable<Guid> ids)
+        => Repository.ReadManyAsync(ids);
 }

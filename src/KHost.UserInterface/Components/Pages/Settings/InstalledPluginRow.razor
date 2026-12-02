@@ -89,7 +89,7 @@
             }
             <div class="kh-plugins-manager__foot">
                 <button type="button" class="kh-plugins-manager__path" title="Open this plugin's folder"
-                        @onclick="() => OpenFolder(Plugin.Directory)">
+                        @onclick="() => ExternalLinks.OpenFolder(Plugin.Directory)">
                     <Icon Name="folder2-open" /> @Path.GetFileName(Plugin.Directory)
                 </button>
 

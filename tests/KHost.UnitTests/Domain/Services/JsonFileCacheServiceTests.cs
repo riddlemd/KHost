@@ -1,6 +1,6 @@
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using System.Text.Json;
 using KHost.Domain.Services;
 
@@ -32,6 +32,37 @@ public class JsonFileCacheServiceTests : IDisposable
         var result = await _service.LoadAsync<List<string>>("strings");
 
         Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task LoadEntryAsync_ForAKeyNeverSaved_IsMissing()
+    {
+        var entry = await _service.LoadEntryAsync<List<string>>("strings");
+
+        Assert.Equal(CacheEntryStatus.Missing, entry.Status);
+        Assert.Null(entry.Value);
+    }
+
+    [Fact]
+    public async Task LoadEntryAsync_ForASavedKey_IsLoadedWithItsValue()
+    {
+        await _service.SaveAsync("strings", new List<string> { "a" });
+
+        var entry = await _service.LoadEntryAsync<List<string>>("strings");
+
+        Assert.Equal(CacheEntryStatus.Loaded, entry.Status);
+        Assert.Equal(["a"], entry.Value!);
+    }
+
+    [Fact]
+    public async Task LoadEntryAsync_ForADamagedFile_IsUnreadable_NotMissing()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_cacheDir, "strings.json"), "[\"a\", \"b");
+
+        var entry = await _service.LoadEntryAsync<List<string>>("strings");
+
+        Assert.Equal(CacheEntryStatus.Unreadable, entry.Status);
+        Assert.Null(entry.Value);
     }
 
     [Fact]
@@ -122,6 +153,39 @@ public class JsonFileCacheServiceTests : IDisposable
         var content = await File.ReadAllTextAsync(path);
         var result = JsonSerializer.Deserialize<Dictionary<string, int>>(content, JsonSerializerOptions.Web);
         Assert.NotNull(result);
+    }
+
+    [Fact]
+    public async Task LoadAsync_DuringSaves_AlwaysReadsAWholeFile()
+    {
+        var big = Enumerable.Range(0, 20_000).Select(i => $"entry-{i}").ToList();
+        await _service.SaveAsync("strings", big);
+
+        var saving = Task.Run(async () =>
+        {
+            for (var i = 0; i < 100; i++)
+                await _service.SaveAsync("strings", big);
+        });
+
+        var torn = 0;
+
+        while (!saving.IsCompleted)
+        {
+            if (await _service.LoadAsync<List<string>>("strings") is not { Count: 20_000 })
+                torn++;
+        }
+
+        await saving;
+
+        Assert.Equal(0, torn);
+    }
+
+    [Fact]
+    public async Task SaveAsync_LeavesOnlyTheCacheFile()
+    {
+        await _service.SaveAsync("number", 42);
+
+        Assert.Equal(["number.json"], Directory.GetFiles(_cacheDir).Select(Path.GetFileName));
     }
 
     [Fact]

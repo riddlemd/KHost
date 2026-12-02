@@ -16,6 +16,7 @@ public partial class PlaylistManager : IDisposable
     [Inject] private IDialogService Dialogs { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<PlaylistManager> Logger { get; set; } = default!;
 
     [Parameter, EditorRequired] public PoolPurpose Purpose { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
@@ -65,11 +66,11 @@ public partial class PlaylistManager : IDisposable
     }
 
     private void OnChanged()
-        => _ = InvokeAsync(async () =>
+        => InvokeAsync(async () =>
         {
             await RefreshAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     private async Task RefreshAsync()
     {
@@ -109,11 +110,12 @@ public partial class PlaylistManager : IDisposable
             await MediaPools.UpdateAsync(pool);
 
         // Refused when the entries would let the playlist reach itself, which the dialog cannot
-        // know until the whole edit is in.
+        // know until the whole edit is in. The dialog stays open on its edits, so the host takes
+        // out the entry that loops rather than building the list again.
         if (!await MediaPools.ReplaceEntriesAsync(pool.Id, pool.Entries))
             Flash.Show("That playlist ends up containing itself, so its entries were left as they were.", FlashType.Warning);
-
-        CloseDialog();
+        else
+            CloseDialog();
 
         await RefreshAsync();
     }
@@ -121,7 +123,7 @@ public partial class PlaylistManager : IDisposable
     private async Task StartDeleteAsync(MediaPool pool)
     {
         await Dialogs.ShowConfirmationAsync(
-            $"Delete <span class=\"kh-emphasis\">{pool.Name}</span>? {DeleteWarning}",
+            $"Delete {DialogMarkup.Emphasis(pool.Name)}? {DeleteWarning}",
             async () =>
             {
                 await MediaPools.DeleteAsync(pool.Id);

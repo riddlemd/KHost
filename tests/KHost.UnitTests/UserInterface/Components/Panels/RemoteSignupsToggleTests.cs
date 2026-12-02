@@ -5,7 +5,6 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
-using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -15,7 +14,7 @@ namespace KHost.UnitTests.UserInterface.Components.Panels;
 /// says and saves what it shows.</summary>
 public class RemoteSignupsToggleTests : BunitContext
 {
-    private const string Toggle = ".kh-remote-signups-toggle";
+    private const string Toggle = "button[aria-label='Remote sign-ups']";
 
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
@@ -42,7 +41,7 @@ public class RemoteSignupsToggleTests : BunitContext
         var button = Render<RemoteSignupsToggle>().Find(Toggle);
 
         Assert.Equal(pressed, button.GetAttribute("aria-pressed"));
-        Assert.Equal(open, button.ClassList.Contains("kh-remote-signups-toggle--on"));
+        Assert.Equal(open, button.ClassList.Contains("kh-header-toggle--on"));
         Assert.Contains(icon, button.QuerySelector("i")!.ClassList);
         Assert.EndsWith(says, button.GetAttribute("title"));
     }

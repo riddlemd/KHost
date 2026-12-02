@@ -1,7 +1,7 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Linq.Expressions;
 using KHost.Abstractions.Models;
+using KHost.Common.Media;
 using KHost.DataAccess.Contexts;
 using KHost.Telemetry;
 using Microsoft.EntityFrameworkCore;
@@ -69,9 +69,15 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
         }
 
         // Bundled SQLite (e_sqlite3, no ICU) folds ASCII only, so "SÖNG.mp4" would not match a
-        // scanned "söng.mp4" and the re-import would trip the unique index. Let .NET compare.
+        // scanned "söng.mp4" and the re-import would trip the unique index. Let .NET compare, but
+        // only the rows of a wanted length: case-folding never changes a path's length, so SQLite
+        // drops the rest without sending every path in the library over.
+        var lengths = wanted.Select(CharacterCount).Distinct().ToList();
         var found = new HashSet<string>(comparer);
-        await foreach (var stored in context.Media.Select(m => m.FilePath).AsAsyncEnumerable())
+        await foreach (var stored in context.Media
+            .Where(m => lengths.Contains(m.FilePath.Length))
+            .Select(m => m.FilePath)
+            .AsAsyncEnumerable())
         {
             if (wanted.Contains(stored))
                 found.Add(stored);
@@ -89,9 +95,11 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
 
         // Same reasoning as GetExistingFilePathsAsync: bundled SQLite folds ASCII only, so this
         // has to compare in .NET rather than push a lower() down into the query. Only Id and
-        // FilePath are pulled over for the scan; the full row is loaded once a match is found
-        // rather than materialising every column of every row up front.
+        // FilePath of the rows with this path's length are pulled over; the full row is loaded
+        // once a match is found.
+        var length = CharacterCount(filePath);
         await foreach (var candidate in context.Media
+            .Where(m => m.FilePath.Length == length)
             .Select(m => new { m.Id, m.FilePath })
             .AsAsyncEnumerable())
         {
@@ -101,6 +109,9 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
 
         return null;
     }
+
+    // SQLite's length() counts characters (code points), not UTF-16 chars, so an emoji is one.
+    private static int CharacterCount(string path) => path.EnumerateRunes().Count();
 
     public async Task<IReadOnlyList<Media>> GetByFileSizesAsync(IEnumerable<long> sizes)
     {
@@ -112,6 +123,19 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
 
         return await context.Media
             .Where(m => m.FileSize != null && wanted.Contains(m.FileSize.Value))
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<Media>> ReadManyAsync(IEnumerable<Guid> ids)
+    {
+        var wanted = ids.Distinct().ToList();
+        if (wanted.Count == 0)
+            return [];
+
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        return await context.Media
+            .Where(m => wanted.Contains(m.Id))
             .ToListAsync();
     }
 
@@ -128,8 +152,12 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
     {
         using var context = await ContextFactory.CreateDbContextAsync();
 
+        // Not a row whose file is away by design (fetched again when queued) or still arriving:
+        // with nothing to measure it stayed unsized and was loaded again on every import.
         return await context.Media
-            .Where(m => m.FileSize == null)
+            .Where(m => m.FileSize == null
+                        && m.Status != MediaStatus.NotDownloaded
+                        && !MediaStatuses.Acquiring.Contains(m.Status))
             .ToListAsync();
     }
 

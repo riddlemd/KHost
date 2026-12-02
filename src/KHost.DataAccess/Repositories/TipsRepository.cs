@@ -39,6 +39,19 @@ internal class TipsRepository : BaseSearchableRepository<Tip>, ITipsRepository
         return await query.SumAsync(t => t.AmountInCents);
     }
 
+    public async Task<IReadOnlyDictionary<Guid, int>> GetTotalsInCentsByUserIdsAsync(IEnumerable<Guid> userIds)
+    {
+        var ids = userIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<Guid, int>();
+
+        using var context = await ContextFactory.CreateDbContextAsync();
+        return await context.Tips
+            .Where(t => ids.Contains(t.UserId))
+            .GroupBy(t => t.UserId)
+            .Select(group => new { UserId = group.Key, Total = group.Sum(t => t.AmountInCents) })
+            .ToDictionaryAsync(row => row.UserId, row => row.Total);
+    }
+
     protected override IReadOnlyDictionary<string, Expression<Func<Tip, object>>> SortColumns => _sortColumns;
     protected override Expression<Func<Tip, object>> DefaultSortExpression => t => t.CreatedDate;
     protected override bool DefaultSortDescending => true;

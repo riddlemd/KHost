@@ -39,6 +39,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - An interface a plugin must *not* reach sits with its implementation, not in `Abstractions` — e.g. `IQrCodeService` takes an owner id, so a plugin could register over another's QR code.
 - Register in the project's `ProjectExtensions` (`AddDomain()` / `AddDataAccess()`); UI-only services in `Startup/ServiceCollectionExtensions.cs`.
 - All domain services are singletons — guard mutable state with `SemaphoreSlim`.
+- **"Tonight" is the show night, not the calendar day**: tips, songs sung tonight and the first-time boost count from `IShowNightClock` (App Settings → Tonight, `Show:NightEndsAt`, 4:00 am by default; the rule is `Common/Chronography/ShowNight`, and the rotation gets it as `QueueRotationContext.TonightStartedAt`). Never `DateTime.Today` or a comparison of local dates.
 - A helper both host and plugin would want goes in `KHost.Common` (MIT, so a plugin can use it without taking PolyForm code), not `Abstractions`.
   - `Common` holds helpers *over* the contracts: string folding aids, formatting, list surgery, the shared drop-position mechanic.
   - A contract, a model, or anything `Abstractions` itself needs goes in `Abstractions`, which references only `Microsoft.Extensions.Options` and `Microsoft.Extensions.Http` (how plugins read settings and make HTTP requests) and does not compute (see **No static methods in Abstractions**).
@@ -53,6 +54,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - Every `Task`/`ValueTask`-returning method ends in `Async` — enforced by `AsyncNamingConventionTests`; a new project must be a `ProjectReference` of `KHost.UnitTests` to be covered.
 - Names crossing a string boundary (`[JSInvokable]` called from JS, SignalR hub methods invoked by name) break silently on rename: pass `nameof(...)` from C# and take it as a parameter in JS (`SingerQueuePanel` / `sortable-interop.js`, `ScreenClient` / `ScreenHub`).
 - Library/users/groups/venues persist in SQL; the queue and the selected venue id are in the JSON cache (`ICacheService`, `./cache/`).
+- A read-change-save of cache state reads with `ICacheService.LoadEntryAsync` and saves nothing on `CacheEntryStatus.Unreadable`, so a damaged file stays for repair (`PluginsService` refuses with `KH-PLUGINS-STATE-UNREADABLE`). Startup reads `plugins.json` through `JsonFileCacheService.PathFor`.
 - Dialogs go through `IInteractionDispatcher`, which resolves `IInteractionHandler<TReq, TRes>` from DI; handlers bridge dialogs into awaitable calls with `TaskCompletionSource` and are registered in `Startup/ServiceCollectionExtensions.cs`.
 - Licences: `KHost.Abstractions` and `KHost.Common` are MIT; everything else PolyForm Shield (`LICENSE`, plus each MIT project's own `LICENSE`).
   - `LicenceBoundaryTests` enforces: an MIT project references only MIT projects, declares `PackageLicenseExpression`, ships a `LICENSE`.
@@ -91,8 +93,9 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - Subscriptions return `IDisposable`. Hold them in a `SubscriptionSet` and dispose it; a missed unsubscribe keeps a Blazor component and its whole circuit alive.
 - Never take a lock around a publish. `ScreenServerService` raises `ScreenConnected`/`ScreenDisconnected` only after releasing its lock. Its handlers are `_ = Task.Run(...)` because the event is a plain `EventHandler` on the hub's thread (awaiting there would be `async void`).
 - Components `[Inject] IMessageBroker Broker`, subscribe in `OnInitialized`, dispose the set in `Dispose`.
+- Work a handler starts and cannot await (`InvokeAsync(async () => …)` from a broker or timer handler) ends in `.LogFailures(Logger)` (`Components/ComponentWork.cs`): a discarded task's failure reaches nobody.
 - These stay plain C# events — do not convert them:
-  - LocalScreen's `IMediaPlayer` and `IScreenClient` (separate process; the broker is in-process, SignalR is the transport).
+  - LocalScreen's `StreamMediaPlayer` and `IScreenClient` (separate process; the broker is in-process, SignalR is the transport).
   - `IDialogService.ShowRequested` (a request with a payload and one subscriber).
   - `IPlaybackService.PositionChanged` (twice a second all night; only says `Position` moved — use it to redraw a playhead, nothing else).
   - `IPlaybackService.PerformanceEnded` (a request whose payload the subscriber fills).
@@ -170,7 +173,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - Nothing is cached: a file swapped under an unchanged path must be re-read.
 - **`IMediaPlaybackGate.Claims` asks who *owns* a file; `IMediaProbe.CanProbe` asks who can *read* it.** Answer each for what it asks — a plugin gating content the host reads fine claims the gate, not the probe.
 - Both must answer from the **path alone**: each runs for every queued turn on every reconcile; opening the file turns a bulk enqueue into thousands of reads.
-- `Claims`'s **default body** is behaviour in `Abstractions` that KH0001 cannot see — a deliberate exception so a plugin with no opinion loads unchanged, not a precedent.
+- `Claims`'s **default body** is behaviour in `Abstractions` that KH0001 cannot see — a deliberate exception so a plugin with no opinion loads unchanged, not a precedent. The same holds for the default bodies of `ICacheService.LoadEntryAsync` (answers Missing for an unreadable value) and `IMediaService.ReadManyAsync` (reads one row at a time), and `IMediaPoolService`/`IVisualisationPlaylistService.ReadAllWithoutEntriesAsync` (answer through the with-entries read): an implementation written against an older contract still compiles, and the host overrides both.
 
 ### Rendering
 - **There is no host-side *pre*-render.** A format the host cannot play is **unplayable** until the native render path lands — see `src/KHost.LocalScreen/RESEARCH.md`. Do not reintroduce `IMediaPreparer` / `PreparedMediaService` / `PerformancePreparation`.
@@ -407,6 +410,13 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - Component logic lives in a code-behind partial (`Foo.razor.cs`, `public partial class Foo`), never an inline `@code` block. `@inject` → `[Inject]` property; `@implements` → interface on the partial. `@page`, `@using`, `@inherits`, `@layout`, `@attribute` stay in the `.razor`.
 - Never give the code-behind partial a base class — the generated partial supplies one; a second won't compile.
 - `_Imports.razor` does not reach `.razor.cs` — code-behind needs its own `using` directives.
+- Every dialog in `DialogHost` sits in its own `KHostErrorBoundary`: one that throws is shown in the error dialog and dismissed as its X would be (`BaseDialogRequest.OnDismiss`). A dialog answers once (confirm, submit, save, retry) and leaves closing to `DialogHost`.
+- A DialogHost dialog inherits `DialogBase` (`@inherits` in the `.razor`), which owns `IsOpen`, `OnClose` and `CloseAsync`. A form dialog inherits `EditDialogBase`: it sets `EditContext` on open, binds `EditForm OnValidSubmit="SaveAsync"`, points Save at `SubmitAsync`, and overrides `SaveAsync` (answer once, catch a refused save) and optionally `OnInvalidSubmit`.
+- A save the store refuses with a `KHostException` (a name already taken) is let through by the page (`ManagerSaves.CreateOrUpdateAsync`) to the edit dialog, which flashes why and stays open on what was typed.
+- A confirmation's message is markup: put stored text in through `DialogMarkup.Emphasis`.
+- A console play button starts a turn through `PlaybackStarts.LoadAndPlayAsync`.
+- A component that imports a JS module in `OnAfterRenderAsync` must not use it before the import is in (a later render can arrive first), and must drop a module that lands after `DisposeAsync`.
+- A number input's `value` and its change events use a point whatever the culture: read and write them with `CultureInfo.InvariantCulture`.
 - `Dialog` renders its footer only when one is supplied. A viewer (actions commit on click) supplies none and closes from the header X; no close-only footer button.
 - The console is one circuit: the native window, or one headless tab. A second tab is a testing convenience, and `IDialogService` is a singleton that publishes to every circuit by design, so a second tab also showing a confirmation is expected, not a bug.
 - Keyboard shortcuts:
@@ -437,6 +447,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - An outline modifier on a filled control must clear the fill too: `.kh-button` sets a `--kh-primary` gradient (overriding only border and text left `--outline-danger` with a primary background under red text).
 - `--kh-primary` is not a safe "active" signal — a theme may make it neutral (famicom's is grey). Hence every toggle is a checkbox (`.kh-form-check-input` shows "on" with a check glyph).
 - Danger text: `--kh-danger-bright`.
+- A small uppercase label (table header, dropdown or section heading, a dialog's field caption) is `.kh-label`, or `@include label.label` from `shared/_label.scss` in shared SCSS; a place adds only its own spacing, rule or alignment, never its own size, weight, tracking or colour.
 - A `.kh-note` explains **one control and sits directly under it** — never after a run of rows.
   - In a label-beside-control row it goes **inside the label's column** (`<span class="kh-venue-settings__labelled">`, or inside the `.kh-form-check-label` for a checkbox), not as the row's next sibling.
   - With no label column (under a stacked `&__field`, or about a whole section) it is a sibling `<p>`, and the row above drops its bottom margin (`&__row:has(+ .kh-note)`).
@@ -450,6 +461,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - The scanner takes everything the host can play, not only karaoke: break music, ad clips and the between-singers card are ordinary library rows.
 - **A `.cdg` with no audio beside it is invalid**, refused twice: the importer skips it and counts it failed; `CompactDiscPlusGraphicsRenderer` fails the play with `KH-CDG-NO-AUDIO` (catches rows already in a library).
   - **`MediaFormats.FindKaraokeAudio` is the one pairing rule**; every asker goes through it. It matches any audio extension, **case-insensitively** (`SONG.CDG` + `song.mp3` is a pair on a case-sensitive filesystem). `IsKaraokeTrack` must agree with it.
+  - Pairing many files of one folder asks the `SiblingFiles` overloads of the same rule over one listing: an import reads each folder once and shares it, through `FolderListings`, down to `CdgMediaProbe`. Outside an import, every ask lists the folder afresh.
   - **`CdgMediaProbe` describes the pair**, reading the audio half for duration and tags. Keep it out of `MediaFileParsingService`. It answers **empty, not null** when the audio is missing.
 - **A zipped pair is one song; the zip is the row.** A `.zip` holding exactly one `.cdg` and its same-named audio, flat, imports as Karaoke under either video answer, `FilePath` naming the zip (re-import idempotent by path; nothing unpacked into the library).
   - Pairing inside: `MediaFormats.FindKaraokeAudioAmong`, the names-only half of `FindKaraokeAudio`, also used by the browser's pair rows. Several qualifying audio files → the earliest in `AudioExtensions` wins.
@@ -473,7 +485,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - A bunit fixture must register a broker (components `[Inject]` one), or every render throws.
 - **A service that starts work in its constructor races a test that stubs a substitute after building it**: the constructor can consume the first call and break an exact call count. Arrange everything before construction, or give the fixture a way to settle the constructor's work.
 - **Run the suite under load before trusting green.**
-- Times are stored UTC. **Arrange test data in UTC** — a test using the code's local clock cancels the offset and passes. Local time belongs only in a picker's own model and in comparing a converted local date against a local today.
+- Times are stored UTC. **Arrange test data in UTC** — a test using the code's local clock cancels the offset and passes. Local time belongs only in a picker's own model; "tonight" is `IShowNightClock`, never a local today.
 - A component test renders the component (`BunitContext`, not the obsolete `TestContext`) and dispatches a real event — calling a handler directly passes even when it is attached to nothing.
 - Set `JSInterop.Mode = JSRuntimeMode.Loose` (panels call JS on first render).
 - Give every `Task<List<T>>` substitute a return value: NSubstitute returns a completed task wrapping `null`, and the component `.Count()`s it.

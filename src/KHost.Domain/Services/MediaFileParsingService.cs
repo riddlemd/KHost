@@ -8,14 +8,10 @@ using KHost.Common.Media;
 
 namespace KHost.Domain.Services
 {
-    public class MediaFileParsingService : IMediaFileParsingService
+    public partial class MediaFileParsingService : IMediaFileParsingService
     {
         /// <summary>The format a zipped CD+G pair is listed as.</summary>
         public const string ZippedCdgFormat = "CDGZIP";
-
-        private static readonly Regex _trailingParenthetical = new(
-            @"^(.+?)\s*[\(\[](.*?)[\)\]]\s*$",
-            RegexOptions.Compiled);
 
         private readonly ILogger<MediaFileParsingService> _logger;
         private readonly IOptionsMonitor<ServiceOptions> _options;
@@ -188,7 +184,7 @@ namespace KHost.Domain.Services
 
         private (string Title, string? Artist)? TryParentheticalParse(string name)
         {
-            var match = _trailingParenthetical.Match(name);
+            var match = TrailingParenthetical().Match(name);
             if (!match.Success || string.IsNullOrWhiteSpace(match.Groups[2].Value))
                 return null;
             return (match.Groups[1].Value.Trim(), match.Groups[2].Value.Trim());
@@ -254,6 +250,9 @@ namespace KHost.Domain.Services
 
             return title;
         }
+
+        [GeneratedRegex(@"^(.+?)\s*[\(\[](.*?)[\)\]]\s*$")]
+        private static partial Regex TrailingParenthetical();
 
         public class ServiceOptions
         {

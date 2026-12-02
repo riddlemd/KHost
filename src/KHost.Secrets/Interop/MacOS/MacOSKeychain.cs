@@ -8,7 +8,8 @@
 // Copyright (c) GitHub, Inc. and contributors. Licensed under the MIT License.
 // See THIRD-PARTY-NOTICES.md and licenses/MIT-git-credential-manager.txt.
 //
-// Changed from upstream: nullable disabled (upstream is unannotated), namespace; PlatformUtils/EnsureArgument guards inlined.
+// Changed from upstream: nullable disabled (upstream is unannotated), namespace; PlatformUtils/EnsureArgument guards inlined;
+// AddOrUpdate passes UTF-8 byte lengths for the service and account (upstream passes char counts).
 
 #nullable disable
 using System;
@@ -185,8 +186,10 @@ namespace KHost.Secrets.Interop.MacOS
 
             string serviceName = CreateServiceName(service);
 
-            uint serviceNameLength = (uint) serviceName.Length;
-            uint accountLength = (uint) (account?.Length ?? 0);
+            // KHost: byte counts, not char counts. CharSet.Ansi marshals these as UTF-8 on macOS, so a
+            // non-ASCII name was stored truncated and Get (which passes the whole name) never found it.
+            uint serviceNameLength = (uint) Encoding.UTF8.GetByteCount(serviceName);
+            uint accountLength = (uint) (account is null ? 0 : Encoding.UTF8.GetByteCount(account));
 
             try
             {

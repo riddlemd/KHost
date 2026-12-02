@@ -64,6 +64,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         /// playing; zero never waits.</summary>
         /// <remarks>Bounded so a display that never reports still runs the song out.</remarks>
         public TimeSpan DisplayStartTimeout { get; set; } = TimeSpan.FromSeconds(15);
+
+        /// <summary>The longest a song may take to be made ready for the display before its load or
+        /// rebuild fails.</summary>
+        /// <remarks>A minute: generous, since a plugin may convert the file first; it exists so a renderer that
+        /// never answers fails one song rather than holding every later load behind it.</remarks>
+        public TimeSpan RenderTimeout { get; set; } = TimeSpan.FromMinutes(1);
     }
 
     private readonly IMessageBroker _broker;
@@ -267,40 +273,42 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         ResetState();
 
-        // A song takes the room back from an ad still running. The still comes down with the card
-        // below, but an ad's own audio is on the background channel, which nothing else clears.
-        if (IsPlayingAd)
-            await _ads.CancelAsync();
-
-        // Before the load goes out, so a display takes the card down ahead of the song.
-        _program = new PlaybackProgram.Playing(media, performance);
-
-        // On load rather than on play: the host lines the next singer up while the room is still
-        // listening to the bed, and a song that starts over the top of it is two songs at once.
-        await _breakMusic.SuspendAsync();
-
-        CurrentPerformance = performance;
-        CurrentMedia = media;
-        CurrentSingerName = await NameForAsync(performance);
-        Position = TimeSpan.Zero;
-
-        // After ResetState, which cleared them: a performance carries how it was sung.
-        _sound.TakeFrom(performance, Options.DefaultBackingVolume);
-
-        // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
-        // would otherwise keep whatever its tracks were called at import.
-        _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
-
-        _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
-        _sessionActivity.SetTag("media_id", media.Id);
-
-        await _singerQueueService.MoveUserToStartAsync(performance.SingerId);
-        _singerQueueService.LockTopSlot();
-
-        Logger.LogInformation("Loading media '{Title}' for performance {PerformanceId}", media.Title, performance.Id);
-
+        // Everything from here is undone if any step fails, not only the encode: a song left half
+        // loaded would let Play run the clock over nothing and then dequeue the singer as if sung.
         try
         {
+            // A song takes the room back from an ad still running. The still comes down with the card
+            // below, but an ad's own audio is on the background channel, which nothing else clears.
+            if (IsPlayingAd)
+                await _ads.CancelAsync();
+
+            // Before the load goes out, so a display takes the card down ahead of the song.
+            _program = new PlaybackProgram.Playing(media, performance);
+
+            // On load rather than on play: the host lines the next singer up while the room is still
+            // listening to the bed, and a song that starts over the top of it is two songs at once.
+            await _breakMusic.SuspendAsync();
+
+            CurrentPerformance = performance;
+            CurrentMedia = media;
+            CurrentSingerName = await NameForAsync(performance);
+            Position = TimeSpan.Zero;
+
+            // After ResetState, which cleared them: a performance carries how it was sung.
+            _sound.TakeFrom(performance, Options.DefaultBackingVolume);
+
+            // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
+            // would otherwise keep whatever its tracks were called at import.
+            _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
+
+            _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
+            _sessionActivity.SetTag("media_id", media.Id);
+
+            await _singerQueueService.MoveUserToStartAsync(performance.SingerId);
+            _singerQueueService.LockTopSlot();
+
+            Logger.LogInformation("Loading media '{Title}' for performance {PerformanceId}", media.Title, performance.Id);
+
             // A display that draws the words loads them itself, inside this call.
             await LoadFromStartAsync(media);
         }
@@ -372,6 +380,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             return false;
 
         ResetState();
+
+        // An ad over an ad replaces it. The main channel is reloaded below, but the first ad's own
+        // audio is on the background channel, which only this hands back; left alone it plays on
+        // under the new ad and its stream is never closed.
+        if (IsPlayingAd)
+            await _ads.CancelAsync();
 
         // Only what the room can hear takes the room. A silent still leaves the bed playing under
         // it rather than dropping the venue into fifteen seconds of nothing.
@@ -803,8 +817,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // leaves the room staring at a screen that never starts.
         try
         {
+            // Bounded, since this runs under the reload lock: a renderer that never answers would
+            // otherwise hold every later load, rebuild and rejoin behind it all night.
+            using var deadline = new CancellationTokenSource(Options.RenderTimeout, _time);
+
             // The ad path reaches here and reads zero: PlayAdAsync resets the state first.
-            built = await _renderers.RenderAsync(new MediaRenderRequest
+            var render = _renderers.RenderAsync(new MediaRenderRequest
             {
                 FilePath = media.FilePath,
                 StartOffset = startOffset,
@@ -812,7 +830,24 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
                 Tempo = Tempo,
                 Mix = _sound.CurrentMix,
                 Target = _link.DescribeTarget(),
-            });
+            }, deadline.Token);
+
+            try
+            {
+                // Waited on as well as told: a renderer may ignore the token.
+                built = await render.WaitAsync(deadline.Token);
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            {
+                // Whatever it opens after giving up on it is nobody's to close but this.
+                _ = render.ContinueWith(
+                    late => CloseSessionAsync(late.Result.Session),
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnRanToCompletion,
+                    TaskScheduler.Default);
+
+                throw new TimeoutException($"No rendition after {Options.RenderTimeout}.");
+            }
         }
         catch (Exception ex) when (ex is not KHostException)
         {
@@ -829,7 +864,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (!ReferenceEquals(superseded, built))
             RetireSession(superseded?.Session);
 
-        return DescribeStream(media);
+        return DescribeStream();
     }
 
     /// <summary>Opens <paramref name="media"/> at its start and hands it to the display.</summary>
@@ -840,7 +875,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         await _reloadLock.WaitAsync();
         try
         {
+            var changes = _sound.Changes;
+
             await LoadOntoDisplayAsync(await BuildLoadAsync(media, TimeSpan.Zero));
+
+            // A key, tempo or mix change made while the song was opening found no stream to
+            // rebuild, and the one just opened was built from the sound before it.
+            if (_sound.Changes != changes)
+                _sound.ScheduleRebuild();
         }
         finally
         {
@@ -943,7 +985,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
         else
         {
-            await LoadOntoDisplayAsync(DescribeStream(media));
+            await LoadOntoDisplayAsync(DescribeStream());
         }
 
         var position = Position;
@@ -960,7 +1002,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
     }
 
-    private DisplayLoad DescribeStream(Media media) => new()
+    private DisplayLoad DescribeStream() => new()
     {
         // Null when the display plays the parts directly and nothing was encoded for it. The two
         // are never both empty: a rendition with neither would be a song with nowhere to come from.

@@ -83,15 +83,25 @@ public sealed class UpNextService : BaseService, IUpNextService, IStartsWithTheH
 
         var aliasesAllowed = (await _venuesService.ReadSelectedVenueAsync())?.Settings.AllowAliases ?? false;
         var queued = await _performances.ReadQueuedAsync();
+
+        // First by queue order, which is the one they are about to sing.
+        var nexts = singers
+            .Select(singer => queued.FirstOrDefault(performance => performance.SingerId == singer.Id))
+            .ToList();
+
+        // Every song in one read: this runs for each component drawing the list, on every change.
+        var mediaIds = nexts.OfType<Performance>().Select(performance => performance.MediaId).ToList();
+        var songs = mediaIds.Count == 0
+            ? []
+            : (await _media.ReadManyAsync(mediaIds)).ToDictionary(media => media.Id);
+
         var entries = new List<UpNextEntry>(singers.Count);
 
         for (var index = 0; index < singers.Count; index++)
         {
             var singer = singers[index];
-
-            // First by queue order, which is the one they are about to sing.
-            var next = queued.FirstOrDefault(performance => performance.SingerId == singer.Id);
-            var song = next is null ? null : await _media.ReadAsync(next.MediaId);
+            var next = nexts[index];
+            var song = next is null ? null : songs.GetValueOrDefault(next.MediaId);
             var title = Blank(song?.Title);
 
             entries.Add(new UpNextEntry

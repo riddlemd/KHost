@@ -4,7 +4,6 @@ using KHost.Common.Display;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Visualisations;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components;

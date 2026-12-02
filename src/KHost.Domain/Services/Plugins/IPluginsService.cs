@@ -8,7 +8,9 @@ namespace KHost.Domain.Services.Plugins;
 /// <remarks>Host-only: the Plugins page. A plugin reads its own settings through
 /// <see cref="IPluginContext"/>, not this. Every change is saved at once and applies only after a
 /// restart. A host singleton, callable from any thread; saves do not overlap. Each save announces
-/// <see cref="KHost.Abstractions.Messaging.Messages.PluginsChanged"/>.</remarks>
+/// <see cref="KHost.Abstractions.Messaging.Messages.PluginsChanged"/>. A save over saved state that
+/// is there but cannot be read is refused with a <see cref="KHost.Abstractions.Exceptions.KHostException"/>
+/// (<c>KH-PLUGINS-STATE-UNREADABLE</c>) and writes nothing, so the damaged copy can be recovered.</remarks>
 public interface IPluginsService
 {
     /// <summary>Plugins discovered at startup; statuses reflect that load, not later edits.</summary>

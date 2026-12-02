@@ -1,6 +1,5 @@
 using KHost.UserInterface.Http;
 using KHost.UserInterface.Services;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Middleware;
 

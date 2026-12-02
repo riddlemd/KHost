@@ -1,4 +1,5 @@
 @using KHost.UserInterface.Services
+@using KHost.Common.Chronography
 
 <div class="kh-now-playing-panel" tabindex="0">
     <div class="kh-card kh-now-playing">
@@ -71,7 +72,6 @@
         {
             var performance = PlaybackService.CurrentPerformance;
             var media = PlaybackService.CurrentMedia;
-            var singer = SingerQueueService.Users.FirstOrDefault(u => u.Id == performance.SingerId);
             var isPlaying  = PlaybackService.State == PlaybackState.Playing;
             var isStopping = PlaybackService.State == PlaybackState.Stopping;
             var hasDur     = media.Duration is { TotalSeconds: > 0 };
@@ -167,9 +167,9 @@
                     <div class="kh-now-playing__progress-track"></div>
                 }
                 <div class="kh-now-playing__times">
-                    <span class="kh-now-playing__time">@FormatTime(PlaybackService.Position)</span>
+                    <span class="kh-now-playing__time">@PlaybackService.Position.ToShortMinutesAndSeconds()</span>
                     <span class="kh-now-playing__time-separator">/</span>
-                    <span class="kh-now-playing__time">@(hasDur ? FormatTime(media.Duration!.Value) : "--:--")</span>
+                    <span class="kh-now-playing__time">@(hasDur ? media.Duration!.Value.ToShortMinutesAndSeconds() : "--:--")</span>
                 </div>
             </div>
         }

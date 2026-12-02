@@ -1,4 +1,6 @@
 using Bunit;
+using KHost.Abstractions.Exceptions;
+using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Dialogs;
@@ -111,5 +113,71 @@ public class DialogHostSaveTests : BunitContext
         host.Find(".kh-user-group-edit-dialog__cancel-btn").Click();
 
         host.WaitForAssertion(() => Assert.Equal(1, cancelCount));
+    }
+
+    [Fact]
+    public async Task ConfirmingThroughTheDialogHost_ClosesItAndNeverInvokesCancel()
+    {
+        var host = Render<DialogHost>();
+        var confirms = 0;
+        var cancels = 0;
+
+        await _dialogService.ShowConfirmationAsync("Sure?", () => { confirms++; return Task.CompletedTask; }, onCancel: () => cancels++);
+        await host.Find(".kh-confirmation-dialog__confirm-btn").ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
+        Assert.Equal(1, confirms);
+        Assert.Equal(0, cancels);
+    }
+
+    [Fact]
+    public async Task CancellingAConfirmationThroughTheDialogHost_InvokesOnCancelOnce()
+    {
+        var host = Render<DialogHost>();
+        var cancels = 0;
+
+        await _dialogService.ShowConfirmationAsync("Sure?", () => Task.CompletedTask, onCancel: () => cancels++);
+        await host.Find(".kh-confirmation-dialog__cancel-btn").ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
+        Assert.Equal(1, cancels);
+    }
+
+    [Fact]
+    public async Task SubmittingAPromptThroughTheDialogHost_ClosesItAndNeverInvokesCancel()
+    {
+        var host = Render<DialogHost>();
+        IReadOnlyDictionary<string, string>? submitted = null;
+        var cancels = 0;
+
+        await _dialogService.RequestTextPromptAsync(
+            "Sign in", null, [new TextPromptField("login", "Login")],
+            onSubmit: values => { submitted = values; return Task.CompletedTask; },
+            onCancel: () => cancels++);
+        host.Find("#kh-text-prompt-dialog-login").Input("host@example.com");
+        await host.Find(".kh-text-prompt-dialog__submit-btn").ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-text-prompt-dialog")));
+        Assert.Equal("host@example.com", submitted?["login"]);
+        Assert.Equal(0, cancels);
+    }
+
+    [Fact]
+    public async Task DismissingAnError_TellsTheCaller_AndTryingAgainDoesNot()
+    {
+        var host = Render<DialogHost>();
+        var closes = 0;
+        var retries = 0;
+        var error = new KHostException("The file went away.", "Check the drive.", "KH-TEST");
+
+        await _dialogService.ShowErrorAsync(error, onRetry: () => retries++, onClose: () => closes++);
+        await host.FindAll(".kh-error-dialog .kh-dialog__footer button").Single(b => b.TextContent == "Try again").ClickAsync(new());
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-error-dialog")));
+        Assert.Equal((1, 0), (retries, closes));
+
+        await _dialogService.ShowErrorAsync(error, onRetry: () => retries++, onClose: () => closes++);
+        await host.FindAll(".kh-error-dialog .kh-dialog__footer button").Single(b => b.TextContent == "Dismiss").ClickAsync(new());
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-error-dialog")));
+        Assert.Equal((1, 1), (retries, closes));
     }
 }

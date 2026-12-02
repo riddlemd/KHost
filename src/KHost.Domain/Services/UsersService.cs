@@ -4,8 +4,6 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.DataAccess.Repositories;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using KHost.Common.Repositories;
 
 namespace KHost.Domain.Services;
 
@@ -13,6 +11,8 @@ public class UsersService : BaseSearchableRepositoryService<KHostUser, IUsersRep
 {
     private readonly IUserGroupsRepository _userGroupsRepository;
     private readonly IMessageBroker _broker;
+
+    protected override string BuiltInKind => "user";
 
     public UsersService(
         ILogger<UsersService> logger,
@@ -76,16 +76,6 @@ public class UsersService : BaseSearchableRepositoryService<KHostUser, IUsersRep
         _broker.Announce(new UsersChanged());
     }
 
-    public override async Task<bool> DeleteAsync(Guid id)
-    {
-        if (RepositoryModels.IsBuiltIn(id))
-        {
-            Logger.LogWarning("Refused to delete built-in user {UserId}", id);
-            return false;
-        }
-
-        return await base.DeleteAsync(id);
-    }
 
 
     public async Task<KHostUser?> FindByNameAsync(string name)

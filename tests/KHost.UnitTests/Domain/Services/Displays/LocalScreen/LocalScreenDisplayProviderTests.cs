@@ -11,9 +11,7 @@ using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.QrCodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
-using NSubstitute;
 
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 
@@ -80,7 +78,6 @@ public class LocalScreenDisplayProviderTests
         var connection = Substitute.For<IScreenConnection>();
         connection.ScreenId.Returns(screenId);
         connection.ConnectionId.Returns(connectionId);
-        connection.IsConnected.Returns(true);
 
         return connection;
     }
@@ -216,7 +213,7 @@ public class LocalScreenDisplayProviderTests
     public void DescribeTarget_FollowsWhatTheScreenDecodes(bool openCodecsOnly)
     {
         var screen = Connection("Screen 1", "conn-a");
-        screen.Capabilities.Returns(new ScreenCapabilities { SupportsVideo = true, OpenCodecsOnly = openCodecsOnly });
+        screen.Capabilities.Returns(new ScreenCapabilities { OpenCodecsOnly = openCodecsOnly });
         RaiseConnected(screen);
 
         Assert.Equal(openCodecsOnly, ((IDisplayProvider)_provider).DescribeTarget().OpenCodecsOnly);
@@ -309,6 +306,24 @@ public class LocalScreenDisplayProviderTests
         Assert.True(await connectTask.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
+    /// <summary>A second press while the first launch is still registering must not leave the
+    /// first caller waiting on an answer that never comes.</summary>
+    [Fact]
+    public async Task ConnectAsync_PressedAgainBeforeTheScreenRegisters_AnswersBothOnceItDoes()
+    {
+        var launcher = AvailableLauncher();
+        var provider = new LocalScreenDisplayProvider(
+            NullLogger<LocalScreenDisplayProvider>.Instance, _screenServer, [launcher], _broker);
+
+        var first = provider.ConnectAsync(LocalScreenDisplayProvider.LocalScreenId);
+        var second = provider.ConnectAsync(LocalScreenDisplayProvider.LocalScreenId);
+
+        RaiseConnected(Connection(LocalScreenDisplayProvider.LocalScreenId, "conn-a"));
+
+        Assert.True(await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
     /// <summary>A launch that never registers — the exe missing, the screen crashing on start —
     /// must still resolve ConnectAsync rather than hanging it forever.</summary>
     [Fact]
@@ -385,7 +400,6 @@ public class LocalScreenDisplayProviderTests
             StreamUrl = "http://host/s.m3u8",
             IsPlaying = true,
             Position = TimeSpan.FromSeconds(42),
-            Duration = TimeSpan.FromMinutes(4),
             SampledAtUtc = sampledAt,
         });
 
@@ -409,7 +423,6 @@ public class LocalScreenDisplayProviderTests
             StreamUrl = "http://host/s.m3u8",
             IsPlaying = true,
             Position = TimeSpan.FromSeconds(42),
-            Duration = TimeSpan.FromMinutes(4),
             SampledAtUtc = null,
         });
 
@@ -421,7 +434,6 @@ public class LocalScreenDisplayProviderTests
         StreamUrl = streamUrl,
         IsPlaying = !hasEnded,
         Position = TimeSpan.FromSeconds(hasEnded ? 180 : 0),
-        Duration = TimeSpan.FromMinutes(3),
         SampledAtUtc = DateTime.UtcNow,
         HasEnded = hasEnded,
         IsHolding = isHolding,
@@ -492,7 +504,7 @@ public class LocalScreenDisplayProviderTests
         _provider.BackgroundTrackEnded += (_, _) => ended++;
         _provider.PlaybackStatusChanged += (_, _) => clocked++;
 
-        RaiseState(new ScreenBackgroundState { StreamUrl = "http://host/bed.m3u8", IsPlaying = false, HasEnded = true });
+        RaiseState(new ScreenBackgroundState { HasEnded = true });
 
         Assert.Equal(1, ended);
         Assert.Equal(0, clocked);
@@ -504,7 +516,7 @@ public class LocalScreenDisplayProviderTests
         var ended = 0;
         _provider.BackgroundTrackEnded += (_, _) => ended++;
 
-        RaiseState(new ScreenBackgroundState { StreamUrl = "http://host/bed.m3u8", IsPlaying = true, HasEnded = false });
+        RaiseState(new ScreenBackgroundState { HasEnded = false });
 
         Assert.Equal(0, ended);
     }
@@ -516,7 +528,7 @@ public class LocalScreenDisplayProviderTests
         _provider.BackgroundTrackEnded += (_, _) => ended++;
         _provider.Dispose();
 
-        RaiseState(new ScreenBackgroundState { StreamUrl = "http://host/bed.m3u8", IsPlaying = false, HasEnded = true });
+        RaiseState(new ScreenBackgroundState { HasEnded = true });
 
         Assert.Equal(0, ended);
     }
@@ -637,22 +649,7 @@ public class LocalScreenDisplayProviderTests
 
         _realBroker.Announce(new PlaybackChanged());
 
-        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(state => state is { PerformanceUnderWay: true, BreakMusicPlaying: false }));
-    }
-
-    /// <summary>Only playing counts: paused or suspended, the room hears something else.</summary>
-    [Theory]
-    [InlineData(BreakMusicState.Playing, true)]
-    [InlineData(BreakMusicState.Paused, false)]
-    [InlineData(BreakMusicState.Suspended, false)]
-    public async Task BreakMusicChanged_TellsTheScreenWhetherItPlays(BreakMusicState state, bool playing)
-    {
-        using var provider = DrawingProvider();
-        _breakMusic.State.Returns(state);
-
-        _realBroker.Announce(new BreakMusicChanged());
-
-        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(sent => sent.BreakMusicPlaying == playing && !sent.PerformanceUnderWay));
+        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(state => state.PerformanceUnderWay));
     }
 
     /// <summary>An ad plays with no performance behind it.</summary>
@@ -1922,6 +1919,28 @@ public class LocalScreenDisplayProviderTests
         // The venue's own: marquee on (the fixture's), along the bottom; no longer a draft.
         Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout =>
             !layout.Draft && layout.Items.Single(i => i.Item == ScreenItem.Marquee).Slot == ScreenSlot.Bottom));
+    }
+
+    /// <summary>Only the bars follow the layout, so dragging in the editor mid-song must not read the
+    /// song's timing again on every step.</summary>
+    [Fact]
+    public async Task ScreenLayoutDraft_MidSong_ResendsTheWordsWithoutReadingThemAgain()
+    {
+        var venue = new Venue { Id = Guid.NewGuid(), Name = "The Bar", Settings = _settings };
+        _venues.ReadSelectedVenueAsync().Returns(venue);
+        var song = Song();
+        SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        var drafts = new ScreenLayoutDraftService(_realBroker);
+        using var provider = DrawingProvider(ServicesWith(drafts));
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        await provider.LoadAsync(ALoad);
+        _timedLyrics.ClearReceivedCalls();
+
+        await drafts.ShowAsync(venue.Id, new ScreenLayout());
+
+        Assert.True(await WaitForSentAsync<SetTimedLyricsCommand>(command => command.Replacing && command.Lyrics is not null));
+        await _timedLyrics.DidNotReceive().GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     /// <summary>A draft leaving a component off sends it nothing to show, even with plenty to say.</summary>

@@ -10,6 +10,18 @@
 // out per syllable with fillText. Kerning across a syllable boundary is therefore the browser's
 // rather than HarfBuzz's, and a script needing joins or reordering will not match.
 
+/// A rounded rectangle as the current path of `ctx`, with corners of radius `r` as given: a caller
+/// whose box may be smaller than two corners clamps `r` itself. The lyric bars draw with it too.
+function canvasRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
 /// `clock` answers the song position in seconds, or null when nothing is playing.
 function createLyricsOverlay(canvas, clock) {
     const ctx2d = canvas.getContext('2d');
@@ -18,6 +30,10 @@ function createLyricsOverlay(canvas, clock) {
     let offsetX = 0;
     let offsetY = 0;
     let frame = 0;
+
+    // True once the canvas has been wiped with nothing holding the song since: between singers the
+    // loop keeps watching the clock but neither measures nor wipes the canvas every frame.
+    let blank = false;
 
     // How long a count-in takes to clear once a page arrives inside its window. A timing brings
     // the next page up a beat before the gap ends, often over the bar's own spot.
@@ -115,13 +131,7 @@ function createLyricsOverlay(canvas, clock) {
     }
 
     function roundedRect(x, y, w, h, r) {
-        ctx2d.beginPath();
-        ctx2d.moveTo(x + r, y);
-        ctx2d.arcTo(x + w, y, x + w, y + h, r);
-        ctx2d.arcTo(x + w, y + h, x, y + h, r);
-        ctx2d.arcTo(x, y + h, x, y, r);
-        ctx2d.arcTo(x, y, x + w, y, r);
-        ctx2d.closePath();
+        canvasRoundedRect(ctx2d, x, y, w, h, r);
     }
 
     /// When the first page to arrive inside a count-in's window shows, or null when none does.
@@ -348,13 +358,17 @@ function createLyricsOverlay(canvas, clock) {
         if (!lyrics) { frame = null; return; }
         frame = requestAnimationFrame(draw);
 
-        sizeCanvas();
-        ctx2d.clearRect(0, 0, canvas.width, canvas.height);
-
         // Null means nothing is holding the song — between numbers, or before the stream opens.
         // Drawing at zero then would light the first page over whatever is on screen.
         const t = clock();
-        if (t === null || t === undefined) return;
+        if (t === null || t === undefined) {
+            if (!blank) wipe();
+            return;
+        }
+
+        blank = false;
+        sizeCanvas();
+        ctx2d.clearRect(0, 0, canvas.width, canvas.height);
 
         const pages = visiblePages(t);
 
@@ -364,6 +378,11 @@ function createLyricsOverlay(canvas, clock) {
             const layout = pageLayout(page);
             (page.lines || []).forEach((line, i) => drawLine(layout, line, layout.boxes[i], layout.lines[i], t));
         }
+    }
+
+    function wipe() {
+        ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+        blank = true;
     }
 
     /// Matches the backing store to the space the canvas actually occupies.
@@ -396,10 +415,8 @@ function createLyricsOverlay(canvas, clock) {
     window.addEventListener('resize', () => { if (lyrics) sizeCanvas(); });
 
     return {
-        get isActive() { return lyrics !== null; },
-
         /// Wipes what is drawn and keeps the timing: the next frame draws again if a song is held.
-        clear() { ctx2d.clearRect(0, 0, canvas.width, canvas.height); },
+        clear() { wipe(); },
 
         /// The venue's `sung`, `unsung` and `outline` colours, each '#rrggbb' or null for the page's own.
         setColours({ sung, unsung, outline } = {}) {
@@ -410,15 +427,13 @@ function createLyricsOverlay(canvas, clock) {
             coloursVersion++;
         },
 
-        get colours() { return { ...colours }; },
-
         /// `value` is the host's TimedLyrics, or null for a song with no words to draw.
         setLyrics(value) {
             lyrics = value && value.pages && value.pages.length > 0 ? value : null;
 
             // Cleared here rather than left to the loop: with no lyrics the loop returns before it
             // clears, so the last song's final page would stay lit over the next one.
-            ctx2d.clearRect(0, 0, canvas.width, canvas.height);
+            wipe();
             canvas.hidden = lyrics === null;
 
             if (!lyrics && frame) { cancelAnimationFrame(frame); frame = null; }

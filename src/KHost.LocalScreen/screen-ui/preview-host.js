@@ -7,7 +7,7 @@
 //
 // Messages from the parent, all marked `khostPreview`:
 //   {khostPreview:'messages', messages:[...]}  page messages, delivered in order
-//   {khostPreview:'moment', moment}            between | intro | singing | outro | break
+//   {khostPreview:'moment', moment}            between | singing (anything else is between)
 //   {khostPreview:'editable', on}              components can be dragged and picked
 // Posted to the parent:
 //   {khostPreview:'moved', key, row, index, gapIndex}  a component dropped (index among the row's
@@ -102,14 +102,14 @@ function createPreviewHost({
     }
 
     /// Holds the clock where the moment lands for the words held now, and tells the page what the
-    /// host would: a performance under way for a song's moments, break music for break.
+    /// host would: a performance under way for a song's moments, none between singers.
     function showMoment() {
         if (!moment || !page) return;
 
         held = previewClockFor(moment, timedLyrics && timedLyrics.lyrics);
 
         const song = SCREEN_SONG_MOMENTS.includes(moment);
-        receiver(JSON.stringify({ type: 'screen-state', performanceUnderWay: song, breakMusicPlaying: false }));
+        receiver(JSON.stringify({ type: 'screen-state', performanceUnderWay: song }));
 
         if (moment === 'between' && nextSinger) receiver(JSON.stringify(nextSinger));
         else page.clearNextSinger();

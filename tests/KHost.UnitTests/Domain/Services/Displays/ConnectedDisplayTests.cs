@@ -1,6 +1,5 @@
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Displays;
-using NSubstitute;
 
 namespace KHost.UnitTests.Domain.Services.Displays;
 

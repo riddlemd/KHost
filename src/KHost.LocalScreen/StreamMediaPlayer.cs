@@ -8,14 +8,17 @@ using KHost.Common.Media;
 
 namespace KHost.LocalScreen;
 
-/// <summary>IMediaPlayer over an HTML &lt;video&gt; on the host's HLS stream.</summary>
-/// <remarks>Nothing is decoded here; every property is a cache of what the page last reported.</remarks>
-internal sealed class StreamMediaPlayer : IMediaPlayer
+/// <summary>The player that puts the song out of a screen, over an HTML &lt;video&gt; on the host's
+/// HLS stream: transport, position and level.</summary>
+/// <remarks>Nothing is decoded here; every property is a cache of what the page last reported. The
+/// transport members ask; the state properties follow once the page reports back, so reading
+/// <see cref="IsPlaying"/> straight after <see cref="Play"/> may still say false.</remarks>
+internal sealed class StreamMediaPlayer
 {
     private readonly ILogger<StreamMediaPlayer> _logger;
     private readonly Lock _lock = new();
 
-    private IMediaPlayer.MediaInfo? _info;
+    private MediaInfo? _info;
     private TimeSpan _position;
     private TimeSpan _duration;
     private bool _isPlaying;
@@ -50,6 +53,7 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
     /// <summary>Host-clock instant <see cref="_position"/> was sampled at, per the page's stamp.</summary>
     private DateTime? _sampledAtUtc;
 
+    /// <summary>The loaded media played to its end; not raised by <see cref="Stop"/>.</summary>
     public event EventHandler? PlaybackEnded;
 
     /// <summary>A lead-in hold began or ran out. Raised so the host hears it at once rather than on
@@ -64,10 +68,17 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
 
     public StreamMediaPlayer(ILogger<StreamMediaPlayer> logger) => _logger = logger;
 
-    public IMediaPlayer.MediaInfo? Info { get { lock (_lock) return _info; } }
-    public bool IsLoaded { get { lock (_lock) return _info is not null; } }
+    /// <summary>What is known about the loaded media, or null if nothing is loaded.</summary>
+    public MediaInfo? Info { get { lock (_lock) return _info; } }
+
+    /// <summary>Whether the media is playing now.</summary>
     public bool IsPlaying { get { lock (_lock) return _isPlaying; } }
+
+    /// <summary>Current playback position in the song, as last reported while playing.</summary>
     public TimeSpan Position { get { lock (_lock) return _position; } }
+
+    /// <summary>Total duration of the loaded media; zero when nothing is loaded or the length is not
+    /// known yet.</summary>
     public TimeSpan Duration { get { lock (_lock) return _duration; } }
 
     /// <summary>Whether the page is holding the song back before its start, as last reported.</summary>
@@ -76,6 +87,7 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
     /// <summary>Host-clock instant <see cref="Position"/> was sampled at, or null before a report.</summary>
     public DateTime? SampledAtUtc { get { lock (_lock) return _sampledAtUtc; } }
 
+    /// <summary>Output level: 0.0 silent to 1.0 full.</summary>
     public float Volume
     {
         get { lock (_lock) return _volume; }
@@ -102,7 +114,7 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
 
         lock (_lock)
         {
-            _info = new IMediaPlayer.MediaInfo { FilePath = url ?? string.Empty };
+            _info = new MediaInfo { FilePath = url ?? string.Empty };
             _streamStartOffset = streamStartOffset;
             _rate = rate;
             _position = streamStartOffset;
@@ -121,13 +133,11 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         {
             type = "load",
             url,
-            autoplay = false,
             songOffsetSeconds = streamStartOffset.TotalSeconds,
             rate,
             pixelated,
             stems = (stems ?? []).Select(s => new
             {
-                index = s.Index,
                 role = s.Role.ToString(),
                 voice = s.Voice,
                 url = s.Url,
@@ -349,18 +359,17 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         });
     }
 
-    /// <summary>Whether someone is singing and whether break music is playing: what the page cannot
-    /// tell from its own clock when it works out the moment of the night.</summary>
+    /// <summary>Whether someone is singing: what the page cannot tell from its own clock when it
+    /// works out the moment of the night.</summary>
     public void SetScreenState(SetScreenStateCommand command)
     {
-        _logger.LogInformation("Screen state: {Performance}{Break}",
-            command.PerformanceUnderWay ? "performance under way" : "no performance", command.BreakMusicPlaying ? ", break music" : "");
+        _logger.LogInformation("Screen state: {Performance}",
+            command.PerformanceUnderWay ? "performance under way" : "no performance");
 
         Send(new
         {
             type = "screen-state",
             performanceUnderWay = command.PerformanceUnderWay,
-            breakMusicPlaying = command.BreakMusicPlaying,
         });
     }
 
@@ -406,14 +415,19 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         Send(new { type = "hostLost", lost });
     }
 
+    /// <summary>Starts or resumes playback from the current position.</summary>
     public void Play() => Send(new { type = "play" });
 
+    /// <summary>Pauses playback, preserving the current position.</summary>
     public void Pause() => Send(new { type = "pause" });
 
+    /// <summary>Stops playback, fading out over <paramref name="fadeDuration"/>. Null stops at once, as
+    /// <c>StopCommand</c> promises: the host waits out only the fade it asked for.</summary>
     public void Stop(TimeSpan? fadeDuration = null)
-        => Send(new { type = "stop", fadeMs = (fadeDuration ?? TimeSpan.FromSeconds(5)).TotalMilliseconds });
+        => Send(new { type = "stop", fadeMs = fadeDuration?.TotalMilliseconds ?? 0 });
 
-    /// <summary>A move within the stream the page already holds: no encode restart.</summary>
+    /// <summary>A move within the stream the page already holds: no encode restart. Stays playing
+    /// or paused, whichever it was.</summary>
     public void Seek(TimeSpan position)
     {
         TimeSpan offset;
@@ -530,5 +544,10 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         SendToBrowser?.Invoke(json);
     }
 
-    public void Dispose() { }
+    /// <summary>What is known about the loaded media.</summary>
+    internal sealed class MediaInfo
+    {
+        /// <summary>The path or URL the player loaded.</summary>
+        public required string FilePath { get; init; }
+    }
 }

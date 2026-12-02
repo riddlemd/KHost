@@ -4,8 +4,6 @@ using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.UserInterface.Messaging;
 using KHost.UserInterface.Models;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Services;
 

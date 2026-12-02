@@ -462,6 +462,36 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(VenueBackgrounds.Advanced, FromOverlay().Current.NewVenueBackgrounds);
     }
 
+    /// <summary>The console header's one-click toggles save through these: a host who never opened
+    /// App Settings must not have every default pinned by one click.</summary>
+    [Fact]
+    public async Task SaveColorBlindFriendlyLyricsAsync_WritesThatKeyAlone_KeepingTheRest()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
+            """{ "MediaStream": { "SegmentSeconds": 4 } }""");
+
+        await Service().SaveColorBlindFriendlyLyricsAsync(true);
+
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.Equal(["MediaStream", "Playback"], overlay.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["ColorBlindFriendlyLyrics"], overlay.RootElement.GetProperty("Playback").EnumerateObject().Select(p => p.Name));
+        Assert.True(FromOverlay().Current.ColorBlindFriendlyLyrics);
+    }
+
+    [Fact]
+    public async Task SaveLyricsOffsetAsync_WritesThatKeyAlone_Clamped()
+    {
+        await Service().SaveLyricsOffsetAsync(LyricsOffset.MaxMilliseconds + 500);
+
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.Equal(["Playback"], overlay.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["LyricsOffsetMilliseconds"], overlay.RootElement.GetProperty("Playback").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(LyricsOffset.MaxMilliseconds, FromOverlay().Current.LyricsOffsetMilliseconds);
+    }
+
     [Fact]
     public async Task NewVenuePlaceholderImageId_DefaultsToNone_AndRoundTripsThroughTheOverlay()
     {
@@ -725,6 +755,38 @@ public class AppSettingsServiceTests : IDisposable
         var service = Service();
 
         await service.SaveAsync(new AppSettings { MediaDirectory = "   " });
+
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.False(overlay.RootElement.TryGetProperty("Plugins", out _));
+    }
+
+    /// <summary>The overlay also carries keys put there by hand (a log level, a secret store);
+    /// saving the page must leave them as they are.</summary>
+    [Fact]
+    public async Task SaveAsync_KeepsKeysThePageDoesNotEdit()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
+            """{ "Logging": { "LogLevel": { "Default": "Debug" } }, "MediaStream": { "SegmentSeconds": 6, "Threads": 2 } }""");
+
+        await Service().SaveAsync(new AppSettings { SegmentSeconds = 4 });
+
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.Equal("Debug", overlay.RootElement.GetProperty("Logging").GetProperty("LogLevel").GetProperty("Default").GetString());
+        var stream = overlay.RootElement.GetProperty("MediaStream");
+        Assert.Equal((4, 2), (stream.GetProperty("SegmentSeconds").GetInt32(), stream.GetProperty("Threads").GetInt32()));
+    }
+
+    [Fact]
+    public async Task SaveAsync_AMediaDirectoryClearedToBlank_IsRemovedFromTheOverlay()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
+            """{ "Plugins": { "MediaDirectory": "/data/old" } }""");
+
+        await Service().SaveAsync(new AppSettings { MediaDirectory = "" });
 
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));

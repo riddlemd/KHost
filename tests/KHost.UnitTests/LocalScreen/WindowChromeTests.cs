@@ -1,7 +1,6 @@
 using System.Text.Json;
 using KHost.LocalScreen;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 using Edges = KHost.LocalScreen.WindowChrome.Edges;
 
 namespace KHost.UnitTests.LocalScreen;

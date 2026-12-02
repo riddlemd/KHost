@@ -1,6 +1,5 @@
 using AngleSharp.Dom;
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface;
@@ -9,7 +8,6 @@ using KHost.UserInterface.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using NSubstitute;
 
 namespace KHost.UnitTests.UserInterface.Components;
 
@@ -36,7 +34,7 @@ public class SettingsButtonExitTests : BunitContext
 
         _dialogs.ShowConfirmationAsync(Arg.Any<string>(), Arg.Do<Func<Task>>(confirm => _onConfirm = confirm),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
-            .Returns(true);
+            .Returns(Task.CompletedTask);
 
         Services.AddSingleton(_lifetime);
         Services.AddSingleton(venues);

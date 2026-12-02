@@ -33,8 +33,6 @@ internal sealed record EncodeInputs(string FilePath, TimeSpan StartOffset, int P
 /// carry the song on past.</param>
 internal readonly record struct PlaylistPart(TimeSpan After, bool LeftOpen)
 {
-    public static readonly PlaylistPart Whole = default;
-
     public bool Appends => After > TimeSpan.Zero;
 }
 
@@ -120,8 +118,10 @@ internal static class HlsArguments
         if (!hasNoPicture)
             arguments += (encoder ?? VideoEncoderProfile.Software).Arguments(burnIn?.Height ?? scaledHeight, segment);
 
+        // A graphics-only source's sound is its companion, read as the second input.
+        var audioInput = companionAudioPath is null ? 0 : 1;
         var audioFilter = BuildAudioFilter(pitch, tempo);
-        var mixGraph = BuildMixGraph(inputs.Mix, audioFilter);
+        var mixGraph = BuildMixGraph(inputs.Mix, audioInput, audioFilter);
 
         // Capital V matches no attached picture, so a video's own picture survives and a cover does not.
         var pictureMap = hasNoPicture ? "" : picksOwnPicture ? " -map 0:V:0?" : " -map 0:v:0?";
@@ -129,7 +129,7 @@ internal static class HlsArguments
         if (burnIn is not null)
         {
             arguments += BurnInMapping(
-                burnIn, pipeInput, tempo, companionAudioPath is null ? 0 : 1, mixGraph, audioFilter,
+                burnIn, pipeInput, tempo, audioInput, mixGraph, audioFilter,
                 isGraphicsOnly, holdsPictureToTheAudio);
         }
         else if (holdsPictureToTheAudio)
@@ -371,13 +371,15 @@ internal static class HlsArguments
     }
 
     /// <summary>Balances the named voices over the music; empty when there is nothing to balance.</summary>
-    /// <remarks>Leaves the simpler -af path in place.</remarks>
-    private static string BuildMixGraph(AudioMix? mix, string audioFilter)
+    /// <remarks>Leaves the simpler -af path in place. <paramref name="audioInput"/> is the input
+    /// holding the tracks: 1 for a .cdg, whose tracks are in the audio beside it.</remarks>
+    private static string BuildMixGraph(AudioMix? mix, int audioInput, string audioFilter)
     {
         if (mix is not { IsMixable: true }) return string.Empty;
 
         return MixGraph(
-            mix.Tracks.Select(track => (Pad: $"0:a:{track.Index}", track.Role, track.Index, Volume: mix.VolumeFor(track))),
+            mix.Tracks.Select(track => (
+                Pad: $"{audioInput}:a:{track.Index}", track.Role, track.Index, Volume: mix.VolumeFor(track))),
             audioFilter);
     }
 

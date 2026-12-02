@@ -23,7 +23,9 @@ public sealed class CdgMediaProbe(
 
         // Empty, not null: null says "I could not tell", and this looked and found the other half
         // missing. A caller deciding whether the pair is importable needs those told apart.
-        if (MediaFormats.FindKaraokeAudio(filePath) is not { } audio)
+        // Through the import's shared listing when one is running, so a folder of pairs is not
+        // listed again for every .cdg in it.
+        if (FolderListings.FindKaraokeAudio(filePath) is not { } audio)
             return new MediaProbeResult();
 
         return WithGraphics(await fallback.ProbeAsync(audio, cancellationToken));

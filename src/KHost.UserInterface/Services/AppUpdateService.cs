@@ -1,4 +1,3 @@
-using Riftway;
 using Velopack;
 
 namespace KHost.UserInterface.Services;

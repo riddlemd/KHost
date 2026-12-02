@@ -8,7 +8,10 @@ public sealed class SharedInstanceExtensionDouble : IMediaProvider, IPluginButto
 {
     // ActivatorUtilities constructs the extension with a PluginContext argument, so a parameterless
     // constructor would leave it unmatched.
-    public SharedInstanceExtensionDouble(IPluginContext context) => _ = context;
+    public SharedInstanceExtensionDouble(IPluginContext context) => Context = context;
+
+    /// <summary>The context the loader handed over, so a test can compare it with the plugin's others.</summary>
+    public IPluginContext Context { get; }
 
     public string DisplayName => "Double";
     public string SourceName => "Double";

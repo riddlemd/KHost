@@ -26,8 +26,7 @@ public class MediaAcquisitionServiceFileLifetimeTests : IDisposable
         _options.CurrentValue.Returns(new MediaAcquisitionService.ServiceOptions());
 
         _service = new MediaAcquisitionService(
-            NullLogger<MediaAcquisitionService>.Instance, _repository, _mediaService, _options, _downloads,
-            new MessageBroker(NullLogger<MessageBroker>.Instance));
+            NullLogger<MediaAcquisitionService>.Instance, _repository, _mediaService, _options, _downloads);
     }
 
     public void Dispose()

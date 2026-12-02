@@ -33,7 +33,6 @@ public partial class EditPerformanceDialog
     private SongControlValues _opened = new();
     private IReadOnlyList<AudioTrack> _tracks = [];
     private AliasModel _alias = new();
-    private EditContext _editContext = new(new AliasModel());
 
     /// <summary>Off for a venue never asked, matching where the queue shows an alias at all.</summary>
     private bool _allowAliases;
@@ -41,6 +40,10 @@ public partial class EditPerformanceDialog
     /// <summary>The turn is loaded for playback: playback resolved its name at load and holds its
     /// values, writing them back over the row on its next change, so nothing here may be saved.</summary>
     private bool _loaded;
+
+    /// <summary>Everything the editor opens on has been read. Before that the alias and the
+    /// controls hold blanks, and saving them would write those over the turn.</summary>
+    private bool _ready;
 
     /// <summary>Still waiting to be sung, since only a queued turn has a background left to draw,
     /// and a song the screen draws a background under at all.</summary>
@@ -54,7 +57,6 @@ public partial class EditPerformanceDialog
 
     private IReadOnlyList<VisualiserPreset> _presets = [];
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public Performance? Performance { get; set; }
 
     /// <summary>The song, for its title and to find which voices it ships apart.</summary>
@@ -64,7 +66,6 @@ public partial class EditPerformanceDialog
     [Parameter] public string? SingerName { get; set; }
 
     [Parameter] public EventCallback<PerformanceEdit> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private string _fallbackName =>
         string.IsNullOrWhiteSpace(SingerName) ? "the singer’s own name" : SingerName!;
@@ -72,15 +73,22 @@ public partial class EditPerformanceDialog
     // DialogHost keys every dialog by request id, so this runs once per open with the turn bound.
     protected override async Task OnInitializedAsync()
     {
+        // A blank alias until the turn is read: the form renders before the first await returns.
+        EditContext = new EditContext(new AliasModel());
+
         _allowAliases = (await VenuesService.ReadSelectedVenueAsync())?.Settings.AllowAliases ?? false;
 
-        if (Performance is not { } performance) return;
+        if (Performance is not { } performance)
+        {
+            _ready = true;
+            return;
+        }
 
         _loaded = IsLoaded(performance);
         _offersBackground = performance.QueuePosition is not null && await DrawsBackgroundAsync(Media);
         if (_offersBackground) OpenBackground(performance.Background);
         _alias = new AliasModel { SungAs = performance.SungAs };
-        _editContext = new EditContext(_alias);
+        EditContext = new EditContext(_alias);
 
         // What LoadAsync would start the song at, so the editor opens on what the room would hear.
         _values = new SongControlValues
@@ -102,16 +110,13 @@ public partial class EditPerformanceDialog
         }
 
         _opened = Copy(_values);
+        _ready = true;
     }
 
-    private async Task SubmitAsync()
+    protected override async Task SaveAsync()
     {
-        if (_editContext.Validate())
-            await SaveAsync();
-    }
+        if (!_ready) return;
 
-    private async Task SaveAsync()
-    {
         if (Performance is not { } performance)
         {
             await CloseAsync();
@@ -227,12 +232,6 @@ public partial class EditPerformanceDialog
         Voices = new Dictionary<string, int>(values.Voices),
     };
 
-    private async Task CloseAsync()
-    {
-        IsOpen = false;
-        await OnClose.InvokeAsync();
-    }
-
     private enum BackgroundChoice { Venue, Black, Look }
 
     private sealed class AliasModel
@@ -263,5 +262,6 @@ public partial class EditPerformanceDialog
         /// <summary>A Task, not an Action: an async void failure never reaches the error boundary.</summary>
         public Func<PerformanceEdit, Task> OnSave { get; }
         public Action? OnCancel { get; }
+        public override Action? OnDismiss => OnCancel;
     }
 }

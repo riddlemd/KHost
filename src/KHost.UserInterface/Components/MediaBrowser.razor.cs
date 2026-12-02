@@ -12,7 +12,7 @@ namespace KHost.UserInterface.Components;
 
 public partial class MediaBrowser : IDisposable
 {
-    private enum SortColumn { Name, Type, Status, Size, Modified }
+    private enum SortColumn { Name, Status, Size, Modified }
 
     /// <summary>Matches <c>.kh-media-importer__row</c>'s height in the stylesheet.</summary>
     private const int RowHeightPx = 40;
@@ -21,7 +21,9 @@ public partial class MediaBrowser : IDisposable
     [Inject] private IMediaRepository MediaRepository { get; set; } = default!;
     [Inject] private IMediaFileParsingService ParsingService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<MediaBrowser> Logger { get; set; } = default!;
     [Inject] private IMediaFolderReader FolderReader { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -37,6 +39,10 @@ public partial class MediaBrowser : IDisposable
     private bool _breadcrumbEditMode = false;
     private readonly Dictionary<string, (string Title, string? Artist)> _parsedMetadataCache = new(StringComparer.OrdinalIgnoreCase);
     private List<FileEntry> _entries = [];
+
+    /// <summary>The open folder's files, so each row's type pairs against one listing rather than
+    /// listing the folder again for every row on every render.</summary>
+    private SiblingFiles _siblings = new([]);
     private readonly HashSet<string> _selectedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _selectedFolderPaths = new(StringComparer.OrdinalIgnoreCase);
     private ImportState _prevImportState = ImportState.Idle;
@@ -124,12 +130,14 @@ public partial class MediaBrowser : IDisposable
                     .Where(e => e.IsDirectory || !e.AlreadyImported);
             }
 
-            var parentEntry = filtered.FirstOrDefault(e => e.Name == "..");
-            var folders = filtered.Where(e => e.IsDirectory && e.Name != "..").ToList();
-            var files = filtered.Where(e => !e.IsDirectory).ToList();
+            // Read once: each pass below would otherwise run the filters over every entry again.
+            var rows = filtered.ToList();
+            var parentEntry = rows.FirstOrDefault(e => e.Name == "..");
+            var folders = rows.Where(e => e.IsDirectory && e.Name != "..").ToList();
+            var files = rows.Where(e => !e.IsDirectory).ToList();
 
             // Folders only ever answer for Name and Modified; the other columns key on fields that
-            // are the same for every folder (blank extension, never imported, zero size), so a
+            // are the same for every folder (never imported, zero size), so a
             // stable sort by them leaves the folder order exactly as it found it.
             folders = _sortAsc ? folders.OrderBy(SortKey).ToList() : folders.OrderByDescending(SortKey).ToList();
             files = _sortAsc ? files.OrderBy(SortKey).ToList() : files.OrderByDescending(SortKey).ToList();
@@ -148,7 +156,6 @@ public partial class MediaBrowser : IDisposable
 
     private object SortKey(FileEntry entry) => _sortColumn switch
     {
-        SortColumn.Type => entry.Extension,
         SortColumn.Status => entry.AlreadyImported,
         SortColumn.Size => entry.Size,
         SortColumn.Modified => entry.ModifiedDate,
@@ -261,6 +268,9 @@ public partial class MediaBrowser : IDisposable
                 null))
             .OrderBy(e => e.Name)
             .ToList();
+
+        // Every supported file, .cdg and audio included, which is all a pairing reads.
+        _siblings = new SiblingFiles(listing.Files.Select(f => f.FullPath));
 
         var parent = Directory.GetParent(path);
         var parentEntry = new FileEntry(parent?.FullName ?? string.Empty, "..", true, string.Empty, false, 0, DateTime.MinValue, null, null);
@@ -542,13 +552,13 @@ public partial class MediaBrowser : IDisposable
     private MediaType TypeFor(FileEntry entry)
         => ImportService.TypeOverrides.TryGetValue(entry.FullPath, out var chosen)
             ? chosen
-            : MediaFormats.TypeForFile(entry.FullPath, VideoIsKaraoke);
+            : MediaFormats.TypeForFile(entry.FullPath, _siblings, VideoIsKaraoke);
 
     /// <summary>Flips to the batch answer, not the other one; agreeing with it clears the mark.</summary>
     private void FlipTypeFor(FileEntry entry)
     {
         var flipped = TypeFor(entry) == MediaType.Karaoke ? MediaType.Video : MediaType.Karaoke;
-        var batch = MediaFormats.TypeForFile(entry.FullPath, VideoIsKaraoke);
+        var batch = MediaFormats.TypeForFile(entry.FullPath, _siblings, VideoIsKaraoke);
 
         if (flipped == batch)
             ImportService.TypeOverrides.Remove(entry.FullPath);
@@ -595,31 +605,26 @@ public partial class MediaBrowser : IDisposable
         if (folderPaths.Count > 0)
         {
             var supportedExts = ImportService.SupportedExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var folderFiles = await Task.Run(() =>
-            {
-                var results = new List<string>();
-                foreach (var folder in folderPaths)
-                {
-                    try
-                    {
-                        results.AddRange(
-                            Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
-                                .Where(f => supportedExts.Contains(Path.GetExtension(f))));
-                    }
-                    catch { }
-                }
-                return results;
-            });
+            var walk = await FolderReader.ReadFilesBelowAsync(folderPaths, supportedExts);
 
-            foreach (var f in folderFiles)
+            foreach (var f in walk.Files)
                 filePaths.Add(f);
+
+            // Said rather than swallowed: "N imported" alone reads as the whole folder.
+            if (walk.UnreadableFolders > 0)
+            {
+                var count = walk.UnreadableFolders;
+                Flash.Show(
+                    $"{count} folder{(count == 1 ? "" : "s")} could not be read and {(count == 1 ? "was" : "were")} skipped.",
+                    FlashType.Warning);
+            }
         }
 
         await ImportService.StartAsync(filePaths);
     }
 
     private void OnImportStateChanged(MediaImportChanged message) =>
-        _ = InvokeAsync(async () =>
+        InvokeAsync(async () =>
         {
             var state = ImportService.State;
             var justFinished = _prevImportState != ImportState.Idle && state == ImportState.Idle;
@@ -633,7 +638,7 @@ public partial class MediaBrowser : IDisposable
             }
 
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     public void Dispose()
     {

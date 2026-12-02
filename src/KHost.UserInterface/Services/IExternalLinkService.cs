@@ -5,4 +5,7 @@ namespace KHost.UserInterface.Services;
 public interface IExternalLinkService
 {
     void Open(string url);
+
+    /// <summary>Opens a folder in the OS file manager. A folder that is not there opens nothing.</summary>
+    void OpenFolder(string directory);
 }

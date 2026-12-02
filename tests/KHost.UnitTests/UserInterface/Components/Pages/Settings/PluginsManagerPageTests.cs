@@ -1,11 +1,11 @@
 using AngleSharp.Html.Dom;
 using Bunit;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.Plugins;
 using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Models;
 using KHost.UserInterface.Components.Pages.Settings;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -74,7 +74,7 @@ public class PluginsManagerPageTests : BunitContext
         var cut = Render<PluginsManagerPage>();
         cut.Find("button[title='Open the plugins folder']").Click();
 
-        _externalLinks.Received(1).Open(_pluginsDirectory);
+        _externalLinks.Received(1).OpenFolder(_pluginsDirectory);
     }
 
     [Fact]
@@ -177,6 +177,20 @@ public class PluginsManagerPageTests : BunitContext
 
         _pluginsService.Received(1).SetEnabledAsync(PluginId.ToString(), true);
         Assert.True(((IHtmlInputElement)cut.Find(EnableToggleSelector)).IsChecked);
+    }
+
+    [Fact]
+    public void EnableSwitch_WhenTheServiceRefusesTheSave_ShowsWhyAndStaysOff()
+    {
+        Arrange(Plugin(PluginStatus.Disabled), enabled: false);
+        var refusal = new KHostException("Couldn't read.", "Repair it.", "KH-PLUGINS-STATE-UNREADABLE");
+        _pluginsService.SetEnabledAsync(PluginId.ToString(), true).Returns(Task.FromException(refusal));
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(EnableToggleSelector).Change(true);
+
+        _dialogs.Received(1).ShowErrorAsync(refusal, Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>());
+        Assert.False(((IHtmlInputElement)cut.Find(EnableToggleSelector)).IsChecked);
     }
 
     [Fact]
@@ -735,7 +749,7 @@ public class PluginsManagerPageTests : BunitContext
         => _dialogs.ShowConfirmationAsync(
                 Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
-            .Returns(async call => { await call.Arg<Func<Task>>()(); return true; });
+            .Returns(call => call.Arg<Func<Task>>()());
 
     private const string ActionButtonSelector = ".kh-plugins-manager__actions .kh-button";
 

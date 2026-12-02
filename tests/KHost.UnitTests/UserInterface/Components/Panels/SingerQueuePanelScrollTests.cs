@@ -1,11 +1,9 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
-using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -54,5 +52,16 @@ public class SingerQueuePanelScrollTests : BunitContext
         var scrollCallsAfterRerender = JSInterop.Invocations.Count(i => i.Identifier == "scrollIntoViewSmooth");
 
         Assert.Equal(scrollCallsAfterFirstRender, scrollCallsAfterRerender);
+    }
+
+    /// <summary>scroll-utils.js takes the selector alone; anything more is silently dropped.</summary>
+    [Fact]
+    public void TheSelection_IsScrolledToBySelectorAlone()
+    {
+        var cut = Render<SingerQueuePanel>();
+
+        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("scrollIntoViewSmooth"));
+        var call = JSInterop.Invocations.First(i => i.Identifier == "scrollIntoViewSmooth");
+        Assert.Equal([".kh-singer-queue-panel--selected"], call.Arguments);
     }
 }

@@ -1,4 +1,3 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -12,9 +11,9 @@ public partial class VenuesManagerPage : IDisposable
 {
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<VenuesManagerPage> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -74,30 +73,12 @@ public partial class VenuesManagerPage : IDisposable
         return $"{Guid.NewGuid()}"[..NameMaxLength];
     }
 
-    private async Task SaveAsync(Venue? venue)
-    {
-        if (venue is null) return;
-
-        try
-        {
-            var existing = await VenuesService.ReadAsync(venue.Id);
-            if (existing is null)
-                await VenuesService.CreateAsync(venue);
-            else
-                await VenuesService.UpdateAsync(venue);
-        }
-        catch (KHostException taken)
-        {
-            // Said here rather than left to the error bar: a name already in use is the host's to
-            // correct, as with singers.
-            Flash.Show(taken.WhatHappened, FlashType.Warning);
-        }
-    }
+    private Task SaveAsync(Venue? venue) => VenuesService.CreateOrUpdateAsync(venue);
 
     private async Task StartDeleteAsync(Venue venue)
     {
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to delete <span class=\"kh-emphasis\">{venue.Name}</span>?",
+            $"Are you sure you want to delete {DialogMarkup.Emphasis(venue.Name)}?",
             async () => await VenuesService.DeleteAsync(venue.Id),
             "Delete Venue",
             "Delete"
@@ -105,11 +86,11 @@ public partial class VenuesManagerPage : IDisposable
     }
 
     private void OnStateChanged(VenuesChanged message)
-        => _ = InvokeAsync(async () =>
+        => InvokeAsync(async () =>
         {
             await _search.ReloadClampedAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     public void Dispose() => _subscriptions.Dispose();
 }

@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using Microsoft.Extensions.Configuration;
 
 namespace KHost.UserInterface.Services;
 

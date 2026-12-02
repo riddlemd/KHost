@@ -1,3 +1,5 @@
+@use '../shared/label';
+
 /* Shared styles for the venue settings blocks in EditVenueDialog, WizardStep2VenueSetup,
    and QueueRotationSettingsEditor. */
 
@@ -111,12 +113,8 @@
     }
 
     &__section-title {
+        @include label.label;
         display: block;
-        font-size: 0.7rem;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        opacity: 0.5;
         margin-bottom: 0.75rem;
     }
 

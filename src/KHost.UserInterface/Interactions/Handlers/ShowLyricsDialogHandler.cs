@@ -1,4 +1,3 @@
-using KHost.Abstractions.Interactions;
 using KHost.Abstractions.Interactions.Requests;
 using KHost.UserInterface.Services;
 

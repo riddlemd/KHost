@@ -19,8 +19,7 @@ public class EditVenuePoolPickersTests : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
 
-        _pools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
-            .Returns(new List<MediaPool> { _live });
+        _pools.ListsPools(_live);
 
         // The playlist picker shows only while the host's own playlists feed break music.
         var library = Substitute.For<IBreakMusicProvider>();

@@ -30,7 +30,7 @@ public class ThemeCssTests
             Id = themeName,
             Name = themeName,
             Variables = source
-                .Where(v => ThemeVariableCatalog.IsKnown(v.Key))
+                .Where(v => ThemeVariableCatalog.Find(v.Key) is not null)
                 .ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal)
         };
 
@@ -69,6 +69,7 @@ public class ThemeCssTests
     [InlineData("red; } body { display: none", false)]
     [InlineData("</style><script>", false)]
     [InlineData("blue /* comment */", false)]
+    [InlineData("red\\9", false)]
     [InlineData("", false)]
     [InlineData("   ", false)]
     public void IsValidValue_RejectsAnythingThatCouldLeaveTheDeclaration(string value, bool expected)

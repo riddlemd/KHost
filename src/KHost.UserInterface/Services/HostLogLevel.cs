@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Serilog.Events;
 
 namespace KHost.UserInterface.Services;

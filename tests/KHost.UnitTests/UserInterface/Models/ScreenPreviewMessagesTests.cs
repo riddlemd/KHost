@@ -137,6 +137,41 @@ public class ScreenPreviewMessagesTests
         Assert.Contains(entries, e => e.Item1 == "separator");
     }
 
+    /// <summary>With no wording of its own a venue's band reads "song - singer", on the screen and here.</summary>
+    [Fact]
+    public void TheMarquee_WithNoEntryFormat_ReadsAsTheScreensDefault()
+    {
+        var model = Model();
+        model.MarqueeEntryFormat = null;
+
+        var (singer, song, _) = ScreenPreviewMessages.SampleQueue[0];
+        Assert.Equal(
+            [("song", song), ("other", " - "), ("singer", singer)],
+            MarqueeEntries(model).Take(3));
+    }
+
+    [Fact]
+    public void TheMarquee_FollowsTheVenuesEntryFormat()
+    {
+        var model = Model();
+        model.MarqueeEntryFormat = "#{position} {singer}: {song} by {artist}";
+
+        var (singer, song, artist) = ScreenPreviewMessages.SampleQueue[0];
+        Assert.Equal(
+            [("other", "#"), ("other", "1"), ("other", " "), ("singer", singer), ("other", ": "), ("song", song), ("other", " by "), ("song", artist)],
+            MarqueeEntries(model).Take(8));
+    }
+
+    /// <summary>A count of none is a message-only band, as on the screen.</summary>
+    [Fact]
+    public void TheMarquee_WithASingerCountOfZero_NamesNobody()
+    {
+        var model = Model();
+        model.MarqueeSingerCount = 0;
+
+        Assert.Empty(MarqueeEntries(model));
+    }
+
     /// <summary>Resolved the one way every display resolves a venue's colours.</summary>
     [Fact]
     public void TheTheme_IsTheVenuesResolvedColours()
@@ -204,6 +239,10 @@ public class ScreenPreviewMessagesTests
     private static Dictionary<string, JsonObject?> Contents(IEnumerable<JsonObject> messages)
         => messages.Where(m => (string?)m["type"] == "screen-component")
             .ToDictionary(m => (string)m["key"]!, m => m["content"]?.AsObject());
+
+    private static List<(string? Kind, string? Text)> MarqueeEntries(EditVenueModel model)
+        => Contents(ScreenPreviewMessages.Build(model))["marquee"]!["entries"]!.AsArray()
+            .Select(e => ((string?)e!["kind"], (string?)e["text"])).ToList();
 
     private static EditVenueModel Model()
         => EditVenueModel.From(new Venue { Name = "The Lounge" }, new NewVenueDefaults(Guid.NewGuid(), null));

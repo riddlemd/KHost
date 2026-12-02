@@ -79,10 +79,9 @@ internal static class ScreenOverlayBuilders
 
     /// <summary>What the screen needs, beside its own song clock, to tell the moments apart.</summary>
     /// <remarks>Someone at the mic, playing or paused, is a performance; an ad is not. Break music
-    /// counts only while it plays: paused or suspended, the room hears something else.</remarks>
-    internal static SetScreenStateCommand BuildScreenState(IPlaybackService? playback, IBreakMusicService? breakMusic) => new()
+    /// is between singers like any other gap, so it is not part of the state.</remarks>
+    internal static SetScreenStateCommand BuildScreenState(IPlaybackService? playback) => new()
     {
         PerformanceUnderWay = playback?.CurrentPerformance is not null,
-        BreakMusicPlaying = breakMusic?.State == BreakMusicState.Playing,
     };
 }

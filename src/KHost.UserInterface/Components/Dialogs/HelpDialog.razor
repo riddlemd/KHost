@@ -1,6 +1,7 @@
+@inherits DialogBase
 @using KHost.UserInterface.Models
 
-<Dialog IsOpen="IsOpen" Class="@($"{_rootClassName} {Class?.Trim()}".Trim())" OnClose="OnClose" CloseOnScrimClick="CloseOnScrimClick" CloseOnEscape="true">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" CloseOnEscape="true">
     <Header>
         <Icon Name="question-circle" /> Help
     </Header>
@@ -29,7 +30,7 @@
             @foreach (var group in Shortcuts)
             {
                 <div class="@(_rootClassName)__group">
-                    <div class="@(_rootClassName)__group-title">@group.Title</div>
+                    <div class="@(_rootClassName)__group-title kh-label">@group.Title</div>
                     @if (group.Note is { } note)
                     {
                         <p class="@(_rootClassName)__note">@note</p>

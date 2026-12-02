@@ -48,6 +48,17 @@ public class CatalogMergeTests
     }
 
     [Fact]
+    public void Apply_APrereleaseThenItsRelease_ListsTheReleaseFirst()
+    {
+        var catalog = Catalog();
+
+        CatalogMerge.Apply(catalog, Facts("1.2.0-beta"));
+        CatalogMerge.Apply(catalog, Facts("1.2.0"));
+
+        Assert.Equal(["1.2.0", "1.2.0-beta"], Assert.Single(catalog.Plugins).Releases.Select(r => r.Version));
+    }
+
+    [Fact]
     public void Apply_TwoVersionsThatParseAlike_StillOrdersThemTheSameWayEveryRun()
     {
         // "1.0" and "1.0.0" parse to one version, so the compare ties and List.Sort is free to

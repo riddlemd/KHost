@@ -113,12 +113,6 @@ function createIntroCard(layer, clock) {
     }
 
     return {
-        /// Whether the card is on screen at this moment.
-        get isShowing() { return !card.hidden; },
-
-        /// Moves the card to the clock now rather than on the next frame.
-        tick,
-
         /// `intro` is the host's card and `timing` the words it heads; either null clears the card.
         /// `leadInSeconds` is how long a hold runs the clock below zero ahead of the song.
         set(intro, timing, leadInSeconds = 0) {

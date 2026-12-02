@@ -3,7 +3,6 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Abstractions.Services;
-using KHost.Abstractions.Services.QueueRotation;
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services.QueueRotation;
 using Microsoft.Extensions.Logging;
@@ -22,6 +21,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     private readonly IVenuesService _venuesService;
     private readonly IAnalyticsService _analytics;
     private readonly IQueueRotationStrategyFactory _rotationStrategyFactory;
+    private readonly IShowNightClock _showNight;
     private readonly IMessageBroker _broker;
     private readonly List<Guid> _userIds = [];
     // A singleton with no other synchronization: ReconcileSingersAsync runs on its own
@@ -55,6 +55,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         IVenuesService venuesService,
         IAnalyticsService analytics,
         IQueueRotationStrategyFactory rotationStrategyFactory,
+        IShowNightClock showNight,
         IMessageBroker broker)
     {
         _logger = logger;
@@ -65,6 +66,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         _venuesService = venuesService;
         _analytics = analytics;
         _rotationStrategyFactory = rotationStrategyFactory;
+        _showNight = showNight;
         _broker = broker;
 
         // The queue holds ids only and caches what they resolve to, so deletes and edits (a foreign
@@ -195,7 +197,9 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         await _lock.WaitAsync();
         try
         {
-            await AddUserLockedAsync(userId);
+            if (!await AddUserLockedAsync(userId))
+                return;
+
             await NotifyLockedAsync();
         }
         finally
@@ -365,9 +369,11 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
             if (idx < 0) return;
 
-            if (IsTopSlotLocked && newIndex == 0) return;
-
             var clampedIndex = Math.Clamp(newIndex, 0, _userIds.Count - 1);
+
+            // Checked after the clamp, so a negative index can't land on the locked slot, and the
+            // singer at the mic can't be moved off it, as MoveUserDownAsync already refuses.
+            if (IsTopSlotLocked && (idx == 0 || clampedIndex == 0)) return;
 
             _userIds.RemoveAt(idx);
 
@@ -503,16 +509,19 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     {
         try
         {
+            // The show night, not a calendar day, so the count does not reset while the room is
+            // still singing. Read once: the count and the first-time boost must agree on it.
+            var tonight = _showNight.TonightStartedAtUtc();
+
             var context = new QueueRotationContext
             {
                 Queue = await BuildRotationSnapshotsAsync(config),
                 FinishedSingerId = finishedSingerId,
                 JoiningSingerId = joiningSingerId,
                 Config = config,
-                // Local midnight, expressed as UTC: a UTC midnight falls mid-show for most of the
-                // Americas, and the count would reset while the room is still singing.
-                SongsSungTonight = await _performanceService.CountSungSinceAsync(_userIds, DateTime.Today.ToUniversalTime()),
+                SongsSungTonight = await _performanceService.CountSungSinceAsync(_userIds, tonight),
                 Now = DateTime.UtcNow,
+                TonightStartedAt = tonight,
             };
 
             var newOrder = await _rotationStrategyFactory.Resolve(config).ApplyAsync(context);
@@ -549,12 +558,18 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
     // A strategy may drop only the finished singer (their turn ends); anyone else missing is a
     // strategy bug from a plugin mode and is re-appended; duplicates and unknown ids are stripped.
+    // While the top slot is locked its singer is at the mic and stays first, whatever the mode
+    // made of a join (Reverse, the lotteries and the boosts all may put someone else there).
     private void ApplyOrder(IReadOnlyList<Guid> newOrder, Guid? finishedSingerId)
     {
         var current = new HashSet<Guid>(_userIds);
         var sanitized = newOrder.Where(current.Contains).Distinct().ToList();
 
         sanitized.AddRange(_userIds.Where(id => !sanitized.Contains(id) && id != finishedSingerId));
+
+        if (IsTopSlotLocked && _userIds.Count > 0 && _userIds[0] is var performer
+            && performer != finishedSingerId && sanitized.Remove(performer))
+            sanitized.Insert(0, performer);
 
         if (finishedSingerId is { } finishedId && !sanitized.Contains(finishedId))
         {
@@ -594,9 +609,16 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     }
 
     // Assumes _lock is held, shared by AddUserAsync and AddAndSelectUserAsync so the two differ only
-    // in whether a select follows.
-    private async Task AddUserLockedAsync(Guid userId)
+    // in whether a select follows. False for a singer already queued: re-adding one (the host typing
+    // their name again, a guest signing up twice) must not rotate them as a newcomer.
+    private async Task<bool> AddUserLockedAsync(Guid userId)
     {
+        if (_userIds.Contains(userId))
+        {
+            _logger.LogDebug("User {UserId} is already queued; not added again", userId);
+            return false;
+        }
+
         _userIds.Add(userId);
 
         _logger.LogInformation("User {UserId} added to queue", userId);
@@ -604,6 +626,8 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         var config = await ReadRotationConfigAsync();
 
         await ApplyRotationAsync(config, finishedSingerId: null, joiningSingerId: userId);
+
+        return true;
     }
 
     // Assumes _lock is held, for RotateQueueAsync to call it without re-entering the semaphore.

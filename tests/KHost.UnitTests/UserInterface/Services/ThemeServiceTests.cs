@@ -7,7 +7,6 @@ using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 
 namespace KHost.UnitTests.UserInterface.Services;
 

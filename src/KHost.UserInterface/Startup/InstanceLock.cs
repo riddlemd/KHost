@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Riftway;
-using KHost.Common.Storage;
 
 namespace KHost.UserInterface.Startup;
 
@@ -9,36 +8,45 @@ internal static class InstanceLock
 {
     private const string InstanceLockFileName = ".instance.lock";
 
-    internal const int AlreadyRunningExitCode = 1;
+    /// <summary>The exit code of a launch that stopped without starting.</summary>
+    internal const int RefusedExitCode = 1;
 
-    /// <summary>Holds an exclusive handle on the lock file, or null when another instance has it.</summary>
+    internal const string AlreadyRunningMessage = "Only one instance of KHost can run at a time.";
+
+    /// <summary>Holds an exclusive handle on the lock file in <paramref name="folder"/>, or null with
+    /// why this launch must stop.</summary>
     /// <remarks>Scoped to the data folder: two hosts on one library would corrupt it.</remarks>
-    internal static FileStream? TryAcquire()
+    /// <param name="folder">The data folder.</param>
+    /// <param name="refusal">Null when the lock is held; otherwise what to tell the user.</param>
+    internal static FileStream? TryAcquire(string folder, out string? refusal)
     {
+        var path = Path.Combine(folder, InstanceLockFileName);
         try
         {
             // FileShare.None, and the OS drops the handle even on a kill, so the lock cannot go stale.
-            return new FileStream(
-                Path.Combine(AppPaths.DataRoot, InstanceLockFileName),
-                FileMode.OpenOrCreate,
-                FileAccess.ReadWrite,
-                FileShare.None);
+            refusal = null;
+            return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Left by a run under another account (sudo, an elevated prompt): no other KHost holds it.
+            refusal = $"KHost cannot open {path}. Delete it, or give this account access to it.";
+            return null;
         }
         catch (IOException)
         {
+            refusal = AlreadyRunningMessage;
             return null;
         }
     }
 
     /// <summary>Tells the user why this launch is stopping.</summary>
     /// <remarks>A shell launch has no console to read, so it gets a native dialog instead.</remarks>
-    internal static void ReportAlreadyRunning(bool headless)
+    internal static void ReportRefusal(string message, bool headless)
     {
-        const string Message = "Only one instance of KHost can run at a time.";
-
         if (headless)
         {
-            Console.Error.WriteLine(Message);
+            Console.Error.WriteLine(message);
             return;
         }
 
@@ -53,7 +61,7 @@ internal static class InstanceLock
             {
                 Type = MessageBoxType.Warning,
                 Title = "KHost",
-                Message = Message,
+                Message = message,
                 Buttons = ["OK"],
             });
             app.Quit();

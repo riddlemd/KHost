@@ -197,9 +197,8 @@
 
     &__group {
         border-bottom: 1px solid var(--kh-border-bright);
+        // The table's own `th` rule is more specific than .kh-label and mutes it.
         color: var(--kh-text-secondary);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
 
         &.kh-screen-layout__group {
             text-align: center;
@@ -247,7 +246,9 @@
         font-size: 0.75rem;
     }
 
-    &__sizes {
+    // A row of joined buttons in one outline: the size steps and the arrows.
+    &__sizes,
+    &__arrows {
         display: inline-flex;
         overflow: hidden;
         border: 1px solid var(--kh-border-bright);
@@ -308,11 +309,6 @@
     // A row's heading inside the table: "Top row", "left to right".
     &__section td {
         padding-top: 0.65rem;
-        color: var(--kh-text-secondary);
-        font-size: 0.72rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
     }
 
     &__section-note {
@@ -321,13 +317,6 @@
         font-weight: 400;
         letter-spacing: normal;
         text-transform: none;
-    }
-
-    &__arrows {
-        display: inline-flex;
-        overflow: hidden;
-        border: 1px solid var(--kh-border-bright);
-        border-radius: var(--kh-radius);
     }
 
     &__arrow {

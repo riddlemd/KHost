@@ -1,7 +1,4 @@
 using KHost.Abstractions.Models.Plugins;
-using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
-using System.Text.Json;
 
 namespace KHost.Domain.Services.Plugins;
 
@@ -204,14 +201,12 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
 
     private static Guid? IdOf(string pluginDirectory)
     {
-        var manifestPath = Path.Combine(pluginDirectory, PluginLoader.ManifestFileName);
-
-        if (!File.Exists(manifestPath))
+        if (!File.Exists(Path.Combine(pluginDirectory, PluginLoader.ManifestFileName)))
             return null;
 
         try
         {
-            return JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(manifestPath), JsonSerializerOptions.Web)?.Id;
+            return PluginLoader.ReadManifest(pluginDirectory)?.Id;
         }
         catch (Exception)
         {

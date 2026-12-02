@@ -19,6 +19,9 @@ public interface IVisualisationPlaylistRepository : IRepository<VisualisationPla
     /// <summary>Every playlist with its entries loaded, in play order.</summary>
     Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithEntriesAsync();
 
+    /// <summary>Every playlist by name, entries left empty.</summary>
+    Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithoutEntriesAsync();
+
     /// <summary>Replaces a playlist's entries wholesale.</summary>
     /// <param name="playlistId">The playlist whose entries are replaced.</param>
     /// <param name="entries">The new list in play order. Each entry's position is taken from its

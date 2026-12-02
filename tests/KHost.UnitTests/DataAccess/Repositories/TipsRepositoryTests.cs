@@ -1,5 +1,4 @@
 using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
 using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -68,6 +67,21 @@ public class TipsRepositoryTests : IDisposable
         var total = await _repository.GetTotalInCentsByUserIdAsync(UserA);
 
         Assert.Equal(1550, total);
+    }
+
+    [Fact]
+    public async Task GetTotalsInCentsByUserIdsAsync_SumsEachAskedForSinger_AndLeavesOutTheRest()
+    {
+        var userC = Guid.NewGuid();
+        await SeedAsync(
+            MakeTip(UserA, 1000, new DateTime(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc)),
+            MakeTip(UserA, 550, new DateTime(2026, 1, 11, 0, 0, 0, DateTimeKind.Utc)),
+            MakeTip(UserB, 9900, new DateTime(2026, 1, 12, 0, 0, 0, DateTimeKind.Utc)),
+            MakeTip(userC, 300, new DateTime(2026, 1, 12, 0, 0, 0, DateTimeKind.Utc)));
+
+        var totals = await _repository.GetTotalsInCentsByUserIdsAsync([UserA, UserB, Guid.NewGuid()]);
+
+        Assert.Equal(new Dictionary<Guid, int> { [UserA] = 1550, [UserB] = 9900 }, totals);
     }
 
     [Fact]

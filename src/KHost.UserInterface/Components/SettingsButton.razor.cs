@@ -5,12 +5,11 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components;
 
-public partial class SettingsButton : IDisposable
+public partial class SettingsButton : IAsyncDisposable
 {
     private const string HomeRoute = "/";
     private const string VenueSection = "venue";
@@ -110,7 +109,7 @@ public partial class SettingsButton : IDisposable
     // Handlers run in subscription order and a slow one holds up the rest, so the rebuild is
     // started rather than awaited here. Dispatched through InvokeAsync so the venue
     // reads inside RebuildAsync land on the renderer thread, not the broker's.
-    private void QueueRebuild() => _ = InvokeAsync(RebuildAsync);
+    private void QueueRebuild() => InvokeAsync(RebuildAsync).LogFailures(Logger);
 
     // Announced off the render thread. Themes and displays change no page's visibility, so they
     // need only a redraw, not a re-read of venues.
@@ -187,11 +186,9 @@ public partial class SettingsButton : IDisposable
 
     /// <summary>What the row reads on the right: the device, not the transport. A host reads the
     /// room, not the wiring.</summary>
-    internal string DisplayValue => DisplayValueFor(LiveDisplay);
-
-    /// <summary>Takes the live display rather than reading <see cref="LiveDisplay"/> itself, so the
+    /// <remarks>Takes the live display rather than reading <see cref="LiveDisplay"/> itself, so the
     /// markup can compute it once per render and hand it to both this and the flyout's own check
-    /// instead of walking <see cref="Displays"/> twice.</summary>
+    /// instead of walking <see cref="Displays"/> twice.</remarks>
     private static string DisplayValueFor(IDisplayProvider? live)
         => live is null ? "None" : DeviceOf(live)?.Name ?? live.Name;
 
@@ -258,8 +255,20 @@ public partial class SettingsButton : IDisposable
     public static bool IsSameRoute(string path, string route)
         => string.Equals(path.TrimEnd('/'), route.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _subscriptions.Dispose();
+
+        try
+        {
+            if (_module is not null)
+                await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit went away before the menu did; there is nothing left to release.
+        }
+
+        GC.SuppressFinalize(this);
     }
 }

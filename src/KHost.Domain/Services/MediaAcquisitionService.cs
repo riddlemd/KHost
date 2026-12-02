@@ -1,7 +1,5 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Messaging.Messages;
 using KHost.Common.Media;
 using System.Collections.Concurrent;
 using KHost.DataAccess.Repositories;
@@ -21,13 +19,16 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
     // to NotDownloaded instead of deleting them as it does a first download.
     private readonly ConcurrentDictionary<Guid, byte> _refetching = new();
 
+    // Around each find-or-create, so two imports of one path at once share one row: the second
+    // would otherwise miss it too and its create break the unique path index.
+    private readonly SemaphoreSlim _importLock = new(1, 1);
+
     public MediaAcquisitionService(
         ILogger<MediaAcquisitionService> logger,
         IMediaRepository repository,
         IMediaService mediaService,
         IOptionsMonitor<ServiceOptions> options,
-        IDownloadsService downloadsService,
-        IMessageBroker broker)
+        IDownloadsService downloadsService)
         : base(logger)
     {
         _repository = repository;
@@ -51,69 +52,28 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
 
     public async Task<Guid> ImportAsync(MediaImportRequest request)
     {
-        var existing = await _repository.FindByFilePathAsync(request.FilePath);
-        if (existing is not null)
+        await _importLock.WaitAsync();
+        try
         {
-            // The file is back where the row expects it, so the row is playable again.
-            if (existing.Status == MediaStatus.NotDownloaded && File.Exists(existing.FilePath))
-            {
-                existing.Status = MediaStatus.Ready;
-                await _mediaService.UpdateAsync(existing);
-            }
-
-            return existing.Id;
+            return await FindOrImportAsync(request);
         }
-
-        var created = await _mediaService.CreateAsync(new Media
+        finally
         {
-            FilePath = request.FilePath,
-            Title = request.Title,
-            Artist = request.Artist,
-            Duration = request.Duration,
-            Notes = request.Notes,
-            Format = Path.GetExtension(request.FilePath).TrimStart('.').ToUpperInvariant(),
-            Source = request.Source,
-            SourceKey = request.SourceKey,
-            IsEphemeral = request.IsEphemeral,
-            IsSingleUse = request.IsSingleUse,
-            Status = MediaStatus.Ready,
-            DateAdded = DateTime.UtcNow,
-        });
-
-        return created.Id;
+            _importLock.Release();
+        }
     }
 
     public async Task<ImportTicket> BeginImportAsync(MediaImportRequest request)
     {
-        var existing = await _repository.FindByFilePathAsync(request.FilePath);
-        if (existing is not null)
+        await _importLock.WaitAsync();
+        try
         {
-            // A provider fetching a removed file through its usual path gets the same row back, in flight.
-            if (existing.Status == MediaStatus.NotDownloaded)
-                return await BeginRefetchAsync(existing);
-
-            return new ImportTicket { MediaId = existing.Id, Cancellation = TokenFor(existing, request) };
+            return await FindOrBeginImportAsync(request);
         }
-
-        var created = await _mediaService.CreateAsync(new Media
+        finally
         {
-            FilePath = request.FilePath,
-            Title = request.Title,
-            Artist = request.Artist,
-            Duration = request.Duration,
-            Notes = request.Notes,
-            Format = Path.GetExtension(request.FilePath).TrimStart('.').ToUpperInvariant(),
-            Source = request.Source,
-            SourceKey = request.SourceKey,
-            IsEphemeral = request.IsEphemeral,
-            IsSingleUse = request.IsSingleUse,
-            Status = MediaStatus.Downloading,
-            DateAdded = DateTime.UtcNow,
-        });
-
-        var token = _downloadsService.Register(created.Id, request.Title, request.Artist, request.Source);
-
-        return new ImportTicket { MediaId = created.Id, Cancellation = token };
+            _importLock.Release();
+        }
     }
 
     /// <summary>Moves a row whose file was removed back into Downloading, with its Downloads entry, so
@@ -212,6 +172,44 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
         await _mediaService.DeleteAsync(mediaId);
     }
 
+    private async Task<Guid> FindOrImportAsync(MediaImportRequest request)
+    {
+        var existing = await _repository.FindByFilePathAsync(request.FilePath);
+        if (existing is not null)
+        {
+            // The file is back where the row expects it, so the row is playable again.
+            if (existing.Status == MediaStatus.NotDownloaded && File.Exists(existing.FilePath))
+            {
+                existing.Status = MediaStatus.Ready;
+                await _mediaService.UpdateAsync(existing);
+            }
+
+            return existing.Id;
+        }
+
+        var created = await _mediaService.CreateAsync(NewRow(request, MediaStatus.Ready));
+
+        return created.Id;
+    }
+
+    private async Task<ImportTicket> FindOrBeginImportAsync(MediaImportRequest request)
+    {
+        var existing = await _repository.FindByFilePathAsync(request.FilePath);
+        if (existing is not null)
+        {
+            // A provider fetching a removed file through its usual path gets the same row back, in flight.
+            if (existing.Status == MediaStatus.NotDownloaded)
+                return await BeginRefetchAsync(existing);
+
+            return new ImportTicket { MediaId = existing.Id, Cancellation = TokenFor(existing, request) };
+        }
+
+        var created = await _mediaService.CreateAsync(NewRow(request, MediaStatus.Downloading));
+
+        var token = _downloadsService.Register(created.Id, request.Title, request.Artist, request.Source);
+
+        return new ImportTicket { MediaId = created.Id, Cancellation = token };
+    }
 
     private async Task SettleAsync(Guid mediaId, MediaStatus status, DownloadState downloadState, string? reason = null)
     {
@@ -235,6 +233,23 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
         // BaseRepositoryService.UpdateAsync announces the change itself.
         await _mediaService.UpdateAsync(media);
     }
+
+    /// <summary>The library row a provider's import request describes, in <paramref name="status"/>.</summary>
+    private static Media NewRow(MediaImportRequest request, MediaStatus status) => new()
+    {
+        FilePath = request.FilePath,
+        Title = request.Title,
+        Artist = request.Artist,
+        Duration = request.Duration,
+        Notes = request.Notes,
+        Format = Path.GetExtension(request.FilePath).TrimStart('.').ToUpperInvariant(),
+        Source = request.Source,
+        SourceKey = request.SourceKey,
+        IsEphemeral = request.IsEphemeral,
+        IsSingleUse = request.IsSingleUse,
+        Status = status,
+        DateAdded = DateTime.UtcNow,
+    };
 
     public sealed class ServiceOptions
     {

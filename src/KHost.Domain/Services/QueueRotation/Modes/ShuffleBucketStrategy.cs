@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Abstractions.Services.QueueRotation;
+using KHost.Common.QueueRotation;
 
 namespace KHost.Domain.Services.QueueRotation.Modes;
 
@@ -15,7 +16,7 @@ public class ShuffleBucketStrategy : IQueueRotationMode
             .Select(u => new
             {
                 u.Id,
-                Songs = context.SongsSungTonight.TryGetValue(u.Id, out var c) ? c : 0,
+                Songs = context.SongsSungTonightBy(u.Id),
                 Tiebreak = Random.Shared.Next(),
             })
             .OrderBy(x => x.Songs)

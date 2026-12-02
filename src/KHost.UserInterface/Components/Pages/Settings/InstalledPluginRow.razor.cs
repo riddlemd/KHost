@@ -1,6 +1,5 @@
 using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
-using KHost.Common.Plugins;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -45,12 +44,6 @@ public partial class InstalledPluginRow
     {
         await SetEnabledAsync(Plugin.Id, enabled);
         await OnChanged.InvokeAsync();
-    }
-
-    private void OpenFolder(string directory)
-    {
-        if (Directory.Exists(directory))
-            ExternalLinks.Open(directory);
     }
 
     /// <summary>Manifest-only, never guessed: guessing would let the same plugin wear a different

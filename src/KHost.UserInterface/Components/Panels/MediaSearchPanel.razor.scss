@@ -91,6 +91,15 @@
     text-align: center;
 }
 
+// Under the table, in the wait message's voice: a note, not a warning.
+.kh-media-search-panel__truncated {
+    margin: 0;
+    padding: 10px 20px 14px;
+    color: var(--kh-text-muted);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
 .kh-media-search-panel__searching-label {
     // The provider is the useful half: a slow local search and a slow YouTube one want different
     // reactions from the host.

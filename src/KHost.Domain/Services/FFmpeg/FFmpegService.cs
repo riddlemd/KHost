@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -9,6 +8,7 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Plugins;
+using KHost.Domain.Services.VideoEncoding;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -402,36 +402,16 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
     {
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(path, "-version")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            }) ?? throw new Win32Exception("the process did not start");
+            var run = await FfmpegProcessRunner.RunToExitAsync(
+                path, "-version", workingDirectory: null, VersionTimeout, cancellationToken);
 
-            // Both pipes drained together: a program that fills stderr blocks before it exits.
-            var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var error = process.StandardError.ReadToEndAsync(cancellationToken);
-
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(VersionTimeout);
-
-            try
-            {
-                await process.WaitForExitAsync(timeout.Token);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            {
-                try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-
+            if (run.TimedOut)
                 return new FFmpegVersionRun(null, $"it did not answer within {VersionTimeout.TotalSeconds:0} seconds.");
-            }
 
-            if (process.ExitCode != 0)
-                return new FFmpegVersionRun(null, DescribeExit(process.ExitCode, await error));
+            if (run.ExitCode != 0)
+                return new FFmpegVersionRun(null, DescribeExit(run));
 
-            return FFmpegLocator.ParseVersion(await output) is { } version
+            return FFmpegLocator.ParseVersion(run.Output) is { } version
                 ? new FFmpegVersionRun(version, null)
                 : new FFmpegVersionRun(null, "it ran but did not report a version.");
         }
@@ -441,16 +421,16 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
         }
     }
 
-    private static string DescribeExit(int exitCode, string error)
+    private static string DescribeExit(FfmpegRun run)
     {
         // 128 + SIGKILL: how macOS stops a binary whose signature it will not accept, with nothing
         // written to stderr to say so.
-        if (OperatingSystem.IsMacOS() && exitCode == 137)
+        if (OperatingSystem.IsMacOS() && run.ExitCode == 137)
             return "macOS stopped it from running, which usually means it is not signed for this Mac.";
 
-        var firstLine = error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
-
-        return firstLine is null ? $"it exited with code {exitCode}." : $"it exited with code {exitCode}: {firstLine}";
+        return run.FirstErrorLine is { } firstLine
+            ? $"it exited with code {run.ExitCode}: {firstLine}"
+            : $"it exited with code {run.ExitCode}.";
     }
 }
 

@@ -1,5 +1,4 @@
 using KHost.Telemetry;
-using Microsoft.Extensions.Hosting;
 
 namespace KHost.UserInterface.Services;
 

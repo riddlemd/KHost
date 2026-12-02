@@ -2,7 +2,6 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Common.Repositories;
 using KHost.Common.Visualisations;
 using KHost.DataAccess.Repositories;
 using Microsoft.Extensions.Logging;
@@ -18,6 +17,8 @@ public class VisualisationPlaylistService : BaseSearchableRepositoryService<Visu
     private readonly Dictionary<Guid, Guid> _lastPicked = [];
     private readonly Random _random;
 
+    protected override string BuiltInKind => "visualisation playlist";
+
     public VisualisationPlaylistService(ILogger<VisualisationPlaylistService> logger, IVisualisationPlaylistRepository repository,
         IMessageBroker broker, Random? random = null)
         : base(logger, repository, broker, new VisualisationPlaylistsChanged())
@@ -29,14 +30,11 @@ public class VisualisationPlaylistService : BaseSearchableRepositoryService<Visu
 
     public Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithEntriesAsync() => Repository.ReadAllWithEntriesAsync();
 
+    public Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithoutEntriesAsync() => Repository.ReadAllWithoutEntriesAsync();
+
     public override async Task<bool> DeleteAsync(Guid id)
     {
-        if (RepositoryModels.IsBuiltIn(id))
-        {
-            Logger.LogWarning("Refused to delete built-in visualisation playlist {PlaylistId}", id);
-            return false;
-        }
-
+        // The base refuses a built-in (BuiltInKind) before anything is deleted.
         var deleted = await base.DeleteAsync(id);
         if (deleted) Forget(id);
 

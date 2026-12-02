@@ -1,7 +1,8 @@
+@inherits DialogBase
 @using KHost.Abstractions.Interactions.Requests
 @using KHost.UserInterface.Models
 
-<Dialog IsOpen="IsOpen" Class="@($"{_rootClassName} {Class.Trim()}".Trim())" OnClose="OnClose">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
     <Header>
         <Icon Name="key-fill" /> @Title
     </Header>

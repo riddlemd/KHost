@@ -36,6 +36,9 @@ public interface IMediaRepository : IRepository<Media>, ISearchable<Media, Media
     /// <returns>Ordered by title; empty when <paramref name="types"/> is empty.</returns>
     Task<IReadOnlyList<Media>> ReadAllByTypesAsync(params MediaType[] types);
 
+    /// <summary>The rows with these ids, in one query; an id with no row is left out.</summary>
+    Task<IReadOnlyList<Media>> ReadManyAsync(IEnumerable<Guid> ids);
+
     /// <summary>Dedup spans every type: FilePath is unique table-wide, ads included.</summary>
     /// <returns>The subset of <paramref name="filePaths"/> already in the library. Paths compare
     /// without regard to case, except on Linux, where case distinguishes two files.</returns>
@@ -48,7 +51,8 @@ public interface IMediaRepository : IRepository<Media>, ISearchable<Media, Media
     /// <summary>Rows whose size is one of <paramref name="sizes"/>: the dedup prefilter.</summary>
     Task<IReadOnlyList<Media>> GetByFileSizesAsync(IEnumerable<long> sizes);
 
-    /// <summary>Rows imported before content dedup, which have no size to match on yet.</summary>
+    /// <summary>Rows imported before content dedup, which have no size to match on yet; never one
+    /// whose file is away or still arriving.</summary>
     Task<IReadOnlyList<Media>> GetWithoutFileSizeAsync();
 
     /// <summary>Persists size and hashes only, leaving every other column on the row untouched.</summary>

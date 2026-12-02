@@ -7,8 +7,8 @@
 
 const frames = new WeakMap();
 
-// What the page posts back: a drag dropped, the gap moved, a component clicked, the words measured.
-const RELAYED = new Set(['moved', 'gap-moved', 'picked', 'metrics']);
+// What the page posts back: a drag dropped, a component clicked, the words measured.
+const RELAYED = new Set(['moved', 'picked', 'metrics']);
 
 export function attach(frame, dotnet, method) {
     if (!frame || frames.has(frame)) return;

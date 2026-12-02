@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using Bunit;
 using KHost.Abstractions.Models;
@@ -15,6 +16,7 @@ public class EditPlaylistDialogTests : BunitContext
     private readonly IMediaPoolService _pools = Substitute.For<IMediaPoolService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IAppSettingsService _appSettings = Substitute.For<IAppSettingsService>();
+    private readonly Dictionary<Guid, Media> _rows = [];
 
     private readonly Media _bed = new()
     {
@@ -40,6 +42,7 @@ public class EditPlaylistDialogTests : BunitContext
     public EditPlaylistDialogTests()
     {
         this.AddKHostTestDefaults(media: _media);
+        _media.ReadsMany(_rows.GetValueOrDefault);
 
         // NSubstitute hands back a completed task wrapping null otherwise, and the dialog counts it.
         _media.SearchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(),
@@ -172,7 +175,7 @@ public class EditPlaylistDialogTests : BunitContext
             Status = MediaStatus.Ready,
         };
 
-        _media.ReadAsync(media.Id).Returns(media);
+        _rows[media.Id] = media;
 
         return media;
     }
@@ -223,6 +226,41 @@ public class EditPlaylistDialogTests : BunitContext
         dialog.FindAll("button").First(button => button.TextContent.Contains("Add entry")).Click();
 
         return dialog.FindComponent<ComboBox<EditPlaylistDialog.AddChoice>>();
+    }
+
+    /// <summary>Opening a long playlist read its rows one query at a time before anything showed.</summary>
+    [Fact]
+    public async Task Opening_ReadsEveryEntrysRowsInOneCall_AndKeepsTheEntryOrder()
+    {
+        var first = Media("first.mp4", "MP4", TimeSpan.FromSeconds(10));
+        var second = Media("second.png", "PNG", null);
+        var voice = Media("voice.mp3", "MP3", TimeSpan.FromSeconds(20));
+        var third = Media("third.mp4", "MP4", TimeSpan.FromSeconds(30));
+
+        // Answered back to front: the batch read promises no order, the playlist keeps its own.
+        _media.ReadManyAsync(Arg.Any<IEnumerable<Guid>>())
+            .Returns(call => (IReadOnlyList<Media>)[.. call.Arg<IEnumerable<Guid>>().Reverse().Select(id => _rows[id])]);
+
+        var pool = new MediaPool
+        {
+            Name = "Spots",
+            Purpose = PoolPurpose.Ads,
+            Entries =
+            [
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = first.Id, Position = 0 },
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = second.Id, AudioMediaId = voice.Id, Position = 1 },
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = third.Id, Position = 2 },
+            ],
+        };
+
+        var rendered = RenderDialog(pool, PoolPurpose.Ads);
+
+        Assert.Equal(
+            ["first.mp4", "second.png", "third.mp4"],
+            rendered.FindAll("tbody tr > td.kh-table__cell--fill").Select(cell => cell.FirstChild!.TextContent.Trim()));
+        await _media.Received(1).ReadManyAsync(Arg.Is<IEnumerable<Guid>>(ids =>
+            ids.Order().SequenceEqual(new[] { first.Id, second.Id, voice.Id, third.Id }.Order())));
+        await _media.DidNotReceive().ReadAsync(Arg.Any<Guid>());
     }
 
     private static MediaPool WithEntry(MediaPoolEntry entry)
@@ -371,6 +409,35 @@ public class EditPlaylistDialogTests : BunitContext
         rendered.Find(".kh-button--primary").Click();
 
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>A number field always speaks with a point, whatever the machine's language, so a
+    /// German machine must neither read "12.5" as 125 nor write "12,5" back into the field.</summary>
+    [Fact]
+    public void AnAdsSeconds_ReadAndShownWithAPoint_OnAMachineThatWritesACommaInstead()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        try
+        {
+            MediaPool? saved = null;
+            var rendered = RenderDialog(new MediaPool
+            {
+                Name = "Spots",
+                Entries = [new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = Guid.NewGuid(), Duration = TimeSpan.FromSeconds(7.5) }],
+            }, PoolPurpose.Ads, pool => saved = pool);
+
+            Assert.Equal("7.5", rendered.Find(".kh-playlist-dialog__duration").GetAttribute("value"));
+
+            rendered.Find(".kh-playlist-dialog__duration").Change("12.5");
+            rendered.Find(".kh-button--primary").Click();
+
+            Assert.Equal(TimeSpan.FromSeconds(12.5), Assert.Single(saved!.Entries).Duration);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 
     // Cancel has to leave the stored playlist alone, so the dialog edits a copy.

@@ -21,6 +21,7 @@ public partial class VisualisationsManagerPage : IDisposable
     [Inject] private IDialogService Dialogs { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<VisualisationsManagerPage> Logger { get; set; } = default!;
     [Inject] private IMediaService Media { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
 
@@ -86,11 +87,11 @@ public partial class VisualisationsManagerPage : IDisposable
     }
 
     private void OnChanged()
-        => _ = InvokeAsync(async () =>
+        => InvokeAsync(async () =>
         {
             await RefreshAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     /// <summary>Re-reads the store. A draft with edits is kept, so another page's change, or this
     /// page's own add or import, never throws away what the host has not saved yet.</summary>

@@ -45,6 +45,20 @@ public class FileScreenKeyStoreTests : IDisposable
     }
 
     [Fact]
+    public void Provision_OverAnOlderReadableKeyFile_LeavesOnlyAnOwnerOnlyKey()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        var path = _store.Provision("Screen 1");
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+
+        _store.Provision("Screen 1");
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+        Assert.Single(Directory.GetFiles(_root));
+    }
+
+    [Fact]
     public void Revoke_RemovesTheKey()
     {
         _store.Provision("Screen 1");

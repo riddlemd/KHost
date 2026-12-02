@@ -146,8 +146,6 @@ public static class ThemeVariableCatalog
     public static string FallbackFor(string key)
         => _byKey.TryGetValue(key, out var field) ? field.Fallback : "";
 
-    public static bool IsKnown(string key) => _byKey.ContainsKey(key);
-
     public static ThemeVariable? Find(string key) => _byKey.TryGetValue(key, out var field) ? field : null;
 
     /// <summary>The grape palette, used to seed a theme created from scratch.</summary>

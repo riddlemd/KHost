@@ -67,6 +67,7 @@ public class UserManagerPageEditTests : BunitContext
         Services.AddSingleton(userGroups);
         Services.AddSingleton(performances);
         Services.AddSingleton(Substitute.For<ITipsService>());
+        Services.AddSingleton(Substitute.For<ITipsRepository>());
         Services.AddSingleton(Substitute.For<IVenuesService>());
         Services.AddSingleton(appSettings);
         Services.AddSingleton<IMessageBroker>(broker);

@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -12,7 +11,7 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Components.Panels;
 
-public partial class NowPlayingPanel : IDisposable
+public partial class NowPlayingPanel : IAsyncDisposable
 {
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
@@ -21,6 +20,7 @@ public partial class NowPlayingPanel : IDisposable
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<NowPlayingPanel> Logger { get; set; } = default!;
     [Inject] private INextSingerCardService NextSingerCard { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ITimedLyricsService LyricsService { get; set; } = default!;
@@ -79,12 +79,12 @@ public partial class NowPlayingPanel : IDisposable
     {
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(changed =>
         {
-            _ = InvokeAsync(RefreshLanesAsync);
+            InvokeAsync(RefreshLanesAsync).LogFailures(Logger);
             OnStateChanged(null, EventArgs.Empty);
         }));
 
         // The lanes take the words' own colours, which the adjustments can move mid-song.
-        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() => RefreshLanesAsync(reread: true))));
+        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() => RefreshLanesAsync(reread: true)).LogFailures(Logger)));
 
         // Any of these can change who is up next or what their top song looks like.
         _subscriptions.Add(Broker.Subscribe<SingerQueueChanged>(_ => RequestPlayNext()));
@@ -100,40 +100,21 @@ public partial class NowPlayingPanel : IDisposable
         // it does with either event.
         PlaybackService.PositionChanged += OnStateChanged;
 
-        _ = InvokeAsync(RefreshLanesAsync);
+        InvokeAsync(RefreshLanesAsync).LogFailures(Logger);
         RequestPlayNext();
     }
 
     /// <summary>Same load-then-play path the queue's own ▶ button uses
-    /// (<see cref="Panels.SelectedSingerInfoPanel"/>'s <c>LoadAndPlayAsync</c>): do nothing while a
-    /// song is loaded, and nothing when the top singer's next song is not Ready.</summary>
-    private async Task PlayNextAsync()
+    /// (<see cref="PlaybackStarts.LoadAndPlayAsync"/>): do nothing while a song is loaded.</summary>
+    private Task PlayNextAsync()
     {
-        if (PlaybackService.CurrentPerformance is not null) return;
-        if (_playNextPerformance is not { } performance || _playNextMedia is not { } media) return;
-        if (media.Status != MediaStatus.Ready) return;
+        if (PlaybackService.CurrentPerformance is not null) return Task.CompletedTask;
+        if (_playNextPerformance is not { } performance || _playNextMedia is not { } media) return Task.CompletedTask;
 
-        if (!await PlaybackService.HasConnectedScreenAsync())
-        {
-            await DialogService.ShowNoScreensAsync();
-            return;
-        }
-
-        try
-        {
-            await PlaybackService.LoadAsync(performance, media);
-            await PlaybackService.PlayAsync();
-        }
-        catch (KHostException ex)
-        {
-            await DialogService.ShowErrorAsync(
-                ex,
-                title: "Couldn't start this song",
-                onRetry: () => _ = PlayNextAsync());
-        }
+        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: PlayNextAsync);
     }
 
-    private void RequestPlayNext() => _ = InvokeAsync(() => _playNextRefresh.RequestAsync(Stale.PlayNext));
+    private void RequestPlayNext() => InvokeAsync(() => _playNextRefresh.RequestAsync(Stale.PlayNext)).LogFailures(Logger);
 
     private async Task RefreshPlayNextAsync()
     {
@@ -224,14 +205,25 @@ public partial class NowPlayingPanel : IDisposable
 
     private void OnStateChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
 
-    private static string FormatTime(TimeSpan ts) =>
-        $"{(int)ts.TotalMinutes}:{ts.Seconds:D2}";
-
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _subscriptions.Dispose();
 
         PlaybackService.PositionChanged -= OnStateChanged;
+
+        // The panel is built again on every return to the dashboard; an import left behind stays
+        // pinned in the page for the rest of the session.
+        try
+        {
+            if (_seekBar is not null)
+                await _seekBar.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit went away before the panel did; there is nothing left to release.
+        }
+
+        GC.SuppressFinalize(this);
     }
 
     [Flags]

@@ -1,4 +1,3 @@
-using KHost.Secrets.Interop;
 using KHost.Secrets.Interop.MacOS;
 
 namespace KHost.Secrets;

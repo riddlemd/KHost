@@ -65,8 +65,7 @@ function screenLayoutRow(layout, row) {
         .map((entry) => entry.key);
 }
 
-/// The moment of the night. `state` is the host's screen state (performanceUnderWay,
-/// breakMusicPlaying); `words` is when the song's first page shows and when its outro starts, or
+/// The moment of the night. `state` is the host's screen state (performanceUnderWay); `words` is when the song's first page shows and when its outro starts, or
 /// null for a song with no timed words or none at all; `t` is the song clock (null when nothing
 /// holds a song).
 ///
@@ -128,7 +127,7 @@ function createScreenLayout({
     ResizeObserverType = typeof ResizeObserver === 'function' ? ResizeObserver : null,
 } = {}) {
     let layout = screenLayoutNormalise(null);
-    let state = { performanceUnderWay: false, breakMusicPlaying: false };
+    let state = { performanceUnderWay: false };
     let words = null;
     let moment = null;
     let part = null;
@@ -379,12 +378,10 @@ function createScreenLayout({
             apply();
         },
 
-        /// The host's screen state (`screen-state`): whether a performance is under way and whether
-        /// break music is playing.
+        /// The host's screen state (`screen-state`): whether a performance is under way.
         setState(message) {
             state = {
                 performanceUnderWay: !!(message && message.performanceUnderWay),
-                breakMusicPlaying: !!(message && message.breakMusicPlaying),
             };
             apply();
         },

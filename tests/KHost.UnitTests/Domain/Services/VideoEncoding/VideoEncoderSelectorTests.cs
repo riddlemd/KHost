@@ -267,6 +267,53 @@ public class VideoEncoderSelectorTests
         Assert.Equal(0, _runner.Runs);
     }
 
+    /// <summary>A listing that times out (a busy machine at startup) says nothing about the build,
+    /// so it must not pin libx264 for the rest of the night.</summary>
+    [Fact]
+    public async Task SelectAsync_TheListingTimesOutOnce_ProbesAgainAndTakesTheHardware()
+    {
+        _runner.Listed("h264_videotoolbox");
+        _runner.Outcomes["h264_videotoolbox"] = Outcome.Works;
+        _runner.ListingTimeouts = 1;
+        var selector = Selector([VideoEncoderProfile.VideoToolbox]);
+
+        Assert.Equal(VideoEncoderProfile.Software, await selector.SelectAsync(VideoEncoderPreference.Auto));
+        await WaitUntilAsync(() => _runner.Probed.Count == 1);
+
+        Assert.Equal(VideoEncoderProfile.VideoToolbox, await selector.SelectAsync(VideoEncoderPreference.Auto));
+        Assert.False(_logger.Has(LogLevel.Information, "not in this ffmpeg build"));
+    }
+
+    [Fact]
+    public async Task SelectAsync_ATestEncodeTimesOutOnce_ProbesAgainAndTakesTheHardware()
+    {
+        _runner.Listed("h264_videotoolbox");
+        _runner.Outcomes["h264_videotoolbox"] = Outcome.Works;
+        _runner.ProbeTimeouts = 1;
+        var selector = Selector([VideoEncoderProfile.VideoToolbox]);
+
+        Assert.Equal(VideoEncoderProfile.Software, await selector.SelectAsync(VideoEncoderPreference.Auto));
+        await WaitUntilAsync(() => _runner.Probed.Count == 2);
+
+        Assert.Equal(VideoEncoderProfile.VideoToolbox, await selector.SelectAsync(VideoEncoderPreference.Auto));
+    }
+
+    /// <summary>An ffmpeg that never answers is not retried all night: each try costs the timeout.</summary>
+    [Fact]
+    public async Task SelectAsync_TheListingAlwaysTimesOut_GivesUpAfterAFewTries()
+    {
+        _runner.Listed("h264_videotoolbox");
+        _runner.ListingTimeouts = int.MaxValue;
+        var selector = Selector([VideoEncoderProfile.VideoToolbox]);
+
+        await selector.SelectAsync(VideoEncoderPreference.Auto);
+        await WaitUntilAsync(() => _runner.Listings == 3);
+        await Task.Delay(100);
+
+        Assert.Equal(VideoEncoderProfile.Software, await selector.SelectAsync(VideoEncoderPreference.Auto));
+        Assert.Equal(3, _runner.Listings);
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition)
     {
         for (var i = 0; i < 200 && !condition(); i++) await Task.Delay(10);
@@ -299,6 +346,10 @@ public class VideoEncoderSelectorTests
         /// <summary>Holds the encoder listing until released, so a probe can be caught mid-run.</summary>
         public TaskCompletionSource? ListingGate { get; set; }
 
+        /// <summary>How many listings, then test encodes, time out before they answer.</summary>
+        public int ListingTimeouts { get; set; }
+        public int ProbeTimeouts { get; set; }
+
         /// <summary>The ffmpeg the host would run; null while none is installed.</summary>
         public string? Located { get; set; } = "/opt/ffmpeg/ffmpeg";
 
@@ -322,11 +373,14 @@ public class VideoEncoderSelectorTests
             {
                 Interlocked.Increment(ref _listings);
                 if (ListingGate is { } gate) await gate.Task;
+                if (ListingTimeouts-- > 0) return new FfmpegRun(-1, "", "timed out after 10s", TimedOut: true);
                 return new FfmpegRun(0, _listing, "");
             }
 
             var codec = arguments.Split(' ').SkipWhile(a => a != "-c:v").Skip(1).First();
             lock (Probed) Probed.Add(codec);
+
+            if (ProbeTimeouts-- > 0) return new FfmpegRun(-1, "", "timed out after 20s", TimedOut: true);
 
             switch (Outcomes.GetValueOrDefault(codec, Outcome.Fails))
             {

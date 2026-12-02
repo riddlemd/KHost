@@ -3,7 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
-using KHost.UserInterface.Models;
+using KHost.DataAccess.Repositories;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 
@@ -12,11 +12,12 @@ namespace KHost.UserInterface.Components.Pages.Settings;
 public partial class TipsManagerPage : IDisposable
 {
     [Inject] private ITipsService TipsService { get; set; } = default!;
-    [Inject] private IUsersService UsersService { get; set; } = default!;
+    [Inject] private IUsersRepository UsersRepository { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<TipsManagerPage> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -28,17 +29,25 @@ public partial class TipsManagerPage : IDisposable
     {
         _subscriptions.Add(Broker.Subscribe<TipsChanged>(OnStateChanged));
 
-        _search = new PagedSearch<Tip>(TipsService.SearchAsync) { Size = AppSettingsService.Current.TipsPageSize };
+        // Names are read for the rows each search returns, not once on opening: a list read up
+        // front misses anyone past its first page and anyone added while the page is open.
+        _search = new PagedSearch<Tip>(TipsService.SearchAsync)
+        {
+            Size = AppSettingsService.Current.TipsPageSize,
+            OnSearched = LoadNamesAsync,
+        };
 
-        await LoadUsersAsync();
-        await LoadVenuesAsync();
         await _search.SearchAsync();
     }
 
-    private async Task LoadUsersAsync()
+    private async Task LoadNamesAsync(PaginatedResult<Tip> result)
     {
-        var result = await UsersService.ReadAllAsync(pageSize: 1000);
-        _userNames = result.Items.ToDictionary(u => u.Id, u => u.Name);
+        var users = await UsersRepository.ReadManyAsync(result.Items.Select(t => t.UserId).Distinct());
+        _userNames = users.ToDictionary(u => u.Id, u => u.Name);
+
+        // Venues are few; read again only when the page names one not yet known.
+        if (result.Items.Any(t => t.VenueId is { } id && !_venueNames.ContainsKey(id)))
+            await LoadVenuesAsync();
     }
 
     private string GetSingerName(Guid userId)
@@ -68,16 +77,7 @@ public partial class TipsManagerPage : IDisposable
         await DialogService.RequestEditAsync(tip, async updated => await SaveAsync(updated));
     }
 
-    private async Task SaveAsync(Tip? tip)
-    {
-        if (tip is null) return;
-
-        var existing = await TipsService.ReadAsync(tip.Id);
-        if (existing is null)
-            await TipsService.CreateAsync(tip);
-        else
-            await TipsService.UpdateAsync(tip);
-    }
+    private Task SaveAsync(Tip? tip) => TipsService.CreateOrUpdateAsync(tip);
 
     // Unconditional: a destructive action must not hinge on which venue is selected.
     private async Task StartDeleteAsync(Tip tip)
@@ -85,7 +85,7 @@ public partial class TipsManagerPage : IDisposable
         var singer = GetSingerName(tip.UserId);
 
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to delete the tip from <span class=\"kh-emphasis\">{singer}</span> for {tip.AmountInCents.CentsToCurrencyString()}?",
+            $"Are you sure you want to delete the tip from {DialogMarkup.Emphasis(singer)} for {tip.AmountInCents.CentsToCurrencyString()}?",
             async () => await TipsService.DeleteAsync(tip.Id),
             "Delete Tip",
             "Delete"
@@ -93,11 +93,11 @@ public partial class TipsManagerPage : IDisposable
     }
 
     private void OnStateChanged(TipsChanged message)
-        => _ = InvokeAsync(async () =>
+        => InvokeAsync(async () =>
         {
             await _search.ReloadClampedAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     public void Dispose() => _subscriptions.Dispose();
 }

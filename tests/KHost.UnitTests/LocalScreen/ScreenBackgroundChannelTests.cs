@@ -1,7 +1,6 @@
 using KHost.IPC.SignalR.Contracts;
 using KHost.LocalScreen;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 
 namespace KHost.UnitTests.LocalScreen;
 
@@ -104,12 +103,15 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
         Assert.True(state.HasEnded);
     }
 
+    // The host acts only on a bed that has ended; a reply to every break-music command was a signed
+    // round trip it threw away, holding the next command behind it. Nor may it be playback state:
+    // that would tell the host the song had moved.
     [Fact]
-    public void ABackgroundCommand_RepliesWithBackgroundStateRatherThanPlaybackState()
+    public void ABackgroundCommand_SendsTheHostNothing()
     {
         Receive(new PlayBackgroundCommand());
 
-        Assert.IsType<ScreenBackgroundState>(Assert.Single(_sentToHost));
+        Assert.Empty(_sentToHost);
     }
 
     [Fact]

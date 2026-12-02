@@ -15,8 +15,6 @@ public partial class EditVenueBreakMusic
     [Inject] private IBreakMusicService BreakMusic { get; set; } = default!;
 
     private IReadOnlyList<MediaPool> _breakMusicPools = [];
-    private MediaPool? _breakMusicPool;
-    private string _breakMusicPoolText = "";
 
     /// <summary>Whether break music comes from this host's own playlists, the one mode a venue
     /// still picks something for.</summary>
@@ -28,23 +26,10 @@ public partial class EditVenueBreakMusic
     {
         // Null venue id: a playlist belongs to every venue unless it was scoped to one, and this
         // dialog may be editing a venue that is not the one currently selected.
-        _breakMusicPools = await MediaPools.ReadAllWithEntriesAsync(PoolPurpose.BreakMusic, venueId: null);
-
-        _breakMusicPool = _breakMusicPools.FirstOrDefault(pool => pool.Id == Model.BreakMusicPoolId);
-        _breakMusicPoolText = _breakMusicPool?.Name ?? "";
+        _breakMusicPools = await MediaPools.ReadAllWithoutEntriesAsync(PoolPurpose.BreakMusic, venueId: null);
 
         // The field reads "none" over an id that resolves to nothing; saving must agree with it.
-        if (_breakMusicPool is null)
+        if (!_breakMusicPools.Any(pool => pool.Id == Model.BreakMusicPoolId))
             Model.BreakMusicPoolId = null;
     }
-
-    private void OnBreakMusicPoolChanged(MediaPool? pool)
-    {
-        _breakMusicPool = pool;
-        Model.BreakMusicPoolId = pool?.Id;
-    }
-
-    private Task<IReadOnlyList<MediaPool>> SearchBreakMusicPoolsAsync(string term)
-        => Task.FromResult<IReadOnlyList<MediaPool>>(
-            [.. _breakMusicPools.Where(pool => pool.Name.Contains(term, StringComparison.OrdinalIgnoreCase))]);
 }

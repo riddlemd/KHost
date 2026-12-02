@@ -2,7 +2,6 @@ using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.MediaProviders;
-using KHost.Abstractions.Messaging;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -201,7 +200,7 @@ public class MediaSearchPanelColumnsTests : BunitContext
         // The panel reaches the library by source name like any other provider once one is
         // registered, so stub both overloads rather than betting on which it picks.
         _search.SearchAsync(Arg.Any<string>()).Returns(results);
-        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(results);
+        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>()).Returns(results);
 
         var panel = Render<MediaSearchPanel>();
         panel.Find(".kh-split-button, button").Click();

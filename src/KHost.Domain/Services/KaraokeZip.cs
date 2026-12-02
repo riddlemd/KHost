@@ -28,15 +28,16 @@ internal static class KaraokeZip
     public const string TooLargeCode = "KH-CDG-ZIP-TOO-LARGE";
 
     /// <summary>Throws a <see cref="KHostException"/> naming why the zip is not one song.</summary>
-    public static void Validate(string zipPath, long maxExpandedBytes = DefaultMaxExpandedBytes)
+    public static void Validate(string zipPath)
     {
         using var archive = Open(zipPath);
-        FindPair(archive, zipPath, maxExpandedBytes);
+        FindPair(archive, zipPath, DefaultMaxExpandedBytes);
     }
 
     /// <summary>Writes the pair into <paramref name="directory"/> and returns the <c>.cdg</c>.</summary>
     /// <remarks>The audio lands beside it under the same stem, so <see cref="MediaFormats.FindKaraokeAudio"/>
     /// finds it by the rule every loose pair uses.</remarks>
+    /// <param name="maxExpandedBytes">The cap on what the pair may expand to; tests lower it.</param>
     public static async Task<string> ExtractPairAsync(
         string zipPath,
         string directory,
@@ -59,11 +60,10 @@ internal static class KaraokeZip
     public static async Task<string> ExtractAudioAsync(
         string zipPath,
         string directory,
-        long maxExpandedBytes = DefaultMaxExpandedBytes,
         CancellationToken cancellationToken = default)
     {
         using var archive = Open(zipPath);
-        var (_, audio) = FindPair(archive, zipPath, maxExpandedBytes);
+        var (_, audio) = FindPair(archive, zipPath, DefaultMaxExpandedBytes);
 
         var audioPath = Path.Combine(directory, ExtractedStem + AudioExtensionOf(audio));
         await ExtractAsync(audio, audioPath, zipPath, cancellationToken);

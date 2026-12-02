@@ -88,7 +88,6 @@ public class LocalScreenMarqueeRedrawTests : IDisposable
         var connection = Substitute.For<IScreenConnection>();
         connection.ScreenId.Returns(LocalScreenDisplayProvider.LocalScreenId);
         connection.ConnectionId.Returns("conn-a");
-        connection.IsConnected.Returns(true);
 
         _screenServer.ScreenConnected += Raise.EventWith(
             _screenServer, new ScreenConnectionEventArgs { Connection = connection });

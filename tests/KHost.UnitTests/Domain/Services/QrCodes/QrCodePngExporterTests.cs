@@ -1,4 +1,3 @@
-using KHost.Abstractions.Models;
 using KHost.Domain.Services.QrCodes;
 
 namespace KHost.UnitTests.Domain.Services.QrCodes;
@@ -67,6 +66,15 @@ public class QrCodePngExporterTests : IDisposable
 
         Assert.Equal(_directory, Path.GetDirectoryName(path));
         Assert.Equal("AC-DC Night- Main QR code.png", Path.GetFileName(path));
+    }
+
+    /// <summary>The same name on every system, so a file saved on a Mac copies to Windows as it is.</summary>
+    [Fact]
+    public async Task SaveAsync_ANameWithCharactersWindowsRefuses_IsSafeOnEverySystem()
+    {
+        var path = await _exporter.SaveAsync("example-owner", "Who's Next? <Live>");
+
+        Assert.Equal("Who's Next- -Live-.png", Path.GetFileName(path));
     }
 
     /// <summary>The code saved is the one registered now, so a scanner reads what the room would.</summary>

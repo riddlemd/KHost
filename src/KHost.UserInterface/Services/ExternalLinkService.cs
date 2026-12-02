@@ -8,4 +8,10 @@ public sealed class ExternalLinkService : IExternalLinkService
     // otherwise open a second app window, so UseShellExecute hands off instead.
     public void Open(string url)
         => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+
+    public void OpenFolder(string directory)
+    {
+        if (Directory.Exists(directory))
+            Open(directory);
+    }
 }

@@ -4,7 +4,6 @@ using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Plugins.Secrets;
-using System.Text.Json;
 using KHost.Domain.Services.QrCodes;
 using Microsoft.Extensions.Logging;
 

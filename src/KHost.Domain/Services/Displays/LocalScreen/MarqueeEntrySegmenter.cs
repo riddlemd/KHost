@@ -10,8 +10,9 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// type, not a plugin contract, and folding this in with <see cref="MarqueeText"/> would pull a
 /// published-package shape change for a display nothing but the local screen currently colours.
 /// Reuses <see cref="MarqueeText"/>'s tags and default format, so the two can never disagree on what
-/// a turn says — only on how it is coloured.</remarks>
-internal static class MarqueeEntrySegmenter
+/// a turn says — only on how it is coloured. Public so the venue dialog's preview composes the
+/// band through the same rules as the screen.</remarks>
+public static class MarqueeEntrySegmenter
 {
     /// <summary>One upcoming turn's segments, in reading order. A singer with nothing queued is one
     /// <see cref="MarqueeSegmentKind.Singer"/> segment, matching <see cref="MarqueeText.ComposeEntry"/>.</summary>

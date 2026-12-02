@@ -1,7 +1,6 @@
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 
 namespace KHost.UnitTests.Domain.Services;

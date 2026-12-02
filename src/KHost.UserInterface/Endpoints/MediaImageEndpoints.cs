@@ -1,6 +1,6 @@
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Media;
+using KHost.Domain.Services;
 
 namespace KHost.UserInterface.Endpoints;
 
@@ -9,10 +9,10 @@ namespace KHost.UserInterface.Endpoints;
 public static class MediaImageEndpoints
 {
     /// <summary>Where a still is served, relative to the host, so a console in another browser reaches it too.</summary>
-    public static string PathFor(Guid mediaId) => $"/media/image/{mediaId}";
+    public static string PathFor(Guid mediaId) => $"{HlsMediaStreamService.ImageRoutePrefix}{mediaId}";
 
     public static IEndpointConventionBuilder MapMediaImages(this IEndpointRouteBuilder endpoints)
-        => endpoints.MapGet("/media/image/{mediaId:guid}", async (
+        => endpoints.MapGet(HlsMediaStreamService.ImageRoutePrefix + "{mediaId:guid}", async (
             Guid mediaId,
             IMediaService media,
             HttpContext context) =>

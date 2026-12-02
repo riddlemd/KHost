@@ -22,15 +22,6 @@ public sealed class ThemeDefinition
     /// <remarks>The rest are derived when the stylesheet is built, so nothing stored goes stale.</remarks>
     public Dictionary<string, string> Variables { get; set; } = [];
 
-    public ThemeDefinition CloneAs(string id, string name) => new()
-    {
-        Id = id,
-        Name = name,
-        IsBuiltIn = false,
-        IsEnabled = true,
-        Variables = new Dictionary<string, string>(Variables)
-    };
-
     public string this[string key] => Variables.TryGetValue(key, out var value)
         ? value
         : ThemeVariableCatalog.FallbackFor(key);

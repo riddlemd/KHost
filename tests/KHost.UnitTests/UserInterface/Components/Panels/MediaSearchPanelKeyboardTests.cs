@@ -1,5 +1,4 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.MediaProviders;
@@ -35,7 +34,7 @@ public class MediaSearchPanelKeyboardTests : BunitContext
         IReadOnlyList<IMediaProvider> providers =
             [Provider(LocalSource, "Local"), Provider("Alpha", "Alpha"), Provider("Beta", "Beta")];
         _search.Providers.Returns(providers);
-        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>())
+        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>())
             .Returns(_ => [Entity("One"), Entity("Two"), Entity("Three")]);
 
         _queue.Users.Returns(_ => []);

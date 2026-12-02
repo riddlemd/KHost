@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
-using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -18,7 +17,6 @@ public partial class MediaSearchPanel : IDisposable
     [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
-    [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IControlState ControlState { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
@@ -34,14 +32,24 @@ public partial class MediaSearchPanel : IDisposable
     /// <summary>Rows drawn at most; a longer list is cut here, and the keyboard walks only these.</summary>
     private const int MaxVisibleResults = 300;
 
+    /// <summary>What a library search asks for: one past what is drawn, so the panel knows it cut.
+    /// Asking for nothing gets the repository's page of 50, with no sign there were more.</summary>
+    private const int LibraryPageSize = MaxVisibleResults + 1;
+
     private readonly SubscriptionSet _subscriptions = new();
     private readonly CoalescedRefresh<Stale> _refresh;
 
     private bool _searching;
     private string _query = "";
     private List<MediaSearchEntity>? _results;
-    private string? _errorMessage;
-    private IEnumerable<MediaProviderAction> _globalActions = [];
+
+    // Worked out once per answer rather than on every render and every key in the list.
+    private List<MediaSearchEntity>? _visibleResults;
+    private IReadOnlyList<MediaResultColumn>? _columns;
+
+    // Set by a keystroke in the search box that changes nothing drawn, so typing does not redraw
+    // every result row per key. Cleared by the next render of any kind.
+    private bool _skipRender;
     private Dictionary<Guid, List<string>> _queuedBySinger = [];
 
     /// <summary>What is being searched, for the wait message. Null while nothing is running.</summary>
@@ -101,6 +109,8 @@ public partial class MediaSearchPanel : IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        _skipRender = false;
+
         // Only on a change: scrolling every render would yank a list the host is scrolling by hand.
         if (_selectedResultIndex == _lastScrolledResultIndex) return;
 
@@ -115,7 +125,25 @@ public partial class MediaSearchPanel : IDisposable
     }
 
     private IReadOnlyList<MediaSearchEntity> VisibleResults
-        => _results is null || _searching ? [] : _results.Take(MaxVisibleResults).ToList();
+        => _results is null || _searching ? [] : _visibleResults ??= [.. _results.Take(MaxVisibleResults)];
+
+    private IReadOnlyList<MediaResultColumn> Columns
+        => _columns ??= MediaResultColumnSet.For(_results ?? [], MediaSearchService.Providers);
+
+    protected override bool ShouldRender()
+    {
+        if (!_skipRender) return true;
+
+        _skipRender = false;
+        return false;
+    }
+
+    /// <summary>The text is only read when a search runs; nothing drawn depends on it.</summary>
+    private void OnQueryInput(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        _skipRender = true;
+    }
 
     /// <summary>Column classes: width columns keep their width, text columns split what's left.</summary>
     private static string ColumnClass(IReadOnlyList<MediaResultColumn> columns, int index)
@@ -155,10 +183,17 @@ public partial class MediaSearchPanel : IDisposable
     private static string? OfferImage(MediaSearchEntity entity)
         => entity.Fields.GetValueOrDefault(MediaResultColumn.ThumbnailKey);
 
+    /// <remarks>Only the library is given a page size: a plugin's provider keeps its own default,
+    /// since a remote search may be metered by the row.</remarks>
     private Task RunSearchAsync()
         => SearchTarget is { } provider
-            ? RunSearchCoreAsync(provider.DisplayName, service => service.SearchAsync(_query, provider.SourceName))
+            ? RunSearchCoreAsync(provider.DisplayName, provider.SourceName == nameof(LocalMediaProvider)
+                ? service => service.SearchAsync(_query, provider.SourceName, 1, LibraryPageSize)
+                : service => service.SearchAsync(_query, provider.SourceName))
             : RunSearchCoreAsync("the library", service => service.SearchAsync(_query));
+
+    /// <summary>More rows came back than are drawn.</summary>
+    private bool ResultsCut => _results is not null && _results.Count > MaxVisibleResults;
 
     /// <summary>Picking a source only aims the button, since a remote provider is a metered call.
     /// With "Remember the last one used" configured, the pick also becomes next time's start;
@@ -188,10 +223,11 @@ public partial class MediaSearchPanel : IDisposable
         var cts = new CancellationTokenSource();
         _searchCts = cts;
 
-        _errorMessage = null;
         _searching = true;
         _searchingSource = sourceLabel;
         _results = null;
+        _visibleResults = null;
+        _columns = null;
         _selectedResultIndex = -1;
 
         StateHasChanged();
@@ -199,6 +235,8 @@ public partial class MediaSearchPanel : IDisposable
         try
         {
             _results = await search(MediaSearchService).WaitAsync(cts.Token);
+            _visibleResults = null;
+            _columns = null;
         }
         catch (OperationCanceledException)
         {
@@ -236,7 +274,11 @@ public partial class MediaSearchPanel : IDisposable
         {
             _selectedResultIndex = 0;
             await _resultsRef.FocusAsync();
+            return;
         }
+
+        // Any other key is typing: the input event carries the text, and nothing drawn moved.
+        _skipRender = true;
     }
 
     /// <summary>Steps the source the way picking one from the button's list does, wrapping, and
@@ -293,7 +335,7 @@ public partial class MediaSearchPanel : IDisposable
         if (SingerQueueService.SelectedUserId is null)
             return Task.CompletedTask;
 
-        return CombineWithGlobalActions(entity.SupportedActions).FirstOrDefault() is { } action
+        return entity.SupportedActions.FirstOrDefault() is { } action
             ? PerformActionAsync(action, entity)
             : Task.CompletedTask;
     }
@@ -329,10 +371,7 @@ public partial class MediaSearchPanel : IDisposable
         await InvokeAsync(StateHasChanged);
     }
 
-    private MediaProviderAction[] CombineWithGlobalActions(IEnumerable<MediaProviderAction> actions)
-        => [.._globalActions, ..actions];
-
-    private void OnStateChanged() => InvokeAsync(() => _refresh.RequestAsync(Stale.Queued));
+    private void OnStateChanged() => InvokeAsync(() => _refresh.RequestAsync(Stale.Queued)).LogFailures(Logger);
 
     /// <summary>Tracks what each singer already queued, so a claimed song is not offered again.</summary>
     private async Task UpdateQueuedMediaAsync()

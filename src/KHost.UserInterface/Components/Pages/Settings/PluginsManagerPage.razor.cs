@@ -1,15 +1,13 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Plugins;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Models;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Logging;
 using System.Net;
-using KHost.Common.Plugins;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -78,12 +76,17 @@ public partial class PluginsManagerPage : IDisposable
 
     private bool IsEnabled(string pluginId) => _enabledIds.Contains(pluginId);
 
-    private bool IsDirty(string pluginId)
-        => _drafts.TryGetValue(pluginId, out var draft) && draft.IsDirty;
-
     private async Task SetEnabledAsync(string pluginId, bool enabled)
     {
-        await PluginsService.SetEnabledAsync(pluginId, enabled);
+        try
+        {
+            await PluginsService.SetEnabledAsync(pluginId, enabled);
+        }
+        catch (KHostException ex)
+        {
+            await Dialogs.ShowErrorAsync(ex, title: "Couldn't save the plugin change");
+            return;
+        }
 
         if (enabled) _enabledIds.Add(pluginId);
         else _enabledIds.Remove(pluginId);
@@ -99,15 +102,18 @@ public partial class PluginsManagerPage : IDisposable
     {
         if (!_drafts.TryGetValue(pluginId, out var draft)) return;
 
-        await PluginsService.SaveSettingsAsync(pluginId, draft.ToValues());
+        try
+        {
+            await PluginsService.SaveSettingsAsync(pluginId, draft.ToValues());
+        }
+        catch (KHostException ex)
+        {
+            // The draft stays dirty: nothing was saved.
+            await Dialogs.ShowErrorAsync(ex, title: "Couldn't save the plugin settings");
+            return;
+        }
 
         draft.CommitAll();
-    }
-
-    private void OpenFolder(string directory)
-    {
-        if (Directory.Exists(directory))
-            ExternalLinks.Open(directory);
     }
 
     /// <summary>Runs a plugin's button and re-reads its state. Nothing else redraws the row when

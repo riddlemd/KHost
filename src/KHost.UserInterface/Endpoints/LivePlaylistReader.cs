@@ -8,9 +8,9 @@ namespace KHost.UserInterface.Endpoints;
 /// </remarks>
 internal static class LivePlaylistReader
 {
-    public const int DefaultAttempts = 5;
+    private const int DefaultAttempts = 5;
 
-    public static readonly TimeSpan DefaultDelay = TimeSpan.FromMilliseconds(40);
+    private static readonly TimeSpan DefaultDelay = TimeSpan.FromMilliseconds(40);
 
     /// <summary>The playlist's text, or null when it could not be read within the attempts.</summary>
     public static async Task<string?> ReadAsync(

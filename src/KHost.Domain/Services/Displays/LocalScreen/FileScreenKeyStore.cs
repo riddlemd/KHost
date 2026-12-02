@@ -31,11 +31,23 @@ public sealed class FileScreenKeyStore : IScreenKeyStore
         Directory.CreateDirectory(_root);
 
         var path = PathFor(screenId);
-        File.WriteAllText(path, Convert.ToBase64String(RandomNumberGenerator.GetBytes(KeyBytes)));
 
         // Owner-only where the platform honours it: a key another local user can read is a key.
-        if (!OperatingSystem.IsWindows())
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        // Created that way rather than tightened after the write (a chmod afterwards leaves a moment
+        // where the umask decides who can read it), beside the target and moved over it, so a
+        // relaunch replacing an older key file gets the new mode too.
+        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            using (var file = CreateOwnerOnly(temporary))
+                file.Write(Encoding.ASCII.GetBytes(Convert.ToBase64String(RandomNumberGenerator.GetBytes(KeyBytes))));
+
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
 
         return path;
     }
@@ -68,6 +80,14 @@ public sealed class FileScreenKeyStore : IScreenKeyStore
         {
             _logger.LogWarning(ex, "Could not remove screen key for '{ScreenId}'", screenId);
         }
+    }
+
+    private static FileStream CreateOwnerOnly(string path)
+    {
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+
+        return new FileStream(path, options);
     }
 
     private string PathFor(string screenId)

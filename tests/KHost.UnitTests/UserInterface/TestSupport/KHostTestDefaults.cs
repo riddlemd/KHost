@@ -1,6 +1,7 @@
 using Bunit;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -49,6 +50,11 @@ internal static class KHostTestDefaults
         context.Services.AddSingleton(services.Dialogs);
         context.Services.AddSingleton(services.Users);
         context.Services.AddSingleton(services.Media);
+
+        // The real clock at its default cut-off: a panel counting tonight's tips needs one, and a
+        // fixture testing that registers its own over a fake time.
+        context.Services.AddSingleton<IShowNightClock>(
+            new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), TimeProvider.System));
 
         return services;
     }

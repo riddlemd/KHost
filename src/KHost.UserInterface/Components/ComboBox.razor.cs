@@ -129,6 +129,11 @@ public partial class ComboBox<TItem> : IAsyncDisposable
 
     private bool CanSearch => _query.Trim().Length >= MinimumSearchLength;
 
+    /// <summary>Rows that answer the text in the field. While a newer search is pending, the rows on
+    /// show answer the text before it: they stay in view, but Enter neither picks one nor is taken
+    /// from the form, so a name typed quickly is submitted as typed.</summary>
+    private bool HasCurrentRows => _results.Count > 0 && !_isSearching;
+
     private void OnFocusOut() => Close();
 
     /// <summary>Only while empty: reopening after a pick would cover what was chosen.</summary>
@@ -208,7 +213,7 @@ public partial class ComboBox<TItem> : IAsyncDisposable
                 _revealHighlighted = true;
                 break;
 
-            case "Enter" when _isOpen && _highlighted < _results.Count:
+            case "Enter" when _isOpen && HasCurrentRows && _highlighted < _results.Count:
                 await SelectAsync(_results[_highlighted]);
                 break;
 

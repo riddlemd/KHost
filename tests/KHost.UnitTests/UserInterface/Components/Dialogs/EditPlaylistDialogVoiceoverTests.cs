@@ -1,3 +1,4 @@
+using System.Globalization;
 using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -50,8 +51,7 @@ public class EditPlaylistDialogVoiceoverTests : BunitContext
                 return Task.FromResult(new PaginatedResult<Media> { Items = hits, TotalCount = hits.Count, PageNumber = 1, PageSize = 50 });
             });
 
-        foreach (var media in library)
-            _media.ReadAsync(media.Id).Returns(Task.FromResult<Media?>(media));
+        _media.ReadsMany(id => library.FirstOrDefault(media => media.Id == id));
 
         _pools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
             .Returns(Task.FromResult<IReadOnlyList<MediaPool>>([]));
@@ -189,5 +189,31 @@ public class EditPlaylistDialogVoiceoverTests : BunitContext
 
         var entry = Assert.Single(saved!.Entries);
         Assert.Equal(expectedSeconds is { } s ? TimeSpan.FromSeconds(s) : null, entry.AudioStart);
+    }
+
+    /// <summary>The field speaks with a point on every machine, so a German one must not read
+    /// "2.5" as 25 nor show "2,5" back.</summary>
+    [Fact]
+    public void SoundFrom_IsReadAndShownWithAPoint_OnAMachineThatWritesACommaInstead()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        try
+        {
+            MediaPool? saved = null;
+            var dialog = RenderDialog(PoolPurpose.Ads, pool => saved = pool,
+                Entry(audioMediaId: _voice.Id, audioStart: TimeSpan.FromSeconds(1.5)));
+
+            Assert.Equal("1.5", dialog.Find(".kh-playlist-dialog__start-input").GetAttribute("value"));
+
+            dialog.Find(".kh-playlist-dialog__start-input").Change("2.5");
+            Save(dialog);
+
+            Assert.Equal(TimeSpan.FromSeconds(2.5), Assert.Single(saved!.Entries).AudioStart);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 }

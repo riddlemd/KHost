@@ -102,9 +102,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     private bool _launching;
 
-    /// <summary>Answered by <see cref="OnScreenConnected"/> once the launch this ConnectAsync
-    /// started actually registers. Not reset to null afterwards: a stale completed source left
-    /// here is harmless, and clearing it would race a ConnectAsync that just replaced it.</summary>
+    /// <summary>Answered by <see cref="OnScreenConnected"/> once a launch actually registers, and
+    /// only by it: each ConnectAsync waits on it with its own timeout, so a second press while the
+    /// first is still waiting shares it rather than leaving the first unanswered. Not reset to
+    /// null afterwards: a stale completed source left here is harmless, and clearing it would race
+    /// a ConnectAsync that just replaced it.</summary>
     private volatile TaskCompletionSource<bool>? _registering;
 
     /// <summary>The screen that is up, tracked from the events rather than read back.</summary>
@@ -159,8 +161,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         _subscriptions.Add(broker.Subscribe<SelectedVenueChanged>(
             _ => Redraw(Overlay.Layout | AllComponents | Overlay.IdleCard | Overlay.Visualiser | Overlay.Theme)));
         _subscriptions.Add(broker.Subscribe<ScreenLayoutDraftChanged>(_ => Redraw(Overlay.Layout | AllComponents)));
-        // The words go again for the lyric bar, which rides them and follows the layout.
-        _subscriptions.Add(broker.Subscribe<ScreenLayoutDraftChanged>((_, _) => ReplaceTimedLyricsAsync()));
+        // The words go again for the lyric bar, which rides them and follows the layout. Only the bar
+        // can have moved, so the words already read are sent, not read again on every editor step.
+        _subscriptions.Add(broker.Subscribe<ScreenLayoutDraftChanged>((_, _) => ReplaceTimedLyricsAsync(readAgain: false)));
         // The venue's colours fill in what a song's timing leaves unset, so the words on screen are read again.
         _subscriptions.Add(broker.Subscribe<SelectedVenueChanged>((_, _) => ReplaceTimedLyricsAsync()));
 
@@ -175,10 +178,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         _subscriptions.Add(broker.Subscribe<VisualisationPlaylistsChanged>(_ => Redraw(Overlay.Visualiser)));
         _subscriptions.Add(broker.Subscribe<VisualiserPresetsChanged>(_ => Redraw(Overlay.Visualiser)));
 
-        // What is on the main channel decides the picture; who is at the mic and whether break music
-        // plays decide the moment the screen shows its components at.
+        // What is on the main channel decides the picture; who is at the mic decides the moment the
+        // screen shows its components at.
         _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => Redraw(Overlay.Picture | Overlay.State)));
-        _subscriptions.Add(broker.Subscribe<BreakMusicChanged>(_ => Redraw(Overlay.State)));
 
         // How the words are adjusted moved, so the song on screen gets them again, mid-song.
         _subscriptions.Add(broker.Subscribe<TimedLyricsSettingsChanged>((_, _) => ReplaceTimedLyricsAsync()));
@@ -306,19 +308,24 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // Set before the launch starts: OnScreenConnected can run on the hub thread before this
         // method gets back from awaiting the launch, and a waiter created after that moment would
         // sit unanswered.
-        var waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _registering = waiter;
+        var registered = _registering is { Task.IsCompleted: false } pending
+            ? pending
+            : new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _registering = registered;
 
         await StartDiscoveryAsync(cancellationToken);
 
         if (ConnectedScreen() is not null)
             return true;
 
-        using var timeout = new CancellationTokenSource(_registrationTimeout);
-        using var timeoutRegistration = timeout.Token.Register(() => waiter.TrySetResult(false));
-        using var cancelRegistration = cancellationToken.Register(() => waiter.TrySetResult(false));
-
-        return await waiter.Task;
+        try
+        {
+            return await registered.Task.WaitAsync(_registrationTimeout, cancellationToken);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     public Task DisconnectAsync(CancellationToken cancellationToken = default)
@@ -508,13 +515,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
             _lyricsSentOn = session;
 
-            await SendAsync(new SetTimedLyricsCommand
-            {
-                Lyrics = _lyrics,
-                Intro = BuildIntroCard(song.Media, _lyrics),
-                LeadInSeconds = LeadInGrace.PreRollSeconds(_lyrics, LeadInGraceSeconds()),
-                Progress = await BuildLyricProgressAsync(song.Media, _lyrics),
-            });
+            await SendAsync(await BuildTimedLyricsCommandAsync(song.Media, _lyrics, replacing: false));
         }
         finally
         {
@@ -549,8 +550,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     /// last read, which swaps them in without restarting anything.</summary>
     /// <remarks>Only for a song that had words: the adjustments work on words, so a song with none
     /// still has none. A screen that has not had this song's words yet gets them whole on its own
-    /// load, which reads through the same service.</remarks>
-    private async Task ReplaceTimedLyricsAsync()
+    /// load, which reads through the same service. Without <paramref name="readAgain"/> the words
+    /// already read go again, for a change (the layout) that moves only what is built around them.</remarks>
+    private async Task ReplaceTimedLyricsAsync(bool readAgain = true)
     {
         if (_services?.GetService<IPlaybackService>()?.CurrentProgram is not PlaybackProgram.Playing { Performance: not null } song)
             return;
@@ -562,24 +564,27 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             var session = _connected?.Id;
             if (!ReferenceEquals(song, _lyricsFor) || session is null || session != _lyricsSentOn) return;
 
-            if (await ReadTimedLyricsAsync(song.Media) is not { } lyrics) return;
+            if ((readAgain ? await ReadTimedLyricsAsync(song.Media) : _lyrics) is not { } lyrics) return;
 
             _lyrics = lyrics;
 
-            await SendAsync(new SetTimedLyricsCommand
-            {
-                Lyrics = lyrics,
-                Intro = BuildIntroCard(song.Media, lyrics),
-                LeadInSeconds = LeadInGrace.PreRollSeconds(lyrics, LeadInGraceSeconds()),
-                Replacing = true,
-                Progress = await BuildLyricProgressAsync(song.Media, lyrics),
-            });
+            await SendAsync(await BuildTimedLyricsCommandAsync(song.Media, lyrics, replacing: true));
         }
         finally
         {
             _lyricsLock.Release();
         }
     }
+
+    /// <summary>A song's words with everything built around them: the intro card, the lead-in and the bars.</summary>
+    private async Task<SetTimedLyricsCommand> BuildTimedLyricsCommandAsync(Media media, TimedLyrics? lyrics, bool replacing) => new()
+    {
+        Lyrics = lyrics,
+        Intro = BuildIntroCard(media, lyrics),
+        LeadInSeconds = LeadInGrace.PreRollSeconds(lyrics, LeadInGraceSeconds()),
+        Replacing = replacing,
+        Progress = await BuildLyricProgressAsync(media, lyrics),
+    };
 
     /// <summary>The song and its singer, shown until the words start; only for words drawn here.</summary>
     /// <remarks>Decided by the timing alone, never the format: a song whose picture carries its own
@@ -707,8 +712,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         {
             try
             {
-                await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenState(
-                    _services?.GetService<IPlaybackService>(), _services?.GetService<IBreakMusicService>()));
+                await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenState(_services?.GetService<IPlaybackService>()));
             }
             catch (Exception ex) { _logger.LogWarning(ex, "Could not tell the screen the moment"); }
         }
@@ -759,21 +763,22 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         }
     }
 
-    /// <summary>The layout on screen: a draft being edited for this venue, else the venue's own.</summary>
     /// <summary>Whether a draft is up for this venue, so the screen shows it as one.</summary>
-    private bool DraftShowingFor(Venue? venue) =>
+    private bool DraftShowingFor(Venue? venue) => DraftFor(venue) is not null;
+
+    /// <summary>The draft being edited for this venue, if one is up.</summary>
+    private ScreenLayout? DraftFor(Venue? venue) =>
         venue is not null
         && _services?.GetService<IScreenLayoutDraftService>() is { } drafts
         && drafts.VenueId == venue.Id
-        && drafts.Draft is not null;
+            ? drafts.Draft
+            : null;
 
+    /// <summary>The layout on screen: a draft being edited for this venue, else the venue's own.</summary>
     private async Task<ScreenLayout> ReadLayoutAsync(VenueRead venueRead)
     {
         var venue = await venueRead.VenueAsync();
-        if (venue is not null
-            && _services?.GetService<IScreenLayoutDraftService>() is { } drafts
-            && drafts.VenueId == venue.Id
-            && drafts.Draft is { } draft)
+        if (DraftFor(venue) is { } draft)
             return ScreenLayouts.Normalise(draft);
 
         return ScreenLayouts.Resolve(venue?.Settings);
@@ -851,16 +856,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     {
         var venue = await read.VenueAsync();
 
-        if (venue?.Settings.BrandingImageMediaId is not { } brandingId
-            || _services?.GetService<IMediaService>() is not { } library
-            || _services.GetService<IMediaStreamService>() is not { } streams)
-        {
-            await SendAsync(new HideImageCommand());
-            return;
-        }
-
-        // A branding row pointing at a song would be handed over as an image URL serving nothing.
-        if (await library.ReadAsync(brandingId) is not { } media || !MediaFormats.IsImage(media.Format))
+        if (venue is null || await VenueBrandingImage.ReadAsync(venue, _services) is not { } branding)
         {
             await SendAsync(new HideImageCommand());
             return;
@@ -870,8 +866,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // different shapes, and a host adjusting it here need not go edit the library image.
         await SendAsync(new ShowImageCommand
         {
-            Url = streams.BuildImageUrl(media.Id),
-            Scaling = venue.Settings.BrandingImageScaling ?? media.ImageScaling,
+            Url = branding.Url,
+            Scaling = venue.Settings.BrandingImageScaling ?? branding.Media.ImageScaling,
         });
     }
 

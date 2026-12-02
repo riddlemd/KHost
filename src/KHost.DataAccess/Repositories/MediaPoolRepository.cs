@@ -41,6 +41,16 @@ internal class MediaPoolRepository : BaseSearchableRepository<MediaPool, MediaPo
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<MediaPool>> ReadAllWithoutEntriesAsync(PoolPurpose purpose, Guid? venueId)
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        return await context.MediaPools
+            .Where(p => p.Purpose == purpose && (p.VenueId == null || p.VenueId == venueId))
+            .OrderBy(p => EF.Property<string>(p, EntityFolding.NameFolded))
+            .ToListAsync();
+    }
+
     public async Task ReplaceEntriesAsync(Guid poolId, IReadOnlyList<MediaPoolEntry> entries)
     {
         using var context = await ContextFactory.CreateDbContextAsync();

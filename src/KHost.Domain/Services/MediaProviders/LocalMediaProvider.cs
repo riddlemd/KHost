@@ -83,13 +83,7 @@ public class LocalMediaProvider : BaseService, IMediaProvider
 
     public async Task EnqueueAsync(MediaSearchEntity mediaSearchEntity)
     {
-        if (_performanceService is null)
-        {
-            Logger.LogWarning("Cannot enqueue: PerformanceService unavailable");
-            return;
-        }
-
-        if (_singerQueueService?.SelectedUserId is not { } singerId)
+        if (_singerQueueService.SelectedUserId is not { } singerId)
         {
             Logger.LogWarning("Cannot enqueue: no singer selected");
             return;

@@ -8,7 +8,6 @@ using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.FFmpeg;
 using KHost.Domain.Services.VideoEncoding;
 using KHost.UserInterface.Models;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Primitives;
 using KHost.Common.Media;
 using KHost.Common.Storage;
@@ -32,6 +31,13 @@ internal sealed class AppSettingsService : IAppSettingsService
 
     private static readonly AppSettingDescriptor BreakMusicProvider = Text(
         BreakMusicService.ServiceOptions.SectionName, "Provider", s => s.BreakMusicProvider, Blank);
+
+    private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
+        "Playback", "ColorBlindFriendlyLyrics", s => s.ColorBlindFriendlyLyrics);
+
+    // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
+    private static readonly AppSettingDescriptor LyricsOffsetMilliseconds = Int(
+        "Playback", "LyricsOffsetMilliseconds", s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
 
     private static readonly AppSettingDescriptor NewVenueBackgrounds = Choice(
         NewVenueBackgroundsSection, "NewVenueBackgrounds", s => s.NewVenueBackgrounds, VenueBackgrounds.Basic);
@@ -60,9 +66,8 @@ internal sealed class AppSettingsService : IAppSettingsService
         Int("Playback", "LeadInGraceSeconds", s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
         Flag("Playback", "DynamicLeadIns", s => s.DynamicLeadIns),
         Int("Playback", "DynamicLeadInPauseSeconds", s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
-        Flag("Playback", "ColorBlindFriendlyLyrics", s => s.ColorBlindFriendlyLyrics),
-        // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
-        Int("Playback", "LyricsOffsetMilliseconds", s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds),
+        ColorBlindFriendlyLyrics,
+        LyricsOffsetMilliseconds,
 
         Int("MediaStream", "SegmentSeconds", s => s.SegmentSeconds, 2, SegmentClamp),
         Int("MediaStream", "GraphicsScaleHeight", s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
@@ -84,6 +89,13 @@ internal sealed class AppSettingsService : IAppSettingsService
         Flag("Console", "ShowLyricsOffsetControl", s => s.ShowLyricsOffsetControl),
 
         Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
+
+        // Read through the clock's own parse, so the page shows the cut-off the host actually counts
+        // from: a hand-edited value that names no time is 4:00 am to both.
+        new AppSettingDescriptor<TimeOnly>(
+            ShowNightClock.ServiceOptions.SectionName, nameof(ShowNightClock.ServiceOptions.NightEndsAt), s => s.NightEndsAt,
+            (configuration, path) => ShowNightClock.ReadNightEndsAt(configuration[path]),
+            ShowNightClock.WriteNightEndsAt),
 
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
@@ -233,25 +245,33 @@ internal sealed class AppSettingsService : IAppSettingsService
     {
         var before = Current;
 
-        var overlay = new Dictionary<string, object?>();
+        // Merged into what the overlay holds: it also carries keys put there by hand (a log level,
+        // a secret store), which the page does not edit and must not drop.
+        var overlay = await ReadOverlayAsync();
         foreach (var setting in Settings)
         {
             var value = setting.Write(settings);
-            if (value is null && setting.OmitWhenNull) continue;
-
-            if (setting.Section is null)
+            if (value is null && setting.OmitWhenNull)
             {
-                overlay[setting.Key] = value;
+                // Left out, so the deployment's own value applies; a section left empty goes too.
+                var holder = setting.Section is null ? overlay : overlay[setting.Section] as JsonObject;
+                holder?.Remove(setting.Key);
+                if (holder is { Count: 0 } && holder != overlay) overlay.Remove(setting.Section!);
                 continue;
             }
 
-            if (overlay.GetValueOrDefault(setting.Section) is not Dictionary<string, object?> section)
-                overlay[setting.Section] = section = [];
+            var parent = overlay;
+            if (setting.Section is not null)
+            {
+                if (overlay[setting.Section] is not JsonObject section)
+                    overlay[setting.Section] = section = new JsonObject();
+                parent = section;
+            }
 
-            section[setting.Key] = value;
+            parent[setting.Key] = JsonSerializer.SerializeToNode(value, OverlayJson);
         }
 
-        await WriteOverlayAsync(JsonSerializer.Serialize(overlay, OverlayJson));
+        await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
 
         // Read once, on the way up: turning it on now would not open a screen, and turning it
         // off would not close the one already running.
@@ -279,6 +299,12 @@ internal sealed class AppSettingsService : IAppSettingsService
     internal Task SaveBreakMusicProviderAsync(string provider)
         => SaveOneAsync((BreakMusicProvider, provider.Trim()));
 
+    public Task SaveColorBlindFriendlyLyricsAsync(bool on)
+        => SaveOneAsync((ColorBlindFriendlyLyrics, on));
+
+    public Task SaveLyricsOffsetAsync(int milliseconds)
+        => SaveOneAsync((LyricsOffsetMilliseconds, LyricsOffset.ClampMilliseconds(milliseconds)));
+
     public Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds)
         => SaveOneAsync((NewVenueBackgrounds, backgrounds.ToString()));
 
@@ -290,11 +316,9 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Writes the given keys of one section, keeping every other key in the overlay as it is.</summary>
     /// <remarks>Not through <see cref="SaveAsync"/>: that writes every setting, which would pin today's
     /// defaults into the overlay of a host who never opened the page.</remarks>
-    private async Task SaveOneAsync(params (AppSettingDescriptor Setting, string? Value)[] values)
+    private async Task SaveOneAsync(params (AppSettingDescriptor Setting, JsonNode? Value)[] values)
     {
-        var overlay = File.Exists(_overlayPath)
-            ? JsonNode.Parse(await File.ReadAllTextAsync(_overlayPath)) as JsonObject ?? new JsonObject()
-            : new JsonObject();
+        var overlay = await ReadOverlayAsync();
 
         foreach (var (setting, value) in values)
         {
@@ -307,6 +331,11 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
     }
+
+    private async Task<JsonObject> ReadOverlayAsync()
+        => File.Exists(_overlayPath)
+            ? JsonNode.Parse(await File.ReadAllTextAsync(_overlayPath)) as JsonObject ?? new JsonObject()
+            : new JsonObject();
 
     private async Task WriteOverlayAsync(string json)
     {

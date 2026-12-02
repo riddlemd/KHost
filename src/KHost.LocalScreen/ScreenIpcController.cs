@@ -1,4 +1,3 @@
-using KHost.Abstractions.Models;
 using KHost.IPC.SignalR.Contracts;
 using Microsoft.Extensions.Logging;
 
@@ -8,7 +7,6 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 {
     private readonly IScreenClient _client;
 
-    // Concrete: loading a host stream is not a file load, so it has no place on IMediaPlayer.
     private readonly StreamMediaPlayer _player;
 
     private readonly ILogger<ScreenIpcController> _logger;
@@ -49,7 +47,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         await _client.ConnectAsync(
             serverUri,
             screenId,
-            new ScreenCapabilities { SupportsAudio = true, SupportsVideo = true, OpenCodecsOnly = openCodecsOnly },
+            new ScreenCapabilities { OpenCodecsOnly = openCodecsOnly },
             authKey,
             cancellationToken);
 
@@ -200,21 +198,12 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 break;
         }
 
-        // The bed reports on its own channel. Answering with playback state would tell the host
-        // the song had moved because a background command arrived.
-        if (IsBackgroundCommand(command))
-            await SendBackgroundStateAsync(hasEnded: false);
-        // Overlay commands change nothing the host tracks, so a report would only be noise.
-        else if (IsTransportCommand(command))
+        // Overlay commands change nothing the host tracks, so a report would only be noise. A
+        // background command is answered by nothing: the host acts only on a bed that has ended
+        // (OnBackgroundEnded), and playback state would tell it the song had moved.
+        if (IsTransportCommand(command))
             await SendCurrentStateAsync();
     }
-
-    private static bool IsBackgroundCommand(IScreenCommand command) => command
-        is LoadBackgroundCommand
-        or PlayBackgroundCommand
-        or PauseBackgroundCommand
-        or StopBackgroundCommand
-        or SetBackgroundVolumeCommand;
 
     private static bool IsTransportCommand(IScreenCommand command) => command
         is LoadMediaCommand
@@ -233,12 +222,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 
     public async Task SendBackgroundStateAsync(bool hasEnded)
     {
-        var state = new ScreenBackgroundState
-        {
-            StreamUrl = _player.BackgroundUrl,
-            IsPlaying = _player.IsBackgroundPlaying,
-            HasEnded = hasEnded,
-        };
+        var state = new ScreenBackgroundState { HasEnded = hasEnded };
 
         try
         {
@@ -258,7 +242,6 @@ internal sealed class ScreenIpcController : IAsyncDisposable
             StreamUrl = _player.Info?.FilePath,
             IsPlaying = _player.IsPlaying,
             Position = _player.Position,
-            Duration = _player.Duration,
             SampledAtUtc = _player.SampledAtUtc,
             HasEnded = hasEnded,
             IsHolding = _player.IsHolding,

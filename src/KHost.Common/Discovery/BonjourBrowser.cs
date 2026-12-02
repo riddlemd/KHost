@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace KHost.Common.Discovery;
 
@@ -81,11 +80,18 @@ public static class BonjourBrowser
     private static extern void DNSServiceRefDeallocate(IntPtr sdRef);
 
     /// <summary>Finds every instance of a service type, resolving each to a host and port.</summary>
+    /// <remarks>The daemon is driven by a blocking poll, so the whole browse runs on the thread pool
+    /// and the caller's thread (a console button's) is free for the length of it.</remarks>
     /// <param name="regType">A Bonjour registration type, such as <c>_googlecast._tcp</c>.</param>
     /// <param name="timeout">How long to listen for instances, and the longest each one is given to resolve.</param>
-    /// <param name="cancellationToken">Ends the browse early by throwing <see cref="OperationCanceledException"/>.</param>
-    public static async Task<IReadOnlyList<Service>> BrowseAsync(
+    /// <param name="cancellationToken">Ends the browse early by throwing <see cref="OperationCanceledException"/>,
+    /// whether or not anything was found, so a cancelled browse never reads as an empty room.</param>
+    public static Task<IReadOnlyList<Service>> BrowseAsync(
         string regType, TimeSpan timeout, CancellationToken cancellationToken = default)
+        => Task.Run(() => BrowseOnThisThreadAsync(regType, timeout, cancellationToken), cancellationToken);
+
+    private static async Task<IReadOnlyList<Service>> BrowseOnThisThreadAsync(
+        string regType, TimeSpan timeout, CancellationToken cancellationToken)
     {
         var names = Discover(regType, timeout, cancellationToken);
         var found = new List<Service>(names.Count);
@@ -94,7 +100,11 @@ public static class BonjourBrowser
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (Resolve(name, regType, timeout) is not { } resolved) continue;
+            var resolved = Resolve(name, regType, timeout, cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (resolved is null) continue;
 
             // The .local name resolves through the system resolver, which is mDNSResponder again
             // and so is reachable; only the raw multicast path is blocked.
@@ -105,10 +115,13 @@ public static class BonjourBrowser
                 address = Array.Find(addresses, a => a.AddressFamily == AddressFamily.InterNetwork)
                           ?? addresses.FirstOrDefault();
             }
-            catch (Exception) { /* a device that answered browse but not DNS is simply skipped below */ }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested) { /* a device that answered browse but not DNS is simply skipped below */ }
 
             found.Add(resolved with { Address = address });
         }
+
+        // A browse cut short by the token found nothing it can vouch for.
+        cancellationToken.ThrowIfCancellationRequested();
 
         return found;
     }
@@ -138,7 +151,7 @@ public static class BonjourBrowser
     }
 
     /// <summary>The resolve half: where one instance actually is.</summary>
-    private static Service? Resolve(string name, string regType, TimeSpan timeout)
+    private static Service? Resolve(string name, string regType, TimeSpan timeout, CancellationToken cancellationToken)
     {
         Service? service = null;
 
@@ -160,7 +173,7 @@ public static class BonjourBrowser
         {
             // One answer is all a resolve needs, so stop as soon as it lands rather than waiting out
             // the timeout for every device in the room.
-            Pump(sdRef, timeout, () => service is not null, CancellationToken.None);
+            Pump(sdRef, timeout, () => service is not null, cancellationToken);
         }
         finally { DNSServiceRefDeallocate(sdRef); }
 

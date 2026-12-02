@@ -7,6 +7,7 @@
 @use 'bootstrap-icons';
 
 @use 'shared/base';
+@use 'shared/label';
 @use 'shared/buttons';
 @use 'shared/dropdown';
 @use 'shared/cards';
@@ -20,6 +21,7 @@
 
 @use 'components/panels/now-playing-panel';
 @use 'components/panels/song-controls';
+@use 'components/panels/header-toggle';
 
 @use 'components/host-stopped';
 @use 'components/settings-menu';

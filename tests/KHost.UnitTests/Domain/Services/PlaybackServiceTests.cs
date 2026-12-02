@@ -1,4 +1,3 @@
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -102,13 +101,7 @@ public class PlaybackServiceTests : IDisposable
             var screen = Substitute.For<IScreenConnection>();
             screen.ScreenId.Returns($"Screen {i}");
             screen.ConnectionId.Returns($"conn-{i}");
-            screen.IsConnected.Returns(true);
-            // A local screen declares both: it carries the room and draws the picture.
-            screen.Capabilities.Returns(new ScreenCapabilities
-            {
-                SupportsAudio = true,
-                SupportsVideo = true,
-            });
+            screen.Capabilities.Returns(ScreenCapabilities.None);
             return screen;
         }).ToArray();
 
@@ -320,6 +313,63 @@ public class PlaybackServiceTests : IDisposable
 
         // Without this the panels keep rendering the wedged state they were last told about.
         Assert.True(raised > 0, "the console was never told the load was abandoned");
+    }
+
+    [Fact]
+    public async Task LoadAsync_TheQueueWillNotMoveTheSinger_LeavesNothingLoaded()
+    {
+        var (performance, media) = CreatePerformance();
+
+        _queueService.MoveUserToStartAsync(Arg.Any<Guid>()).Returns<Task>(_ => throw new IOException("cache write failed"));
+
+        await Assert.ThrowsAsync<IOException>(() => _service.LoadAsync(performance, media));
+
+        // Left set, Play would run the clock over nothing and then dequeue the singer as if sung.
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Null(_service.CurrentMedia);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    // The song controls are live as soon as a song is loading, and the first song has no stream
+    // open yet to rebuild; a key pressed while it opens must still reach the room.
+    [Fact]
+    public async Task SetPitchAsync_WhileTheFirstSongIsOpening_RebuildsTheStreamOnceItOpens()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _renderer.Answer = _ => { entered.Set(); release.Wait(TimeSpan.FromSeconds(10)); return null; };
+
+        var (performance, media) = CreatePerformance();
+        var load = Task.Run(() => _service.LoadAsync(performance, media));
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+
+        await _service.SetPitchAsync(2);
+        release.Set();
+        await load;
+
+        Assert.True(await WaitForStreamsOpenedAsync(2));
+        await _mediaStreams.Received().OpenAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), 2, Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>());
+    }
+
+    // A plugin renderer that never answers holds the reload lock; without a deadline every later
+    // load, key change and rejoin queues behind it until KHost restarts.
+    [Fact]
+    public async Task LoadAsync_ARendererThatNeverAnswers_GivesUpAndTheNextLoadStillWorks()
+    {
+        _renderer.Pending = new TaskCompletionSource<MediaRendition?>().Task;
+        var (performance, media) = CreatePerformance();
+
+        var load = _service.LoadAsync(performance, media);
+        _clock.Advance(new PlaybackService.ServiceOptions().RenderTimeout + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("KH-STREAM-OPEN", error.ReferenceCode);
+
+        _renderer.Pending = null;
+        var (next, nextMedia) = CreateNextPerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
     }
 
     [Fact]
@@ -1586,11 +1636,18 @@ public class PlaybackServiceTests : IDisposable
 
         public MediaRenderRequest? LastRequest { get; private set; }
 
+        /// <summary>Answered instead of anything else when set: a renderer still working, or one
+        /// that never answers.</summary>
+        public Task<MediaRendition?>? Pending { get; set; }
+
         public bool CanRender(string filePath) => true;
 
         public Task<MediaRendition?> RenderAsync(MediaRenderRequest request, CancellationToken cancellationToken = default)
         {
             LastRequest = request;
+
+            if (Pending is { } pending)
+                return pending;
 
             // Null falls through to the fallback, which is every test that never armed this.
             return Task.FromResult(Answer is { } answer ? answer(request) : Rendition);
@@ -1930,7 +1987,6 @@ public class PlaybackServiceTests : IDisposable
                 StreamUrl = "http://192.168.1.10:5251/media/abc123/stream.m3u8",
                 IsPlaying = true,
                 Position = position,
-                Duration = TimeSpan.FromMinutes(4),
                 SampledAtUtc = Now - (sampledAgo ?? TimeSpan.Zero),
             },
         });
@@ -2521,7 +2577,6 @@ public class PlaybackServiceTests : IDisposable
                 StreamUrl = streamUrl ?? LastBroadcast<LoadMediaCommand>()?.StreamUrl ?? string.Empty,
                 IsPlaying = !hasEnded,
                 Position = position ?? TimeSpan.Zero,
-                Duration = TimeSpan.FromMinutes(4),
                 SampledAtUtc = sampledAtUtc ?? Now,
                 HasEnded = hasEnded,
                 IsHolding = isHolding,
@@ -3884,6 +3939,22 @@ public class PlaybackServiceTests : IDisposable
         // voiceover that is still playing on it.
         await _screenServer.Received().BroadcastCommandAsync(Arg.Any<StopBackgroundCommand>());
         await _mediaStreams.Received().CloseAsync(Arg.Any<string>());
+    }
+
+    // The console's ad button stays live during an ad (no performance is loaded), so a second ad
+    // replaces the first: the first one's voiceover must stop and its stream close, not run on.
+    [Fact]
+    public async Task PlayAdAsync_OverAnAdWithItsOwnAudio_ClosesTheFirstAdsAudio()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) });
+        _screenServer.ClearReceivedCalls();
+
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) }));
+
+        await _screenServer.Received().BroadcastCommandAsync(Arg.Any<StopBackgroundCommand>());
+        await _mediaStreams.Received().CloseAsync("stream-1");
+        await _mediaStreams.DidNotReceive().CloseAsync("stream-2");
+        Assert.True(_service.IsPlayingAd);
     }
 
     // A host who needs the next singer up cannot be held by a fifteen-second card, so a load cuts

@@ -49,8 +49,7 @@ public sealed class QrCodePngExporter(IQrCodeService codes, string directory) : 
     // A venue name is the host's free text; a slash or colon in it would otherwise name a folder.
     private static string Clean(string stem)
     {
-        var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':']).ToHashSet();
-        var cleaned = new string(stem.Select(c => invalid.Contains(c) ? '-' : c).ToArray()).Trim();
+        var cleaned = SafeFileNames.ReplaceUnsafeCharacters(stem, '-').Trim();
 
         return cleaned.Length == 0 ? "QR code" : cleaned;
     }

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using KHost.Abstractions.Models;
 using KHost.Common.Display;
 using KHost.Common.Lyrics;
+using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.IPC.SignalR.Contracts;
 
 namespace KHost.UserInterface.Models;
@@ -214,16 +215,16 @@ public static class ScreenPreviewMessages
     private static MarqueeContent Marquee(Venue.VenueSettings settings)
     {
         var colours = settings.ResolveScreenColours();
-        var glyph = DividerGlyph(settings.MarqueeDividerShape);
+        var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
 
         var entries = new List<MarqueeSegment>();
-        foreach (var (index, (singer, song, _)) in SampleQueue.Take(Math.Max(1, settings.MarqueeSingerCount)).Index())
+        // Worded as the screen's marquee source words it: the venue's count and entry format.
+        foreach (var (index, (singer, song, artist)) in SampleQueue.Take(settings.MarqueeSingerCount).Index())
         {
             if (index > 0 && glyph is not null)
                 entries.Add(new MarqueeSegment { Text = "", Kind = MarqueeSegmentKind.Separator });
-            entries.Add(new MarqueeSegment { Text = singer, Kind = MarqueeSegmentKind.Singer });
-            entries.Add(new MarqueeSegment { Text = " \u00b7 ", Kind = MarqueeSegmentKind.Other });
-            entries.Add(new MarqueeSegment { Text = song, Kind = MarqueeSegmentKind.Song });
+            var entry = new UpNextEntry { Position = index + 1, Singer = singer, Title = song, Artist = artist };
+            entries.AddRange(MarqueeEntrySegmenter.ComposeSegments(entry, settings.MarqueeEntryFormat));
         }
 
         return new MarqueeContent
@@ -242,18 +243,6 @@ public static class ScreenPreviewMessages
             PinLabel = settings.MarqueePinLabel,
         };
     }
-
-    // The host's glyphs for each divider shape (MarqueeEntrySegmenter.ResolveGlyph, internal to Domain).
-    private static string? DividerGlyph(MarqueeDividerShape shape) => shape switch
-    {
-        MarqueeDividerShape.Dot => "\u2022",
-        MarqueeDividerShape.Diamond => "\u25c6",
-        MarqueeDividerShape.Star => "\u2605",
-        MarqueeDividerShape.Slash => "/",
-        MarqueeDividerShape.Pipe => "|",
-        MarqueeDividerShape.Note => "\u266a",
-        _ => null,
-    };
 
     /// <summary>A song's words, with the venue's lyric progress worked out from them as the host
     /// does, so the lyric bar has something to draw.</summary>

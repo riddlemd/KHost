@@ -1,6 +1,4 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.MediaProviders;
 using KHost.UserInterface.Components.Panels;
@@ -38,7 +36,7 @@ public class MediaSearchPanelSourceSelectionTests : BunitContext
 
         _search.Providers.Returns([local, provider]);
         _search.SearchAsync(Arg.Any<string>()).Returns([]);
-        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
+        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>()).Returns([]);
 
         var queue = Substitute.For<ISingerQueueService>();
         queue.Users.Returns(_ => []);
@@ -74,8 +72,8 @@ public class MediaSearchPanelSourceSelectionTests : BunitContext
 
         panel.Find(PrimarySelector).Click();
 
-        _search.Received(1).SearchAsync(Arg.Any<string>(), ProviderSource);
-        _search.DidNotReceive().SearchAsync(Arg.Any<string>(), LocalSource);
+        _search.Received(1).SearchAsync(Arg.Any<string>(), ProviderSource, Arg.Any<int>(), Arg.Any<int>());
+        _search.DidNotReceive().SearchAsync(Arg.Any<string>(), LocalSource, Arg.Any<int>(), Arg.Any<int>());
     }
 
     /// <summary>A remote provider is a metered call; aiming the button must not spend a search.</summary>
@@ -102,8 +100,8 @@ public class MediaSearchPanelSourceSelectionTests : BunitContext
         var rebuilt = Render<MediaSearchPanel>();
         rebuilt.Find(PrimarySelector).Click();
 
-        _search.Received(1).SearchAsync(Arg.Any<string>(), ProviderSource);
-        _search.DidNotReceive().SearchAsync(Arg.Any<string>(), LocalSource);
+        _search.Received(1).SearchAsync(Arg.Any<string>(), ProviderSource, Arg.Any<int>(), Arg.Any<int>());
+        _search.DidNotReceive().SearchAsync(Arg.Any<string>(), LocalSource, Arg.Any<int>(), Arg.Any<int>());
     }
 
     /// <summary>A remembered provider can be gone next search; a dead button reads as broken.</summary>
@@ -118,7 +116,7 @@ public class MediaSearchPanelSourceSelectionTests : BunitContext
 
         panel.Find(PrimarySelector).Click();
 
-        _search.Received(1).SearchAsync(Arg.Any<string>(), LocalSource);
+        _search.Received(1).SearchAsync(Arg.Any<string>(), LocalSource, Arg.Any<int>(), Arg.Any<int>());
     }
 
     [Fact]
@@ -128,7 +126,7 @@ public class MediaSearchPanelSourceSelectionTests : BunitContext
 
         panel.Find(PrimarySelector).Click();
 
-        _search.Received(1).SearchAsync(Arg.Any<string>(), LocalSource);
+        _search.Received(1).SearchAsync(Arg.Any<string>(), LocalSource, Arg.Any<int>(), Arg.Any<int>());
     }
 
     [Fact]

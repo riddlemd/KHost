@@ -1,6 +1,3 @@
-using KHost.Abstractions.Models;
-using KHost.Abstractions.Models.Plugins;
-
 namespace KHost.Abstractions.Models.Plugins;
 
 /// <summary>One plugin found on disk, for the Plugins page — whether or not it loaded.</summary>

@@ -3,104 +3,111 @@
 
 @foreach (var item in _stack)
 {
-    @switch (item)
+    @if (item is ErrorDialog.DialogRequest error)
     {
-        case ErrorDialog.DialogRequest r:
-            <ErrorDialog @key="r.Id" IsOpen="true"
-                Title="@r.Title" WhatHappened="@r.WhatHappened" Suggestion="@r.Suggestion"
-                ReferenceCode="@r.ReferenceCode" Detail="@r.Detail"
-                OnRetry="@(r.OnRetry is null ? null : EventCallback.Factory.Create(this, () => { r.OnRetry.Invoke(); Close(r); }))"
-                OnClose="@(() => Close(r))" />
-            break;
-
-        case ConfirmationDialog.DialogRequest r:
-            <ConfirmationDialog @key="r.Id" IsOpen="true"
-                Title="@r.Title" Message="@r.Message" ConfirmText="@r.ConfirmText"
-                OnConfirm="@(async () => { await r.OnConfirm(); Close(r); })"
-                OnCancel="@(() => { r.OnCancel?.Invoke(); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case UnsavedChangesDialog.DialogRequest r:
-            <UnsavedChangesDialog @key="r.Id" IsOpen="true" Message="@r.Message"
-                OnSave="@(async () => { Close(r); await r.OnSave(); })"
-                OnDiscard="@(async () => { Close(r); await r.OnDiscard(); })"
-                OnStay="@(() => { r.OnClose?.Invoke(); Close(r); })" />
-            break;
-
-        case EditUserDialog.DialogRequest r:
-            <EditUserDialog @key="r.Id" IsOpen="true" User="@r.Value"
-                OnSave="@(async (user) => { if (r.OnSave is not null) await r.OnSave(user); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case EditUserGroupDialog.DialogRequest r:
-            <EditUserGroupDialog @key="r.Id" IsOpen="true" Group="@r.Value"
-                OnSave="@(async (group) => { if (r.OnSave is not null) await r.OnSave(group); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case EditVenueDialog.DialogRequest r:
-            <EditVenueDialog @key="r.Id" IsOpen="true" Venue="@r.Value"
-                OnSave="@(async (venue) => { if (r.OnSave is not null) await r.OnSave(venue); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case EditThemeDialog.DialogRequest r:
-            <EditThemeDialog @key="r.Id" IsOpen="true" Theme="@r.Value"
-                OnSave="@(async (theme) => { if (r.OnSave is not null) await r.OnSave(theme); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case EditTipDialog.DialogRequest r:
-            <EditTipDialog @key="r.Id" IsOpen="true" Tip="@r.Value" UserId="@r.UserId" ShowDate="@r.ShowDate"
-                OnSave="@(async (tip) => { if (r.OnSave is not null) await r.OnSave(tip); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case EditPerformanceDialog.DialogRequest r:
-            <EditPerformanceDialog @key="r.Id" IsOpen="true" Performance="@r.Performance" Media="@r.Media"
-                SingerName="@r.SingerName"
-                OnSave="@(async (edit) => { await r.OnSave(edit); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case SingerPerformanceHistoryDialog.DialogRequest r:
-            <SingerPerformanceHistoryDialog @key="r.Id" IsOpen="true" UserId="@r.UserId"
-                OnClose="@(() => { r.OnClose?.Invoke(); Close(r); })" />
-            break;
-
-        case EditMediaDialog.DialogRequest r:
-            <EditMediaDialog @key="r.Id" IsOpen="true" Media="@r.Value"
-                OnSave="@(async (media) => { if (r.OnSave is not null) await r.OnSave(media); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case BulkEditMediaDialog.DialogRequest r:
-            <BulkEditMediaDialog @key="r.Id" IsOpen="true" Items="@r.Items"
-                OnSave="@(async (model) => { await r.OnSave(model); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
-
-        case HelpDialog.DialogRequest r:
-            <HelpDialog @key="r.Id" IsOpen="true"
-                OnClose="@(() => { r.OnClose?.Invoke(); Close(r); })" />
-            break;
-
-        case ShowLyricsDialog.DialogRequest r:
-            <ShowLyricsDialog @key="r.Id" IsOpen="true" Query="@r.Query"
-                OnClose="@(() => { r.OnClose?.Invoke(); Close(r); })" />
-            break;
-
-        case PluginTableDialog.DialogRequest r:
-            <PluginTableDialog @key="r.Id" IsOpen="true" Request="@r.Table"
-                OnClose="@(() => { r.OnClose?.Invoke(); Close(r); })" />
-            break;
-
-        case TextPromptDialog.DialogRequest r:
-            <TextPromptDialog @key="r.Id" IsOpen="true" Title="@r.Title" Message="@r.Message" Fields="@r.Fields"
-                OnSubmit="@(async (values) => { await r.OnSubmit(values); Close(r); })"
-                OnClose="@(() => { r.OnCancel?.Invoke(); Close(r); })" />
-            break;
+        @* Outside any boundary: an error dialog that failed would raise another, without end. *@
+        <ErrorDialog @key="error.Id" IsOpen="true"
+            Title="@error.Title" WhatHappened="@error.WhatHappened" Suggestion="@error.Suggestion"
+            ReferenceCode="@error.ReferenceCode" Detail="@error.Detail"
+            OnRetry="@(error.OnRetry is null ? null : EventCallback.Factory.Create(this, () => { error.OnRetry.Invoke(); Close(error); }))"
+            OnClose="@(() => Dismiss(error))" />
+        continue;
     }
+
+    @* Each dialog in its own boundary: one that throws is said in an error dialog and closed,
+       where it would otherwise take the console down with it. *@
+    <KHostErrorBoundary @key="item.Id" OnFailed="@(() => Dismiss(item))">
+        @switch (item)
+        {
+            case ConfirmationDialog.DialogRequest r:
+                <ConfirmationDialog @key="r.Id" IsOpen="true"
+                    Title="@r.Title" Message="@r.Message" ConfirmText="@r.ConfirmText"
+                    OnConfirm="@(async () => { await r.OnConfirm(); Close(r); })"
+                    OnCancel="@(() => Dismiss(r))"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case UnsavedChangesDialog.DialogRequest r:
+                <UnsavedChangesDialog @key="r.Id" IsOpen="true" Message="@r.Message"
+                    OnSave="@(async () => { Close(r); await r.OnSave(); })"
+                    OnDiscard="@(async () => { Close(r); await r.OnDiscard(); })"
+                    OnStay="@(() => Dismiss(r))" />
+                break;
+
+            case EditUserDialog.DialogRequest r:
+                <EditUserDialog @key="r.Id" IsOpen="true" User="@r.Value"
+                    OnSave="@SaveThenClose(r)"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case EditUserGroupDialog.DialogRequest r:
+                <EditUserGroupDialog @key="r.Id" IsOpen="true" Group="@r.Value"
+                    OnSave="@SaveThenClose(r)"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case EditVenueDialog.DialogRequest r:
+                <EditVenueDialog @key="r.Id" IsOpen="true" Venue="@r.Value"
+                    OnSave="@SaveThenClose(r)"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case EditThemeDialog.DialogRequest r:
+                <EditThemeDialog @key="r.Id" IsOpen="true" Theme="@r.Value"
+                    OnSave="@SaveThenClose(r)"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case EditTipDialog.DialogRequest r:
+                <EditTipDialog @key="r.Id" IsOpen="true" Tip="@r.Value" UserId="@r.UserId" ShowDate="@r.ShowDate"
+                    OnSave="@SaveThenClose(r)"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case EditPerformanceDialog.DialogRequest r:
+                <EditPerformanceDialog @key="r.Id" IsOpen="true" Performance="@r.Performance" Media="@r.Media"
+                    SingerName="@r.SingerName"
+                    OnSave="@(async (edit) => { await r.OnSave(edit); Close(r); })"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case SingerPerformanceHistoryDialog.DialogRequest r:
+                <SingerPerformanceHistoryDialog @key="r.Id" IsOpen="true" UserId="@r.UserId"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case EditMediaDialog.DialogRequest r:
+                <EditMediaDialog @key="r.Id" IsOpen="true" Media="@r.Value"
+                    OnSave="@SaveThenClose(r)"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case BulkEditMediaDialog.DialogRequest r:
+                <BulkEditMediaDialog @key="r.Id" IsOpen="true" Items="@r.Items"
+                    OnSave="@(async (model) => { await r.OnSave(model); Close(r); })"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case HelpDialog.DialogRequest r:
+                <HelpDialog @key="r.Id" IsOpen="true"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case ShowLyricsDialog.DialogRequest r:
+                <ShowLyricsDialog @key="r.Id" IsOpen="true" Query="@r.Query"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case PluginTableDialog.DialogRequest r:
+                <PluginTableDialog @key="r.Id" IsOpen="true" Request="@r.Table"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
+            case TextPromptDialog.DialogRequest r:
+                <TextPromptDialog @key="r.Id" IsOpen="true" Title="@r.Title" Message="@r.Message" Fields="@r.Fields"
+                    OnSubmit="@(async (values) => { await r.OnSubmit(values); Close(r); })"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+        }
+    </KHostErrorBoundary>
 }

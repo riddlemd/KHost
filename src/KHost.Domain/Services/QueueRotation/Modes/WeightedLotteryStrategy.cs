@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Abstractions.Services.QueueRotation;
+using KHost.Common.QueueRotation;
 
 namespace KHost.Domain.Services.QueueRotation.Modes;
 
@@ -33,9 +34,8 @@ public class WeightedLotteryStrategy : IQueueRotationMode
 
     private static double Weight(RotationSinger user, QueueRotationContext context)
     {
-        var lastSang = user.LastSangOn ?? DateTime.MinValue;
-        var waitMinutes = (context.Now - lastSang).TotalMinutes;
-        var songCount = context.SongsSungTonight.TryGetValue(user.Id, out var c) ? c : 0;
+        var waitMinutes = context.MinutesWaitedBy(user);
+        var songCount = context.SongsSungTonightBy(user.Id);
 
         return Math.Max(0.001, waitMinutes) / (songCount + 1.0);
     }

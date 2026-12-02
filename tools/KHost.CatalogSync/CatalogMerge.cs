@@ -68,7 +68,7 @@ public static class CatalogMerge
 
         entry.Releases.Sort((a, b) =>
         {
-            var byVersion = PluginVersion.Parse(b.Version).CompareTo(PluginVersion.Parse(a.Version));
+            var byVersion = PluginVersion.Compare(b.Version, a.Version);
 
             if (byVersion != 0)
                 return byVersion;

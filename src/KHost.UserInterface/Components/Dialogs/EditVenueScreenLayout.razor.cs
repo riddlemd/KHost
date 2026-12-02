@@ -8,7 +8,6 @@ using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 
@@ -60,6 +59,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     private ElementReference _frameRef;
     private IJSObjectReference? _module;
     private DotNetObjectReference<EditVenueScreenLayout>? _self;
+    private bool _disposed;
     private EditContext? _watched;
 
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
@@ -163,6 +163,8 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+
         if (_watched is not null)
             _watched.OnFieldChanged -= OnFieldChanged;
 
@@ -277,12 +279,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         // shift where that row splits.
         var from = entry.Slot;
         var target = place.Row != ScreenSlot.Off ? ScreenLayouts.Groups(layout, place.Row) : default;
-        if (from != ScreenSlot.Off && from != place.Row)
-        {
-            var (left, bands, right) = ScreenLayouts.Groups(layout, from);
-            left.Remove(item); bands.Remove(item); right.Remove(item);
-            ScreenLayouts.Arrange(layout, from, left, bands, right);
-        }
+        if (from != place.Row) LeaveRow(layout, item, from);
 
         entry.Slot = place.Row;
         entry.Order = 0;
@@ -300,10 +297,6 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         if (place.Row != ScreenSlot.Off && entry.Moments == ScreenMoments.None)
             entry.Moments = ScreenLayouts.ApplicableMoments(item);
     }
-
-    /// <summary>Puts a component in a row (a badge on its right side), or off.</summary>
-    internal static void SetRow(ScreenLayout layout, ScreenItem item, ScreenSlot slot)
-        => Place(layout, item, slot == ScreenSlot.Off ? ScreenPlace.Off : new(slot, null));
 
     /// <summary>The group a placed component moves within: its side's badges, or the row's bands.</summary>
     private static List<ScreenItem> GroupOf((List<ScreenItem> Left, List<ScreenItem> Bands, List<ScreenItem> Right) groups, ScreenItem item)
@@ -326,6 +319,16 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         ScreenLayouts.Arrange(layout, row, groups.Left, groups.Bands, groups.Right);
     }
 
+    /// <summary>Takes a component out of the row it is leaving, keeping that row's sides as they were.</summary>
+    private static void LeaveRow(ScreenLayout layout, ScreenItem item, ScreenSlot row)
+    {
+        if (row == ScreenSlot.Off) return;
+
+        var (left, bands, right) = ScreenLayouts.Groups(layout, row);
+        left.Remove(item); bands.Remove(item); right.Remove(item);
+        ScreenLayouts.Arrange(layout, row, left, bands, right);
+    }
+
     /// <summary>Puts a component at <paramref name="index"/> among <paramref name="row"/>'s components,
     /// as a drop on the preview asks; <paramref name="gapIndex"/>, when the page says how many sit
     /// left of the split once it is there, decides its side. The row is then put in the editor's
@@ -335,12 +338,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         var entry = layout.Find(item);
         var from = entry.Slot;
 
-        if (from != ScreenSlot.Off && from != row)
-        {
-            var (left, bands, right) = ScreenLayouts.Groups(layout, from);
-            left.Remove(item); bands.Remove(item); right.Remove(item);
-            ScreenLayouts.Arrange(layout, from, left, bands, right);
-        }
+        if (from != row) LeaveRow(layout, item, from);
 
         var others = layout.Row(row).Where(e => e.Item != item).Select(e => e.Item).ToList();
         var leftCount = ScreenLayouts.Groups(layout, row).Left.Count(i => i != item);
@@ -386,8 +384,18 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         {
             if (firstRender)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/screen-preview.js");
-                if (_module is null) return;
+                var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/screen-preview.js");
+                if (module is null) return;
+
+                // Closed while the script loaded: DisposeAsync found nothing to detach, so hooking
+                // the frame up now would leave this closed section listening to it.
+                if (_disposed)
+                {
+                    await module.DisposeAsync();
+                    return;
+                }
+
+                _module = module;
 
                 _self = DotNetObjectReference.Create(this);
                 await _module.InvokeVoidAsync("attach", _frameRef, _self, nameof(OnPreviewPostAsync));
@@ -405,7 +413,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     /// <summary>Sends the preview what changed since it was last sent, and the moment to show.</summary>
     private async Task SyncPreviewAsync()
     {
-        if (_module is null) return;
+        if (_module is null || _disposed) return;
 
         var changed = new JsonArray();
         foreach (var message in ScreenPreviewMessages.Build(Model, LogoUrl))

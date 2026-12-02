@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -22,6 +23,8 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private ILogger<SingerQueuePanel> Logger { get; set; } = default!;
 
     /// <summary>Fired when the add-singer target is queued, not a click on an existing singer.</summary>
     [Parameter] public EventCallback OnSingerAdded { get; set; }
@@ -39,8 +42,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     private KHostUser? _pickedSinger;
     private string _newSingerName = string.Empty;
-    private List<Performance> _allQueuedPerformances = [];
-    private Dictionary<Guid, Media?> _mediaCache = [];
+    private Dictionary<Guid, TimeSpan> _nextSongLengths = [];
     private Dictionary<Guid, int> _performanceCounts = [];
     private Dictionary<Guid, RecentVenueVisit> _lastVenues = [];
     private Dictionary<Guid, string> _venueNames = [];
@@ -55,7 +57,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     public SingerQueuePanel() => _refresh = new CoalescedRefresh<Stale>(RefreshAsync);
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         // The row itself drags. Its buttons are filtered out so a press on remove or an arrow
         // does what it says, and the locked row still refuses to move.
@@ -69,9 +71,6 @@ public partial class SingerQueuePanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => Request(Stale.Venue)));
         // Rows read who is singing off the service as they draw; nothing loaded here goes stale.
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
-
-        var venues = await VenuesService.ReadAllAsync(pageSize: 0);
-        _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
     }
 
     protected override Task OnParametersSetAsync() => _refresh.RequestAsync(Stale.All);
@@ -159,11 +158,23 @@ public partial class SingerQueuePanel : IAsyncDisposable
         var name = _newSingerName.Trim();
 
         // A singer picked from the list is already the one meant; a name that matches nobody is a
-        // new singer. Typing after picking clears the pick, so the two cannot disagree.
-        var user = _pickedSinger
-            ?? (await UsersService.SearchAsync(name)).Items
-                   .FirstOrDefault(u => u.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-            ?? await UsersService.CreateAsync(new KHostUser { Name = name });
+        // new singer. Typing after picking clears the pick, so the two cannot disagree. The lookup
+        // folds case and accents as the unique index does, so "Jose" finds "José" rather than
+        // trying to create a second one.
+        KHostUser user;
+        try
+        {
+            user = _pickedSinger
+                ?? await UsersService.FindByNameAsync(name)
+                ?? await UsersService.CreateAsync(new KHostUser { Name = name });
+        }
+        catch (KHostException taken)
+        {
+            // A name taken between the lookup and the create is the host's to correct, not a
+            // reason for the error boundary to rebuild the dashboard.
+            Flash.Show(taken.WhatHappened, FlashType.Warning);
+            return;
+        }
 
         await SingerQueueService.AddAndSelectUserAsync(user.Id);
 
@@ -200,32 +211,27 @@ public partial class SingerQueuePanel : IAsyncDisposable
         return ConfirmRemoveUserAsync(user, selectNeighbour: true);
     }
 
-    private TimeSpan CalculateEwt(int userIndex)
+    /// <summary>Each singer's estimated wait, in queue order: the length of the next song of
+    /// everyone above them. One pass per render, not one per row.</summary>
+    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users)
     {
-        if (userIndex == 0) return TimeSpan.Zero;
-
+        var waits = new TimeSpan[users.Count];
         var total = TimeSpan.Zero;
 
-        for (var i = 0; i < userIndex; i++)
+        for (var i = 0; i < users.Count; i++)
         {
-            var user = SingerQueueService.Users[i];
-            var nextPerf = _allQueuedPerformances.FirstOrDefault(p => p.SingerId == user.Id);
-
-            if (nextPerf is not null && _mediaCache.TryGetValue(nextPerf.MediaId, out var media) && media?.Duration is { } duration)
-                total += duration;
+            waits[i] = total;
+            total += _nextSongLengths.GetValueOrDefault(users[i].Id);
         }
 
-        return total;
+        return waits;
     }
-
-    private string FormatEwt(TimeSpan duration)
-        => $"{((int)Math.Floor(duration.TotalMinutes)):D2}:{duration.Seconds:D2}";
 
     private async Task ScrollToSelectedSingerAsync()
     {
         try
         {
-            await JS.InvokeVoidAsync("scrollIntoViewSmooth", ".kh-singer-queue-panel--selected", -10);
+            await JS.InvokeVoidAsync("scrollIntoViewSmooth", ".kh-singer-queue-panel--selected");
         }
         catch { }
     }
@@ -267,7 +273,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
             onCancel: () => _removePending = false);
     }
 
-    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts));
+    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts)).LogFailures(Logger);
 
     private async Task RefreshAsync(Stale parts)
     {
@@ -280,13 +286,17 @@ public partial class SingerQueuePanel : IAsyncDisposable
     }
 
     // Rendering needs this synchronously, and the venue read is async, so cache it and refresh
-    // on venue state changes so saving the setting takes effect without a reload.
+    // on venue state changes so saving the setting takes effect without a reload. The names are
+    // read here too: a venue renamed from the menu's flyout must head its singers' group at once.
     private async Task RefreshVenueSettingsAsync()
     {
         var venue = await VenuesService.ReadSelectedVenueAsync();
 
         _showEwt = venue?.Settings.ShowEstimatedWaitTime ?? true;
         _promptBeforeRemovingSinger = venue?.Settings.PromptBeforeRemovingSinger ?? false;
+
+        var venues = await VenuesService.ReadAllAsync(pageSize: 0);
+        _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
     }
 
     private string GetSingerRowClasses(Guid userId, bool isFirst)
@@ -304,18 +314,24 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     private async Task RefreshPerformanceCountsAsync()
     {
-        _allQueuedPerformances = await PerformanceService.ReadQueuedAsync();
+        var queued = await PerformanceService.ReadQueuedAsync();
+        var bySinger = queued.GroupBy(p => p.SingerId).ToDictionary(g => g.Key, g => g.ToList());
 
         _performanceCounts.Clear();
         foreach (var user in SingerQueueService.Users)
-            _performanceCounts[user.Id] = _allQueuedPerformances.Count(p => p.SingerId == user.Id);
+            _performanceCounts[user.Id] = bySinger.GetValueOrDefault(user.Id)?.Count ?? 0;
 
-        var nextMediaIds = SingerQueueService.Users
-            .Select(u => _allQueuedPerformances.FirstOrDefault(p => p.SingerId == u.Id)?.MediaId)
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value);
+        // Each queued singer's next turn: the first of theirs in queue order.
+        var nextTurns = SingerQueueService.Users
+            .Select(u => bySinger.GetValueOrDefault(u.Id)?[0])
+            .OfType<Performance>()
+            .ToList();
 
-        _mediaCache = await MediaCacheLoader.ReadByIdAsync(MediaService, nextMediaIds);
+        var media = await MediaCacheLoader.ReadByIdAsync(MediaService, nextTurns.Select(p => p.MediaId));
+
+        _nextSongLengths = nextTurns
+            .Where(p => media.GetValueOrDefault(p.MediaId)?.Duration is not null)
+            .ToDictionary(p => p.SingerId, p => media[p.MediaId]!.Duration!.Value);
     }
 
     public async ValueTask DisposeAsync()

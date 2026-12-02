@@ -1,6 +1,5 @@
 using Bunit;
 using KHost.Abstractions.Interactions.Requests;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Domain.Services.Messaging;
@@ -49,6 +48,16 @@ public class PluginTableDialogTests : BunitContext
                     _reads++;
                     return Task.FromResult(_content);
                 },
+            }));
+
+    private IRenderedComponent<PluginTableDialog> Render(Func<CancellationToken, Task<PluginTableContent>> load)
+        => Render<PluginTableDialog>(parameters => parameters
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Request, new ShowPluginTableRequest
+            {
+                Title = "Chromecast devices",
+                Columns = Columns,
+                LoadAsync = load,
             }));
 
     [Fact]
@@ -152,6 +161,46 @@ public class PluginTableDialogTests : BunitContext
         await _broker.PublishAsync(new PluginTableChanged());
 
         dialog.WaitForAssertion(() => Assert.Contains("Living Room", dialog.Find("tbody tr").TextContent));
+    }
+
+    [Fact]
+    public async Task AFailedRead_IsNoLongerReported_OnceALaterReadWorks()
+    {
+        var fail = true;
+        var dialog = Render(_ => fail
+            ? Task.FromException<PluginTableContent>(new InvalidOperationException("busy"))
+            : Task.FromResult(new PluginTableContent { Rows = [Row("d1", "Living Room")] }));
+        Assert.Equal("Could not read the list.", dialog.Find(".kh-plugin-table__warning").TextContent.Trim());
+
+        fail = false;
+        await _broker.PublishAsync(new PluginTableChanged());
+
+        dialog.WaitForAssertion(() => Assert.Contains("Living Room", dialog.Find("tbody tr").TextContent));
+        Assert.Empty(dialog.FindAll(".kh-plugin-table__warning"));
+    }
+
+    /// <summary>Two changes close together start two reads; the first can answer last, with rows
+    /// that are already out of date.</summary>
+    [Fact]
+    public async Task AnOlderReadAnsweringLast_DoesNotReplaceTheNewerRows()
+    {
+        var reads = new List<TaskCompletionSource<PluginTableContent>>();
+        var dialog = Render(_ =>
+        {
+            var read = new TaskCompletionSource<PluginTableContent>();
+            reads.Add(read);
+            return read.Task;
+        });
+        await dialog.InvokeAsync(() => reads[0].SetResult(new PluginTableContent { Rows = [Row("d0", "Opening")] }));
+
+        await _broker.PublishAsync(new PluginTableChanged());
+        await _broker.PublishAsync(new PluginTableChanged());
+        dialog.WaitForAssertion(() => Assert.Equal(3, reads.Count));
+
+        await dialog.InvokeAsync(() => reads[2].SetResult(new PluginTableContent { Rows = [Row("d2", "Newer")] }));
+        await dialog.InvokeAsync(() => reads[1].SetResult(new PluginTableContent { Rows = [Row("d1", "Older")] }));
+
+        dialog.WaitForAssertion(() => Assert.Contains("Newer", dialog.Find("tbody tr").TextContent));
     }
 
     [Fact]

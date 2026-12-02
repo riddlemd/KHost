@@ -20,7 +20,7 @@ public static class MediaFormats
     public static readonly TimeSpan DefaultImageDuration = TimeSpan.FromSeconds(15);
 
     /// <summary>Records, and the audio half of a karaoke pair; not readable from the extension.</summary>
-    /// <remarks>See <see cref="IsKaraokeTrack"/> for how the two are told apart.</remarks>
+    /// <remarks>See <see cref="IsKaraokeTrack(string)"/> for how the two are told apart.</remarks>
     public static readonly IReadOnlyList<string> AudioExtensions =
         [".mp3", ".m4a", ".aac", ".flac", ".wav", ".ogg", ".opus", ".wma"];
 
@@ -46,6 +46,12 @@ public static class MediaFormats
 
     /// <summary>Whether <paramref name="format"/> (an extension, with or without its leading dot) is a still.</summary>
     public static bool IsImage(string? format) => ContentTypeFor(format) is not null;
+
+    /// <summary>Whether <paramref name="filePath"/> is an audio file by its extension, whatever its
+    /// case: a record, or the audio half of a karaoke pair.</summary>
+    /// <remarks>Says nothing of which; ask <see cref="TypeForFile(string, bool)"/> for that.</remarks>
+    public static bool IsAudioFile(string filePath)
+        => AudioExtensions.Contains(Path.GetExtension(filePath), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Whether this is the graphics half of a pair, which carries no sound of its own.</summary>
     /// <remarks>A loose <c>.cdg</c> only. Ask <see cref="IsCompactDiscGraphics"/> of a library
@@ -81,9 +87,22 @@ public static class MediaFormats
         return FindKaraokeAudioAmong(graphicsPath, Directory.EnumerateFiles(directory));
     }
 
+    /// <summary><see cref="FindKaraokeAudio(string)"/> over a listing already read, for asking it
+    /// of many files in one folder.</summary>
+    /// <param name="graphicsPath">The <c>.cdg</c>.</param>
+    /// <param name="siblings">The listing of <paramref name="graphicsPath"/>'s own folder.</param>
+    public static string? FindKaraokeAudio(string graphicsPath, SiblingFiles siblings)
+    {
+        ArgumentNullException.ThrowIfNull(siblings);
+
+        return string.IsNullOrWhiteSpace(graphicsPath)
+            ? null
+            : FindKaraokeAudioAmong(graphicsPath, siblings.WithStemOf(graphicsPath));
+    }
+
     /// <summary>Which of <paramref name="candidates"/> is the audio for <paramref name="graphicsName"/>,
     /// or null when none is.</summary>
-    /// <remarks>The rule <see cref="FindKaraokeAudio"/> applies to a directory, over names alone, so a
+    /// <remarks>The rule <see cref="FindKaraokeAudio(string)"/> applies to a directory, over names alone, so a
     /// listing that is not a directory — an archive's entries, a browser's rows — pairs the same way:
     /// the same stem without regard to case, and any audio extension. Where several qualify, the one
     /// earliest in <see cref="AudioExtensions"/> wins, so the answer never rests on listing order.
@@ -122,7 +141,7 @@ public static class MediaFormats
     }
 
     /// <summary>The graphics that belong to an audio file, or null when none is beside it.</summary>
-    /// <remarks>Mirror of <see cref="FindKaraokeAudio"/>: matched by directory listing rather than
+    /// <remarks>Mirror of <see cref="FindKaraokeAudio(string)"/>: matched by directory listing rather than
     /// <c>File.Exists</c> on a built name, so a case-sensitive filesystem still finds SONG.CDG
     /// beside song.mp3.</remarks>
     public static string? FindKaraokeGraphics(string audioPath)
@@ -132,9 +151,25 @@ public static class MediaFormats
         var directory = Path.GetDirectoryName(audioPath);
         if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return null;
 
+        return GraphicsAmong(audioPath, Directory.EnumerateFiles(directory));
+    }
+
+    /// <summary><see cref="FindKaraokeGraphics(string)"/> over a listing already read, for asking it
+    /// of many files in one folder.</summary>
+    /// <param name="audioPath">The audio file.</param>
+    /// <param name="siblings">The listing of <paramref name="audioPath"/>'s own folder.</param>
+    public static string? FindKaraokeGraphics(string audioPath, SiblingFiles siblings)
+    {
+        ArgumentNullException.ThrowIfNull(siblings);
+
+        return string.IsNullOrWhiteSpace(audioPath) ? null : GraphicsAmong(audioPath, siblings.WithStemOf(audioPath));
+    }
+
+    private static string? GraphicsAmong(string audioPath, IEnumerable<string> candidates)
+    {
         var stem = Path.GetFileNameWithoutExtension(audioPath);
 
-        foreach (var candidate in Directory.EnumerateFiles(directory))
+        foreach (var candidate in candidates)
         {
             if (!Path.GetFileNameWithoutExtension(candidate).Equals(stem, StringComparison.OrdinalIgnoreCase))
                 continue;
@@ -148,6 +183,19 @@ public static class MediaFormats
 
     /// <summary>A .cdg or a zipped pair says so outright; an audio file with a .cdg beside it is the pair's other half.</summary>
     public static bool IsKaraokeTrack(string filePath)
+        => IsKaraokeTrack(filePath, static path => FindKaraokeGraphics(path));
+
+    /// <summary><see cref="IsKaraokeTrack(string)"/> over a listing already read.</summary>
+    /// <param name="filePath">The file to ask about.</param>
+    /// <param name="siblings">The listing of <paramref name="filePath"/>'s own folder.</param>
+    public static bool IsKaraokeTrack(string filePath, SiblingFiles siblings)
+    {
+        ArgumentNullException.ThrowIfNull(siblings);
+
+        return IsKaraokeTrack(filePath, path => FindKaraokeGraphics(path, siblings));
+    }
+
+    private static bool IsKaraokeTrack(string filePath, Func<string, string?> findGraphics)
     {
         if (string.IsNullOrWhiteSpace(filePath))
             return false;
@@ -155,25 +203,38 @@ public static class MediaFormats
         if (IsCompactDiscGraphics(filePath))
             return true;
 
-        return FindKaraokeGraphics(filePath) is not null;
+        return findGraphics(filePath) is not null;
     }
 
     /// <summary>What a file is, from its name and what sits beside it: asked, not assumed.</summary>
     /// <param name="filePath">The file to classify; it need not exist.</param>
     /// <param name="videoIsKaraoke">What to call a file with a picture track; a karaoke video and an ad clip are the same formats, so the caller has to say which.</param>
     public static MediaType TypeForFile(string filePath, bool videoIsKaraoke = true)
-    {
-        var extension = Path.GetExtension(filePath);
+        => TypeForFile(filePath, videoIsKaraoke, IsKaraokeTrack);
 
-        if (IsImage(extension))
+    /// <summary><see cref="TypeForFile(string, bool)"/> over a listing already read, for asking it of
+    /// many files in one folder.</summary>
+    /// <param name="filePath">The file to classify; it need not exist.</param>
+    /// <param name="siblings">The listing of <paramref name="filePath"/>'s own folder.</param>
+    /// <param name="videoIsKaraoke">What to call a file with a picture track.</param>
+    public static MediaType TypeForFile(string filePath, SiblingFiles siblings, bool videoIsKaraoke = true)
+    {
+        ArgumentNullException.ThrowIfNull(siblings);
+
+        return TypeForFile(filePath, videoIsKaraoke, path => IsKaraokeTrack(path, siblings));
+    }
+
+    private static MediaType TypeForFile(string filePath, bool videoIsKaraoke, Func<string, bool> isKaraokeTrack)
+    {
+        if (IsImage(Path.GetExtension(filePath)))
             return MediaType.Image;
 
         // Asked before the audio check, and of the path rather than the extension: the .cdg beside
         // an .mp3 is what makes that .mp3 a backing track, and no extension can say so alone.
-        if (IsKaraokeTrack(filePath))
+        if (isKaraokeTrack(filePath))
             return MediaType.Karaoke;
 
-        if (AudioExtensions.Contains(extension.ToLowerInvariant()))
+        if (IsAudioFile(filePath))
             return MediaType.Audio;
 
         return videoIsKaraoke ? MediaType.Karaoke : MediaType.Video;

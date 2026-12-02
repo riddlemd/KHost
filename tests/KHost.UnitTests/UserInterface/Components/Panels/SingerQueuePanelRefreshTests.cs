@@ -1,5 +1,5 @@
+using System.Collections.Concurrent;
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -7,6 +7,7 @@ using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
@@ -101,5 +102,56 @@ public class SingerQueuePanelRefreshTests : BunitContext
         await _venues.DidNotReceive().ReadSelectedVenueAsync();
     }
 
+    /// <summary>A venue renamed from the menu's flyout, without leaving the dashboard, names the
+    /// singers' group in the add box at once.</summary>
+    [Fact]
+    public async Task AVenueRenamed_NamesTheGroupInTheAddBoxByItsNewName()
+    {
+        var users = Services.GetRequiredService<IUsersService>();
+        users.SearchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<SortDescriptor?>(), Arg.Any<UserSearchOptions?>())
+            .Returns(new PaginatedResult<KHostUser> { Items = [_ann], TotalCount = 1 });
+        _performances.ReadLastVenueBySingersAsync(Arg.Any<IEnumerable<Guid>>())
+            .Returns(new Dictionary<Guid, RecentVenueVisit> { [_ann.Id] = new(_venue.Id, DateTime.UtcNow) });
+        _venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>())
+            .Returns(_ => new PaginatedResult<Venue> { Items = [new Venue { Id = _venue.Id, Name = _venue.Name }], TotalCount = 1 });
+        var panel = Render<SingerQueuePanel>();
+        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+
+        _venue.Name = "The Pub";
+        await _broker.PublishAsync(new VenuesChanged());
+        panel.Find("input.kh-combobox__input").Input("An");
+
+        panel.WaitForAssertion(() => Assert.Equal("The Pub", panel.Find(".kh-combobox__group").TextContent.Trim()));
+    }
+
+    /// <summary>A read failing mid-show leaves the old counts up; the log is where the host's
+    /// support finds out why.</summary>
+    [Fact]
+    public async Task ARefreshThatFails_IsLogged()
+    {
+        var logger = new RecordingLogger();
+        Services.AddSingleton<ILogger<SingerQueuePanel>>(logger);
+        var panel = Render<SingerQueuePanel>();
+        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+        var failure = new InvalidOperationException("database is locked");
+        _performances.ReadQueuedAsync().Returns(Task.FromException<List<Performance>>(failure));
+
+        await _broker.PublishAsync(new PerformancesChanged());
+
+        panel.WaitForAssertion(() => Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error && entry.Exception == failure));
+    }
+
     private Performance Turn() => new() { Id = Guid.NewGuid(), SingerId = _ann.Id, MediaId = Guid.NewGuid() };
+
+    private sealed class RecordingLogger : ILogger<SingerQueuePanel>
+    {
+        public ConcurrentQueue<(LogLevel Level, Exception? Exception)> Entries { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Entries.Enqueue((logLevel, exception));
+    }
 }

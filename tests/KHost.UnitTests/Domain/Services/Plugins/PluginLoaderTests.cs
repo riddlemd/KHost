@@ -3,9 +3,7 @@ using KHost.Common.Plugins;
 using KHost.Domain.Services.MediaProviders;
 using KHost.Domain.Services.Plugins;
 using KHost.Domain.Services.Plugins.Secrets;
-using KHost.Secrets;
 using KHost.UnitTests.Secrets;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
@@ -268,6 +266,22 @@ public class PluginLoaderTests : IDisposable
         Assert.Same(asMediaProvider, asGate);
     }
 
+    // A warning one part of a plugin still holds must not be cleared by another part, which needs
+    // every part to share one context and so one record of who added which warning.
+    [Fact]
+    public void LoadAndRegister_EveryExtensionAndEntryPointOfAPlugin_SharesOneContext()
+    {
+        using var provider = LoadDoubleAssembly("0e400000-0000-4000-8000-00000000e404");
+
+        var extension = provider.GetServices<IMediaProvider>()
+            .Single(p => p.GetType().Name == nameof(SharedInstanceExtensionDouble));
+        var extensionContext = (IPluginContext)extension.GetType().GetProperty(nameof(SharedInstanceExtensionDouble.Context))!.GetValue(extension)!;
+        var entryPoints = provider.GetServices<LoadedPlugin>().ToList();
+
+        Assert.NotEmpty(entryPoints);
+        Assert.All(entryPoints, loaded => Assert.Same(extensionContext, loaded.Context));
+    }
+
     // The Plugins page finds a button handler by plugin id through these bindings.
     [Fact]
     public void LoadAndRegister_ButtonHandler_IsBoundToItsPluginId()
@@ -361,6 +375,50 @@ public class PluginLoaderTests : IDisposable
         var state = PluginLoader.ReadState(cacheDir);
 
         Assert.Empty(state.EnabledPluginIds);
+    }
+
+    [Fact]
+    public void ReadState_AFileThatCannotBeOpened_ReturnsDefaults_RatherThanStoppingStartup()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        var cacheDir = Directory.CreateDirectory(Path.Combine(_root.FullName, "cache")).FullName;
+        var path = Path.Combine(cacheDir, "plugins.json");
+        File.WriteAllText(path, """{ "enabledPluginIds": ["khost.youtube"] }""");
+        File.SetUnixFileMode(path, UnixFileMode.None);
+
+        try
+        {
+            var state = PluginLoader.ReadState(cacheDir);
+
+            Assert.Empty(state.EnabledPluginIds);
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Fact]
+    public void Discover_AManifestThatCannotBeOpened_IsAnErroredRow_RatherThanStoppingStartup()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        var directory = Directory.CreateDirectory(Path.Combine(_root.FullName, "plugins", "locked")).FullName;
+        var manifest = Path.Combine(directory, PluginLoader.ManifestFileName);
+        File.WriteAllText(manifest, "{}");
+        File.SetUnixFileMode(manifest, UnixFileMode.None);
+
+        try
+        {
+            var plugins = PluginLoader.Discover(Path.Combine(_root.FullName, "plugins"), new PluginsState());
+
+            Assert.Equal(PluginStatus.Errored, Assert.Single(plugins).Status);
+        }
+        finally
+        {
+            File.SetUnixFileMode(manifest, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
     }
 
     [Fact]

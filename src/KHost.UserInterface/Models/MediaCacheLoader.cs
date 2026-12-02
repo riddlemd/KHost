@@ -7,12 +7,16 @@ namespace KHost.UserInterface.Models;
 /// performance's song up by <c>TryGetValue</c> rather than a linear scan per row.</summary>
 public static class MediaCacheLoader
 {
-    /// <summary>Every id is read once, in parallel, regardless of how many rows share it.</summary>
+    /// <summary>One read for every id, however many rows share one.</summary>
+    /// <remarks>An id with no row maps to null, so a caller's missing-media fallback fires either way.</remarks>
     public static async Task<Dictionary<Guid, Media?>> ReadByIdAsync(IMediaService mediaService, IEnumerable<Guid> ids)
     {
         var distinctIds = ids.Distinct().ToList();
-        var media = await Task.WhenAll(distinctIds.Select(id => mediaService.ReadAsync(id)));
+        if (distinctIds.Count == 0)
+            return [];
 
-        return distinctIds.Zip(media).ToDictionary(x => x.First, x => x.Second);
+        var found = (await mediaService.ReadManyAsync(distinctIds)).ToDictionary(m => m.Id);
+
+        return distinctIds.ToDictionary(id => id, id => found.GetValueOrDefault(id));
     }
 }

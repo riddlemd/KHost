@@ -72,7 +72,10 @@ function clampLevel(value) {
 ///
 /// `volume` is the room's level. The venue sends it only on connect and on an edit, so a mix
 /// that started at unity would play every song after the first at full level.
-function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
+///
+/// `buffers`, one per stem where given, are stems a mix before this one already decoded (a wake's
+/// rebuild): those are played as they are rather than downloaded and decoded again.
+function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null) {
     const ctx = stemAudioContext();
 
     // The room's level and the stop fade. What the visualiser taps, so it hears what the room does.
@@ -86,13 +89,14 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
     edge.gain.setValueAtTime(0, ctx.currentTime);
     edge.connect(master);
 
-    const parts = stems.map((stem) => {
+    const parts = stems.map((stem, index) => {
         const gain = ctx.createGain();
         gain.gain.value = levelOf(stem);
         gain.connect(edge);
 
         // The level as the host last set it, kept so a rebuilt mix can start where this one is.
-        return { stem, gain, buffer: null, source: null, volume: stem.volume };
+        // A decoded buffer belongs to no context, so one carried over plays here as it is.
+        return { stem, gain, buffer: (buffers && buffers[index]) || null, source: null, volume: stem.volume };
     });
 
     // Song seconds, absolute. Where the mix sits when it is not running, and what it was started
@@ -101,23 +105,49 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
     let startedAt = null;
     let decoded = false;
 
-    const ready = decodeAll().catch((e) => { reportError(`stems: ${e}`); throw e; });
+    // Aborted by destroy(): a song taken down mid-download stops fetching and decoding PCM it
+    // will never play, just as the next song starts its own.
+    const abandoned = new AbortController();
+
+    const ready = decodeAll(abandoned.signal).catch((e) => {
+        if (!abandoned.signal.aborted) reportError(`stems: ${e}`);
+        throw e;
+    });
+
+    // Awaited only by play(): a mix taken down unplayed must not leave its failure unhandled.
+    ready.catch(() => {});
 
     /// The music is the reference and carries no level of its own; the voices ride against it.
     function levelOf(stem) {
         return stem.role === 'Music' ? 1 : Math.max(0, Math.min(100, stem.volume)) / 100;
     }
 
-    async function decodeAll() {
+    async function decodeAll(signal) {
         await Promise.all(parts.map(async (part) => {
-            const response = await fetch(part.stem.url);
+            if (part.buffer) return;
+
+            const response = await fetch(part.stem.url, { signal });
             if (!response.ok) throw new Error(`${part.stem.url} answered ${response.status}`);
 
             // decodeAudioData detaches what it is given, so each stem needs its own bytes.
-            part.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+            const bytes = await response.arrayBuffer();
+            signal.throwIfAborted();
+            const buffer = await ctx.decodeAudioData(bytes);
+
+            // A decode cannot be aborted; one landing after destroy() is dropped, not kept.
+            signal.throwIfAborted();
+            part.buffer = buffer;
         }));
 
         decoded = true;
+    }
+
+    /// Moves a level over LEVEL_RAMP_SECONDS from wherever it is now, never in one step.
+    function rampLevel(param, to) {
+        const now = ctx.currentTime;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(param.value, now);
+        param.linearRampToValueAtTime(to, now + LEVEL_RAMP_SECONDS);
     }
 
     /// The song position now, from the context clock while running and from the mark when not.
@@ -228,10 +258,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
         get volume() { return master.gain.value; },
         set volume(value) {
             // A fade still scheduled would win over a bare `.value`, pulling a resumed song down.
-            const now = ctx.currentTime;
-            master.gain.cancelScheduledValues(now);
-            master.gain.setValueAtTime(master.gain.value, now);
-            master.gain.linearRampToValueAtTime(clampLevel(value), now + LEVEL_RAMP_SECONDS);
+            rampLevel(master.gain, clampLevel(value));
         },
 
         /// Rides the whole mix down to silence on the context clock, from wherever it is now.
@@ -278,7 +305,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
             for (const part of parts) {
                 if (!stemMatches(part.stem, role, voice)) continue;
 
-                part.gain.gain.value = levelOf({ role, volume });
+                rampLevel(part.gain.gain, levelOf({ role, volume }));
                 part.volume = volume;
                 moved++;
             }
@@ -287,11 +314,12 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
         },
 
         /// Everything a fresh mixer needs to carry on from here: the stems at their current levels,
-        /// the position, and whether the host has it playing — started, not sounding, since a
-        /// context a wake left behind may report either.
+        /// those already decoded, the position, and whether the host has it playing — started, not
+        /// sounding, since a context a wake left behind may report either.
         snapshot() {
             return {
                 stems: parts.map((part) => ({ ...part.stem, volume: part.volume })),
+                buffers: parts.map((part) => part.buffer),
                 currentTime: songTime() - startOffsetSeconds,
                 playing: startedAt !== null,
             };
@@ -301,6 +329,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
         /// is the pop this exists to avoid. Resolves once the nodes are off the graph, which is
         /// after the stop edge has run, so a caller closing a retired context cannot cut it short.
         destroy() {
+            abandoned.abort();
             stopSources();
             startedAt = null;
 
@@ -323,6 +352,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
 
 /// Replaces a mix with one on a fresh context, at the same place and levels, for a machine that
 /// slept under it. Resolves null when `stillWanted()` says a load or stop replaced it meanwhile.
+/// `create(stems, buffers)` is handed the stems already decoded, so the song is not fetched again.
 ///
 /// The old context is closed before the new one opens: a context opened while another is still
 /// open may be handed that one's output, and a wake is what leaves an output dead. This is the one
@@ -340,7 +370,7 @@ async function rebuildStemMixer(mixer, create, stillWanted) {
 
     if (!stillWanted()) return null;
 
-    const next = create(state.stems);
+    const next = create(state.stems, state.buffers);
     next.currentTime = state.currentTime;
 
     return { mixer: next, playing: state.playing, position: state.currentTime };

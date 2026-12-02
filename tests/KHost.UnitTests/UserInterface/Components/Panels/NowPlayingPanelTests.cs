@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Domain.Services.Messaging;
 using Bunit;
@@ -8,6 +7,8 @@ using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
+using Microsoft.AspNetCore.Components.Web;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
@@ -54,6 +55,24 @@ public class NowPlayingPanelTests : BunitContext
         // even in tests that only care about the song; naming no provider keeps the bar out of scope.
         Services.AddSingleton(_breakMusic);
         Services.AddSingleton(Substitute.For<IAdService>());
+    }
+
+    /// <summary>The panel is built again on every return to the dashboard; the seek bar's script
+    /// must not stay pinned in the page for the rest of the night.</summary>
+    [Fact]
+    public async Task TheSeekBarsScript_IsReleased_WhenThePanelGoes()
+    {
+        var js = new ModuleRecordingJSRuntime();
+        Services.AddSingleton<IJSRuntime>(js);
+        _playback.CurrentPerformance.Returns(new Performance { Id = Guid.NewGuid() });
+        _playback.CurrentMedia.Returns(new Media { Title = "Today", FilePath = "/media/today.mp4", Duration = TimeSpan.FromMinutes(3) });
+        var cut = Render<NowPlayingPanel>();
+        await cut.Find(".kh-now-playing__progress-track--seekable").ClickAsync(new MouseEventArgs { ClientX = 10 });
+        Assert.NotEmpty(js.Modules);
+
+        await DisposeComponentsAsync();
+
+        Assert.All(js.Modules, module => Assert.Equal(1, module.Disposals));
     }
 
     // An ad is nobody's turn, so it has no performance; the panel read "No song loaded" over it.
@@ -172,7 +191,7 @@ public class NowPlayingPanelTests : BunitContext
     {
         var cut = Render<NowPlayingPanel>();
 
-        var controls = cut.Find(".kh-card__header .kh-lyric-colours-toggle + .kh-song-controls");
+        var controls = cut.Find(".kh-card__header button[aria-label='Colour-blind friendly lyrics'] + .kh-song-controls");
         Assert.False(controls.PreviousElementSibling!.HasAttribute("disabled"));
     }
 

@@ -2,12 +2,12 @@ using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.UserInterface.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services;
 using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Components.Panels;
@@ -17,15 +17,16 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
-    [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private IUsersService UsersService { get; set; } = default!;
     [Inject] private IUserGroupsService UserGroupsService { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private ITipsService TipsService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
+    [Inject] private IShowNightClock ShowNight { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<SelectedSingerInfoPanel> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
     private readonly CoalescedRefresh<Stale> _refresh;
@@ -118,44 +119,19 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         return RemoveWithConfirmAsync(performance, selectNeighbour: true);
     }
 
-    private async Task LoadAndPlayAsync(Performance performance)
+    private Task LoadAndPlayAsync(Performance performance)
     {
         // An ad is nobody's turn, so it never matches this performance and would trip the guard
         // below for every row on the panel. A host has to be able to take the room back from one.
         if (PlaybackService.State == PlaybackState.Playing
             && !PlaybackService.IsPlayingAd
             && PlaybackService.CurrentPerformance?.Id != performance.Id)
-            return;
+            return Task.CompletedTask;
 
         if (!_mediaCache.TryGetValue(performance.MediaId, out var media) || media is null)
-            return;
+            return Task.CompletedTask;
 
-        // Not just the disabled button: cached media can be a render behind a status change.
-        // LoadAsync guards too, but a no-op falls through to PlayAsync, resuming the old performance.
-        if (media.Status != MediaStatus.Ready)
-            return;
-
-        // Before Load, which already moves the singer to the top and locks the slot.
-        if (!await PlaybackService.HasConnectedScreenAsync())
-        {
-            await DialogService.ShowNoScreensAsync();
-            return;
-        }
-
-        try
-        {
-            await PlaybackService.LoadAsync(performance, media);
-            await PlaybackService.PlayAsync();
-        }
-        catch (KHostException ex)
-        {
-            // Nothing reached the screens, so the host has to be told rather than left watching a
-            // queue that looks like it started.
-            await DialogService.ShowErrorAsync(
-                ex,
-                title: "Couldn't start this song",
-                onRetry: () => _ = LoadAndPlayAsync(performance));
-        }
+        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: () => LoadAndPlayAsync(performance));
     }
 
     private async Task OpenPerformanceHistoryDialogAsync()
@@ -264,7 +240,6 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
             await UserGroupsService.RemoveUserFromGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
         else
             await UserGroupsService.AddUserToGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
-        await SingerQueueService.RefreshAsync();
     }
 
     private void SelectPerformance(Guid performanceId)
@@ -273,7 +248,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         StateHasChanged();
     }
 
-    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts));
+    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts)).LogFailures(Logger);
 
     /// <summary>Re-reads only what <paramref name="parts"/> names; the coalescer guarantees no
     /// second call overlaps this one.</summary>
@@ -349,8 +324,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
 
         var tips = await TipsService.GetByUserIdAsync(userId);
         _lifetimeTotalInCents = tips.Sum(t => t.AmountInCents);
-        _tonightTotalInCents = tips.Where(t => t.CreatedDate.ToLocalTime().Date == DateTime.Now.Date)
-                                   .Sum(t => t.AmountInCents);
+        // The show night, not the calendar day: a show running past midnight keeps its earlier tips.
+        _tonightTotalInCents = tips.Where(t => ShowNight.IsTonight(t.CreatedDate)).Sum(t => t.AmountInCents);
     }
 
     /// <summary>Whether this turn was queued under a name other than the singer's own.</summary>

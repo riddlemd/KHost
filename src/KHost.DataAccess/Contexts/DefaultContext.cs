@@ -95,15 +95,11 @@ internal class DefaultContext : DbContext
             entity.Property(e => e.ContentHash)
                 .HasMaxLength(64);
 
+            // No index on Title or Artist: every sort and search reads the folded columns. Nor one
+            // on Type alone: the two indexes below lead with it, so they serve a filter on type too.
             entity.HasIndex(e => e.FilePath).IsUnique();
-            entity.HasIndex(e => e.Title);
-            entity.HasIndex(e => e.Artist);
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.DateAdded);
-
-            // Every listing and search filters on type, so it sits ahead of the sort columns
-            // rather than beside them.
-            entity.HasIndex(e => e.Type);
 
             // Type leads because every listing filters on it before sorting by title or artist.
             entity.HasIndex(nameof(KHost.Abstractions.Models.Media.Type), EntityFolding.TitleFolded);

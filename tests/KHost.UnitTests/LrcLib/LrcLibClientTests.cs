@@ -1,9 +1,7 @@
-using System.Globalization;
 using System.Net;
 using System.Text;
 using KHost.LrcLib;
 using KHost.LrcLib.Models;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.LrcLib;
 
@@ -18,7 +16,7 @@ public class LrcLibClientTests
         var handler = new StubHandler(statusCode, body);
         var httpClient = new HttpClient(handler) { BaseAddress = new Uri(BaseAddress) };
 
-        return (new LrcLibClient(httpClient, NullLogger<LrcLibClient>.Instance), handler);
+        return (new LrcLibClient(httpClient), handler);
     }
 
     private static string RecordJson(long id = 1, string track = "Song", string artist = "Band") => $$"""
@@ -34,131 +32,25 @@ public class LrcLibClientTests
         }
         """;
 
-    [Theory]
-    [InlineData("", "Band")]
-    [InlineData("   ", "Band")]
-    [InlineData("Song", "")]
-    [InlineData("Song", "  ")]
-    public async Task GetAsync_Throws_WhenTrackOrArtistIsBlank(string track, string artist)
-    {
-        var (client, handler) = MakeClient();
-
-        await Assert.ThrowsAsync<ArgumentException>(() => client.GetAsync(new GetLyricsRequest(track, artist)));
-        Assert.Null(handler.LastRequestUri);
-    }
-
-    [Theory]
-    [InlineData("", "Band")]
-    [InlineData("Song", "")]
-    public async Task GetCachedAsync_Throws_WhenTrackOrArtistIsBlank(string track, string artist)
-    {
-        var (client, handler) = MakeClient();
-
-        await Assert.ThrowsAsync<ArgumentException>(() => client.GetCachedAsync(new GetLyricsRequest(track, artist)));
-        Assert.Null(handler.LastRequestUri);
-    }
-
     [Fact]
-    public async Task GetAsync_TargetsTheGetEndpoint()
+    public async Task SearchAsync_EscapesQueryValues()
     {
-        var (client, handler) = MakeClient(body: RecordJson());
+        var (client, handler) = MakeClient(body: "[]");
 
-        await client.GetAsync(new GetLyricsRequest("Song", "Band"));
-
-        Assert.StartsWith($"{BaseAddress}api/get?", handler.LastRequestUri);
-    }
-
-    [Fact]
-    public async Task GetCachedAsync_TargetsTheGetCachedEndpoint()
-    {
-        var (client, handler) = MakeClient(body: RecordJson());
-
-        await client.GetCachedAsync(new GetLyricsRequest("Song", "Band"));
-
-        Assert.StartsWith($"{BaseAddress}api/get-cached?", handler.LastRequestUri);
-    }
-
-    [Fact]
-    public async Task GetByIdAsync_TargetsTheIdEndpoint()
-    {
-        var (client, handler) = MakeClient(body: RecordJson(id: 4242));
-
-        await client.GetByIdAsync(4242);
-
-        Assert.Equal($"{BaseAddress}api/get/4242", handler.LastRequestUri);
-    }
-
-    [Fact]
-    public async Task GetAsync_EscapesQueryValues()
-    {
-        var (client, handler) = MakeClient(body: RecordJson());
-
-        await client.GetAsync(new GetLyricsRequest("Rock & Roll", "AC/DC"));
+        await client.SearchAsync(new SearchLyricsRequest(TrackName: "Rock & Roll", ArtistName: "AC/DC"));
 
         Assert.Contains("track_name=Rock%20%26%20Roll", handler.LastRequestUri);
         Assert.Contains("artist_name=AC%2FDC", handler.LastRequestUri);
     }
 
     [Fact]
-    public async Task GetAsync_OmitsAlbumAndDuration_WhenNotSupplied()
+    public async Task SearchAsync_OmitsFieldsNotSupplied()
     {
-        var (client, handler) = MakeClient(body: RecordJson());
+        var (client, handler) = MakeClient(body: "[]");
 
-        await client.GetAsync(new GetLyricsRequest("Song", "Band"));
+        await client.SearchAsync(new SearchLyricsRequest(Query: "song"));
 
-        Assert.DoesNotContain("album_name", handler.LastRequestUri);
-        Assert.DoesNotContain("duration", handler.LastRequestUri);
-    }
-
-    [Fact]
-    public async Task GetAsync_FormatsDurationInvariantly()
-    {
-        var original = CultureInfo.CurrentCulture;
-        CultureInfo.CurrentCulture = new CultureInfo("de-DE");
-        try
-        {
-            var (client, handler) = MakeClient(body: RecordJson());
-
-            await client.GetAsync(new GetLyricsRequest("Song", "Band", Duration: 210.5));
-
-            // A comma decimal separator would make the API reject the request.
-            Assert.Contains("duration=210.5", handler.LastRequestUri);
-        }
-        finally
-        {
-            CultureInfo.CurrentCulture = original;
-        }
-    }
-
-    [Fact]
-    public async Task GetAsync_ReturnsNull_OnNotFound()
-    {
-        var (client, _) = MakeClient(HttpStatusCode.NotFound, "");
-
-        var result = await client.GetAsync(new GetLyricsRequest("Song", "Band"));
-
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public async Task GetAsync_Throws_OnServerError()
-    {
-        var (client, _) = MakeClient(HttpStatusCode.InternalServerError, "");
-
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync(new GetLyricsRequest("Song", "Band")));
-    }
-
-    [Fact]
-    public async Task GetAsync_DeserializesTheRecord()
-    {
-        var (client, _) = MakeClient(body: RecordJson(id: 7, track: "Song", artist: "Band"));
-
-        var result = await client.GetAsync(new GetLyricsRequest("Song", "Band"));
-
-        Assert.NotNull(result);
-        Assert.Equal(7, result.Id);
-        Assert.Equal("la la la", result.PlainLyrics);
-        Assert.False(result.Instrumental);
+        Assert.Equal($"{BaseAddress}api/search?q=song", handler.LastRequestUri);
     }
 
     [Fact]
@@ -213,7 +105,7 @@ public class LrcLibClientTests
     {
         var (client, _) = MakeClient(HttpStatusCode.NotFound, "");
 
-        // Unlike the get endpoints, search has no 404-means-no-match contract.
+        // Search answers no match with an empty list, so a 404 is a real failure.
         await Assert.ThrowsAsync<HttpRequestException>(() => client.SearchAsync(new SearchLyricsRequest(Query: "song")));
     }
 

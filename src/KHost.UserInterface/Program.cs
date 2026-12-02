@@ -42,16 +42,17 @@ internal static class Program
 
         var headless = args.Contains(HeadlessFlag);
 
+        // Before the data is touched: a second launch must stop here, not copy over the first.
+        using var instanceLock = InstanceLock.TryAcquire(AppPaths.DataRoot, out var refusal);
+        if (instanceLock is null)
+        {
+            InstanceLock.ReportRefusal(refusal!, headless);
+            return InstanceLock.RefusedExitCode;
+        }
+
         // A build that kept its data beside the executable brings it along, once, to where it lives now.
         if (AppPaths.AdoptLegacyData(AppContext.BaseDirectory, AppPaths.DataRoot))
             Console.WriteLine($"Copied the data beside the executable into {AppPaths.DataRoot}");
-
-        using var instanceLock = InstanceLock.TryAcquire();
-        if (instanceLock is null)
-        {
-            InstanceLock.ReportAlreadyRunning(headless);
-            return InstanceLock.AlreadyRunningExitCode;
-        }
 
         // Before anything else touches Chromium: the window's app, and the app:// scheme its page loads from.
         var shell = headless ? null : RiftwayApp.Create("KHost");

@@ -10,14 +10,11 @@ public partial class TextPromptDialog
 
     private readonly Dictionary<string, string> _values = [];
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public string? Message { get; set; }
     [Parameter] public IReadOnlyList<TextPromptField> Fields { get; set; } = [];
-    [Parameter] public string Class { get; set; } = "";
 
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string>> OnSubmit { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private string Value(string key) => _values.TryGetValue(key, out var value) ? value : "";
 
@@ -32,15 +29,9 @@ public partial class TextPromptDialog
         if (!AllFieldsFilled())
             return;
 
+        // DialogHost closes after awaiting this itself; closing again here would also fire
+        // OnClose's onCancel, marking a submitted prompt as a cancel.
         await OnSubmit.InvokeAsync(_values);
-        await CloseAsync();
-    }
-
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
-
-        await OnClose.InvokeAsync();
     }
 
     public record DialogRequest : BaseDialogRequest
@@ -62,5 +53,6 @@ public partial class TextPromptDialog
         public IReadOnlyList<TextPromptField> Fields { get; }
         public Func<IReadOnlyDictionary<string, string>, Task> OnSubmit { get; }
         public Action? OnCancel { get; }
+        public override Action? OnDismiss => OnCancel;
     }
 }

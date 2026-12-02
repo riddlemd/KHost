@@ -19,8 +19,8 @@
                     data-kh-shortcut="media-search"
                     data-kh-alt-arrows
                     @ref="_queryInputRef"
-                    @bind="_query"
-                    @bind:event="oninput"
+                    value="@_query"
+                    @oninput="OnQueryInput"
                     @onkeydown="OnFilterKeyDownAsync" />
         </Control>
         <SplitButton
@@ -51,13 +51,6 @@
          tabindex="0" data-kh-keylist
          @ref="_resultsRef"
          @onkeydown="OnResultsKeyDownAsync">
-        @if (_errorMessage is not null)
-        {
-            <div class="kh-alert--warning">
-                <Icon Name="exclamation-triangle-fill" Class="me-1" />@_errorMessage
-            </div>
-        }
-
         @if (_searching)
         {
             <div class="kh-media-search-panel__searching">
@@ -88,11 +81,11 @@
                 }
                 else
                 {
-                    var columns = MediaResultColumnSet.For(_results, MediaSearchService.Providers);
+                    var columns = Columns;
 
                     RenderFragment<MediaSearchEntity> Actions = entity =>
                         @<text>
-                            @foreach (var action in CombineWithGlobalActions(entity.SupportedActions))
+                            @foreach (var action in entity.SupportedActions)
                             {
                                 <SplitButton
                                         disabled="@(SingerQueueService.SelectedUserId is null)"
@@ -201,6 +194,11 @@
                             }
                         </tbody>
                     </table>
+
+                    @if (ResultsCut)
+                    {
+                        <p class="kh-media-search-panel__truncated">Showing the first @MaxVisibleResults: refine the search to see the rest.</p>
+                    }
                 }
             </div>
         }

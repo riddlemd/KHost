@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.Plugins;
@@ -52,9 +53,11 @@ public class MediaImportService : BaseService, IMediaImportService
     public bool VideoIsKaraoke { get; set; } = true;
 
     /// <inheritdoc />
-    /// <remarks>Case-insensitive: a path typed by a host and one read from a listing differ.</remarks>
+    /// <remarks>Case-insensitive: a path typed by a host and one read from a listing differ.
+    /// Concurrent: the import reads it per file in the background while the host may flip a row's
+    /// type in the browser.</remarks>
     public IDictionary<string, MediaType> TypeOverrides { get; } =
-        new Dictionary<string, MediaType>(StringComparer.OrdinalIgnoreCase);
+        new ConcurrentDictionary<string, MediaType>(StringComparer.OrdinalIgnoreCase);
 
     public MediaImportService(
         ILogger<MediaImportService> logger,
@@ -102,7 +105,9 @@ public class MediaImportService : BaseService, IMediaImportService
 
         lock (_startLock)
         {
-            if (State == ImportState.Running)
+            // Not while the last run is still cancelling either: its ending would set Idle under
+            // this one's feet.
+            if (State != ImportState.Idle)
                 return Task.CompletedTask;
 
             _cts = new CancellationTokenSource();
@@ -126,11 +131,16 @@ public class MediaImportService : BaseService, IMediaImportService
     /// <remarks>A .cdg proves the pair is karaoke; an .mp3 alone proves nothing, which is why the
     /// graphics file is the one that becomes the row. Imported on its own the .mp3 is a second row
     /// for the same song that plays the backing track against a blank screen. A zipped pair carries
-    /// its audio inside, so it is never an audio file here and always passes.</remarks>
+    /// its audio inside, so it is never an audio file here and always passes. Each folder is listed
+    /// once, not once per file.</remarks>
     internal static IEnumerable<string> WithoutPairedAudio(IEnumerable<string> filePaths)
-        => filePaths.Where(path =>
-            !MediaFormats.AudioExtensions.Contains(Path.GetExtension(path).ToLowerInvariant())
-            || MediaFormats.FindKaraokeGraphics(path) is null);
+    {
+        var listings = new FolderListings();
+
+        return filePaths.Where(path =>
+            !MediaFormats.IsAudioFile(path)
+            || MediaFormats.FindKaraokeGraphics(path, listings.For(path)) is null);
+    }
 
     /// <summary>Said once per run: without ffprobe every row imports with no length or tags, and a
     /// warning per file in a log nobody reads is how that went unnoticed.</summary>
@@ -158,13 +168,20 @@ public class MediaImportService : BaseService, IMediaImportService
         }
     }
 
+    /// <remarks>Under the start lock, as is the run's ending: a Cancel landing as the last file
+    /// finished could otherwise write Cancelling after the ending wrote Idle and leave the importer
+    /// stuck, or cancel a source the ending had just disposed.</remarks>
     public void Cancel()
     {
-        if (State != ImportState.Running)
-            return;
+        lock (_startLock)
+        {
+            if (State != ImportState.Running)
+                return;
 
-        State = ImportState.Cancelling;
-        _cts?.Cancel();
+            State = ImportState.Cancelling;
+            _cts?.Cancel();
+        }
+
         _broker.Announce(new MediaImportChanged());
     }
 
@@ -196,13 +213,13 @@ public class MediaImportService : BaseService, IMediaImportService
             // the host's own answer for this file beats anything worked out from its name.
             var type = TypeOverrides.TryGetValue(candidate.Path, out var chosen)
                 ? chosen
-                : MediaFormats.TypeForFile(candidate.Path, VideoIsKaraoke);
+                : FolderListings.TypeForFile(candidate.Path, VideoIsKaraoke);
 
             // Half a song is not a row. A .cdg carries the words and no sound, so without the audio
             // beside it there is nothing to play — and imported anyway it reached the room as
             // silence, which is the one symptom that never points at its own cause.
             if (MediaFormats.IsGraphicsOnlyKaraoke(candidate.Path)
-                && MediaFormats.FindKaraokeAudio(candidate.Path) is null)
+                && FolderListings.FindKaraokeAudio(candidate.Path) is null)
             {
                 FailedCount++;
                 _analytics.RecordImportFilesProcessed(1, "failed");
@@ -254,6 +271,9 @@ public class MediaImportService : BaseService, IMediaImportService
         var sw = System.Diagnostics.Stopwatch.StartNew();
         using var activity = _analytics.StartActivity(AnalyticActivities.ImportBatch);
 
+        // Every file of a folder is paired against one listing of it, the probe's ask included.
+        using var listings = FolderListings.Share();
+
         try
         {
             var toImport = await FilterNewPathsAsync(paths, activity, ct);
@@ -272,12 +292,15 @@ public class MediaImportService : BaseService, IMediaImportService
 
             // Disposing the field (rather than this captured instance) risks tearing down a fresh
             // CTS a concurrent StartAsync already installed; nulling it unconditionally would then
-            // strand that run with no token source at all. Idle is set last so a StartAsync racing
-            // this teardown still sees Running and backs off instead of reusing a torn-down field.
-            cts.Dispose();
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
-            State = ImportState.Idle;
+            // strand that run with no token source at all. Under the start lock, so neither a
+            // StartAsync nor a Cancel sees the teardown half done.
+            lock (_startLock)
+            {
+                cts.Dispose();
+                if (ReferenceEquals(_cts, cts))
+                    _cts = null;
+                State = ImportState.Idle;
+            }
 
             _broker.Announce(new MediaImportChanged());
         }
@@ -442,6 +465,9 @@ public class MediaImportService : BaseService, IMediaImportService
             row.FileSize = size;
             measured.Add(row);
         }
+
+        if (measured.Count == 0)
+            return;
 
         await _repository.UpdateFingerprintsAsync(measured);
         Logger.LogInformation("Measured {Count} library file(s) that predate content dedup", measured.Count);

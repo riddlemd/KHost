@@ -5,14 +5,15 @@ const assert = require('node:assert/strict');
 const { loadScreen, plain } = require('./load-screen.js');
 
 /// Just enough of a DOM for the progress: elements that hold children, styles and data, and a 2D
-/// context that records the fills it was asked for.
+/// context that records the fills it was asked for. `made` holds every element, on the page or off.
 function fakeDoc() {
+    const made = [];
     function element(tag) {
         const style = {
             setProperty(name, value) { this[name] = value; },
             removeProperty(name) { delete this[name]; },
         };
-        return {
+        const made1 = {
             tagName: tag,
             children: [],
             dataset: {},
@@ -39,8 +40,10 @@ function fakeDoc() {
                 });
             },
         };
+        made.push(made1);
+        return made1;
     }
-    return { createElement: element };
+    return { createElement: element, made };
 }
 
 function progressOn(screen, clockAt) {
@@ -55,7 +58,9 @@ function progressOn(screen, clockAt) {
         pixelRatio: () => 1,
     });
     const [canvas, box] = layer.children;
-    return { progress, canvas, box, frames, setClock(at) { t = at; } };
+    // Every fill drawn, on the bars or on the off-page layer stamped onto them.
+    const fills = () => doc.made.flatMap((made) => made.fills);
+    return { progress, canvas, box, frames, fills, setClock(at) { t = at; } };
 }
 
 const duet = {
@@ -123,24 +128,44 @@ test('lyricProgressLaneBand_BandsLanesAsTheConsoleDoes', () => {
 
 test('createLyricProgress_Bars_DrawsEveryLaneAndNoOutroBox', () => {
     const screen = loadScreen();
-    const { progress, canvas, box } = progressOn(screen, 65);
+    const { progress, canvas, box, fills } = progressOn(screen, 65);
 
     progress.set(duet);
 
     assert.equal(canvas.hidden, false);
     assert.equal(box.dataset.on, 'false');
-    assert.ok(canvas.fills.includes('#0080ff'), 'the first singer in their colour');
-    assert.ok(canvas.fills.includes('#8558fa'), "a singer with no colour takes the screen's own");
+    assert.ok(fills().includes('#0080ff'), 'the first singer in their colour');
+    assert.ok(fills().includes('#8558fa'), "a singer with no colour takes the screen's own");
+});
+
+test('createLyricProgress_Bars_DrawTheLanesOnceAndOnlyThePlayheadEachTick', () => {
+    const screen = loadScreen();
+    const { progress, fills, setClock } = progressOn(screen, 65);
+    progress.set(duet);
+    const lanesDrawn = () => fills().filter((f) => f === '#0080ff').length;
+    const once = lanesDrawn();
+
+    setClock(66);
+    progress.tick();
+    setClock(67);
+    progress.tick();
+
+    assert.equal(lanesDrawn(), once, 'the lanes stand still while the song plays');
+    assert.equal(fills().filter((f) => f === '#ffffff').length, 3, 'the playhead moves every tick');
+
+    progress.setColours({ sung: '#ff00aa' });
+    progress.tick();
+    assert.ok(fills().includes('#ff00aa'), 'a new sung colour draws the lanes again');
 });
 
 test('createLyricProgress_Bars_ALaneWithNoColourTakesTheVenuesSungColour', () => {
     const screen = loadScreen();
-    const { progress, canvas } = progressOn(screen, 65);
+    const { progress, fills } = progressOn(screen, 65);
 
     progress.setColours({ sung: '#ff00aa' });
     progress.set(duet);
 
-    assert.ok(canvas.fills.includes('#ff00aa'));
+    assert.ok(fills().includes('#ff00aa'));
 });
 
 test('createLyricProgress_Outro_PutsTheBoxUpWithTheTimeLeftOnceTheWordsAreDone', () => {

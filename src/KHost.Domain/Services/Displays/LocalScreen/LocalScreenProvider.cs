@@ -45,6 +45,13 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         if (!File.Exists(exePath))
             throw new FileNotFoundException($"Screen executable not found at '{exePath}'.", exePath);
 
+        // One process per screen. A launch while an earlier one is still starting (a second press,
+        // a retry after the registration timed out) closes the earlier one first: left running, it
+        // would hold the key this launch overwrites, retry a refused registration all night, and be
+        // out of reach of CloseSpawnedScreens.
+        if (_processes.TryRemove(screenId, out var earlier))
+            Close(screenId, earlier);
+
         _logger.LogInformation("Launching local screen '{ScreenId}' via {ExePath}", screenId, exePath);
 
         // A fresh key per launch, handed over by file path rather than value: the value on the
@@ -65,8 +72,8 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
 
         _processes[screenId] = process;
 
+        process.Exited += (_, _) => OnExited(screenId, process);
         process.EnableRaisingEvents = true;
-        process.Exited += (_, _) => _processes.TryRemove(screenId, out _);
 
         return Task.CompletedTask;
     }
@@ -79,31 +86,8 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         // again on disposal does the work once.
         foreach (var screenId in _processes.Keys)
         {
-            if (!_processes.TryRemove(screenId, out var process))
-                continue;
-
-            // The key dies with the screen it was for: a relaunch mints a fresh one, and a lingering
-            // file is one more thing that could authenticate something we are no longer running.
-            _keyStore.Revoke(screenId);
-
-            try
-            {
-                if (!process.HasExited)
-                {
-                    _logger.LogInformation("Closing local screen '{ScreenId}'", screenId);
-                    process.Kill(entireProcessTree: true);
-                    process.WaitForExit(ExitGraceMilliseconds);
-                }
-            }
-            catch (Exception ex)
-            {
-                // A screen that will not die must not hold the host's shutdown open.
-                _logger.LogWarning(ex, "Could not close local screen '{ScreenId}'", screenId);
-            }
-            finally
-            {
-                process.Dispose();
-            }
+            if (_processes.TryRemove(screenId, out var process))
+                Close(screenId, process);
         }
     }
 
@@ -113,6 +97,8 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
     internal void Track(string screenId, Process process) => _processes[screenId] = process;
 
     internal bool IsTracking(string screenId) => _processes.ContainsKey(screenId);
+
+    internal int? TrackedProcessId(string screenId) => _processes.TryGetValue(screenId, out var process) ? process.Id : null;
 
     // The apphost is only .exe on Windows, so a hardcoded name makes IsAvailable false elsewhere. On
     // macOS the screen runs from inside its bundle: Chromium will not start from a bare executable.
@@ -134,6 +120,48 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         => string.IsNullOrWhiteSpace(logLevel)
             ? ["--server-uri", serverUri, "--screen-id", screenId, "--key-file", keyFile]
             : ["--server-uri", serverUri, "--screen-id", screenId, "--key-file", keyFile, "--log-level", logLevel];
+
+    /// <summary>A screen that went on its own (its close button, a crash) is cleaned up as one the
+    /// host closed: its key revoked, its handle released.</summary>
+    private void OnExited(string screenId, Process process)
+    {
+        // Only while this process is still the one tracked: a screen closed for a relaunch exits
+        // after its successor took the id, and acting by id alone would untrack the live one and
+        // revoke its key. One closed by the host is already out of the map and handled there.
+        if (!_processes.TryRemove(new KeyValuePair<string, Process>(screenId, process)))
+            return;
+
+        _logger.LogInformation("Local screen '{ScreenId}' exited", screenId);
+        _keyStore.Revoke(screenId);
+        process.Dispose();
+    }
+
+    /// <summary>Kills a screen already taken out of the map, and revokes its key.</summary>
+    private void Close(string screenId, Process process)
+    {
+        // The key dies with the screen it was for: a relaunch mints a fresh one, and a lingering
+        // file is one more thing that could authenticate something we are no longer running.
+        _keyStore.Revoke(screenId);
+
+        try
+        {
+            if (!process.HasExited)
+            {
+                _logger.LogInformation("Closing local screen '{ScreenId}'", screenId);
+                process.Kill(entireProcessTree: true);
+                process.WaitForExit(ExitGraceMilliseconds);
+            }
+        }
+        catch (Exception ex)
+        {
+            // A screen that will not die must not hold the host's shutdown open.
+            _logger.LogWarning(ex, "Could not close local screen '{ScreenId}'", screenId);
+        }
+        finally
+        {
+            process.Dispose();
+        }
+    }
 
     private string ResolvedExePath =>
         ResolveExePath(_options.ExePath, AppContext.BaseDirectory, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());

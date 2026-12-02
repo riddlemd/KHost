@@ -142,7 +142,6 @@ const still = document.getElementById('still');
 
 const SCALING = { fit: 'contain', fill: 'cover', stretch: 'fill', original: 'none' };
 const placeholder = document.getElementById('placeholder');
-const blanked = document.getElementById('blanked');
 const hostLost = document.getElementById('hostlost');
 
 // Not `chrome`: a global lexical by that name shadows Chromium's own window.chrome.
@@ -188,6 +187,11 @@ const VISUALISER_RESIZE_SETTLE_MS = 150;
 // otherwise recover forever, so give up and let the host hear about it.
 const MAX_MEDIA_RECOVERIES = 2;
 
+// A fatal network error is hls.js giving up after its own retries. Loading again is worth a few
+// tries (an encode carried on in the same playlist), but a stream whose host side is gone would
+// otherwise be reloaded forever, in silence, with nothing in the log.
+const MAX_NETWORK_RESTARTS = 3;
+
 /// Drops a handover that has not swapped yet, leaving whatever is playing alone.
 function cancelHandover() {
     if (!incoming) return;
@@ -219,6 +223,11 @@ function detachHls() {
 /// one on the swap, so which it is has to be asked when the error arrives, not when it is wired.
 function hlsErrorHandler(instance) {
     let mediaRecoveries = 0;
+    let networkRestarts = 0;
+
+    // Where the element was at the last restart: having played on past it, that one worked, and a
+    // later failure is counted afresh rather than against a song's whole length.
+    let restartedAt = null;
 
     return (_, data) => {
         if (!data.fatal) return;
@@ -234,8 +243,16 @@ function hlsErrorHandler(instance) {
         if (instance !== current.hls) return;
 
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-            instance.startLoad();
-            return;
+            const at = instance.media ? instance.media.currentTime : null;
+            if (restartedAt !== null && at !== null && at > restartedAt) networkRestarts = 0;
+
+            if (networkRestarts < MAX_NETWORK_RESTARTS) {
+                networkRestarts++;
+                restartedAt = at;
+                reportError(`hls: ${data.details}, loading again (${networkRestarts} of ${MAX_NETWORK_RESTARTS})`);
+                instance.startLoad();
+                return;
+            }
         }
 
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < MAX_MEDIA_RECOVERIES) {
@@ -249,7 +266,8 @@ function hlsErrorHandler(instance) {
     };
 }
 
-function load(url, autoplay, pixelated) {
+/// Points the song's player at `url`, paused: the host follows every load with its own play.
+function load(url, pixelated) {
     // Nothing to hand over from: a stopped or unstarted player takes the stream directly, which
     // is the path every fresh song uses and the one that has always worked.
     if (!current.hls || current.el.paused || current.el.readyState < 3) {
@@ -257,7 +275,7 @@ function load(url, autoplay, pixelated) {
         reveal(current.el);
 
         detachHls();
-        attach(current, url, autoplay);
+        attach(current, url, false);
         return;
     }
 
@@ -360,6 +378,24 @@ function releaseElementTap() {
     try { elementTap.source.node.disconnect(); } catch { /* ignore */ }
     for (const track of elementTap.stream.getTracks()) { try { track.stop(); } catch { /* ignore */ } }
     elementTap = null;
+}
+
+/// A context that lived through a sleep can read 'running' and deliver silence, and a tap always
+/// wins over the host's levels, so the visualiser would draw nothing for the rest of the night.
+/// The tap is rebuilt on a fresh context, listening to the same element as before.
+function rebuildElementTapAfterWake() {
+    if (!elementTapContext) return;
+
+    const tapped = elementTap ? elementTap.el : null;
+    releaseElementTap();
+
+    const dead = elementTapContext;
+    elementTapContext = null;
+    try { Promise.resolve(dead.close()).catch(() => {}); } catch { /* already closed */ }
+
+    if (!tapped) return;
+    if (tapped === current.el) retapVisualiser();
+    else visualiser.setAudio(elementAudioSource(tapped));
 }
 
 /// Points the visualiser at whatever the room is hearing now. Asked on every change of that.
@@ -607,16 +643,11 @@ function onLoad(message) {
         teardown();
         stemMixer = createStemMixer(message.stems, songOffsetSeconds, reportError, currentVolume);
         retapVisualiser();
-        if (message.autoplay === true) {
-            visualiser.freeze(false);
-            stemMixer.play().catch((e) => reportError(`stem play: ${e}`));
-        }
         return;
     }
 
     detachStems();
-    if (message.autoplay === true) visualiser.freeze(false);
-    load(message.url, message.autoplay === true, message.pixelated === true);
+    load(message.url, message.pixelated === true);
 }
 
 function onVisualiser(message) {
@@ -741,15 +772,6 @@ function onHostLost(message) {
     hostLost.hidden = message.lost !== true;
 }
 
-function onVideo(message) {
-    // Hidden, not paused: a paused element would drift the moment it's turned back on.
-    videos.forEach((v) => { v.style.visibility = message.enabled === false ? 'hidden' : ''; });
-    // The words and their card hide the same way, and for the same reason: the engine keeps drawing so
-    // the words are still on the song when the picture comes back.
-    for (const layer of songLayers) layer.style.visibility = message.enabled === false ? 'hidden' : '';
-    blanked.hidden = message.enabled !== false;
-}
-
 function onVolume(message) {
     currentVolume = Math.max(0, Math.min(1, message.value));
     // The level rides the whole mix, not one stem: it is the room's volume, and
@@ -816,7 +838,6 @@ const commandHandlers = {
     'stop': onStop,
     'seek': onSeek,
     'hostLost': onHostLost,
-    'video': onVideo,
     'volume': onVolume,
     'show-image': onShowImage,
     'window-state': onWindowState,
@@ -880,10 +901,11 @@ background.addEventListener('error', () => {
 });
 
 /// A context that lived through a sleep can keep its clock running and play nothing, so a stem
-/// mix is rebuilt on a fresh one. An element's stream is left alone: each load gets its own.
+/// mix is rebuilt on a fresh one. An element's stream is left alone (each load gets its own); only
+/// the visualiser's tap on it is rebuilt (rebuildElementTapAfterWake).
 async function rebuildStemsAfterWake() {
     const old = stemMixer;
-    const create = (stems) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume);
+    const create = (stems, buffers) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume, buffers);
 
     try {
         const rebuilt = await rebuildStemMixer(old, create, () => stemMixer === old);
@@ -911,6 +933,7 @@ const watchForWake = createWakeWatch((asleepMs) => {
         holding: stemMixer ? 'stems' : current.hls ? 'stream' : 'nothing',
     });
 
+    rebuildElementTapAfterWake();
     if (stemMixer) rebuildStemsAfterWake();
 });
 

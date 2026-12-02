@@ -1,22 +1,21 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
+using KHost.DataAccess.Repositories;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
 public partial class UserManagerPage : IDisposable
 {
     [Inject] private IUsersService UsersService { get; set; } = default!;
-    [Inject] private ITipsService TipsService { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private ITipsRepository TipsRepository { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
-    [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<UserManagerPage> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -39,9 +38,9 @@ public partial class UserManagerPage : IDisposable
 
     private async Task RefreshTipTotalsAsync(PaginatedResult<KHostUser> result)
     {
-        _tipTotals = [];
-        foreach (var user in result.Items)
-            _tipTotals[user.Id] = await TipsService.GetTotalInCentsByUserIdAsync(user.Id);
+        // One query for the page: a query per row ran on every search, sort, page and tip.
+        _tipTotals = new Dictionary<Guid, int>(
+            await TipsRepository.GetTotalsInCentsByUserIdsAsync(result.Items.Select(user => user.Id)));
     }
 
     private async Task OpenAddDialogAsync()
@@ -62,32 +61,13 @@ public partial class UserManagerPage : IDisposable
         await DialogService.ShowSingerPerformanceHistoryAsync(user.Id);
     }
 
-    private async Task SaveAsync(KHostUser? user)
-    {
-        if (user is null)
-            return;
-
-        try
-        {
-            var existing = await UsersService.ReadAsync(user.Id);
-            if (existing is null)
-                await UsersService.CreateAsync(user);
-            else
-                await UsersService.UpdateAsync(user);
-        }
-        catch (KHostException taken)
-        {
-            // Caught here rather than left to the error boundary: a name already in use is the
-            // host's mistake to correct, not a reason to replace the page they were working on.
-            Flash.Show(taken.WhatHappened, FlashType.Warning);
-        }
-    }
+    private Task SaveAsync(KHostUser? user) => UsersService.CreateOrUpdateAsync(user);
 
     // Unconditional: a destructive action must not hinge on which venue is selected.
     private async Task StartDeleteAsync(KHostUser user)
     {
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to delete <span class=\"kh-emphasis\">{user.Name}</span>?",
+            $"Are you sure you want to delete {DialogMarkup.Emphasis(user.Name)}?",
             async () => await UsersService.DeleteAsync(user.Id),
             "Delete User",
             "Delete"
@@ -95,11 +75,11 @@ public partial class UserManagerPage : IDisposable
     }
 
     private void OnStateChanged()
-        => _ = InvokeAsync(async () =>
+        => InvokeAsync(async () =>
         {
             await _search.ReloadClampedAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     public void Dispose() => _subscriptions.Dispose();
 }

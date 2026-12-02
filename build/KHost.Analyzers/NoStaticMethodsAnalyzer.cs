@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace KHost.Analyzers;
 
@@ -42,7 +42,7 @@ public sealed class NoStaticMethodsAnalyzer : DiagnosticAnalyzer
 
                 // Constructors, operators, conversions and property accessors are static by
                 // language rule, not by choice. Flagging them would make the project uncompilable.
-                if (method.MethodKind != MethodKind.Ordinary && method.MethodKind != MethodKind.LocalFunction)
+                if (method.MethodKind != MethodKind.Ordinary)
                     return;
 
                 if (SymbolEqualityComparer.Default.Equals(method, entryPoint))
@@ -56,6 +56,16 @@ public sealed class NoStaticMethodsAnalyzer : DiagnosticAnalyzer
 
                 ctx.ReportDiagnostic(Diagnostic.Create(Rule, method.Locations[0], method.Name));
             }, SymbolKind.Method);
+
+            // Symbol actions never run for local functions (they are not members), so a
+            // `static` local function is caught from its declaration instead.
+            start.RegisterOperationAction(ctx =>
+            {
+                var function = ((ILocalFunctionOperation)ctx.Operation).Symbol;
+
+                if (function.IsStatic)
+                    ctx.ReportDiagnostic(Diagnostic.Create(Rule, function.Locations[0], function.Name));
+            }, OperationKind.LocalFunction);
         });
     }
 }

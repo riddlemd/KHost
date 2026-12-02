@@ -1,5 +1,4 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Panels;
@@ -42,10 +41,10 @@ public class SelectedSingerInfoPanelEditPerformanceTests : BunitContext
         _queue.SelectedUserId.Returns(_singer.Id);
         _performances.ReadQueuedAsync().Returns(_ => [_first, _second]);
 
-        _mediaService.ReadAsync(Arg.Any<Guid>()).Returns(call => new Media
+        _mediaService.ReadsMany(id => new Media
         {
-            Id = call.Arg<Guid>(),
-            FilePath = $"/music/{call.Arg<Guid>()}.mp4",
+            Id = id,
+            FilePath = $"/music/{id}.mp4",
             Title = "Song",
             Status = MediaStatus.Ready,
         });
