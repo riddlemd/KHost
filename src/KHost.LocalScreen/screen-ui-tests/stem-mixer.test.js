@@ -107,3 +107,20 @@ test('createStemMixer_NeverPlayed_WhenAStemFails_ReportsItWithNoUnhandledRejecti
         process.off('unhandledRejection', listener);
     }
 });
+
+test('setStemVolume_OnAPlayingMix_RampsTheVoiceRatherThanSteppingIt', () => {
+    const page = stemPage();
+    const mixer = page.mixer([stem('Music', 'music.wav'), stem('LeadVocals', 'lead.wav', 100)]);
+    // Made in order: the master, the edge, then one per stem.
+    const lead = page.gains[3].gain;
+    lead.calls.length = 0;
+
+    assert.equal(mixer.setStemVolume('LeadVocals', null, 40), 1);
+
+    assert.equal(lead.value, 1, 'the level is not stepped');
+    assert.deepEqual(lead.calls, [
+        ['cancel', 10],
+        ['set', 1, 10],
+        ['ramp', 0.4, 10 + page.screen.$('LEVEL_RAMP_SECONDS')],
+    ]);
+});

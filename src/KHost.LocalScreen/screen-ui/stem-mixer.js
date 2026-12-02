@@ -136,6 +136,14 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
         decoded = true;
     }
 
+    /// Moves a level over LEVEL_RAMP_SECONDS from wherever it is now, never in one step.
+    function rampLevel(param, to) {
+        const now = ctx.currentTime;
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(param.value, now);
+        param.linearRampToValueAtTime(to, now + LEVEL_RAMP_SECONDS);
+    }
+
     /// The song position now, from the context clock while running and from the mark when not.
     function songTime() {
         if (startedAt === null) return position;
@@ -244,10 +252,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
         get volume() { return master.gain.value; },
         set volume(value) {
             // A fade still scheduled would win over a bare `.value`, pulling a resumed song down.
-            const now = ctx.currentTime;
-            master.gain.cancelScheduledValues(now);
-            master.gain.setValueAtTime(master.gain.value, now);
-            master.gain.linearRampToValueAtTime(clampLevel(value), now + LEVEL_RAMP_SECONDS);
+            rampLevel(master.gain, clampLevel(value));
         },
 
         /// Rides the whole mix down to silence on the context clock, from wherever it is now.
@@ -294,7 +299,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
             for (const part of parts) {
                 if (!stemMatches(part.stem, role, voice)) continue;
 
-                part.gain.gain.value = levelOf({ role, volume });
+                rampLevel(part.gain.gain, levelOf({ role, volume }));
                 part.volume = volume;
                 moved++;
             }
