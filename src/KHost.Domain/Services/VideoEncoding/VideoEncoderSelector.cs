@@ -41,10 +41,15 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
     /// <summary>Long enough for a driver's first session to open; a hang is a failure.</summary>
     private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(20);
 
+    /// <summary>How many times one ffmpeg is probed when a probe could not finish (a timeout, an
+    /// error) before its answer is kept anyway.</summary>
+    private const int MaxProbeAttempts = 3;
+
     private readonly IFfmpegProcessRunner _runner;
     private readonly IReadOnlyList<VideoEncoderProfile> _candidates;
     private readonly ConcurrentDictionary<string, Lazy<Task<VideoEncoderProfile?>>> _detected = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, bool> _failed = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _attempts = new(StringComparer.Ordinal);
     private readonly IDisposable _subscription;
     private int _warnedNoHardware;
     private int _hardwareWanted;
@@ -126,10 +131,11 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
     {
         var key = IdentityOf(ffmpeg);
         var detection = _detected
-            .GetOrAdd(key, _ => new(() => DetectAsync(ffmpeg), LazyThreadSafetyMode.ExecutionAndPublication))
+            .GetOrAdd(key, _ => new(() => DetectAsync(ffmpeg, key), LazyThreadSafetyMode.ExecutionAndPublication))
             .Value;
 
         foreach (var stale in _detected.Keys.Where(k => k != key)) _detected.TryRemove(stale, out _);
+        foreach (var stale in _attempts.Keys.Where(k => k != key)) _attempts.TryRemove(stale, out _);
 
         return detection;
     }
@@ -155,12 +161,34 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
         }
     }
 
-    private async Task<VideoEncoderProfile?> DetectAsync(string ffmpeg)
+    /// <summary>The probe for <paramref name="key"/>, tried again in the background when it could
+    /// not finish.</summary>
+    /// <remarks>A timeout or an error at startup (a cold disk, a busy machine) says nothing about the
+    /// build or the GPU; kept, it would pin libx264 for the night. The song asking now gets libx264;
+    /// the next waits for the retry.</remarks>
+    private async Task<VideoEncoderProfile?> DetectAsync(string ffmpeg, string key)
+    {
+        var (found, finished) = await ProbeCandidatesAsync(ffmpeg);
+
+        if (!finished && _attempts.AddOrUpdate(key, 1, (_, tries) => tries + 1) < MaxProbeAttempts)
+        {
+            Logger.LogInformation("Probing for a hardware video encoder again, as this probe could not finish");
+
+            _detected.TryRemove(key, out _);
+            _ = Task.Run(() => DetectionForAsync(ffmpeg));
+        }
+
+        return found;
+    }
+
+    /// <summary>The first candidate that works, and whether the probe finished; a probe that did
+    /// not finish may have missed one.</summary>
+    private async Task<(VideoEncoderProfile? Found, bool Finished)> ProbeCandidatesAsync(string ffmpeg)
     {
         if (_candidates.Count == 0)
         {
             Logger.LogInformation("Video encoding uses libx264: no hardware encoder is tried on this platform");
-            return null;
+            return (null, true);
         }
 
         var scratch = Path.Combine(Path.GetTempPath(), $"khost-encoder-probe-{Guid.NewGuid():n}");
@@ -171,6 +199,15 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
 
             var listing = await _runner.RunAsync(ffmpeg, "-hide_banner -encoders", scratch, ListTimeout, CancellationToken.None);
 
+            // Not "not in this build": a listing that failed lists nothing whatever the build holds.
+            if (listing.ExitCode != 0)
+            {
+                Logger.LogWarning("Could not list ffmpeg's encoders ({Reason}); using libx264 for now", FirstLine(listing.Error));
+                return (null, false);
+            }
+
+            var finished = true;
+
             foreach (var candidate in _candidates)
             {
                 if (!Lists(listing.Output, candidate.Codec))
@@ -179,20 +216,27 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
                     continue;
                 }
 
-                if (await ProbeAsync(ffmpeg, candidate, scratch) is { } reason)
+                if (await ProbeAsync(ffmpeg, candidate, scratch) is { } failure)
                 {
-                    Logger.LogInformation("Video encoder {Codec}: {Reason}", candidate.Codec, reason);
+                    Logger.LogInformation("Video encoder {Codec}: {Reason}", candidate.Codec, failure.Reason);
+                    finished &= !failure.TimedOut;
                     continue;
                 }
 
                 Logger.LogInformation("Video encoder {Codec}: works; video encoding uses it", candidate.Codec);
-                return candidate;
+                return (candidate, true);
+            }
+
+            if (!finished)
+            {
+                Logger.LogInformation("Video encoding uses libx264 for now: a test encode timed out");
+                return (null, false);
             }
         }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Could not probe for a hardware video encoder");
-            return null;
+            return (null, false);
         }
         finally
         {
@@ -200,13 +244,14 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
         }
 
         Logger.LogInformation("Video encoding uses libx264: no hardware encoder works here");
-        return null;
+        return (null, true);
     }
 
-    /// <summary>Why <paramref name="candidate"/> fails, or null when it works.</summary>
+    /// <summary>Why <paramref name="candidate"/> fails, and whether only because it ran out of
+    /// time, or null when it works.</summary>
     /// <remarks>Three seconds cut into one-second segments. The GOP ceiling is four seconds at this
     /// rate, so an encoder ignoring the forced keyframes yields one long segment.</remarks>
-    private async Task<string?> ProbeAsync(string ffmpeg, VideoEncoderProfile candidate, string scratch)
+    private async Task<(string Reason, bool TimedOut)?> ProbeAsync(string ffmpeg, VideoEncoderProfile candidate, string scratch)
     {
         foreach (var file in Directory.EnumerateFiles(scratch)) File.Delete(file);
 
@@ -218,16 +263,16 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
             + $" -hls_segment_filename probe_%03d.ts {ProbePlaylist}",
             scratch, ProbeTimeout, CancellationToken.None);
 
-        if (run.ExitCode != 0) return $"failed the test encode ({FirstLine(run.Error)})";
+        if (run.ExitCode != 0) return ($"failed the test encode ({FirstLine(run.Error)})", run.TimedOut);
 
         var playlist = Path.Combine(scratch, ProbePlaylist);
-        if (!File.Exists(playlist)) return "the test encode wrote no playlist";
+        if (!File.Exists(playlist)) return ("the test encode wrote no playlist", false);
 
         var durations = HlsPlaylistFile.ListedSegmentSeconds(await File.ReadAllTextAsync(playlist));
 
         return durations.Count >= 2 && durations.SkipLast(1).All(d => d is >= 0.9 and <= 1.1)
             ? null
-            : $"keyframes missed the segment cadence (segments {string.Join(", ", durations.Select(d => d.ToString("0.00", CultureInfo.InvariantCulture)))})";
+            : ($"keyframes missed the segment cadence (segments {string.Join(", ", durations.Select(d => d.ToString("0.00", CultureInfo.InvariantCulture)))})", false);
     }
 
     /// <summary>Matches the name column of <c>ffmpeg -encoders</c>, not a substring of another.</summary>

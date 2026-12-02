@@ -5,7 +5,8 @@ using KHost.Abstractions.Services;
 namespace KHost.Domain.Services.VideoEncoding;
 
 /// <summary>What one finished ffmpeg run said.</summary>
-internal sealed record FfmpegRun(int ExitCode, string Output, string Error);
+/// <param name="TimedOut">Killed at its deadline: it says nothing about what ffmpeg can do.</param>
+internal sealed record FfmpegRun(int ExitCode, string Output, string Error, bool TimedOut = false);
 
 /// <summary>Runs ffmpeg to completion in a directory; the seam the encoder probe is tested through.</summary>
 internal interface IFfmpegProcessRunner
@@ -59,7 +60,7 @@ internal sealed class FfmpegProcessRunner : IFfmpegProcessRunner
             // A driver that hangs opening a session must not outlive the probe.
             try { process.Kill(entireProcessTree: true); } catch { /* already gone */ }
             if (cancellationToken.IsCancellationRequested) throw;
-            return new FfmpegRun(-1, "", $"timed out after {timeout.TotalSeconds:0}s");
+            return new FfmpegRun(-1, "", $"timed out after {timeout.TotalSeconds:0}s", TimedOut: true);
         }
 
         return new FfmpegRun(process.ExitCode, await output, await error);
