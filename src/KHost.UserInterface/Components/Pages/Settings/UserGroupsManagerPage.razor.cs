@@ -12,7 +12,6 @@ public partial class UserGroupsManagerPage : IDisposable
 {
     [Inject] private IUserGroupsService UserGroupsService { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
-    [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private ILogger<UserGroupsManagerPage> Logger { get; set; } = default!;

@@ -17,7 +17,6 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
-    [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private IUsersService UsersService { get; set; } = default!;
     [Inject] private IUserGroupsService UserGroupsService { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;

@@ -19,7 +19,6 @@ public partial class MediaManagerPage : IAsyncDisposable
     [Inject] private IMediaService MediaService { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
-    [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private ILogger<MediaManagerPage> Logger { get; set; } = default!;

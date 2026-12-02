@@ -14,7 +14,6 @@ public partial class UserManagerPage : IDisposable
     [Inject] private IUsersService UsersService { get; set; } = default!;
     [Inject] private ITipsRepository TipsRepository { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
-    [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private ILogger<UserManagerPage> Logger { get; set; } = default!;

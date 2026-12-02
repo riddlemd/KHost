@@ -18,7 +18,6 @@ public partial class MediaSearchPanel : IDisposable
     [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
-    [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IControlState ControlState { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
