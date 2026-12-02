@@ -101,20 +101,36 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
     let startedAt = null;
     let decoded = false;
 
-    const ready = decodeAll().catch((e) => { reportError(`stems: ${e}`); throw e; });
+    // Aborted by destroy(): a song taken down mid-download stops fetching and decoding PCM it
+    // will never play, just as the next song starts its own.
+    const abandoned = new AbortController();
+
+    const ready = decodeAll(abandoned.signal).catch((e) => {
+        if (!abandoned.signal.aborted) reportError(`stems: ${e}`);
+        throw e;
+    });
+
+    // Awaited only by play(): a mix taken down unplayed must not leave its failure unhandled.
+    ready.catch(() => {});
 
     /// The music is the reference and carries no level of its own; the voices ride against it.
     function levelOf(stem) {
         return stem.role === 'Music' ? 1 : Math.max(0, Math.min(100, stem.volume)) / 100;
     }
 
-    async function decodeAll() {
+    async function decodeAll(signal) {
         await Promise.all(parts.map(async (part) => {
-            const response = await fetch(part.stem.url);
+            const response = await fetch(part.stem.url, { signal });
             if (!response.ok) throw new Error(`${part.stem.url} answered ${response.status}`);
 
             // decodeAudioData detaches what it is given, so each stem needs its own bytes.
-            part.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+            const bytes = await response.arrayBuffer();
+            signal.throwIfAborted();
+            const buffer = await ctx.decodeAudioData(bytes);
+
+            // A decode cannot be aborted; one landing after destroy() is dropped, not kept.
+            signal.throwIfAborted();
+            part.buffer = buffer;
         }));
 
         decoded = true;
@@ -301,6 +317,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
         /// is the pop this exists to avoid. Resolves once the nodes are off the graph, which is
         /// after the stop edge has run, so a caller closing a retired context cannot cut it short.
         destroy() {
+            abandoned.abort();
             stopSources();
             startedAt = null;
 
