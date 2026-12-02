@@ -142,7 +142,6 @@ const still = document.getElementById('still');
 
 const SCALING = { fit: 'contain', fill: 'cover', stretch: 'fill', original: 'none' };
 const placeholder = document.getElementById('placeholder');
-const blanked = document.getElementById('blanked');
 const hostLost = document.getElementById('hostlost');
 
 // Not `chrome`: a global lexical by that name shadows Chromium's own window.chrome.
@@ -777,15 +776,6 @@ function onHostLost(message) {
     hostLost.hidden = message.lost !== true;
 }
 
-function onVideo(message) {
-    // Hidden, not paused: a paused element would drift the moment it's turned back on.
-    videos.forEach((v) => { v.style.visibility = message.enabled === false ? 'hidden' : ''; });
-    // The words and their card hide the same way, and for the same reason: the engine keeps drawing so
-    // the words are still on the song when the picture comes back.
-    for (const layer of songLayers) layer.style.visibility = message.enabled === false ? 'hidden' : '';
-    blanked.hidden = message.enabled !== false;
-}
-
 function onVolume(message) {
     currentVolume = Math.max(0, Math.min(1, message.value));
     // The level rides the whole mix, not one stem: it is the room's volume, and
@@ -852,7 +842,6 @@ const commandHandlers = {
     'stop': onStop,
     'seek': onSeek,
     'hostLost': onHostLost,
-    'video': onVideo,
     'volume': onVolume,
     'show-image': onShowImage,
     'window-state': onWindowState,

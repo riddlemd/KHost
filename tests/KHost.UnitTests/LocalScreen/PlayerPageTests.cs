@@ -236,7 +236,6 @@ public class PlayerPageTests
         Assert.Contains("id=\"background\"", page);
         Assert.Contains("id=\"still\"", page);
         Assert.Contains("id=\"placeholder\"", page);
-        Assert.Contains("id=\"blanked\"", page);
         Assert.Contains("id=\"hostlost\"", page);
     }
 
