@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.DataAccess.Repositories;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -12,7 +13,7 @@ namespace KHost.UserInterface.Components.Pages.Settings;
 public partial class TipsManagerPage : IDisposable
 {
     [Inject] private ITipsService TipsService { get; set; } = default!;
-    [Inject] private IUsersService UsersService { get; set; } = default!;
+    [Inject] private IUsersRepository UsersRepository { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
@@ -28,17 +29,25 @@ public partial class TipsManagerPage : IDisposable
     {
         _subscriptions.Add(Broker.Subscribe<TipsChanged>(OnStateChanged));
 
-        _search = new PagedSearch<Tip>(TipsService.SearchAsync) { Size = AppSettingsService.Current.TipsPageSize };
+        // Names are read for the rows each search returns, not once on opening: a list read up
+        // front misses anyone past its first page and anyone added while the page is open.
+        _search = new PagedSearch<Tip>(TipsService.SearchAsync)
+        {
+            Size = AppSettingsService.Current.TipsPageSize,
+            OnSearched = LoadNamesAsync,
+        };
 
-        await LoadUsersAsync();
-        await LoadVenuesAsync();
         await _search.SearchAsync();
     }
 
-    private async Task LoadUsersAsync()
+    private async Task LoadNamesAsync(PaginatedResult<Tip> result)
     {
-        var result = await UsersService.ReadAllAsync(pageSize: 1000);
-        _userNames = result.Items.ToDictionary(u => u.Id, u => u.Name);
+        var users = await UsersRepository.ReadManyAsync(result.Items.Select(t => t.UserId).Distinct());
+        _userNames = users.ToDictionary(u => u.Id, u => u.Name);
+
+        // Venues are few; read again only when the page names one not yet known.
+        if (result.Items.Any(t => t.VenueId is { } id && !_venueNames.ContainsKey(id)))
+            await LoadVenuesAsync();
     }
 
     private string GetSingerName(Guid userId)
