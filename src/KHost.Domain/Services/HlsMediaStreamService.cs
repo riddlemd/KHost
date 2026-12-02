@@ -95,6 +95,9 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
     /// Settings expects the next song to honour it, not the next launch.</summary>
     private ServiceOptions Options => _options.CurrentValue;
 
+    /// <summary>Where a library still is served, relative to the host; the console's endpoint maps it.</summary>
+    public const string ImageRoutePrefix = "/media/image/";
+
     /// <summary>Where every URL this service hands out starts, read live with the base address.</summary>
     private string MediaPrefix => $"{Options.BaseAddress.TrimEnd('/')}/media/";
 
@@ -810,7 +813,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
     }
 
     public string BuildImageUrl(Guid mediaId)
-        => $"{MediaPrefix}image/{mediaId}";
+        => $"{Options.BaseAddress.TrimEnd('/')}{ImageRoutePrefix}{mediaId}";
 
     public string BuildArtifactUrl(string sessionId, string fileName)
         => $"{MediaPrefix}{sessionId}/{fileName}";
