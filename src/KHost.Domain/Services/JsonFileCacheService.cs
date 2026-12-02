@@ -22,11 +22,15 @@ public class JsonFileCacheService : ICacheService
         _directory = directory ?? AppPaths.Cache;
     }
 
+    /// <remarks>Read under the write lock: a read beside a save would otherwise race the rename
+    /// (refused on Windows while the file is open).</remarks>
     public async Task<T?> LoadAsync<T>(string key)
     {
         var filePath = GetCacheLocation(key);
         var sw = System.Diagnostics.Stopwatch.StartNew();
         bool hit = false;
+
+        await _lock.WaitAsync();
 
         try
         {
@@ -46,29 +50,43 @@ public class JsonFileCacheService : ICacheService
         finally
         {
             _analytics.RecordCacheLoadDuration(sw.Elapsed.TotalMilliseconds, key, hit);
+            _lock.Release();
         }
     }
 
+    /// <remarks>Written beside the file, flushed to disk, then renamed over it, so a crash or power
+    /// cut mid-save leaves the last whole copy (the queue is saved on every move) rather than a
+    /// truncated one that reads back as nothing.</remarks>
     public async Task SaveAsync<T>(string key, T state)
     {
         var filePath = GetCacheLocation(key);
+        var temporary = filePath + ".tmp";
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
         await _lock.WaitAsync();
 
         try
         {
-            var json = JsonSerializer.Serialize(state, JsonSerializerOptions.Web);
+            var json = JsonSerializer.SerializeToUtf8Bytes(state, JsonSerializerOptions.Web);
             var directory = Path.GetDirectoryName(filePath);
 
             if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
                 Directory.CreateDirectory(directory);
 
-            await File.WriteAllTextAsync(filePath, json);
+            await using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await stream.WriteAsync(json);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporary, filePath, overwrite: true);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save cache to {FilePath}", filePath);
+
+            try { File.Delete(temporary); }
+            catch (Exception cleanup) { _logger.LogDebug(cleanup, "Could not remove {FilePath}", temporary); }
         }
         finally
         {

@@ -125,6 +125,39 @@ public class JsonFileCacheServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadAsync_DuringSaves_AlwaysReadsAWholeFile()
+    {
+        var big = Enumerable.Range(0, 20_000).Select(i => $"entry-{i}").ToList();
+        await _service.SaveAsync("strings", big);
+
+        var saving = Task.Run(async () =>
+        {
+            for (var i = 0; i < 100; i++)
+                await _service.SaveAsync("strings", big);
+        });
+
+        var torn = 0;
+
+        while (!saving.IsCompleted)
+        {
+            if (await _service.LoadAsync<List<string>>("strings") is not { Count: 20_000 })
+                torn++;
+        }
+
+        await saving;
+
+        Assert.Equal(0, torn);
+    }
+
+    [Fact]
+    public async Task SaveAsync_LeavesOnlyTheCacheFile()
+    {
+        await _service.SaveAsync("number", 42);
+
+        Assert.Equal(["number.json"], Directory.GetFiles(_cacheDir).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public async Task RoundTrip_SerializeAndDeserialize()
     {
         var original = new TestObject { Name = "Test", Age = 25 };
