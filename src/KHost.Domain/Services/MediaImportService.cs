@@ -105,7 +105,9 @@ public class MediaImportService : BaseService, IMediaImportService
 
         lock (_startLock)
         {
-            if (State == ImportState.Running)
+            // Not while the last run is still cancelling either: its ending would set Idle under
+            // this one's feet.
+            if (State != ImportState.Idle)
                 return Task.CompletedTask;
 
             _cts = new CancellationTokenSource();
@@ -161,13 +163,20 @@ public class MediaImportService : BaseService, IMediaImportService
         }
     }
 
+    /// <remarks>Under the start lock, as is the run's ending: a Cancel landing as the last file
+    /// finished could otherwise write Cancelling after the ending wrote Idle and leave the importer
+    /// stuck, or cancel a source the ending had just disposed.</remarks>
     public void Cancel()
     {
-        if (State != ImportState.Running)
-            return;
+        lock (_startLock)
+        {
+            if (State != ImportState.Running)
+                return;
 
-        State = ImportState.Cancelling;
-        _cts?.Cancel();
+            State = ImportState.Cancelling;
+            _cts?.Cancel();
+        }
+
         _broker.Announce(new MediaImportChanged());
     }
 
@@ -275,12 +284,15 @@ public class MediaImportService : BaseService, IMediaImportService
 
             // Disposing the field (rather than this captured instance) risks tearing down a fresh
             // CTS a concurrent StartAsync already installed; nulling it unconditionally would then
-            // strand that run with no token source at all. Idle is set last so a StartAsync racing
-            // this teardown still sees Running and backs off instead of reusing a torn-down field.
-            cts.Dispose();
-            if (ReferenceEquals(_cts, cts))
-                _cts = null;
-            State = ImportState.Idle;
+            // strand that run with no token source at all. Under the start lock, so neither a
+            // StartAsync nor a Cancel sees the teardown half done.
+            lock (_startLock)
+            {
+                cts.Dispose();
+                if (ReferenceEquals(_cts, cts))
+                    _cts = null;
+                State = ImportState.Idle;
+            }
 
             _broker.Announce(new MediaImportChanged());
         }

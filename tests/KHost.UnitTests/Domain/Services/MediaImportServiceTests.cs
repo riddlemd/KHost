@@ -179,6 +179,29 @@ public class MediaImportServiceTests
         impostor.Cancel();
     }
 
+    /// <summary>A second run started over one still cancelling had its state set to Idle by the first
+    /// one's ending while it was still importing.</summary>
+    [Fact]
+    public async Task StartAsync_WhileTheLastImportIsCancelling_StartsNothing()
+    {
+        var tcs = new TaskCompletionSource<Media>();
+        _parser.LoadAndParseAsync(Arg.Any<string>(), Arg.Any<MediaType>()).Returns(_ => tcs.Task);
+
+        await _service.StartAsync(["/a.mp4"]);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (_parser.ReceivedCalls().All(call => call.GetMethodInfo().Name != nameof(IMediaFileParsingService.LoadAndParseAsync))
+               && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+        _service.Cancel();
+
+        await _service.StartAsync(["/b.mp4"]);
+
+        Assert.Equal(ImportState.Cancelling, _service.State);
+        tcs.SetResult(new Media { FilePath = "/a.mp4", Title = "A" });
+        await WaitForIdleAsync();
+        await _parser.DidNotReceive().LoadAndParseAsync("/b.mp4", Arg.Any<MediaType>());
+    }
+
     [Fact]
     public void Cancel_DoesNothing_WhenNotRunning()
     {
