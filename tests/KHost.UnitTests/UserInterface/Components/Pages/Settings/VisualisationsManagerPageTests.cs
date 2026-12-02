@@ -55,7 +55,7 @@ public class VisualisationsManagerPageTests : BunitContext
         ]);
         _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "The Room" });
         _dialogs.ShowConfirmationAsync(Arg.Any<string>(), Arg.Do<Func<Task>>(confirm => _confirm = confirm), Arg.Any<string>(), Arg.Any<string>())
-            .Returns(true);
+            .Returns(Task.CompletedTask);
 
         Services.AddSingleton<IVisualisationPlaylistService>(_playlists);
         Services.AddSingleton(_presets);

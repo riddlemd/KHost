@@ -214,7 +214,7 @@ public class PlaylistManagerTests : BunitContext
         _dialogs.ShowConfirmationAsync(
                 Arg.Any<string>(), Arg.Do<Func<Task>>(f => onConfirm = f),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
-            .Returns(Task.FromResult(true));
+            .Returns(Task.CompletedTask);
 
         var cut = RenderAds();
         cut.Find(DeleteSelector).Click();

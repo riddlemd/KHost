@@ -22,7 +22,7 @@ public class DialogService : IDialogService
         _displays = displays;
     }
 
-    public Task<bool> ShowConfirmationAsync(
+    public Task ShowConfirmationAsync(
         string message,
         Func<Task> onConfirm,
         string title = "Confirm",
@@ -34,7 +34,7 @@ public class DialogService : IDialogService
         _logger.LogDebug("Dialog requested: {DialogType} title={Title}", nameof(ConfirmationDialog), title);
         Show(request, onClose ?? onCancel);
 
-        return Task.FromResult(false);
+        return Task.CompletedTask;
     }
 
     public Task ConfirmIfAsync(bool ask, Func<Task> action, string message, string title = "Confirm", string confirmText = "Confirm", Action? onCancel = null)

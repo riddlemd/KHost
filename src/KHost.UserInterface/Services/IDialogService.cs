@@ -18,9 +18,11 @@ public interface IDialogService
     Task RequestEditAsync(Tip? item, Func<Tip?, Task> onSave, Action? onCancel = null, Action? onClose = null);
     Task RequestEditAsync(ThemeDefinition? item, Func<ThemeDefinition?, Task> onSave, Action? onCancel = null, Action? onClose = null);
 
+    /// <summary>Opens the confirmation and returns once it is shown, not answered: the answer
+    /// arrives as <paramref name="onConfirm"/> or <paramref name="onCancel"/>.</summary>
     /// <param name="message">Markup, rendered as it is: put a name or title in through
     /// <see cref="DialogMarkup.Emphasis"/>, never raw.</param>
-    Task<bool> ShowConfirmationAsync(string message, Func<Task> onConfirm, string title = "Confirm", string confirmText = "Confirm", Action? onCancel = null, Action? onClose = null);
+    Task ShowConfirmationAsync(string message, Func<Task> onConfirm, string title = "Confirm", string confirmText = "Confirm", Action? onCancel = null, Action? onClose = null);
 
     /// <summary>Confirms first when <paramref name="ask"/>, else runs <paramref name="action"/>
     /// straight away. What a venue's "prompt before removing" settings each answer.</summary>

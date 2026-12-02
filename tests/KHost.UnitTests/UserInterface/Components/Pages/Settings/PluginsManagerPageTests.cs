@@ -750,7 +750,7 @@ public class PluginsManagerPageTests : BunitContext
         => _dialogs.ShowConfirmationAsync(
                 Arg.Any<string>(), Arg.Any<Func<Task>>(), Arg.Any<string>(),
                 Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
-            .Returns(async call => { await call.Arg<Func<Task>>()(); return true; });
+            .Returns(call => call.Arg<Func<Task>>()());
 
     private const string ActionButtonSelector = ".kh-plugins-manager__actions .kh-button";
 

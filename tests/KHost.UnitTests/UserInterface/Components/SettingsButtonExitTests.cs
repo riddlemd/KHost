@@ -36,7 +36,7 @@ public class SettingsButtonExitTests : BunitContext
 
         _dialogs.ShowConfirmationAsync(Arg.Any<string>(), Arg.Do<Func<Task>>(confirm => _onConfirm = confirm),
                 Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
-            .Returns(true);
+            .Returns(Task.CompletedTask);
 
         Services.AddSingleton(_lifetime);
         Services.AddSingleton(venues);
