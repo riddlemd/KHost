@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Linq.Expressions;
 using KHost.Abstractions.Models;
+using KHost.Common.Media;
 using KHost.DataAccess.Contexts;
 using KHost.Telemetry;
 using Microsoft.EntityFrameworkCore;
@@ -128,8 +129,12 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
     {
         using var context = await ContextFactory.CreateDbContextAsync();
 
+        // Not a row whose file is away by design (fetched again when queued) or still arriving:
+        // with nothing to measure it stayed unsized and was loaded again on every import.
         return await context.Media
-            .Where(m => m.FileSize == null)
+            .Where(m => m.FileSize == null
+                        && m.Status != MediaStatus.NotDownloaded
+                        && !MediaStatuses.Acquiring.Contains(m.Status))
             .ToListAsync();
     }
 

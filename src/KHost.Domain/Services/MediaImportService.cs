@@ -466,6 +466,9 @@ public class MediaImportService : BaseService, IMediaImportService
             measured.Add(row);
         }
 
+        if (measured.Count == 0)
+            return;
+
         await _repository.UpdateFingerprintsAsync(measured);
         Logger.LogInformation("Measured {Count} library file(s) that predate content dedup", measured.Count);
     }

@@ -69,6 +69,21 @@ public class MediaRepositoryFingerprintTests : IDisposable
         Assert.Equal("/unmeasured.mp4", Assert.Single(found).FilePath);
     }
 
+    /// <summary>A row with no file by design was loaded and stat'ed again on every import, forever.</summary>
+    [Theory]
+    [InlineData(MediaStatus.NotDownloaded)]
+    [InlineData(MediaStatus.Downloading)]
+    [InlineData(MediaStatus.Processing)]
+    public async Task GetWithoutFileSizeAsync_SkipsARowWhoseFileIsNotThereByDesign(MediaStatus status)
+    {
+        Seed(("/library.mp4", null));
+        SeedWithStatus("/away.mp4", status);
+
+        var found = await _repository.GetWithoutFileSizeAsync();
+
+        Assert.Equal("/library.mp4", Assert.Single(found).FilePath);
+    }
+
     [Fact]
     public async Task UpdateFingerprintsAsync_PersistsSizeAndBothHashes()
     {
@@ -129,6 +144,13 @@ public class MediaRepositoryFingerprintTests : IDisposable
             });
         }
 
+        context.SaveChanges();
+    }
+
+    private void SeedWithStatus(string path, MediaStatus status)
+    {
+        using var context = _factory.CreateDbContext();
+        context.Media.Add(new Media { FilePath = path, Title = "Title", Status = status });
         context.SaveChanges();
     }
 

@@ -48,7 +48,8 @@ public interface IMediaRepository : IRepository<Media>, ISearchable<Media, Media
     /// <summary>Rows whose size is one of <paramref name="sizes"/>: the dedup prefilter.</summary>
     Task<IReadOnlyList<Media>> GetByFileSizesAsync(IEnumerable<long> sizes);
 
-    /// <summary>Rows imported before content dedup, which have no size to match on yet.</summary>
+    /// <summary>Rows imported before content dedup, which have no size to match on yet; never one
+    /// whose file is away or still arriving.</summary>
     Task<IReadOnlyList<Media>> GetWithoutFileSizeAsync();
 
     /// <summary>Persists size and hashes only, leaving every other column on the row untouched.</summary>
