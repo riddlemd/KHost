@@ -34,9 +34,12 @@ internal class UserGroupsRepository : BaseSearchableRepository<KHostUserGroup>, 
     public async Task RemoveUserFromGroupAsync(Guid userId, Guid groupId)
     {
         using var context = await ContextFactory.CreateDbContextAsync();
-        var membership = new UserGroupMembership { UserId = userId, GroupId = groupId };
-        context.Set<UserGroupMembership>().Remove(membership);
-        await context.SaveChangesAsync();
+
+        // A delete by key, not Remove on a stub: removing a membership already gone (a double-click,
+        // a plugin) is a no-op, as adding one already there is.
+        await context.Set<UserGroupMembership>()
+            .Where(m => m.UserId == userId && m.GroupId == groupId)
+            .ExecuteDeleteAsync();
     }
 
     public async Task<bool> IsUserInGroupAsync(Guid userId, Guid groupId)
