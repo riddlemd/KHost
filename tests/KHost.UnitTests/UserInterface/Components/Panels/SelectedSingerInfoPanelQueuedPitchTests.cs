@@ -30,7 +30,7 @@ public class SelectedSingerInfoPanelQueuedPitchTests : BunitContext
         _queue.SelectedUser.Returns(_singer);
         _queue.SelectedUserId.Returns(_singer.Id);
         _performances.ReadQueuedAsync().Returns(_ => [_performance]);
-        _mediaService.ReadAsync(_media.Id).Returns(_ => _media);
+        _mediaService.ReadsMany(id => id == _media.Id ? _media : null);
 
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().Returns(new Venue { Id = Guid.NewGuid(), Name = "Bar" });

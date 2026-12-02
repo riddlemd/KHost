@@ -9,19 +9,19 @@ public class MediaCacheLoaderTests
     private readonly IMediaService _mediaService = Substitute.For<IMediaService>();
 
     [Fact]
-    public async Task ReadByIdAsync_ReadsEveryDistinctId_Once()
+    public async Task ReadByIdAsync_AsksForEveryDistinctId_InOneRead()
     {
         var first = new Media { Id = Guid.NewGuid(), FilePath = "/a.mp4", Title = "A" };
         var second = new Media { Id = Guid.NewGuid(), FilePath = "/b.mp4", Title = "B" };
-        _mediaService.ReadAsync(first.Id).Returns(first);
-        _mediaService.ReadAsync(second.Id).Returns(second);
+        _mediaService.ReadsMany(id => id == first.Id ? first : id == second.Id ? second : null);
 
         var result = await MediaCacheLoader.ReadByIdAsync(_mediaService, [first.Id, second.Id, first.Id]);
 
         Assert.Equal(2, result.Count);
         Assert.Same(first, result[first.Id]);
         Assert.Same(second, result[second.Id]);
-        await _mediaService.Received(1).ReadAsync(first.Id);
+        await _mediaService.Received(1).ReadManyAsync(Arg.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { first.Id, second.Id })));
+        await _mediaService.DidNotReceive().ReadAsync(Arg.Any<Guid>());
     }
 
     // A deleted row still surfaces its id: a caller reads by TryGetValue, and the missing-media
@@ -30,11 +30,20 @@ public class MediaCacheLoaderTests
     public async Task ReadByIdAsync_KeepsAnEntry_ForAnIdTheServiceCannotFind()
     {
         var missingId = Guid.NewGuid();
-        _mediaService.ReadAsync(missingId).Returns((Media?)null);
+        _mediaService.ReadsMany(_ => null);
 
         var result = await MediaCacheLoader.ReadByIdAsync(_mediaService, [missingId]);
 
         Assert.True(result.TryGetValue(missingId, out var media));
         Assert.Null(media);
+    }
+
+    [Fact]
+    public async Task ReadByIdAsync_WithNoIds_ReadsNothing()
+    {
+        var result = await MediaCacheLoader.ReadByIdAsync(_mediaService, []);
+
+        Assert.Empty(result);
+        await _mediaService.DidNotReceive().ReadManyAsync(Arg.Any<IEnumerable<Guid>>());
     }
 }

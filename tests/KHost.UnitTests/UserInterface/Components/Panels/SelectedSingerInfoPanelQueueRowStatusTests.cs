@@ -36,7 +36,7 @@ public class SelectedSingerInfoPanelQueueRowStatusTests : BunitContext
         _queue.SelectedUserId.Returns(_singer.Id);
         _performances.ReadQueuedAsync().Returns(_ => [_performance]);
         // A substitute reference, not a snapshot: mutating _media.Status is visible on the next read.
-        _mediaService.ReadAsync(_media.Id).Returns(_ => _media);
+        _mediaService.ReadsMany(id => id == _media.Id ? _media : null);
 
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().Returns(new Venue { Id = Guid.NewGuid(), Name = "Bar" });

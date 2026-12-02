@@ -36,6 +36,9 @@ public interface IMediaRepository : IRepository<Media>, ISearchable<Media, Media
     /// <returns>Ordered by title; empty when <paramref name="types"/> is empty.</returns>
     Task<IReadOnlyList<Media>> ReadAllByTypesAsync(params MediaType[] types);
 
+    /// <summary>The rows with these ids, in one query; an id with no row is left out.</summary>
+    Task<IReadOnlyList<Media>> ReadManyAsync(IEnumerable<Guid> ids);
+
     /// <summary>Dedup spans every type: FilePath is unique table-wide, ads included.</summary>
     /// <returns>The subset of <paramref name="filePaths"/> already in the library. Paths compare
     /// without regard to case, except on Linux, where case distinguishes two files.</returns>

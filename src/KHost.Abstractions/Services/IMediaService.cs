@@ -37,4 +37,15 @@ public interface IMediaService : IRepositoryService<Media>
 
     /// <summary>Every row of these types, unpaged and title-ordered, which is what a picker needs.</summary>
     Task<IReadOnlyList<Media>> ReadAllByTypesAsync(params MediaType[] types);
+
+    /// <summary>The rows with these ids, read together: a list of queued songs costs one query.</summary>
+    /// <returns>Every row found, each once, in no particular order; an id with no row is left out.</returns>
+    /// <remarks>The host answers in one query. This body reads one row at a time, so an
+    /// implementation written before the member existed still answers.</remarks>
+    async Task<IReadOnlyList<Media>> ReadManyAsync(IEnumerable<Guid> ids)
+    {
+        var rows = await Task.WhenAll(ids.Distinct().Select(ReadAsync));
+
+        return [.. rows.OfType<Media>()];
+    }
 }

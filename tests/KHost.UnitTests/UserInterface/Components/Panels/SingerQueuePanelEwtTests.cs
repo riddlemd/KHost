@@ -15,6 +15,7 @@ public class SingerQueuePanelEwtTests : BunitContext
     private readonly ISingerQueueService _queue = Substitute.For<ISingerQueueService>();
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly IMediaService _media;
+    private readonly Dictionary<Guid, Media> _songs = [];
     private readonly KHostUser _ann = new() { Id = Guid.NewGuid(), Name = "Ann" };
     private readonly KHostUser _bob = new() { Id = Guid.NewGuid(), Name = "Bob" };
     private readonly KHostUser _cat = new() { Id = Guid.NewGuid(), Name = "Cat" };
@@ -22,6 +23,7 @@ public class SingerQueuePanelEwtTests : BunitContext
     public SingerQueuePanelEwtTests()
     {
         _media = this.AddKHostTestDefaults().Media;
+        _media.ReadsMany(id => _songs.GetValueOrDefault(id));
 
         var venues = Substitute.For<IVenuesService>();
         venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(new PaginatedResult<Venue>());
@@ -60,6 +62,7 @@ public class SingerQueuePanelEwtTests : BunitContext
     {
         var media = new Media { Id = Guid.NewGuid(), Title = "Song", FilePath = "/media/song.mp4", Duration = length };
         _media.ReadAsync(media.Id).Returns(media);
+        _songs[media.Id] = media;
         return new Performance { Id = Guid.NewGuid(), SingerId = singer.Id, MediaId = media.Id };
     }
 }

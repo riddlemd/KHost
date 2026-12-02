@@ -116,6 +116,19 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<Media>> ReadManyAsync(IEnumerable<Guid> ids)
+    {
+        var wanted = ids.Distinct().ToList();
+        if (wanted.Count == 0)
+            return [];
+
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        return await context.Media
+            .Where(m => wanted.Contains(m.Id))
+            .ToListAsync();
+    }
+
     public async Task<IReadOnlyList<Media>> ReadWithFileLifetimeAsync()
     {
         using var context = await ContextFactory.CreateDbContextAsync();
