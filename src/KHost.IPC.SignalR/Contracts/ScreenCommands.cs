@@ -384,12 +384,6 @@ public abstract class ScreenStateBase : IScreenState { }
 /// <summary>Sent when the background track ends; the song's position clock must not see this.</summary>
 public sealed class ScreenBackgroundState : ScreenStateBase
 {
-    /// <summary>The background stream currently loaded, or null when none is.</summary>
-    public required string? StreamUrl { get; init; }
-
-    /// <summary>Whether the background channel is currently playing.</summary>
-    public required bool IsPlaying { get; init; }
-
     /// <summary>True exactly once per track, when it played out on its own.</summary>
     public required bool HasEnded { get; init; }
 }
@@ -405,9 +399,6 @@ public sealed class ScreenPlaybackState : ScreenStateBase
 
     /// <summary>How far into the song playback currently is.</summary>
     public required TimeSpan Position { get; init; }
-
-    /// <summary>The song's total length.</summary>
-    public required TimeSpan Duration { get; init; }
 
     /// <summary>Sample time via the screen's measured offset. Null before one is established.</summary>
     public DateTime? SampledAtUtc { get; init; }

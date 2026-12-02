@@ -325,7 +325,6 @@ public sealed class ScreenClientTests : IAsyncLifetime
         StreamUrl = null,
         IsPlaying = false,
         Position = TimeSpan.Zero,
-        Duration = TimeSpan.Zero,
     };
 
     /// <summary>The real callback, with the sequence of every state report it judged, in arrival order.</summary>

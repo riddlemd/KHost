@@ -102,13 +102,7 @@ public class PlaybackServiceTests : IDisposable
             var screen = Substitute.For<IScreenConnection>();
             screen.ScreenId.Returns($"Screen {i}");
             screen.ConnectionId.Returns($"conn-{i}");
-            screen.IsConnected.Returns(true);
-            // A local screen declares both: it carries the room and draws the picture.
-            screen.Capabilities.Returns(new ScreenCapabilities
-            {
-                SupportsAudio = true,
-                SupportsVideo = true,
-            });
+            screen.Capabilities.Returns(ScreenCapabilities.None);
             return screen;
         }).ToArray();
 
@@ -1994,7 +1988,6 @@ public class PlaybackServiceTests : IDisposable
                 StreamUrl = "http://192.168.1.10:5251/media/abc123/stream.m3u8",
                 IsPlaying = true,
                 Position = position,
-                Duration = TimeSpan.FromMinutes(4),
                 SampledAtUtc = Now - (sampledAgo ?? TimeSpan.Zero),
             },
         });
@@ -2585,7 +2578,6 @@ public class PlaybackServiceTests : IDisposable
                 StreamUrl = streamUrl ?? LastBroadcast<LoadMediaCommand>()?.StreamUrl ?? string.Empty,
                 IsPlaying = !hasEnded,
                 Position = position ?? TimeSpan.Zero,
-                Duration = TimeSpan.FromMinutes(4),
                 SampledAtUtc = sampledAtUtc ?? Now,
                 HasEnded = hasEnded,
                 IsHolding = isHolding,

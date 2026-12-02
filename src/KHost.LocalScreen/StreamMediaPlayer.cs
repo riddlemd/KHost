@@ -138,7 +138,6 @@ internal sealed class StreamMediaPlayer
             pixelated,
             stems = (stems ?? []).Select(s => new
             {
-                index = s.Index,
                 role = s.Role.ToString(),
                 voice = s.Voice,
                 url = s.Url,

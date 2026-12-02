@@ -97,7 +97,6 @@ public class ScreenServerServiceTests
         var only = Assert.Single(await ConnectedScreensAsync());
         Assert.Equal("Screen 1", only.ScreenId);
         Assert.Equal("conn-a", only.ConnectionId);
-        Assert.True(only.IsConnected);
     }
 
     [Fact]
@@ -113,19 +112,9 @@ public class ScreenServerServiceTests
     }
 
     [Fact]
-    public async Task Register_CarriesTheDeclaredCapabilities()
-    {
-        Register("conn-a", "Screen 1", capabilities: new ScreenCapabilities { SupportsAudio = true });
-
-        var only = Assert.Single(await ConnectedScreensAsync());
-        Assert.True(only.Capabilities.SupportsAudio);
-        Assert.False(only.Capabilities.SupportsVideo);
-    }
-
-    [Fact]
     public async Task Register_CarriesAScreenWithNoH264()
     {
-        Register("conn-a", "Screen 1", capabilities: new ScreenCapabilities { SupportsVideo = true, OpenCodecsOnly = true });
+        Register("conn-a", "Screen 1", capabilities: new ScreenCapabilities { OpenCodecsOnly = true });
 
         Assert.True(Assert.Single(await ConnectedScreensAsync()).Capabilities.OpenCodecsOnly);
     }
@@ -492,7 +481,6 @@ public class ScreenServerServiceTests
         StreamUrl = "http://192.168.1.10:5251/media/abc123/stream.m3u8",
         IsPlaying = true,
         Position = TimeSpan.Zero,
-        Duration = TimeSpan.FromMinutes(3),
     };
 
     /// <summary>Concurrent sends reach the screen in order; a non-advancing sequence is dropped.</summary>

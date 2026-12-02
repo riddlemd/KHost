@@ -146,7 +146,6 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
             {
                 ScreenId = envelope.ScreenId,
                 ConnectionId = connectionId,
-                ConnectedAt = DateTime.UtcNow,
                 HostAddress = hostAddress,
                 Capabilities = payload.ToCapabilities(),
             };
@@ -346,9 +345,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     {
         public required string ScreenId { get; init; }
         public required string ConnectionId { get; init; }
-        public DateTime ConnectedAt { get; init; }
         public string? HostAddress { get; init; }
-        public bool IsConnected => true;
         public ScreenCapabilities Capabilities { get; init; } = ScreenCapabilities.None;
     }
 }

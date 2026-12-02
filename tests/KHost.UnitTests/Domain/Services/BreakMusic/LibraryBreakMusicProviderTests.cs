@@ -71,7 +71,7 @@ public class LibraryBreakMusicProviderTests : IDisposable
         => _screenServer.StateReceived += Raise.EventWith(_screenServer, new ScreenStateReceivedEventArgs
         {
             ScreenId = AudioScreenId,
-            State = new ScreenBackgroundState { StreamUrl = "http://host/media/bed-stream/stream.m3u8", IsPlaying = false, HasEnded = true },
+            State = new ScreenBackgroundState { HasEnded = true },
         });
 
     private async Task<bool> WaitForLoadsAsync(int count)

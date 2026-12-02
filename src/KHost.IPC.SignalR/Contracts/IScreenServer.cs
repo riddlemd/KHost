@@ -45,12 +45,6 @@ public interface IScreenConnection
     /// <summary>The transport's id for the current link; changes when the screen reconnects.</summary>
     string? ConnectionId { get; }
 
-    /// <summary>When the screen registered, in UTC.</summary>
-    DateTime ConnectedAt { get; }
-
-    /// <summary>Whether the link was up when this snapshot was taken.</summary>
-    bool IsConnected { get; }
-
     /// <summary>What the screen declared it can play when it registered.</summary>
     ScreenCapabilities Capabilities { get; }
 }
@@ -60,12 +54,6 @@ public sealed class ScreenCapabilities
 {
     /// <summary>Conservative default for an unknown screen.</summary>
     public static readonly ScreenCapabilities None = new();
-
-    /// <summary>Plays the song's sound.</summary>
-    public bool SupportsAudio { get; init; }
-
-    /// <summary>Independent of audio: a screen may carry the room with no picture at all.</summary>
-    public bool SupportsVideo { get; init; }
 
     /// <summary>Decodes only royalty-free formats (VP9, AV1, Opus): no H.264 or AAC. False for a
     /// screen that does not say, as every screen before Riftway decoded H.264.</summary>

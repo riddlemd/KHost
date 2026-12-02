@@ -560,7 +560,6 @@ public class ScreenCommandSerializationTests
             StreamUrl = "http://192.168.1.10:5251/media/abc123/stream.m3u8",
             IsPlaying = true,
             Position = TimeSpan.FromSeconds(5),
-            Duration = TimeSpan.FromMinutes(3),
         };
 
         var json = JsonSerializer.Serialize(state, typeof(ScreenStateBase), Options);
@@ -576,19 +575,12 @@ public class ScreenCommandSerializationTests
     [Fact]
     public void BackgroundState_SerializeByBaseType_RoundTripsAsItsOwnType()
     {
-        ScreenStateBase state = new ScreenBackgroundState
-        {
-            StreamUrl = "http://192.168.1.10:5251/media/bed99/stream.m3u8",
-            IsPlaying = false,
-            HasEnded = true,
-        };
+        ScreenStateBase state = new ScreenBackgroundState { HasEnded = true };
 
         var json = JsonSerializer.Serialize(state, typeof(ScreenStateBase), Options);
         var back = JsonSerializer.Deserialize<ScreenStateBase>(json, Options);
 
         var background = Assert.IsType<ScreenBackgroundState>(back);
         Assert.True(background.HasEnded);
-        Assert.False(background.IsPlaying);
-        Assert.Equal("http://192.168.1.10:5251/media/bed99/stream.m3u8", background.StreamUrl);
     }
 }

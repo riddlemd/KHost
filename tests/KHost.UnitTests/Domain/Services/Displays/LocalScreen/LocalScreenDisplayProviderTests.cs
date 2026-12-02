@@ -80,7 +80,6 @@ public class LocalScreenDisplayProviderTests
         var connection = Substitute.For<IScreenConnection>();
         connection.ScreenId.Returns(screenId);
         connection.ConnectionId.Returns(connectionId);
-        connection.IsConnected.Returns(true);
 
         return connection;
     }
@@ -216,7 +215,7 @@ public class LocalScreenDisplayProviderTests
     public void DescribeTarget_FollowsWhatTheScreenDecodes(bool openCodecsOnly)
     {
         var screen = Connection("Screen 1", "conn-a");
-        screen.Capabilities.Returns(new ScreenCapabilities { SupportsVideo = true, OpenCodecsOnly = openCodecsOnly });
+        screen.Capabilities.Returns(new ScreenCapabilities { OpenCodecsOnly = openCodecsOnly });
         RaiseConnected(screen);
 
         Assert.Equal(openCodecsOnly, ((IDisplayProvider)_provider).DescribeTarget().OpenCodecsOnly);
@@ -403,7 +402,6 @@ public class LocalScreenDisplayProviderTests
             StreamUrl = "http://host/s.m3u8",
             IsPlaying = true,
             Position = TimeSpan.FromSeconds(42),
-            Duration = TimeSpan.FromMinutes(4),
             SampledAtUtc = sampledAt,
         });
 
@@ -427,7 +425,6 @@ public class LocalScreenDisplayProviderTests
             StreamUrl = "http://host/s.m3u8",
             IsPlaying = true,
             Position = TimeSpan.FromSeconds(42),
-            Duration = TimeSpan.FromMinutes(4),
             SampledAtUtc = null,
         });
 
@@ -439,7 +436,6 @@ public class LocalScreenDisplayProviderTests
         StreamUrl = streamUrl,
         IsPlaying = !hasEnded,
         Position = TimeSpan.FromSeconds(hasEnded ? 180 : 0),
-        Duration = TimeSpan.FromMinutes(3),
         SampledAtUtc = DateTime.UtcNow,
         HasEnded = hasEnded,
         IsHolding = isHolding,
@@ -510,7 +506,7 @@ public class LocalScreenDisplayProviderTests
         _provider.BackgroundTrackEnded += (_, _) => ended++;
         _provider.PlaybackStatusChanged += (_, _) => clocked++;
 
-        RaiseState(new ScreenBackgroundState { StreamUrl = "http://host/bed.m3u8", IsPlaying = false, HasEnded = true });
+        RaiseState(new ScreenBackgroundState { HasEnded = true });
 
         Assert.Equal(1, ended);
         Assert.Equal(0, clocked);
@@ -522,7 +518,7 @@ public class LocalScreenDisplayProviderTests
         var ended = 0;
         _provider.BackgroundTrackEnded += (_, _) => ended++;
 
-        RaiseState(new ScreenBackgroundState { StreamUrl = "http://host/bed.m3u8", IsPlaying = true, HasEnded = false });
+        RaiseState(new ScreenBackgroundState { HasEnded = false });
 
         Assert.Equal(0, ended);
     }
@@ -534,7 +530,7 @@ public class LocalScreenDisplayProviderTests
         _provider.BackgroundTrackEnded += (_, _) => ended++;
         _provider.Dispose();
 
-        RaiseState(new ScreenBackgroundState { StreamUrl = "http://host/bed.m3u8", IsPlaying = false, HasEnded = true });
+        RaiseState(new ScreenBackgroundState { HasEnded = true });
 
         Assert.Equal(0, ended);
     }

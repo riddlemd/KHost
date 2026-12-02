@@ -461,8 +461,8 @@ internal sealed class ScreenClient : IScreenClient, IAsyncDisposable
         var refusal = _refusal = NewSessionSignal();
 
         _logger.LogInformation(
-            "RegisterScreen sent for {ScreenId} (audio={SupportsAudio} video={SupportsVideo})",
-            ScreenId, _capabilities.SupportsAudio, _capabilities.SupportsVideo);
+            "RegisterScreen sent for {ScreenId} (open codecs only={OpenCodecsOnly})",
+            ScreenId, _capabilities.OpenCodecsOnly);
 
         var connection = _connection;
 

@@ -234,7 +234,6 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
         var connection = Substitute.For<IScreenConnection>();
         connection.ScreenId.Returns(LocalScreenDisplayProvider.LocalScreenId);
         connection.ConnectionId.Returns(connectionId);
-        connection.IsConnected.Returns(true);
 
         _screenServer.ScreenConnected += Raise.EventWith(
             _screenServer, new ScreenConnectionEventArgs { Connection = connection });

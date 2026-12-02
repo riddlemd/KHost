@@ -48,7 +48,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         await _client.ConnectAsync(
             serverUri,
             screenId,
-            new ScreenCapabilities { SupportsAudio = true, SupportsVideo = true, OpenCodecsOnly = openCodecsOnly },
+            new ScreenCapabilities { OpenCodecsOnly = openCodecsOnly },
             authKey,
             cancellationToken);
 
@@ -223,12 +223,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 
     public async Task SendBackgroundStateAsync(bool hasEnded)
     {
-        var state = new ScreenBackgroundState
-        {
-            StreamUrl = _player.BackgroundUrl,
-            IsPlaying = _player.IsBackgroundPlaying,
-            HasEnded = hasEnded,
-        };
+        var state = new ScreenBackgroundState { HasEnded = hasEnded };
 
         try
         {
@@ -248,7 +243,6 @@ internal sealed class ScreenIpcController : IAsyncDisposable
             StreamUrl = _player.Info?.FilePath,
             IsPlaying = _player.IsPlaying,
             Position = _player.Position,
-            Duration = _player.Duration,
             SampledAtUtc = _player.SampledAtUtc,
             HasEnded = hasEnded,
             IsHolding = _player.IsHolding,
