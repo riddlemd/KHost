@@ -268,6 +268,22 @@ public class PluginLoaderTests : IDisposable
         Assert.Same(asMediaProvider, asGate);
     }
 
+    // A warning one part of a plugin still holds must not be cleared by another part, which needs
+    // every part to share one context and so one record of who added which warning.
+    [Fact]
+    public void LoadAndRegister_EveryExtensionAndEntryPointOfAPlugin_SharesOneContext()
+    {
+        using var provider = LoadDoubleAssembly("0e400000-0000-4000-8000-00000000e404");
+
+        var extension = provider.GetServices<IMediaProvider>()
+            .Single(p => p.GetType().Name == nameof(SharedInstanceExtensionDouble));
+        var extensionContext = (IPluginContext)extension.GetType().GetProperty(nameof(SharedInstanceExtensionDouble.Context))!.GetValue(extension)!;
+        var entryPoints = provider.GetServices<LoadedPlugin>().ToList();
+
+        Assert.NotEmpty(entryPoints);
+        Assert.All(entryPoints, loaded => Assert.Same(extensionContext, loaded.Context));
+    }
+
     // The Plugins page finds a button handler by plugin id through these bindings.
     [Fact]
     public void LoadAndRegister_ButtonHandler_IsBoundToItsPluginId()

@@ -234,12 +234,18 @@ public static class PluginLoader
         }
 
         var registered = 0;
-        PluginContext CreateContext(IServiceProvider serviceProvider) => new(manifest, plugin,
+
+        // One context per plugin, shared by its entry point and every extension: a context keeps
+        // the record of which warnings it added, so with one each, one part's ClearWarning could
+        // take a line another part still holds. Keyed by an object only this load knows.
+        var contextKey = new object();
+        services.AddKeyedSingleton(contextKey, (serviceProvider, _) => new PluginContext(manifest, plugin,
             serviceProvider.GetRequiredService<Secrets.IPluginSecretStore>(),
             serviceProvider.GetRequiredService<QrCodes.IQrCodeService>(),
             serviceProvider.GetRequiredService<IMessageBroker>(),
             serviceProvider.GetRequiredService<IFlashService>(),
-            serviceProvider.GetRequiredService<ILogger<PluginContext>>());
+            serviceProvider.GetRequiredService<ILogger<PluginContext>>()));
+        PluginContext CreateContext(IServiceProvider serviceProvider) => serviceProvider.GetRequiredKeyedService<PluginContext>(contextKey);
 
         var concreteTypes = types.Where(t => t.IsClass && !t.IsAbstract).ToList();
 
