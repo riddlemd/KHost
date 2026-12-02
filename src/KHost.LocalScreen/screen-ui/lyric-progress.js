@@ -176,11 +176,11 @@ function createLyricProgress(layer, clock, {
 
     function pinToEdge(el, offset) {
         if (edgeOf() === 'top') {
-            el.style.top = `${offset}px`;
-            el.style.bottom = '';
+            setStyle(el, 'top', `${offset}px`);
+            setStyle(el, 'bottom', '');
         } else {
-            el.style.bottom = `${offset}px`;
-            el.style.top = '';
+            setStyle(el, 'bottom', `${offset}px`);
+            setStyle(el, 'top', '');
         }
     }
 
@@ -195,30 +195,15 @@ function createLyricProgress(layer, clock, {
         ctx.closePath();
     }
 
-    function drawBars(t) {
-        const height = screenHeight();
-        const width = layer.clientWidth || 0;
-        const trackH = Math.max(4, height * PROGRESS_BAR_HEIGHTS[sizeOf()]);
-        const inset = width * PROGRESS_SIDE_INSET;
-        const trackW = Math.max(0, width - inset * 2);
-        const ratio = pixelRatio();
+    // What stays put between ticks (the track, the outro's hatching and every lane), drawn once on an
+    // off-page canvas and stamped each tick; drawn again only when the bars, their size or the
+    // sung colour change. Only the wash and the playhead move.
+    let still = null;
+    let stillKey = null;
+    let stillFor = null;
 
-        canvas.style.left = `${inset}px`;
-        canvas.style.width = `${trackW}px`;
-        canvas.style.height = `${trackH}px`;
-        // From the band's outer side: the screen's edge, or the marquee's inner edge beside it.
-        pinToEdge(canvas, height * (placement.besideMarquee ? PROGRESS_MARQUEE_GAP : PROGRESS_EDGE_GAP));
-
-        const pixelW = Math.round(trackW * ratio);
-        const pixelH = Math.round(trackH * ratio);
-        if (canvas.width !== pixelW) canvas.width = pixelW;
-        if (canvas.height !== pixelH) canvas.height = pixelH;
-
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-        ctx.clearRect(0, 0, trackW, trackH);
-
+    /// The track, the hatched outro and the lanes, in the track's own pixels (the transform set).
+    function drawStill(ctx, trackW, trackH) {
         const duration = progress.durationSeconds;
         const xOf = (seconds) => Math.max(0, Math.min(1, seconds / duration)) * trackW;
 
@@ -272,9 +257,74 @@ function createLyricProgress(layer, clock, {
                 ctx.fill();
             }
         });
+        ctx.restore();
+    }
+
+    /// The still part, ready to stamp at the bars' pixel size; null where no off-page canvas can be had.
+    function stillLayer(pixelW, pixelH, ratio, trackW, trackH) {
+        const key = `${trackW},${trackH},${ratio},${sungColour}`;
+        if (still && stillKey === key && stillFor === progress) return still;
+
+        still = still || doc.createElement('canvas');
+        still.width = pixelW;
+        still.height = pixelH;
+        const ctx = still.getContext && still.getContext('2d');
+        if (!ctx) { still = null; return null; }
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, trackW, trackH);
+        drawStill(ctx, trackW, trackH);
+        stillKey = key;
+        stillFor = progress;
+        return still;
+    }
+
+    /// Writes a style only when it changes: the bars sit still while the song plays.
+    function setStyle(el, name, value) {
+        if (el.style[name] !== value) el.style[name] = value;
+    }
+
+    function drawBars(t) {
+        const height = screenHeight();
+        const width = layer.clientWidth || 0;
+        const trackH = Math.max(4, height * PROGRESS_BAR_HEIGHTS[sizeOf()]);
+        const inset = width * PROGRESS_SIDE_INSET;
+        const trackW = Math.max(0, width - inset * 2);
+        const ratio = pixelRatio();
+
+        setStyle(canvas, 'left', `${inset}px`);
+        setStyle(canvas, 'width', `${trackW}px`);
+        setStyle(canvas, 'height', `${trackH}px`);
+        // From the band's outer side: the screen's edge, or the marquee's inner edge beside it.
+        pinToEdge(canvas, height * (placement.besideMarquee ? PROGRESS_MARQUEE_GAP : PROGRESS_EDGE_GAP));
+
+        const pixelW = Math.round(trackW * ratio);
+        const pixelH = Math.round(trackH * ratio);
+        if (canvas.width !== pixelW) canvas.width = pixelW;
+        if (canvas.height !== pixelH) canvas.height = pixelH;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        ctx.clearRect(0, 0, trackW, trackH);
+
+        const layerBelow = stillLayer(pixelW, pixelH, ratio, trackW, trackH);
+        if (layerBelow) {
+            // Pixel for pixel, so the stamp is exactly what drawing it here would have been.
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(layerBelow, 0, 0);
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        } else {
+            drawStill(ctx, trackW, trackH);
+        }
+
+        const duration = progress.durationSeconds;
+        const xOf = (seconds) => Math.max(0, Math.min(1, seconds / duration)) * trackW;
 
         // What has been sung, washed over as the console washes it.
         const head = xOf(Math.max(0, t));
+        ctx.save();
+        roundedRect(ctx, 0, 0, trackW, trackH, trackH / 2);
+        ctx.clip();
         ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
         ctx.fillRect(0, 0, head, trackH);
         ctx.restore();

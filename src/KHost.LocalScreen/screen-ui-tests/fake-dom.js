@@ -102,6 +102,8 @@ function createFakeDom() {
                         if (key in target) return target[key];
                         if (key === 'measureText') return (text) => ({ width: String(text).length * 10 });
                         if (key === 'fill') return () => fills.push(target.fillStyle);
+                        // A stamped off-page canvas carries what was filled on it.
+                        if (key === 'drawImage') return (source) => { if (source && source.fills) fills.push(...source.fills); };
                         return () => {};
                     },
                     set(target, key, value) { target[key] = value; return true; },
