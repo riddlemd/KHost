@@ -122,7 +122,7 @@ public class DialogHostSaveTests : BunitContext
         var cancels = 0;
 
         await _dialogService.ShowConfirmationAsync("Sure?", () => { confirms++; return Task.CompletedTask; }, onCancel: () => cancels++);
-        await host.FindAll(".kh-confirmation-dialog .kh-dialog__footer button")[1].ClickAsync(new());
+        await host.Find(".kh-confirmation-dialog__confirm-btn").ClickAsync(new());
 
         host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
         Assert.Equal(1, confirms);
@@ -136,7 +136,7 @@ public class DialogHostSaveTests : BunitContext
         var cancels = 0;
 
         await _dialogService.ShowConfirmationAsync("Sure?", () => Task.CompletedTask, onCancel: () => cancels++);
-        await host.FindAll(".kh-confirmation-dialog .kh-dialog__footer button")[0].ClickAsync(new());
+        await host.Find(".kh-confirmation-dialog__cancel-btn").ClickAsync(new());
 
         host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
         Assert.Equal(1, cancels);
