@@ -159,10 +159,10 @@ internal static class Program
 
             // Saved as it moves, not on the way out: the host closes a screen by killing the
             // process, so an exit handler would never run on the ordinary path.
-            window.Moved += (_, _) => Remember(window);
-            window.Resized += (_, _) => Remember(window);
-            window.Maximized += (_, _) => Remember(window);
-            window.Unmaximized += (_, _) => Remember(window);
+            window.Moved += (_, _) => Remember();
+            window.Resized += (_, _) => Remember();
+            window.Maximized += (_, _) => Remember();
+            window.Unmaximized += (_, _) => Remember();
 
             _screenWindow = new RiftwayScreenWindow(window);
             _chrome = new WindowChrome(_screenWindow, logger);
@@ -298,7 +298,7 @@ internal static class Program
     }
 
     /// <summary>Full screen and maximised are remembered as flags over the windowed rect; see <see cref="WindowPlacement"/>.</summary>
-    private static void Remember(BrowserWindow window)
+    private static void Remember()
     {
         if (_placement is null || _screenWindow is null) return;
 
@@ -350,7 +350,7 @@ internal static class Program
             _isFullScreen = fullScreen;
             _chrome?.FullScreen = fullScreen;
             logger.LogInformation("Full screen {FullScreen}; window now {Bounds}", fullScreen, _screenWindow!.Bounds);
-            Remember(window);
+            Remember();
         }
         catch (Exception ex)
         {
