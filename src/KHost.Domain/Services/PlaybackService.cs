@@ -67,9 +67,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         /// <summary>The longest a song may take to be made ready for the display before its load or
         /// rebuild fails.</summary>
-        /// <remarks>Generous, since a plugin may convert the file first; it exists so a renderer that
+        /// <remarks>A minute: generous, since a plugin may convert the file first; it exists so a renderer that
         /// never answers fails one song rather than holding every later load behind it.</remarks>
-        public TimeSpan RenderTimeout { get; set; } = TimeSpan.FromMinutes(2);
+        public TimeSpan RenderTimeout { get; set; } = TimeSpan.FromMinutes(1);
     }
 
     private readonly IMessageBroker _broker;
