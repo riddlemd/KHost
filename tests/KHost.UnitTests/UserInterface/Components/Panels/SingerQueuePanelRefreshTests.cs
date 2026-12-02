@@ -17,7 +17,7 @@ namespace KHost.UnitTests.UserInterface.Components.Panels;
 public class SingerQueuePanelRefreshTests : BunitContext
 {
     private const string RemoveSelector = ".kh-singer-queue-panel__singer-queue__singer__remove-btn";
-    private const string InfoSelector = ".kh-singer-queue-panel__singer-queue__singer__info";
+    private const string QueuedSelector = ".kh-singer-queue-panel__stat--queued";
 
     private readonly ISingerQueueService _queue = Substitute.For<ISingerQueueService>();
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
@@ -47,7 +47,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
     public async Task ASongLoadsBurst_ReadsTheCountsTwiceNotThrice_AndEndsOnTheNewest()
     {
         var panel = Render<SingerQueuePanel>();
-        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+        panel.WaitForAssertion(() => Assert.Equal("1 song queued", panel.Find(QueuedSelector).GetAttribute("title")));
 
         var stale = new TaskCompletionSource<List<Performance>>();
         var fresh = new TaskCompletionSource<List<Performance>>();
@@ -66,7 +66,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
         });
         await panel.InvokeAsync(() => stale.SetResult([Turn()]));
 
-        panel.WaitForAssertion(() => Assert.Contains("2 songs queued", panel.Find(InfoSelector).TextContent));
+        panel.WaitForAssertion(() => Assert.Equal("2 songs queued", panel.Find(QueuedSelector).GetAttribute("title")));
         Assert.Equal(2, _performances.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IPerformanceService.ReadQueuedAsync)));
     }
 
@@ -75,7 +75,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
     public async Task SelectedVenueChanged_TakesTheNewVenuesRemovePrompt_WithoutRereadingTheCounts()
     {
         var panel = Render<SingerQueuePanel>();
-        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+        panel.WaitForAssertion(() => Assert.Equal("1 song queued", panel.Find(QueuedSelector).GetAttribute("title")));
         panel.Find(RemoveSelector).Click();
         await _dialogs.Received(1).ConfirmIfAsync(false, Arg.Any<Func<Task>>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>());
         _performances.ClearReceivedCalls();
@@ -92,7 +92,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
     public async Task PlaybackChanged_RereadsNothing()
     {
         var panel = Render<SingerQueuePanel>();
-        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+        panel.WaitForAssertion(() => Assert.Equal("1 song queued", panel.Find(QueuedSelector).GetAttribute("title")));
         _performances.ClearReceivedCalls();
         _venues.ClearReceivedCalls();
 
@@ -115,7 +115,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
         _venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>())
             .Returns(_ => new PaginatedResult<Venue> { Items = [new Venue { Id = _venue.Id, Name = _venue.Name }], TotalCount = 1 });
         var panel = Render<SingerQueuePanel>();
-        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+        panel.WaitForAssertion(() => Assert.Equal("1 song queued", panel.Find(QueuedSelector).GetAttribute("title")));
 
         _venue.Name = "The Pub";
         await _broker.PublishAsync(new VenuesChanged());
@@ -132,7 +132,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
         var logger = new RecordingLogger();
         Services.AddSingleton<ILogger<SingerQueuePanel>>(logger);
         var panel = Render<SingerQueuePanel>();
-        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+        panel.WaitForAssertion(() => Assert.Equal("1 song queued", panel.Find(QueuedSelector).GetAttribute("title")));
         var failure = new InvalidOperationException("database is locked");
         _performances.ReadQueuedAsync().Returns(Task.FromException<List<Performance>>(failure));
 

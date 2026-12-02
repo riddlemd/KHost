@@ -50,10 +50,10 @@ public class SingerQueuePanelEwtTests : BunitContext
         panel.WaitForAssertion(() =>
         {
             var rows = panel.FindAll(InfoSelector);
-            Assert.DoesNotContain("EWT", rows[0].TextContent);
-            Assert.Contains("EWT: 03:00", rows[1].TextContent);
+            Assert.Null(rows[0].QuerySelector(".kh-singer-queue-panel__stat--wait"));
+            Assert.Equal("Estimated wait: 03:00", rows[1].QuerySelector(".kh-singer-queue-panel__stat--wait")?.GetAttribute("title"));
             // Ann's second song is not her next one; Bob's 4:05 is.
-            Assert.Contains("EWT: 07:05", rows[2].TextContent);
+            Assert.Equal("Estimated wait: 07:05", rows[2].QuerySelector(".kh-singer-queue-panel__stat--wait")?.GetAttribute("title"));
         });
     }
 

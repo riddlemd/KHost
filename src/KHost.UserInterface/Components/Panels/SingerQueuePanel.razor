@@ -59,6 +59,7 @@
             var disableRemove = isCurrentlyPerforming;
             var mediaCount = _performanceCounts.GetValueOrDefault(user.Id, 0);
             var ewt = waits[userIdx];
+            var sung = _sungTonight.GetValueOrDefault(user.Id);
 
             <div class="@GetSingerRowClasses(user.Id, isFirst)"
                  @key="user.Id"
@@ -88,12 +89,24 @@
                 </div>
                 <div class="kh-singer-queue-panel__singer-queue__singer__text">
                     <div class="kh-singer-queue-panel__singer-queue__singer__name">@user.Name</div>
+                    @* One line of icon + figure; the words are each item's hover text. *@
                     <div class="kh-singer-queue-panel__singer-queue__singer__info">
-                        <span class="@(mediaCount <= 0 ? "kh-singer-queue-panel__empty-queue" : null)">@mediaCount @(mediaCount == 1 ? "song" : "songs") queued</span>
+                        <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--queued @(mediaCount <= 0 ? "kh-singer-queue-panel__empty-queue" : null)"
+                              title="@QueuedText(mediaCount)" aria-label="@QueuedText(mediaCount)">
+                            <Icon Name="music-note-beamed" />@mediaCount
+                        </span>
                         @if (_showEwt && ewt > TimeSpan.Zero)
                         {
-                            <span>EWT: @ewt.ToTotalMinutesAndSeconds()</span>
+                            var wait = ewt.ToTotalMinutesAndSeconds();
+                            <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--wait"
+                                  title="Estimated wait: @wait" aria-label="Estimated wait: @wait">
+                                <Icon Name="stopwatch" />@wait
+                            </span>
                         }
+                        <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--sung"
+                              title="@sung sung tonight" aria-label="@sung sung tonight">
+                            <Icon Name="check2" />@sung
+                        </span>
                     </div>
                 </div>
 
