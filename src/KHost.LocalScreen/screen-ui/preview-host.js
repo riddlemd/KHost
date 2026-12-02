@@ -7,7 +7,7 @@
 //
 // Messages from the parent, all marked `khostPreview`:
 //   {khostPreview:'messages', messages:[...]}  page messages, delivered in order
-//   {khostPreview:'moment', moment}            between | intro | singing | outro | break
+//   {khostPreview:'moment', moment}            between | singing (anything else is between)
 //   {khostPreview:'editable', on}              components can be dragged and picked
 // Posted to the parent:
 //   {khostPreview:'moved', key, row, index, gapIndex}  a component dropped (index among the row's
