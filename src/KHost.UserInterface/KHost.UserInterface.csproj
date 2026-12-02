@@ -91,9 +91,15 @@
     <EmbeddedResource Include="..\..\licenses\Apache-2.0.txt" LogicalName="legal/Apache-2.0.txt" />
   </ItemGroup>
 
-  <!-- SCSS is compiled by AspNetCore.SassCompiler; npm only stages vendor scripts. -->
-  <Target Name="CopyVendorScripts" BeforeTargets="Build">
+  <!-- SCSS is compiled by AspNetCore.SassCompiler; npm only stages vendor scripts. The copies are
+       gitignored, so on a clean checkout they did not exist when items were evaluated: staged ahead of
+       the build and added as Content, they reach the first build's static asset manifest too. -->
+  <Target Name="CopyVendorScripts" BeforeTargets="BeforeBuild">
     <Exec Command="npm run copy:vendors" ContinueOnError="false" />
+    <ItemGroup>
+      <_VendorScripts Include="wwwroot\js\Sortable.min.js;wwwroot\js\visualiser\**\*" />
+      <Content Include="@(_VendorScripts)" Exclude="@(Content)" ExcludeFromSingleFile="true" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
   </Target>
 
 
