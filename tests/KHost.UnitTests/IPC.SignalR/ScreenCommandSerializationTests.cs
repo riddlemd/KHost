@@ -106,7 +106,7 @@ public class ScreenCommandSerializationTests
             MarginLeft = 1,
             MarginRight = 2.5,
         },
-        [nameof(SetScreenStateCommand)] = new SetScreenStateCommand { PerformanceUnderWay = true, BreakMusicPlaying = false },
+        [nameof(SetScreenStateCommand)] = new SetScreenStateCommand { PerformanceUnderWay = true },
 
         // One per kind of content, and one with nothing to show.
         [$"{nameof(SetScreenComponentCommand)}:{nameof(MarqueeContent)}"] = new SetScreenComponentCommand

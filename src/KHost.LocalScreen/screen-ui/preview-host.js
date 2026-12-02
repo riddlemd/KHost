@@ -102,14 +102,14 @@ function createPreviewHost({
     }
 
     /// Holds the clock where the moment lands for the words held now, and tells the page what the
-    /// host would: a performance under way for a song's moments, break music for break.
+    /// host would: a performance under way for a song's moments, none between singers.
     function showMoment() {
         if (!moment || !page) return;
 
         held = previewClockFor(moment, timedLyrics && timedLyrics.lyrics);
 
         const song = SCREEN_SONG_MOMENTS.includes(moment);
-        receiver(JSON.stringify({ type: 'screen-state', performanceUnderWay: song, breakMusicPlaying: false }));
+        receiver(JSON.stringify({ type: 'screen-state', performanceUnderWay: song }));
 
         if (moment === 'between' && nextSinger) receiver(JSON.stringify(nextSinger));
         else page.clearNextSinger();

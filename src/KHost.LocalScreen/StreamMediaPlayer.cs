@@ -349,18 +349,17 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
         });
     }
 
-    /// <summary>Whether someone is singing and whether break music is playing: what the page cannot
-    /// tell from its own clock when it works out the moment of the night.</summary>
+    /// <summary>Whether someone is singing: what the page cannot tell from its own clock when it
+    /// works out the moment of the night.</summary>
     public void SetScreenState(SetScreenStateCommand command)
     {
-        _logger.LogInformation("Screen state: {Performance}{Break}",
-            command.PerformanceUnderWay ? "performance under way" : "no performance", command.BreakMusicPlaying ? ", break music" : "");
+        _logger.LogInformation("Screen state: {Performance}",
+            command.PerformanceUnderWay ? "performance under way" : "no performance");
 
         Send(new
         {
             type = "screen-state",
             performanceUnderWay = command.PerformanceUnderWay,
-            breakMusicPlaying = command.BreakMusicPlaying,
         });
     }
 

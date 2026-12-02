@@ -178,10 +178,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         _subscriptions.Add(broker.Subscribe<VisualisationPlaylistsChanged>(_ => Redraw(Overlay.Visualiser)));
         _subscriptions.Add(broker.Subscribe<VisualiserPresetsChanged>(_ => Redraw(Overlay.Visualiser)));
 
-        // What is on the main channel decides the picture; who is at the mic and whether break music
-        // plays decide the moment the screen shows its components at.
+        // What is on the main channel decides the picture; who is at the mic decides the moment the
+        // screen shows its components at.
         _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => Redraw(Overlay.Picture | Overlay.State)));
-        _subscriptions.Add(broker.Subscribe<BreakMusicChanged>(_ => Redraw(Overlay.State)));
 
         // How the words are adjusted moved, so the song on screen gets them again, mid-song.
         _subscriptions.Add(broker.Subscribe<TimedLyricsSettingsChanged>((_, _) => ReplaceTimedLyricsAsync()));
@@ -713,8 +712,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         {
             try
             {
-                await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenState(
-                    _services?.GetService<IPlaybackService>(), _services?.GetService<IBreakMusicService>()));
+                await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenState(_services?.GetService<IPlaybackService>()));
             }
             catch (Exception ex) { _logger.LogWarning(ex, "Could not tell the screen the moment"); }
         }

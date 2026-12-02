@@ -491,14 +491,11 @@ public sealed class SetScreenComponentCommand : ScreenCommandBase
 }
 
 /// <summary>What the screen needs to tell the moments of the night apart, besides its own clock:
-/// whether someone is singing, and whether break music is playing.</summary>
+/// whether someone is singing.</summary>
 public sealed class SetScreenStateCommand : ScreenCommandBase
 {
     /// <summary>A singer's turn is loaded, playing or paused. An ad is not a performance.</summary>
     public bool PerformanceUnderWay { get; init; }
-
-    /// <summary>Break music is playing (not paused or suspended).</summary>
-    public bool BreakMusicPlaying { get; init; }
 }
 
 /// <summary>What a component shows; one type per component, so each is drawn from its own fields.</summary>

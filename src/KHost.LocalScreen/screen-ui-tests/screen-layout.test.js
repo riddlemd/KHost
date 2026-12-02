@@ -119,9 +119,7 @@ test('screenLayoutMoment_ReadsTheNightFromTheSongAndTheHost', () => {
     assert.equal(at(5, null), 'singing', 'words held by the clock are a song even without the host saying so');
     assert.equal(at(null, null), 'between', 'words left loaded with nothing holding them are not');
     assert.equal(at(5, null, null), 'between', 'an ad plays with no words and no performance');
-    assert.equal(at(null, { breakMusicPlaying: true }, null), 'between', 'break music is between singers');
     assert.equal(at(null, {}, null), 'between');
-    assert.equal(at(30, { performanceUnderWay: true, breakMusicPlaying: true }), 'singing', 'a song outranks the music');
 });
 
 /// Which part of a song is under way: the screen's own business (a component sitting one out), not
@@ -138,7 +136,7 @@ test('screenLayoutSongPart_ReadsThePartFromTheWords', () => {
     assert.equal(at(150), 'words');
     assert.equal(at(151), 'outro');
     assert.equal(at(5, singing, null), 'words', 'no timed words, no intro');
-    assert.equal(at(null, { breakMusicPlaying: true }, null), null, 'no song');
+    assert.equal(at(null, {}, null), null, 'no song');
 });
 
 test('screenLayoutState_DuringASong_KeepsTheRoomOfAComponentShownAtAnotherSongMoment', () => {
@@ -245,7 +243,7 @@ test('createScreenLayout_Gap_SplitsTheRowWhenNoBandIsShown', () => {
         bottomGap: 1,
     });
 
-    layout.setState({ breakMusicPlaying: true });
+    layout.setState({ performanceUnderWay: false });
     assert.equal(layout.moment, 'between');
     assert.deepEqual(shape(rows.bottom), ['break-music-card', '↔', 'guest-qr-code'], 'the card left, the code right');
 
@@ -300,7 +298,7 @@ test('createScreenLayout_Moments_ShowOnlyThenAndHoldTheRoomThroughTheSong', () =
 
     setClock(null);
     layout.setWords(null);
-    layout.setState({ breakMusicPlaying: true });
+    layout.setState({ performanceUnderWay: false });
     assert.equal(layout.moment, 'between');
     assert.deepEqual(shape(rows.bottom), ['↔', 'up-next']);
     assert.deepEqual(shape(rows.top), [], 'between songs a song-only component gives its room back');

@@ -204,16 +204,13 @@ public class StreamMediaPlayerScreenComponentTests
     }
 
     [Fact]
-    public void SetScreenState_CarriesBothFactsByThePagesNames()
+    public void SetScreenState_CarriesThePerformanceByThePagesName()
     {
-        _player.SetScreenState(new SetScreenStateCommand { PerformanceUnderWay = true, BreakMusicPlaying = false });
+        _player.SetScreenState(new SetScreenStateCommand { PerformanceUnderWay = true });
+        Assert.True(LastMessage("screen-state").GetProperty("performanceUnderWay").GetBoolean());
 
-        var message = LastMessage("screen-state");
-        Assert.True(message.GetProperty("performanceUnderWay").GetBoolean());
-        Assert.False(message.GetProperty("breakMusicPlaying").GetBoolean());
-
-        _player.SetScreenState(new SetScreenStateCommand { BreakMusicPlaying = true });
-        Assert.True(LastMessage("screen-state").GetProperty("breakMusicPlaying").GetBoolean());
+        _player.SetScreenState(new SetScreenStateCommand());
+        Assert.False(LastMessage("screen-state").GetProperty("performanceUnderWay").GetBoolean());
     }
 
     /// <summary>All three reach the page from the host; an unrouted one is only a log warning.</summary>

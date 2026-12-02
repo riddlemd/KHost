@@ -10,7 +10,6 @@ namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 public class ScreenOverlayBuildersTests
 {
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
-    private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
 
     private static ScreenLayout Layout(int topGap = 0, int bottomGap = 0, params ScreenLayoutItem[] items)
         => new() { Items = [.. items], TopGap = topGap, BottomGap = bottomGap };
@@ -102,37 +101,26 @@ public class ScreenOverlayBuildersTests
     }
 
     [Fact]
-    public void BuildScreenState_SomeoneAtTheMicAndBreakMusicPlaying_SaysBoth()
+    public void BuildScreenState_SomeoneAtTheMic_IsAPerformance()
     {
         _playback.CurrentPerformance.Returns(new Performance());
-        _breakMusic.State.Returns(BreakMusicState.Playing);
 
-        var state = ScreenOverlayBuilders.BuildScreenState(_playback, _breakMusic);
-
-        Assert.Equal((true, true), (state.PerformanceUnderWay, state.BreakMusicPlaying));
+        Assert.True(ScreenOverlayBuilders.BuildScreenState(_playback).PerformanceUnderWay);
     }
 
-    /// <summary>Paused or suspended, the room hears something else; an ad is no performance.</summary>
-    [Theory]
-    [InlineData(BreakMusicState.Paused)]
-    [InlineData(BreakMusicState.Suspended)]
-    [InlineData(BreakMusicState.Stopped)]
-    public void BuildScreenState_NothingUnderWay_SaysNeither(BreakMusicState breakMusic)
+    /// <summary>An ad plays with no one at the mic.</summary>
+    [Fact]
+    public void BuildScreenState_AnAd_IsNoPerformance()
     {
         _playback.CurrentPerformance.Returns((Performance?)null);
         _playback.CurrentMedia.Returns(new Media { Title = "Two-for-one", FilePath = "/ad.mp4" });
-        _breakMusic.State.Returns(breakMusic);
 
-        var state = ScreenOverlayBuilders.BuildScreenState(_playback, _breakMusic);
-
-        Assert.Equal((false, false), (state.PerformanceUnderWay, state.BreakMusicPlaying));
+        Assert.False(ScreenOverlayBuilders.BuildScreenState(_playback).PerformanceUnderWay);
     }
 
     [Fact]
-    public void BuildScreenState_NoServices_SaysNeither()
+    public void BuildScreenState_NoPlayback_IsNoPerformance()
     {
-        var state = ScreenOverlayBuilders.BuildScreenState(null, null);
-
-        Assert.Equal((false, false), (state.PerformanceUnderWay, state.BreakMusicPlaying));
+        Assert.False(ScreenOverlayBuilders.BuildScreenState(null).PerformanceUnderWay);
     }
 }

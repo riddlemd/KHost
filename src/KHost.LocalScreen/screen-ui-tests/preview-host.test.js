@@ -153,7 +153,7 @@ test('previewHost_Moment_HoldsTheClockAndTellsThePageWhatTheHostWould', () => {
     fromConsole({ khostPreview: 'messages', messages: [classic, ...contents, timedLyrics, { type: 'next-singer', singer: 'Bo', background: 'over' }] });
     assert.equal(host.heldClock(), undefined, 'no moment picked: the page\'s own clock runs');
 
-    const states = () => received.filter((m) => m.type === 'screen-state').map((m) => [m.performanceUnderWay, m.breakMusicPlaying]);
+    const states = () => received.filter((m) => m.type === 'screen-state').map((m) => m.performanceUnderWay);
 
     fromConsole({ khostPreview: 'moment', moment: 'singing' });
     assert.equal(host.heldClock(), 12.5);
@@ -166,7 +166,7 @@ test('previewHost_Moment_HoldsTheClockAndTellsThePageWhatTheHostWould', () => {
     assert.equal(layout.tick(), 'between');
     assert.equal(received.filter((m) => m.type === 'next-singer').length, before + 1, 'the card the console sent goes up again');
 
-    assert.deepEqual(states(), [[true, false], [false, false]]);
+    assert.deepEqual(states(), [true, false]);
 
     fromConsole({ khostPreview: 'moment', moment: 'break' });
     assert.equal(host.moment, 'between', 'break music is part of between singers now');
@@ -181,10 +181,10 @@ test('previewHost_Moment_HoldsTheClockAndTellsThePageWhatTheHostWould', () => {
 test('previewHost_MessagesUnderAMoment_KeepTheMoment', () => {
     const { layout, fromConsole, received } = previewOn();
     fromConsole({ khostPreview: 'moment', moment: 'between' });
-    fromConsole({ khostPreview: 'messages', messages: [classic, { type: 'screen-state', performanceUnderWay: true, breakMusicPlaying: false }] });
+    fromConsole({ khostPreview: 'messages', messages: [classic, { type: 'screen-state', performanceUnderWay: true }] });
 
     assert.equal(layout.tick(), 'between', 'the console\'s moment wins over a state in the batch');
-    assert.deepEqual(plain(received.at(-1)), { type: 'screen-state', performanceUnderWay: false, breakMusicPlaying: false });
+    assert.deepEqual(plain(received.at(-1)), { type: 'screen-state', performanceUnderWay: false });
 });
 
 /// Classic, singing, with every component given a box: singer and song at the left, the gap, the

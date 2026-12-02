@@ -655,22 +655,7 @@ public class LocalScreenDisplayProviderTests
 
         _realBroker.Announce(new PlaybackChanged());
 
-        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(state => state is { PerformanceUnderWay: true, BreakMusicPlaying: false }));
-    }
-
-    /// <summary>Only playing counts: paused or suspended, the room hears something else.</summary>
-    [Theory]
-    [InlineData(BreakMusicState.Playing, true)]
-    [InlineData(BreakMusicState.Paused, false)]
-    [InlineData(BreakMusicState.Suspended, false)]
-    public async Task BreakMusicChanged_TellsTheScreenWhetherItPlays(BreakMusicState state, bool playing)
-    {
-        using var provider = DrawingProvider();
-        _breakMusic.State.Returns(state);
-
-        _realBroker.Announce(new BreakMusicChanged());
-
-        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(sent => sent.BreakMusicPlaying == playing && !sent.PerformanceUnderWay));
+        Assert.True(await WaitForSentAsync<SetScreenStateCommand>(state => state.PerformanceUnderWay));
     }
 
     /// <summary>An ad plays with no performance behind it.</summary>
