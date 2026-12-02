@@ -114,6 +114,30 @@ public class LibraryBreakMusicProviderTests : IDisposable
         Assert.True(_sent.OfType<LoadBackgroundCommand>().Count() < 2);
     }
 
+    /// <summary>A song's suspend can hold the lock while the end report arrives; the bed must stay
+    /// stopped once it lets go, not start again under the singer.</summary>
+    [Fact]
+    public async Task TheScreenSaysTheBedEnded_WhileAStopIsUnderway_PlaysNothingAfterIt()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        await _provider.StartAsync();
+
+        var stopGate = new TaskCompletionSource();
+        _display.StopBackgroundAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { _sent.Add(new StopBackgroundCommand()); return stopGate.Task; });
+
+        var stop = _provider.StopAsync(TimeSpan.FromSeconds(1));
+        RaiseBackgroundEnded();
+        stopGate.SetResult();
+        await stop;
+        await Task.Delay(200);
+
+        Assert.Single(_sent.OfType<LoadBackgroundCommand>());
+        Assert.IsType<StopBackgroundCommand>(_sent[^1]);
+        Assert.Null(_provider.CurrentTrack);
+    }
+
     [Fact]
     public async Task TheScreenSaysTheBedEnded_NextPickNotReady_PlaysTheOneAfter()
     {

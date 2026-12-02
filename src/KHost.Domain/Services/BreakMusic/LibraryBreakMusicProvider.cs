@@ -152,6 +152,10 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         await _lock.WaitAsync();
         try
         {
+            // Asked again now the lock is held: a stop (a song's suspend) may have taken it between
+            // the end report and here, and a bed loaded now would auto-play under the singer.
+            if (_currentTrack is null) return;
+
             ranOut = !await PlayNextAsync(CancellationToken.None);
         }
         catch (Exception ex)
