@@ -264,7 +264,6 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
             await UserGroupsService.RemoveUserFromGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
         else
             await UserGroupsService.AddUserToGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
-        await SingerQueueService.RefreshAsync();
     }
 
     private void SelectPerformance(Guid performanceId)

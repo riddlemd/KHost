@@ -45,6 +45,28 @@ public class UserGroupsServiceTests
     }
 
     [Fact]
+    public async Task AddUserToGroupAsync_AnnouncesUsersChanged_SoTheQueueRereadsTheSinger()
+    {
+        var raised = 0;
+        using var subscription = _broker.Subscribe<UsersChanged>(_ => raised++);
+
+        await _service.AddUserToGroupAsync(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public async Task RemoveUserFromGroupAsync_AnnouncesUsersChanged_SoTheQueueRereadsTheSinger()
+    {
+        var raised = 0;
+        using var subscription = _broker.Subscribe<UsersChanged>(_ => raised++);
+
+        await _service.RemoveUserFromGroupAsync(Guid.NewGuid(), Guid.NewGuid());
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
     public async Task IsUserInGroupAsync_DelegatesToRepository()
     {
         var userId = Guid.NewGuid();
