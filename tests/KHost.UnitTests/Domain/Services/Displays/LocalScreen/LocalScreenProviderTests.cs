@@ -262,6 +262,39 @@ public class LocalScreenProviderTests
         Assert.Equal(second, provider.TrackedProcessId("Screen 1"));
     }
 
+    [Fact]
+    public async Task AScreenThatExitsOnItsOwn_HasItsKeyRevoked()
+    {
+        using var screens = new FakeScreenExe();
+        var keys = new RecordingKeyStore();
+        using var provider = Provider(screens.Path, keys);
+
+        await provider.LaunchAsync("Screen 1");
+        TryKill(provider.TrackedProcessId("Screen 1")!.Value);
+
+        for (var i = 0; i < 200 && provider.IsTracking("Screen 1"); i++) await Task.Delay(25);
+
+        Assert.False(provider.IsTracking("Screen 1"));
+        Assert.False(keys.Holds("Screen 1"));
+    }
+
+    [Fact]
+    public async Task AScreenClosedForARelaunch_LeavesItsSuccessorsKeyInPlace()
+    {
+        using var screens = new FakeScreenExe();
+        var keys = new RecordingKeyStore();
+        using var provider = Provider(screens.Path, keys);
+
+        await provider.LaunchAsync("Screen 1");
+        var first = provider.TrackedProcessId("Screen 1")!.Value;
+        await provider.LaunchAsync("Screen 1");
+
+        AssertGone(first);
+        await Task.Delay(500);
+
+        Assert.True(keys.Holds("Screen 1"));
+    }
+
     private static void TryKill(int pid)
     {
         try
@@ -299,11 +332,22 @@ public class LocalScreenProviderTests
         Assert.Fail($"Process {pid} was still running.");
     }
 
-    private static LocalScreenProvider Provider(string? exePath = null)
+    private static LocalScreenProvider Provider(string? exePath = null, KHost.IPC.SignalR.Contracts.IScreenKeyStore? keys = null)
         => new(
             Options.Create(new LocalScreenProvider.ServiceOptions { ExePath = exePath }),
-            new NoOpKeyStore(),
+            keys ?? new NoOpKeyStore(),
             NullLogger<LocalScreenProvider>.Instance);
+
+    /// <summary>Remembers which screens hold a key: provisioned and not yet revoked.</summary>
+    private sealed class RecordingKeyStore : KHost.IPC.SignalR.Contracts.IScreenKeyStore
+    {
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _held = new();
+
+        public bool Holds(string screenId) => _held.ContainsKey(screenId);
+        public string Provision(string screenId) { _held[screenId] = 0; return $"/keys/{screenId}.key"; }
+        public byte[]? GetKey(string screenId) => null;
+        public void Revoke(string screenId) => _held.TryRemove(screenId, out _);
+    }
 
     /// <summary>A stand-in screen executable that stays up until killed, in a temp folder of its
     /// own. Disposing kills anything a test left running.</summary>

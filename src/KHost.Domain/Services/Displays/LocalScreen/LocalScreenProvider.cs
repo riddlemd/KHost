@@ -72,9 +72,7 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
 
         _processes[screenId] = process;
 
-        // Untracks this process only: a screen closed for a relaunch exits after its successor is
-        // tracked under the same id, and removing by id alone would untrack the live one.
-        process.Exited += (_, _) => _processes.TryRemove(new KeyValuePair<string, Process>(screenId, process));
+        process.Exited += (_, _) => OnExited(screenId, process);
         process.EnableRaisingEvents = true;
 
         return Task.CompletedTask;
@@ -122,6 +120,21 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         => string.IsNullOrWhiteSpace(logLevel)
             ? ["--server-uri", serverUri, "--screen-id", screenId, "--key-file", keyFile]
             : ["--server-uri", serverUri, "--screen-id", screenId, "--key-file", keyFile, "--log-level", logLevel];
+
+    /// <summary>A screen that went on its own (its close button, a crash) is cleaned up as one the
+    /// host closed: its key revoked, its handle released.</summary>
+    private void OnExited(string screenId, Process process)
+    {
+        // Only while this process is still the one tracked: a screen closed for a relaunch exits
+        // after its successor took the id, and acting by id alone would untrack the live one and
+        // revoke its key. One closed by the host is already out of the map and handled there.
+        if (!_processes.TryRemove(new KeyValuePair<string, Process>(screenId, process)))
+            return;
+
+        _logger.LogInformation("Local screen '{ScreenId}' exited", screenId);
+        _keyStore.Revoke(screenId);
+        process.Dispose();
+    }
 
     /// <summary>Kills a screen already taken out of the map, and revokes its key.</summary>
     private void Close(string screenId, Process process)
