@@ -44,6 +44,14 @@ public partial class MediaSearchPanel : IDisposable
     private bool _searching;
     private string _query = "";
     private List<MediaSearchEntity>? _results;
+
+    // Worked out once per answer rather than on every render and every key in the list.
+    private List<MediaSearchEntity>? _visibleResults;
+    private IReadOnlyList<MediaResultColumn>? _columns;
+
+    // Set by a keystroke in the search box that changes nothing drawn, so typing does not redraw
+    // every result row per key. Cleared by the next render of any kind.
+    private bool _skipRender;
     private string? _errorMessage;
     private IEnumerable<MediaProviderAction> _globalActions = [];
     private Dictionary<Guid, List<string>> _queuedBySinger = [];
@@ -105,6 +113,8 @@ public partial class MediaSearchPanel : IDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        _skipRender = false;
+
         // Only on a change: scrolling every render would yank a list the host is scrolling by hand.
         if (_selectedResultIndex == _lastScrolledResultIndex) return;
 
@@ -119,7 +129,25 @@ public partial class MediaSearchPanel : IDisposable
     }
 
     private IReadOnlyList<MediaSearchEntity> VisibleResults
-        => _results is null || _searching ? [] : _results.Take(MaxVisibleResults).ToList();
+        => _results is null || _searching ? [] : _visibleResults ??= [.. _results.Take(MaxVisibleResults)];
+
+    private IReadOnlyList<MediaResultColumn> Columns
+        => _columns ??= MediaResultColumnSet.For(_results ?? [], MediaSearchService.Providers);
+
+    protected override bool ShouldRender()
+    {
+        if (!_skipRender) return true;
+
+        _skipRender = false;
+        return false;
+    }
+
+    /// <summary>The text is only read when a search runs; nothing drawn depends on it.</summary>
+    private void OnQueryInput(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? "";
+        _skipRender = true;
+    }
 
     /// <summary>Column classes: width columns keep their width, text columns split what's left.</summary>
     private static string ColumnClass(IReadOnlyList<MediaResultColumn> columns, int index)
@@ -203,6 +231,8 @@ public partial class MediaSearchPanel : IDisposable
         _searching = true;
         _searchingSource = sourceLabel;
         _results = null;
+        _visibleResults = null;
+        _columns = null;
         _selectedResultIndex = -1;
 
         StateHasChanged();
@@ -210,6 +240,8 @@ public partial class MediaSearchPanel : IDisposable
         try
         {
             _results = await search(MediaSearchService).WaitAsync(cts.Token);
+            _visibleResults = null;
+            _columns = null;
         }
         catch (OperationCanceledException)
         {
@@ -247,7 +279,11 @@ public partial class MediaSearchPanel : IDisposable
         {
             _selectedResultIndex = 0;
             await _resultsRef.FocusAsync();
+            return;
         }
+
+        // Any other key is typing: the input event carries the text, and nothing drawn moved.
+        _skipRender = true;
     }
 
     /// <summary>Steps the source the way picking one from the button's list does, wrapping, and
