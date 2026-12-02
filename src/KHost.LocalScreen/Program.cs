@@ -134,6 +134,7 @@ internal static class Program
 
         app.Ready += (_, _) =>
         {
+            AppMenu.Apply(AppIcon.CurrentPlatform);
             var page = WritePlayerPage();
 
             window = new BrowserWindow(new BrowserWindowOptions
