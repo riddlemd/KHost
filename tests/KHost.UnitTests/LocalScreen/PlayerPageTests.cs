@@ -328,6 +328,25 @@ public class PlayerPageTests
         Assert.Contains("dead.close()", rebuild, StringComparison.Ordinal);
     }
 
+    // A stream whose host side is gone fails on the network for good: reloading it without a cap
+    // or a word left the room in silence and the screen's log quiet for the rest of the song.
+    [Fact]
+    public void Build_Always_BoundsAndReportsNetworkRestarts()
+    {
+        var page = Page();
+
+        var handler = page[page.IndexOf("function hlsErrorHandler(instance)", StringComparison.Ordinal)..];
+        handler = handler[..handler.IndexOf("\n}", StringComparison.Ordinal)];
+        var network = handler[handler.IndexOf("Hls.ErrorTypes.NETWORK_ERROR", StringComparison.Ordinal)..];
+        network = network[..network.IndexOf("Hls.ErrorTypes.MEDIA_ERROR", StringComparison.Ordinal)];
+
+        Assert.Contains("networkRestarts < MAX_NETWORK_RESTARTS", network, StringComparison.Ordinal);
+        Assert.True(
+            network.IndexOf("reportError(", StringComparison.Ordinal) is var report and >= 0
+            && report < network.IndexOf("instance.startLoad();", StringComparison.Ordinal),
+            "each restart is reported before it is made");
+    }
+
     // Two loads inside one crossfade: the older handover's timer outlives it, and would swap in the
     // newer stream before it has sound; and the older crossfade's retire lands on the element the
     // newer handover has just attached to, so the rebuild never arrives.

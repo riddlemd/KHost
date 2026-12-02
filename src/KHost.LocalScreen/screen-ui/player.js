@@ -188,6 +188,11 @@ const VISUALISER_RESIZE_SETTLE_MS = 150;
 // otherwise recover forever, so give up and let the host hear about it.
 const MAX_MEDIA_RECOVERIES = 2;
 
+// A fatal network error is hls.js giving up after its own retries. Loading again is worth a few
+// tries (an encode carried on in the same playlist), but a stream whose host side is gone would
+// otherwise be reloaded forever, in silence, with nothing in the log.
+const MAX_NETWORK_RESTARTS = 3;
+
 /// Drops a handover that has not swapped yet, leaving whatever is playing alone.
 function cancelHandover() {
     if (!incoming) return;
@@ -219,6 +224,11 @@ function detachHls() {
 /// one on the swap, so which it is has to be asked when the error arrives, not when it is wired.
 function hlsErrorHandler(instance) {
     let mediaRecoveries = 0;
+    let networkRestarts = 0;
+
+    // Where the element was at the last restart: having played on past it, that one worked, and a
+    // later failure is counted afresh rather than against a song's whole length.
+    let restartedAt = null;
 
     return (_, data) => {
         if (!data.fatal) return;
@@ -234,8 +244,16 @@ function hlsErrorHandler(instance) {
         if (instance !== current.hls) return;
 
         if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-            instance.startLoad();
-            return;
+            const at = instance.media ? instance.media.currentTime : null;
+            if (restartedAt !== null && at !== null && at > restartedAt) networkRestarts = 0;
+
+            if (networkRestarts < MAX_NETWORK_RESTARTS) {
+                networkRestarts++;
+                restartedAt = at;
+                reportError(`hls: ${data.details}, loading again (${networkRestarts} of ${MAX_NETWORK_RESTARTS})`);
+                instance.startLoad();
+                return;
+            }
         }
 
         if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < MAX_MEDIA_RECOVERIES) {
