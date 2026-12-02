@@ -28,9 +28,7 @@ public sealed class QrCodeService : BaseService, IQrCodeService
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     /// <summary>What each owner is currently offering. At most one of them is ever offered.</summary>
-    private readonly Dictionary<string, (long Claim, QrCodeRegistration Code)> _codes = [];
-
-    private long _claims;
+    private readonly Dictionary<string, QrCodeRegistration> _codes = [];
 
     public QrCodeService(
         ILogger<QrCodeService> logger,
@@ -49,7 +47,7 @@ public sealed class QrCodeService : BaseService, IQrCodeService
         await _lock.WaitAsync();
         try
         {
-            _codes[code.OwnerId] = (++_claims, code);
+            _codes[code.OwnerId] = code;
         }
         finally
         {
@@ -91,7 +89,7 @@ public sealed class QrCodeService : BaseService, IQrCodeService
         await _lock.WaitAsync();
         try
         {
-            return _codes.TryGetValue(ownerId, out var entry) ? entry.Code : null;
+            return _codes.GetValueOrDefault(ownerId);
         }
         finally
         {
@@ -126,7 +124,7 @@ public sealed class QrCodeService : BaseService, IQrCodeService
         {
             // Every other owner's code is held, not shown. They keep registering against a venue
             // that may pick them later, and nothing has to be told it was passed over.
-            chosen = _codes.TryGetValue(source, out var entry) ? entry.Code : null;
+            chosen = _codes.GetValueOrDefault(source);
         }
         finally
         {
