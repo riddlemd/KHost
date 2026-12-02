@@ -1,4 +1,5 @@
 using KHost.Abstractions.Models;
+using KHost.Common.Display;
 
 namespace KHost.Common.Visualisations;
 
@@ -22,7 +23,7 @@ public static class VisualisationLooks
         target.Sensitivity = Math.Clamp(source.Sensitivity, VisualisationEntry.MinSensitivity, VisualisationEntry.MaxSensitivity);
         target.BarCount = VisualisationEntry.BarCounts.MinBy(count => Math.Abs(count - source.BarCount));
         target.ColourScheme = Enum.IsDefined(source.ColourScheme) ? source.ColourScheme : VisualiserColourScheme.Classic;
-        target.Colour = IsColour(source.Colour) ? source.Colour.ToLowerInvariant() : VisualisationEntry.DefaultColour;
+        target.Colour = ScreenColours.HexOrNull(source.Colour) ?? VisualisationEntry.DefaultColour;
         target.RespectsVenueTheme = source.RespectsVenueTheme;
     }
 
@@ -38,8 +39,4 @@ public static class VisualisationLooks
 
         return held;
     }
-
-    /// <summary>Whether a colour is <c>#rrggbb</c>, the one form a colour input and the screen share.</summary>
-    private static bool IsColour(string? colour)
-        => colour is { Length: 7 } && colour[0] == '#' && colour.Skip(1).All(Uri.IsHexDigit);
 }
