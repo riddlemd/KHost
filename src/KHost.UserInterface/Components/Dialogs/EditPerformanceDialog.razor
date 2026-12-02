@@ -93,6 +93,6 @@
     <Footer>
         <button class="@(_rootClassName)__cancel-btn kh-button kh-button--secondary" @onclick="CloseAsync" type="button">Cancel</button>
         <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SubmitAsync" type="button"
-                disabled="@_loaded">Save</button>
+                disabled="@(_loaded || !_ready)">Save</button>
     </Footer>
 </Dialog>

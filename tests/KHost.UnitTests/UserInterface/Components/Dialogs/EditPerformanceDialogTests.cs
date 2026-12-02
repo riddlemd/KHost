@@ -262,6 +262,43 @@ public class EditPerformanceDialogTests : BunitContext
         Assert.Equal(15, _saved.Settings.Tempo);
     }
 
+    /// <summary>Until the song's background is known the alias field is not filled in yet, so a
+    /// Save then would hand back a blank name over the one the turn carries.</summary>
+    [Fact]
+    public async Task Saving_WhileTheBackgroundIsStillBeingChecked_DoesNothing()
+    {
+        _performance.QueuePosition = 2;
+        var probe = new TaskCompletionSource<TimedLyrics?>();
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(probe.Task);
+        var host = await OpenAsync();
+
+        Assert.True(host.Find(Save).HasAttribute("disabled"));
+        host.Find(Save).Click();
+
+        Assert.Null(_saved);
+        Assert.NotEmpty(host.FindAll(Save));
+    }
+
+    /// <summary>Until the song's voices are read the controls hold zeros, so a Save then would pin
+    /// the turn's backing level to the machine default.</summary>
+    [Fact]
+    public async Task Saving_WhileTheTracksAreStillBeingRead_DoesNothing_ThenWorksOnceTheyAre()
+    {
+        var tracks = new TaskCompletionSource<IReadOnlyList<AudioTrack>>();
+        _audioTracks.ReadTracksAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(tracks.Task);
+        var host = await OpenAsync();
+
+        host.Find(Save).Click();
+        Assert.Null(_saved);
+
+        await host.InvokeAsync(() => tracks.SetResult([]));
+        host.WaitForAssertion(() => Assert.False(host.Find(Save).HasAttribute("disabled")));
+        host.Find(Save).Click();
+
+        host.WaitForAssertion(() => Assert.NotNull(_saved));
+        Assert.True(_saved!.IsEmpty);
+    }
+
     [Fact]
     public async Task Saving_BothMoved_HandsBackBoth()
     {

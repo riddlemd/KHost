@@ -42,6 +42,10 @@ public partial class EditPerformanceDialog
     /// values, writing them back over the row on its next change, so nothing here may be saved.</summary>
     private bool _loaded;
 
+    /// <summary>Everything the editor opens on has been read. Before that the alias and the
+    /// controls hold blanks, and saving them would write those over the turn.</summary>
+    private bool _ready;
+
     /// <summary>Still waiting to be sung, since only a queued turn has a background left to draw,
     /// and a song the screen draws a background under at all.</summary>
     private bool _offersBackground;
@@ -74,7 +78,11 @@ public partial class EditPerformanceDialog
     {
         _allowAliases = (await VenuesService.ReadSelectedVenueAsync())?.Settings.AllowAliases ?? false;
 
-        if (Performance is not { } performance) return;
+        if (Performance is not { } performance)
+        {
+            _ready = true;
+            return;
+        }
 
         _loaded = IsLoaded(performance);
         _offersBackground = performance.QueuePosition is not null && await DrawsBackgroundAsync(Media);
@@ -102,6 +110,7 @@ public partial class EditPerformanceDialog
         }
 
         _opened = Copy(_values);
+        _ready = true;
     }
 
     private async Task SubmitAsync()
@@ -112,6 +121,8 @@ public partial class EditPerformanceDialog
 
     private async Task SaveAsync()
     {
+        if (!_ready) return;
+
         if (Performance is not { } performance)
         {
             await CloseAsync();
