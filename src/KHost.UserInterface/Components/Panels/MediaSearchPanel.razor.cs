@@ -52,8 +52,6 @@ public partial class MediaSearchPanel : IDisposable
     // Set by a keystroke in the search box that changes nothing drawn, so typing does not redraw
     // every result row per key. Cleared by the next render of any kind.
     private bool _skipRender;
-    private string? _errorMessage;
-    private IEnumerable<MediaProviderAction> _globalActions = [];
     private Dictionary<Guid, List<string>> _queuedBySinger = [];
 
     /// <summary>What is being searched, for the wait message. Null while nothing is running.</summary>
@@ -227,7 +225,6 @@ public partial class MediaSearchPanel : IDisposable
         var cts = new CancellationTokenSource();
         _searchCts = cts;
 
-        _errorMessage = null;
         _searching = true;
         _searchingSource = sourceLabel;
         _results = null;
@@ -340,7 +337,7 @@ public partial class MediaSearchPanel : IDisposable
         if (SingerQueueService.SelectedUserId is null)
             return Task.CompletedTask;
 
-        return CombineWithGlobalActions(entity.SupportedActions).FirstOrDefault() is { } action
+        return entity.SupportedActions.FirstOrDefault() is { } action
             ? PerformActionAsync(action, entity)
             : Task.CompletedTask;
     }
@@ -375,9 +372,6 @@ public partial class MediaSearchPanel : IDisposable
 
         await InvokeAsync(StateHasChanged);
     }
-
-    private MediaProviderAction[] CombineWithGlobalActions(IEnumerable<MediaProviderAction> actions)
-        => [.._globalActions, ..actions];
 
     private void OnStateChanged() => InvokeAsync(() => _refresh.RequestAsync(Stale.Queued)).LogFailures(Logger);
 
