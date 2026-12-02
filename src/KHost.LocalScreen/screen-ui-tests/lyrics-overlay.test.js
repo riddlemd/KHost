@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadScreen, stubCanvas } = require('./load-screen.js');
+const { loadScreen, stubCanvas, stubContext2d } = require('./load-screen.js');
 
 /// A frame queue the test runs by hand; ids start at 1, since the overlay reads 0 as "no frame".
 function fakeFrames(screen) {
@@ -43,4 +43,30 @@ test('createLyricsOverlay_LyricsCleared_SchedulesNoMoreFrames', () => {
 
     assert.equal(frames.pending, 0);
     assert.equal(canvas.hidden, true);
+});
+
+test('createLyricsOverlay_NothingHoldingTheSong_WipesOnceThenLeavesTheCanvasAlone', () => {
+    const screen = loadScreen();
+    const frames = fakeFrames(screen);
+    const ctx = stubContext2d();
+    let clears = 0;
+    let measures = 0;
+    ctx.clearRect = () => { clears++; };
+    const canvas = stubCanvas();
+    canvas.getContext = () => ctx;
+    Object.defineProperty(canvas, 'clientWidth', { get() { measures++; return 640; } });
+    let songTime = null;
+    const overlay = screen.createLyricsOverlay(canvas, () => songTime);
+
+    // Between singers: the last song's words are still held, but no song is.
+    overlay.setLyrics(words);
+    for (let i = 0; i < 5; i++) frames.runOne();
+
+    assert.equal(clears, 1, 'one wipe, not one a frame');
+    assert.equal(measures, 0, 'no layout read a frame');
+    assert.equal(frames.pending, 1, 'still watching for the song to start');
+
+    songTime = 0.5;
+    frames.runOne();
+    assert.ok(measures > 0, 'drawn again once a song holds the clock');
 });
