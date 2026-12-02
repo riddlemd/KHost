@@ -365,9 +365,11 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
             if (idx < 0) return;
 
-            if (IsTopSlotLocked && newIndex == 0) return;
-
             var clampedIndex = Math.Clamp(newIndex, 0, _userIds.Count - 1);
+
+            // Checked after the clamp, so a negative index can't land on the locked slot, and the
+            // singer at the mic can't be moved off it, as MoveUserDownAsync already refuses.
+            if (IsTopSlotLocked && (idx == 0 || clampedIndex == 0)) return;
 
             _userIds.RemoveAt(idx);
 
@@ -549,12 +551,18 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
     // A strategy may drop only the finished singer (their turn ends); anyone else missing is a
     // strategy bug from a plugin mode and is re-appended; duplicates and unknown ids are stripped.
+    // While the top slot is locked its singer is at the mic and stays first, whatever the mode
+    // made of a join (Reverse, the lotteries and the boosts all may put someone else there).
     private void ApplyOrder(IReadOnlyList<Guid> newOrder, Guid? finishedSingerId)
     {
         var current = new HashSet<Guid>(_userIds);
         var sanitized = newOrder.Where(current.Contains).Distinct().ToList();
 
         sanitized.AddRange(_userIds.Where(id => !sanitized.Contains(id) && id != finishedSingerId));
+
+        if (IsTopSlotLocked && _userIds.Count > 0 && _userIds[0] is var performer
+            && performer != finishedSingerId && sanitized.Remove(performer))
+            sanitized.Insert(0, performer);
 
         if (finishedSingerId is { } finishedId && !sanitized.Contains(finishedId))
         {
