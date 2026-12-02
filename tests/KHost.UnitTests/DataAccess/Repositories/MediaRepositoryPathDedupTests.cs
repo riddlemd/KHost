@@ -132,6 +132,28 @@ public class MediaRepositoryPathDedupTests : IDisposable
     }
 
     [Fact]
+    public async Task GetExistingFilePathsAsync_FindsCaseVariant_WhenPathHoldsAnEmoji()
+    {
+        // An emoji is two UTF-16 chars but one SQLite character, so a length prefilter has to
+        // count the way SQLite does or this row is skipped and the file re-imports.
+        await SeedAsync(MakeMedia("/library/😀 SONG.mp4"), MakeMedia("/library/other.mp4"));
+
+        var result = await _repository.GetExistingFilePathsAsync(["/library/😀 song.mp4", "/library/missing.mp4"]);
+
+        Assert.Equal(FoldsCase, result.SetEquals(["/library/😀 song.mp4"]));
+    }
+
+    [Fact]
+    public async Task FindByFilePathAsync_CaseVariant_WhenPathHoldsAnEmoji_MatchesOnlyWhenPlatformFoldsCase()
+    {
+        await SeedAsync(MakeMedia("/library/😀 song.mp4"));
+
+        var result = await _repository.FindByFilePathAsync("/library/😀 SONG.mp4");
+
+        Assert.Equal(FoldsCase, result is not null);
+    }
+
+    [Fact]
     public async Task FindByFilePathAsync_ExactPath_ReturnsTheRow()
     {
         await SeedAsync(MakeMedia("/library/song.mp4"));
