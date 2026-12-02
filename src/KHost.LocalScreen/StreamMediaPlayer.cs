@@ -133,7 +133,6 @@ internal sealed class StreamMediaPlayer
         {
             type = "load",
             url,
-            autoplay = false,
             songOffsetSeconds = streamStartOffset.TotalSeconds,
             rate,
             pixelated,

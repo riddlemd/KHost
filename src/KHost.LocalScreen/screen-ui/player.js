@@ -266,7 +266,8 @@ function hlsErrorHandler(instance) {
     };
 }
 
-function load(url, autoplay, pixelated) {
+/// Points the song's player at `url`, paused: the host follows every load with its own play.
+function load(url, pixelated) {
     // Nothing to hand over from: a stopped or unstarted player takes the stream directly, which
     // is the path every fresh song uses and the one that has always worked.
     if (!current.hls || current.el.paused || current.el.readyState < 3) {
@@ -274,7 +275,7 @@ function load(url, autoplay, pixelated) {
         reveal(current.el);
 
         detachHls();
-        attach(current, url, autoplay);
+        attach(current, url, false);
         return;
     }
 
@@ -642,16 +643,11 @@ function onLoad(message) {
         teardown();
         stemMixer = createStemMixer(message.stems, songOffsetSeconds, reportError, currentVolume);
         retapVisualiser();
-        if (message.autoplay === true) {
-            visualiser.freeze(false);
-            stemMixer.play().catch((e) => reportError(`stem play: ${e}`));
-        }
         return;
     }
 
     detachStems();
-    if (message.autoplay === true) visualiser.freeze(false);
-    load(message.url, message.autoplay === true, message.pixelated === true);
+    load(message.url, message.pixelated === true);
 }
 
 function onVisualiser(message) {
