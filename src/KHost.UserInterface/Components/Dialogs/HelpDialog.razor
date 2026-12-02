@@ -1,6 +1,6 @@
 @using KHost.UserInterface.Models
 
-<Dialog IsOpen="IsOpen" Class="@($"{_rootClassName} {Class?.Trim()}".Trim())" OnClose="OnClose" CloseOnScrimClick="CloseOnScrimClick" CloseOnEscape="true">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" CloseOnEscape="true">
     <Header>
         <Icon Name="question-circle" /> Help
     </Header>

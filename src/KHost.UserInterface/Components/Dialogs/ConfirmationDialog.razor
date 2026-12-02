@@ -2,7 +2,7 @@
 @using KHost.UserInterface.Models
 @using KHost.UserInterface.Services
 
-<Dialog IsOpen="IsOpen" CloseOnEscape="true" Class="@($"{_rootClassName} {Class.Trim()}".Trim())" OnClose="OnClose">
+<Dialog IsOpen="IsOpen" CloseOnEscape="true" Class="@_rootClassName" OnClose="OnClose">
     <Header>
         @if(!string.IsNullOrWhiteSpace(TitleIcon)) {
              <Icon Name="TitleIcon" />

@@ -14,7 +14,6 @@ public partial class TextPromptDialog
     [Parameter] public string Title { get; set; } = "";
     [Parameter] public string? Message { get; set; }
     [Parameter] public IReadOnlyList<TextPromptField> Fields { get; set; } = [];
-    [Parameter] public string Class { get; set; } = "";
 
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string>> OnSubmit { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }

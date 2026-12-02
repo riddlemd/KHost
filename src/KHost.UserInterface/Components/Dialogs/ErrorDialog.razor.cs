@@ -19,8 +19,6 @@ public partial class ErrorDialog
     /// <summary>The stack trace and anything else only a developer wants. Collapsed until asked.</summary>
     [Parameter] public string? Detail { get; set; }
 
-    [Parameter] public string Class { get; set; } = "";
-
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>Null hides the retry button: not every failure is worth trying twice.</summary>

@@ -19,8 +19,6 @@ public partial class HelpDialog
     [Inject] private IControlState ControlState { get; set; } = default!;
 
     [Parameter] public bool IsOpen { get; set; }
-    [Parameter] public string Class { get; set; } = "";
-    [Parameter] public bool CloseOnScrimClick { get; set; }
 
     [Parameter] public EventCallback OnClose { get; set; }
 
