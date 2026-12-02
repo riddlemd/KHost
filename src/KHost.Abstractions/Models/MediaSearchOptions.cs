@@ -11,8 +11,11 @@ public sealed class MediaSearchOptions
     public HashSet<MediaStatus>? Statuses { get; set; }
 
     /// <summary>What every read gets when the caller supplies nothing.</summary>
-    public static MediaSearchOptions Default { get; } = new();
+    /// <remarks>A new instance on every read: the options are settable, and one caller narrowing a
+    /// shared copy would narrow every later search that falls back to it.</remarks>
+    public static MediaSearchOptions Default => new();
 
     /// <summary>Every type, for the pages that manage media rather than play them.</summary>
-    public static MediaSearchOptions AllTypes { get; } = new() { Types = null };
+    /// <remarks>A new instance on every read, as <see cref="Default"/>.</remarks>
+    public static MediaSearchOptions AllTypes => new() { Types = null };
 }
