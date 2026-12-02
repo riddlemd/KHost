@@ -79,9 +79,6 @@ public partial class PluginsManagerPage : IDisposable
 
     private bool IsEnabled(string pluginId) => _enabledIds.Contains(pluginId);
 
-    private bool IsDirty(string pluginId)
-        => _drafts.TryGetValue(pluginId, out var draft) && draft.IsDirty;
-
     private async Task SetEnabledAsync(string pluginId, bool enabled)
     {
         try
