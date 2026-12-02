@@ -1942,6 +1942,28 @@ public class LocalScreenDisplayProviderTests
             !layout.Draft && layout.Items.Single(i => i.Item == ScreenItem.Marquee).Slot == ScreenSlot.Bottom));
     }
 
+    /// <summary>Only the bars follow the layout, so dragging in the editor mid-song must not read the
+    /// song's timing again on every step.</summary>
+    [Fact]
+    public async Task ScreenLayoutDraft_MidSong_ResendsTheWordsWithoutReadingThemAgain()
+    {
+        var venue = new Venue { Id = Guid.NewGuid(), Name = "The Bar", Settings = _settings };
+        _venues.ReadSelectedVenueAsync().Returns(venue);
+        var song = Song();
+        SungWordsFor(song);
+        _playback.CurrentProgram.Returns(song);
+        var drafts = new ScreenLayoutDraftService(_realBroker);
+        using var provider = DrawingProvider(ServicesWith(drafts));
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        await provider.LoadAsync(ALoad);
+        _timedLyrics.ClearReceivedCalls();
+
+        await drafts.ShowAsync(venue.Id, new ScreenLayout());
+
+        Assert.True(await WaitForSentAsync<SetTimedLyricsCommand>(command => command.Replacing && command.Lyrics is not null));
+        await _timedLyrics.DidNotReceive().GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
     /// <summary>A draft leaving a component off sends it nothing to show, even with plenty to say.</summary>
     [Fact]
     public async Task ScreenLayoutDraft_LeavingAComponentOff_SendsItNothing()
