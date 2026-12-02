@@ -121,6 +121,39 @@ public class MediaRepositoryFingerprintTests : IDisposable
         Assert.Equal("sampled", stored.SampledHash);
     }
 
+    /// <summary>The import loads rows, hashes for minutes, then saves; a rename in between must stick.</summary>
+    [Fact]
+    public async Task UpdateFingerprintsAsync_KeepsTheSearchAndSortColumnsOfARenameMadeMeanwhile()
+    {
+        Seed(("/a.mp4", 100));
+        var stale = Assert.Single(await _repository.GetByFileSizesAsync([100]));
+
+        using (var edit = _factory.CreateDbContext())
+        {
+            var row = edit.Media.AsTracking().Single();
+            row.Title = "Brand New Name";
+            edit.SaveChanges();
+        }
+
+        stale.SampledHash = "sampled";
+        await _repository.UpdateFingerprintsAsync([stale]);
+
+        using var read = _factory.CreateDbContext();
+        var stored = read.Media
+            .Select(m => new
+            {
+                m.Title,
+                TitleFolded = EF.Property<string>(m, EntityFolding.TitleFolded),
+                ArtistFolded = EF.Property<string>(m, EntityFolding.ArtistFolded),
+                SearchFolded = EF.Property<string>(m, EntityFolding.SearchFolded),
+            })
+            .Single();
+        Assert.Equal("Brand New Name", stored.Title);
+        Assert.Equal("brand new name", stored.TitleFolded);
+        Assert.Equal("artist", stored.ArtistFolded);
+        Assert.Equal("brand new name artist", stored.SearchFolded);
+    }
+
     [Fact]
     public async Task UpdateFingerprintsAsync_DoesNothing_ForAnEmptySet()
     {

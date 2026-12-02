@@ -40,36 +40,47 @@ internal static class EntityFolding
             switch (entry.Entity)
             {
                 case Media media:
-                    Set(entry, SearchFolded, FoldMedia($"{media.Title} {media.Artist}"));
-                    Set(entry, TitleFolded, FoldMedia(media.Title));
-                    Set(entry, ArtistFolded, FoldMedia(media.Artist));
+                    Refold(entry, SearchFolded, () => FoldMedia($"{media.Title} {media.Artist}"), nameof(Media.Title), nameof(Media.Artist));
+                    Refold(entry, TitleFolded, () => FoldMedia(media.Title), nameof(Media.Title));
+                    Refold(entry, ArtistFolded, () => FoldMedia(media.Artist), nameof(Media.Artist));
                     break;
 
                 case KHostUser user:
-                    Set(entry, NameFolded, Fold(user.Name));
+                    Refold(entry, NameFolded, () => Fold(user.Name), nameof(KHostUser.Name));
                     break;
 
                 case Venue venue:
-                    Set(entry, NameFolded, Fold(venue.Name));
+                    Refold(entry, NameFolded, () => Fold(venue.Name), nameof(Venue.Name));
                     break;
 
                 case KHostUserGroup group:
-                    Set(entry, NameFolded, Fold(group.Name));
+                    Refold(entry, NameFolded, () => Fold(group.Name), nameof(KHostUserGroup.Name));
                     break;
 
                 case Tip tip:
-                    Set(entry, NotesFolded, Fold(tip.Notes));
+                    Refold(entry, NotesFolded, () => Fold(tip.Notes), nameof(Tip.Notes));
                     break;
 
                 case MediaPool pool:
-                    Set(entry, NameFolded, Fold(pool.Name));
+                    Refold(entry, NameFolded, () => Fold(pool.Name), nameof(MediaPool.Name));
                     break;
 
                 case VisualisationPlaylist playlist:
-                    Set(entry, NameFolded, Fold(playlist.Name));
+                    Refold(entry, NameFolded, () => Fold(playlist.Name), nameof(VisualisationPlaylist.Name));
                     break;
             }
         }
+    }
+
+    // A modified entry is refolded only when the text it mirrors is itself being written. A partial
+    // update (fingerprints on a row loaded minutes ago) would otherwise rewrite the folded columns
+    // from its stale copy of that text, undoing a rename made in between.
+    private static void Refold(EntityEntry entry, string property, Func<string> fold, params string[] sources)
+    {
+        if (entry.State == EntityState.Modified && !sources.Any(source => entry.Property(source).IsModified))
+            return;
+
+        Set(entry, property, fold());
     }
 
     // Marked modified explicitly: a partial update writes only the properties it was told to. Null is
