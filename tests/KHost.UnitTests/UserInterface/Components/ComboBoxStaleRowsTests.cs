@@ -13,6 +13,10 @@ public class ComboBoxStaleRowsTests : BunitContext
 
     private string? _picked;
 
+    // Held until a test lets it answer: a debounce timed against the test's own pace lets the
+    // answer for "Mike" land before the test looks, on a machine under load.
+    private readonly TaskCompletionSource<IReadOnlyList<string>> _mikeAnswer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public ComboBoxStaleRowsTests() => JSInterop.Mode = JSRuntimeMode.Loose;
 
     [Fact]
@@ -45,6 +49,7 @@ public class ComboBoxStaleRowsTests : BunitContext
         var cut = RenderAfterTypingMik();
 
         cut.Find(Input).Input("Mike");
+        _mikeAnswer.SetResult(["Mike"]);
         cut.WaitForAssertion(() => Assert.Single(cut.FindAll("button.kh-combobox__option")), TimeSpan.FromSeconds(5));
         await cut.Find(Input).KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
 
@@ -53,8 +58,9 @@ public class ComboBoxStaleRowsTests : BunitContext
 
     private IRenderedComponent<ComboBox<string>> RenderAfterTypingMik()
     {
-        static Task<IReadOnlyList<string>> Search(string query) => Task.FromResult<IReadOnlyList<string>>(
-            query == "Mik" ? ["Mikey", "Mike"] : query == "Mike" ? ["Mike"] : []);
+        Task<IReadOnlyList<string>> Search(string query) => query == "Mike"
+            ? _mikeAnswer.Task
+            : Task.FromResult<IReadOnlyList<string>>(query == "Mik" ? ["Mikey", "Mike"] : []);
 
         var cut = Render<ComboBox<string>>(p => p
             .Add(c => c.Search, (Func<string, Task<IReadOnlyList<string>>>)Search)
