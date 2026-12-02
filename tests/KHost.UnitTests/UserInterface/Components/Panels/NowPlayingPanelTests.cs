@@ -192,7 +192,7 @@ public class NowPlayingPanelTests : BunitContext
     {
         var cut = Render<NowPlayingPanel>();
 
-        var controls = cut.Find(".kh-card__header .kh-lyric-colours-toggle + .kh-song-controls");
+        var controls = cut.Find(".kh-card__header button[aria-label='Colour-blind friendly lyrics'] + .kh-song-controls");
         Assert.False(controls.PreviousElementSibling!.HasAttribute("disabled"));
     }
 

@@ -14,7 +14,7 @@ namespace KHost.UnitTests.UserInterface.Components.Panels;
 /// <summary>The header's shortcut to one App Setting: it shows what is saved and saves what it shows.</summary>
 public class ColorBlindLyricsToggleTests : BunitContext
 {
-    private const string Toggle = ".kh-lyric-colours-toggle";
+    private const string Toggle = "button[aria-label='Colour-blind friendly lyrics']";
 
     private readonly IAppSettingsService _appSettings = Substitute.For<IAppSettingsService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
@@ -41,7 +41,7 @@ public class ColorBlindLyricsToggleTests : BunitContext
         var button = Render<ColorBlindLyricsToggle>().Find(Toggle);
 
         Assert.Equal(pressed, button.GetAttribute("aria-pressed"));
-        Assert.Equal(on, button.ClassList.Contains("kh-lyric-colours-toggle--on"));
+        Assert.Equal(on, button.ClassList.Contains("kh-header-toggle--on"));
         Assert.Contains(icon, button.QuerySelector("i")!.ClassList);
         Assert.EndsWith(says, button.GetAttribute("title"));
     }

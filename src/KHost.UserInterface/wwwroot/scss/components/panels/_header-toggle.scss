@@ -1,9 +1,10 @@
-// Sized and coloured as the Now Playing header's toggles. On is carried by the glyph and a drawn
-// border and fill, never by hue alone: a theme may make any accent a neutral.
-.kh-remote-signups-toggle {
+// A one-click toggle in a panel's header (colour-blind lyrics on Now Playing, remote sign-ups on
+// the singer queue), sized and coloured as the key-and-tempo trigger. On is carried by the glyph and
+// a drawn border and fill, never by hue alone: a theme may make any accent a neutral.
+.kh-header-toggle {
     display: flex;
     align-items: center;
-    // Claims the right edge itself: the shortcut hint after it hides in a narrow column.
+    // Claims the right edge for itself and whatever follows it; otherwise it sits against the title.
     margin-left: auto;
     padding: 1px 3px;
     background: transparent;
@@ -27,7 +28,7 @@
         border-color: var(--kh-border-bright);
     }
 
-    ::deep .kh-remote-signups-toggle__icon {
+    &__icon {
         font-size: 0.9em;
     }
 }
