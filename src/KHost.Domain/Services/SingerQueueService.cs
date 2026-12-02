@@ -195,7 +195,9 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         await _lock.WaitAsync();
         try
         {
-            await AddUserLockedAsync(userId);
+            if (!await AddUserLockedAsync(userId))
+                return;
+
             await NotifyLockedAsync();
         }
         finally
@@ -602,9 +604,16 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     }
 
     // Assumes _lock is held, shared by AddUserAsync and AddAndSelectUserAsync so the two differ only
-    // in whether a select follows.
-    private async Task AddUserLockedAsync(Guid userId)
+    // in whether a select follows. False for a singer already queued: re-adding one (the host typing
+    // their name again, a guest signing up twice) must not rotate them as a newcomer.
+    private async Task<bool> AddUserLockedAsync(Guid userId)
     {
+        if (_userIds.Contains(userId))
+        {
+            _logger.LogDebug("User {UserId} is already queued; not added again", userId);
+            return false;
+        }
+
         _userIds.Add(userId);
 
         _logger.LogInformation("User {UserId} added to queue", userId);
@@ -612,6 +621,8 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         var config = await ReadRotationConfigAsync();
 
         await ApplyRotationAsync(config, finishedSingerId: null, joiningSingerId: userId);
+
+        return true;
     }
 
     // Assumes _lock is held, for RotateQueueAsync to call it without re-entering the semaphore.
