@@ -19,17 +19,19 @@ public class PlaylistManagerTests : BunitContext
     private const string BadgeSelector = ".kh-badge--secondary";
     private const string TriggerHeaderSelector = "thead th:nth-child(4)";
     private const string DeleteSelector = ".kh-table__cell--actions button:last-child";
+    private const string EditSelector = ".kh-table__cell--actions button:first-child";
 
     private readonly IMediaPoolService _pools = Substitute.For<IMediaPoolService>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
+    private readonly IFlashService _flash = Substitute.For<IFlashService>();
 
     private readonly Guid _venueId = Guid.NewGuid();
 
     public PlaylistManagerTests()
     {
-        this.AddKHostTestDefaults(broker: _broker, dialogs: _dialogs);
+        this.AddKHostTestDefaults(broker: _broker, dialogs: _dialogs, flash: _flash);
 
         Services.AddSingleton(_pools);
         Services.AddSingleton(_venues);
@@ -177,6 +179,27 @@ public class PlaylistManagerTests : BunitContext
             Arg.Any<Action?>());
 
         _pools.DidNotReceive().DeleteAsync(Arg.Any<Guid>());
+    }
+
+    /// <summary>The entries would let the playlist reach itself: the host fixes them in the dialog
+    /// rather than losing them.</summary>
+    [Fact]
+    public async Task ARefusedEntryList_KeepsTheDialogOpen()
+    {
+        var poolId = Guid.NewGuid();
+        WithVenue(null);
+        _pools.ReadAllWithEntriesAsync(PoolPurpose.Ads, _venueId)
+            .Returns(new List<MediaPool> { Pool("House Specials", poolId) });
+        _pools.ReadAllWithEntriesAsync(PoolPurpose.Ads, null).Returns(new List<MediaPool>());
+        _pools.ReadAsync(poolId).Returns(Pool("House Specials", poolId));
+        _pools.ReplaceEntriesAsync(poolId, Arg.Any<IReadOnlyList<MediaPoolEntry>>()).Returns(false);
+
+        var cut = RenderAds();
+        cut.Find(EditSelector).Click();
+        await cut.FindAll(".kh-playlist-dialog .kh-button--primary").Last().ClickAsync(new());
+
+        _flash.Received(1).Show(Arg.Any<string>(), FlashType.Warning);
+        Assert.NotEmpty(cut.FindAll(".kh-playlist-dialog"));
     }
 
     [Fact]

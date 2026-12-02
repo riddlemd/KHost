@@ -1,3 +1,4 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Displays;
@@ -23,6 +24,7 @@ public partial class EditVenueDialog : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
 
     private bool _isNew;
     private EditVenueModel _model = new();
@@ -107,7 +109,17 @@ public partial class EditVenueDialog : IAsyncDisposable
 
         // DialogHost closes after awaiting this itself; closing again here would also fire
         // OnClose's onCancel, marking a successful save as a cancel.
-        await OnSave.InvokeAsync(venue);
+        try
+        {
+            await OnSave.InvokeAsync(venue);
+        }
+        catch (KHostException refused)
+        {
+            // A name another venue has: the host's to correct, here, with every other section's
+            // edits and the screen's draft kept. DialogHost closes only after a save returns.
+            Flash.Show(refused.WhatHappened, FlashType.Warning);
+            return;
+        }
 
         // After the save, so the screen goes from the draft straight to the same layout saved.
         await ClearDraftAsync();

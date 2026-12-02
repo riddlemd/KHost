@@ -1,4 +1,3 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -12,7 +11,6 @@ public partial class UserManagerPage : IDisposable
 {
     [Inject] private IUsersService UsersService { get; set; } = default!;
     [Inject] private ITipsService TipsService { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
@@ -67,20 +65,13 @@ public partial class UserManagerPage : IDisposable
         if (user is null)
             return;
 
-        try
-        {
-            var existing = await UsersService.ReadAsync(user.Id);
-            if (existing is null)
-                await UsersService.CreateAsync(user);
-            else
-                await UsersService.UpdateAsync(user);
-        }
-        catch (KHostException taken)
-        {
-            // Caught here rather than left to the error boundary: a name already in use is the
-            // host's mistake to correct, not a reason to replace the page they were working on.
-            Flash.Show(taken.WhatHappened, FlashType.Warning);
-        }
+        // A name already in use throws KHostException, left to reach the dialog: it says so and
+        // stays open, so the host corrects the name without losing the rest of the edit.
+        var existing = await UsersService.ReadAsync(user.Id);
+        if (existing is null)
+            await UsersService.CreateAsync(user);
+        else
+            await UsersService.UpdateAsync(user);
     }
 
     // Unconditional: a destructive action must not hinge on which venue is selected.

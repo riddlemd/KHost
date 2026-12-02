@@ -54,6 +54,27 @@ public class UserManagerPageDialogTests : BunitContext
         Services.AddSingleton<IMessageBroker>(broker);
     }
 
+    /// <summary>The name is the host's to correct, so nothing else typed into the dialog is lost.</summary>
+    [Fact]
+    public async Task RenamingToATakenName_KeepsTheDialogOpenWithTheWarning()
+    {
+        await _database.SeedAsync(new KHostUser { Name = "Ada" }, new KHostUser { Name = "Bob" });
+
+        var host = Render<DialogHost>();
+        var page = Render<UserManagerPage>();
+        page.WaitForAssertion(() => Assert.Contains(page.FindAll("tr"), r => r.TextContent.Contains("Bob")));
+        await page.FindAll("tr").First(r => r.TextContent.Contains("Bob")).QuerySelector(".kh-singer-manager__edit-btn")!.ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Single(host.FindAll(".kh-user-edit-dialog")));
+        host.Find(".kh-user-edit-dialog input.kh-form-control").Change("Ada");
+        await host.Find(".kh-user-edit-dialog__save-btn").ClickAsync(new());
+
+        _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("Ada")), FlashType.Warning);
+        Assert.Single(host.FindAll(".kh-user-edit-dialog"));
+        Assert.Equal("Ada", host.Find(".kh-user-edit-dialog input.kh-form-control").GetAttribute("value"));
+        Assert.Equal(["Ada", "Bob"], (await _users.ReadAllAsync(1, 10)).Items.Select(u => u.Name).Order().ToArray());
+    }
+
     [Fact]
     public async Task DeletingAUserWithMarkupInTheName_ShowsTheNameAsText()
     {

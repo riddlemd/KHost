@@ -1,4 +1,5 @@
 using Bunit;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
@@ -6,6 +7,7 @@ using KHost.Domain.Services;
 using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.QrCodes;
 using KHost.UserInterface.Components.Dialogs;
+using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
@@ -17,10 +19,11 @@ public class EditVenueDialogScreenLayoutTests : BunitContext
     private const string DraftToggle = "#venue-screen-layout-draft";
 
     private readonly IScreenLayoutDraftService _drafts;
+    private readonly IFlashService _flash;
 
     public EditVenueDialogScreenLayoutTests()
     {
-        this.AddKHostTestDefaults();
+        _flash = this.AddKHostTestDefaults().Flash;
 
         Services.AddAppSettings();
         _drafts = Services.AddScreenLayoutDrafts();
@@ -99,6 +102,21 @@ public class EditVenueDialogScreenLayoutTests : BunitContext
         Assert.Equal(ScreenSlot.Top, saved!.Settings.ScreenLayout!.Find(ScreenItem.VenueLogo).Slot);
         Assert.False(clearedBeforeSave);
         _drafts.Received(1).ClearAsync();
+    }
+
+    /// <summary>A name another venue has: the host corrects it in the dialog, which keeps every
+    /// other edit and the draft on the screen.</summary>
+    [Fact]
+    public void ARefusedSave_SaysWhyAndKeepsTheDraft()
+    {
+        var cut = Render(new Venue { Name = "The Lounge" }, onSave: _ => throw new KHostException(
+            "There is already a venue called “The Alley”.", "Pick a name no other venue uses.", "KH-VENUE-NAME-TAKEN"));
+        cut.Find(DraftToggle).Change(true);
+
+        cut.Find(".kh-venue-edit-dialog__save-btn").Click();
+
+        cut.WaitForAssertion(() => _flash.Received(1).Show("There is already a venue called “The Alley”.", FlashType.Warning));
+        _drafts.DidNotReceive().ClearAsync();
     }
 
     /// <summary>Torn down without a close (the host's dialog stack cleared), the draft still goes.</summary>

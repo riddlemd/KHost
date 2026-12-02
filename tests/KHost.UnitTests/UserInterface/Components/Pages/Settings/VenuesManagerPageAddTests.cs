@@ -41,9 +41,9 @@ public class VenuesManagerPageAddTests : BunitContext
         _dialogService.Received(1).RequestEditAsync(null, Arg.Any<Func<Venue?, Task>>());
     }
 
-    /// <summary>A name another venue has is said as a warning, not left to the console's error bar.</summary>
+    /// <summary>A name another venue has goes back to the dialog, which says so and stays open.</summary>
     [Fact]
-    public async Task SavingANameAnotherVenueHas_SaysSo()
+    public async Task SavingANameAnotherVenueHas_IsRefusedBackToTheDialog()
     {
         Func<Venue?, Task>? save = null;
         _ = _dialogService.RequestEditAsync(null, Arg.Do<Func<Venue?, Task>>(s => save = s));
@@ -53,8 +53,6 @@ public class VenuesManagerPageAddTests : BunitContext
         var cut = Render<VenuesManagerPage>();
         cut.Find(".kh-button--primary").Click();
 
-        await cut.InvokeAsync(() => save!(new Venue { Name = "The Alley" }));
-
-        _flash.Received(1).Show("There is already a venue called “The Alley”.", FlashType.Warning);
+        await Assert.ThrowsAsync<KHostException>(() => cut.InvokeAsync(() => save!(new Venue { Name = "The Alley" })));
     }
 }

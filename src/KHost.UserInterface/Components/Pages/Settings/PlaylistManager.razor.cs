@@ -109,11 +109,12 @@ public partial class PlaylistManager : IDisposable
             await MediaPools.UpdateAsync(pool);
 
         // Refused when the entries would let the playlist reach itself, which the dialog cannot
-        // know until the whole edit is in.
+        // know until the whole edit is in. The dialog stays open on its edits, so the host takes
+        // out the entry that loops rather than building the list again.
         if (!await MediaPools.ReplaceEntriesAsync(pool.Id, pool.Entries))
             Flash.Show("That playlist ends up containing itself, so its entries were left as they were.", FlashType.Warning);
-
-        CloseDialog();
+        else
+            CloseDialog();
 
         await RefreshAsync();
     }
