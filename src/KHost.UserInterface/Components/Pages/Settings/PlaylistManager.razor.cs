@@ -121,7 +121,7 @@ public partial class PlaylistManager : IDisposable
     private async Task StartDeleteAsync(MediaPool pool)
     {
         await Dialogs.ShowConfirmationAsync(
-            $"Delete <span class=\"kh-emphasis\">{pool.Name}</span>? {DeleteWarning}",
+            $"Delete {DialogMarkup.Emphasis(pool.Name)}? {DeleteWarning}",
             async () =>
             {
                 await MediaPools.DeleteAsync(pool.Id);

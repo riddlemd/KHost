@@ -32,7 +32,7 @@ public class ConfirmDuplicateSongHandler : IInteractionHandler<ConfirmDuplicateS
 
     private static string BuildMessage(ConfirmDuplicateSongRequest request)
     {
-        var song = $"<span class=\"kh-emphasis\">{request.MediaTitle}</span>";
+        var song = DialogMarkup.Emphasis(request.MediaTitle);
 
         var reasons = new List<string>();
 

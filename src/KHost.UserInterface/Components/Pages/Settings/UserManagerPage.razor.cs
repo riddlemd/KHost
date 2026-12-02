@@ -87,7 +87,7 @@ public partial class UserManagerPage : IDisposable
     private async Task StartDeleteAsync(KHostUser user)
     {
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to delete <span class=\"kh-emphasis\">{user.Name}</span>?",
+            $"Are you sure you want to delete {DialogMarkup.Emphasis(user.Name)}?",
             async () => await UsersService.DeleteAsync(user.Id),
             "Delete User",
             "Delete"

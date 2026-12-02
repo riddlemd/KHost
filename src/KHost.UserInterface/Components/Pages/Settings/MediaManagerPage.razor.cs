@@ -36,7 +36,7 @@ public partial class MediaManagerPage : IAsyncDisposable
     private async Task RemoveAsync(Media media)
     {
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to remove <span class=\"kh-emphasis\">{media.Title}</span> from the library?",
+            $"Are you sure you want to remove {DialogMarkup.Emphasis(media.Title)} from the library?",
             onConfirm: () => MediaService.DeleteAsync(media.Id),
             title: "Remove Media",
             confirmText: "Remove"

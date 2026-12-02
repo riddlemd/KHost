@@ -55,7 +55,7 @@ public partial class UserGroupsManagerPage : IDisposable
     private async Task StartDeleteAsync(KHostUserGroup group)
     {
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to delete <span class=\"kh-emphasis\">{group.Name}</span>?",
+            $"Are you sure you want to delete {DialogMarkup.Emphasis(group.Name)}?",
             async () => await UserGroupsService.DeleteAsync(group.Id),
             "Delete Group",
             "Delete"

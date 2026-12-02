@@ -97,7 +97,7 @@ public partial class VenuesManagerPage : IDisposable
     private async Task StartDeleteAsync(Venue venue)
     {
         await DialogService.ShowConfirmationAsync(
-            $"Are you sure you want to delete <span class=\"kh-emphasis\">{venue.Name}</span>?",
+            $"Are you sure you want to delete {DialogMarkup.Emphasis(venue.Name)}?",
             async () => await VenuesService.DeleteAsync(venue.Id),
             "Delete Venue",
             "Delete"
