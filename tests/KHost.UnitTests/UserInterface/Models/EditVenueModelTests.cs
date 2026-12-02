@@ -43,6 +43,7 @@ public class EditVenueModelTests
 
         Assert.Equal(source.Settings.QueueRotation!.StrategyId, target.Settings.QueueRotation!.StrategyId);
         Assert.True(source.Settings.ScreenLayout!.SameAs(target.Settings.ScreenLayout!), "ScreenLayout did not round-trip");
+        Assert.True(source.Settings.ScreenLayout!.SameMarginsAs(target.Settings.ScreenLayout!), "the edge margins did not round-trip");
     }
 
     /// <summary>The settings a venue placed things with before the layout. The layout owns them now:
@@ -300,6 +301,12 @@ public class EditVenueModelTests
             ],
             TopGap = 2,
             BottomGap = 1,
+            // Every edge its own; the code sits top-left, so its old offset is the larger of top
+            // and left: DistinctSettings' 5.5.
+            MarginTop = 5.5,
+            MarginBottom = 1,
+            MarginLeft = 2,
+            MarginRight = 3,
         });
 
         // Holds the two together: a change to either that breaks the pairing fails here, not as a
@@ -312,6 +319,7 @@ public class EditVenueModelTests
         Assert.Equal(
             (true, (OverlayCorner?)OverlayCorner.TopRight, LyricProgressPosition.Top, (LyricProgressSize?)LyricProgressSize.Large),
             (written.BreakMusicCardEnabled, written.BreakMusicCardCorner, written.LyricProgressPosition, written.LyricProgressSize));
+        Assert.Equal(5.5, written.QrCodeOffset);
 
         return layout;
     }

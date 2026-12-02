@@ -437,8 +437,18 @@ public sealed class SetScreenLayoutCommand : ScreenCommandBase
     /// <summary>How many of the bottom row's components sit before its gap.</summary>
     public int BottomGap { get; init; }
 
-    /// <summary>Inset of the rows from the screen's edges, as a percent of its shorter side.</summary>
-    public double EdgeMargin { get; init; }
+    /// <summary>How far the top row sits in from the screen's top edge, as a percent of its shorter
+    /// side. The row moves whole: its bands as well as its badges.</summary>
+    public double MarginTop { get; init; }
+
+    /// <summary>How far the bottom row sits in from the bottom edge; as <see cref="MarginTop"/>.</summary>
+    public double MarginBottom { get; init; }
+
+    /// <summary>How far both rows sit in from the left edge; as <see cref="MarginTop"/>.</summary>
+    public double MarginLeft { get; init; }
+
+    /// <summary>How far both rows sit in from the right edge; as <see cref="MarginTop"/>.</summary>
+    public double MarginRight { get; init; }
 
     /// <summary>A layout being edited, not yet saved: the screen shows every placed component
     /// whatever the moment, with a labelled stand-in for one that has nothing to show right now, so

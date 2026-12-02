@@ -358,16 +358,32 @@
         }
     }
 
-    &__edge {
+    &__edges {
         margin-top: 0.75rem;
+        align-items: flex-start;
     }
 
-    &__slider {
+    // Two by two: top and bottom, then left and right.
+    &__edge-grid {
+        display: grid;
+        flex: 1 1 16rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.4rem 1.25rem;
+        min-width: 0;
+    }
+
+    &__edge {
         display: flex;
-        flex: 1 1 12rem;
         align-items: center;
         gap: 0.6rem;
         min-width: 0;
+        margin: 0;
+    }
+
+    &__edge-name {
+        min-width: 3.5rem;
+        font-size: 0.75rem;
+        color: var(--kh-text-secondary);
     }
 
     &__range {

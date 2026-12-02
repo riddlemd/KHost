@@ -169,6 +169,8 @@ public class VenuesRepositoryTests : IDisposable
         edited.Settings.ScreenLayout = new ScreenLayout
         {
             TopGap = 1,
+            MarginBottom = 5.1,
+            MarginLeft = 0.5,
             Items =
             [
                 new() { Item = ScreenItem.Marquee, Slot = ScreenSlot.Top, Order = 0, Moments = ScreenMoments.All },
@@ -186,6 +188,8 @@ public class VenuesRepositoryTests : IDisposable
             [(ScreenItem.Marquee, ScreenSlot.Top), (ScreenItem.GuestQrCode, ScreenSlot.Top), (ScreenItem.LyricProgress, ScreenSlot.Bottom)],
             settings.ScreenLayout.Items.Select(i => (i.Item, i.Slot)));
         Assert.Equal(ScreenItemSize.Large, settings.ScreenLayout.Items[1].Size);
+        Assert.Equal((null, 5.1, 0.5, null), (settings.ScreenLayout.MarginTop, settings.ScreenLayout.MarginBottom,
+            settings.ScreenLayout.MarginLeft, settings.ScreenLayout.MarginRight));
 
         // And saved again, unchanged: the console's second Save of the same dialog.
         await _repository.UpdateAsync((await _repository.ReadAsync(venue.Id))!);

@@ -504,4 +504,79 @@ public class ScreenLayoutsTests
 
         Assert.Equal(ScreenMoments.All, layout.Find(ScreenItem.Marquee).Moments);
     }
+
+    // --- edge margins ---
+
+    private static (double? Top, double? Bottom, double? Left, double? Right) Margins(ScreenLayout layout)
+        => (layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight);
+
+    [Fact]
+    public void Resolve_ALayoutSavedBeforeEdgesHadTheirOwn_TakesTheVenuesSingleMarginOnEvery()
+    {
+        var settings = new Venue.VenueSettings { QrCodeOffset = 5.1, ScreenLayout = new ScreenLayout { MarginBottom = 2 } };
+
+        Assert.Equal((5.1, 2.0, 5.1, 5.1), Margins(ScreenLayouts.Resolve(settings)));
+    }
+
+    [Fact]
+    public void Resolve_AVenueThatSetNoMargin_HasZeroOnEveryEdge()
+    {
+        Assert.Equal((0.0, 0.0, 0.0, 0.0), Margins(ScreenLayouts.Resolve(new Venue.VenueSettings())));
+    }
+
+    [Fact]
+    public void Normalise_KeepsAnUnsetMarginUnset_AndHoldsASetOneInRange()
+    {
+        var layout = ScreenLayouts.Normalise(new ScreenLayout { MarginTop = -3, MarginBottom = 45, MarginLeft = double.NaN });
+
+        Assert.Equal((0.0, ScreenLayouts.MaxEdgeMargin, null, null), Margins(layout));
+    }
+
+    /// <summary>A template places components and leaves the margins to the venue, so a layout made
+    /// from one still reads as it whatever its margins; a margin moved is a change of its own.</summary>
+    [Fact]
+    public void SameMarginsAs_AMarginMoved_IsAChange_WhilePlacementStaysTheSame()
+    {
+        var a = Layout(0, 0, At(ScreenItem.Marquee, ScreenSlot.Top));
+        var b = a.Copy();
+        b.MarginBottom = 5.1;
+
+        Assert.True(a.SameAs(b));
+        Assert.False(a.SameMarginsAs(b));
+        Assert.True(b.SameMarginsAs(b.Copy()), "a copy carries its margins");
+    }
+
+    [Theory]
+    [InlineData(OverlayCorner.TopLeft, 9.0)]
+    [InlineData(OverlayCorner.TopRight, 9.0)]
+    [InlineData(OverlayCorner.BottomLeft, 5.1)]
+    [InlineData(OverlayCorner.BottomRight, 7.0)]
+    public void CornerMargin_IsTheLargerOfTheTwoEdgesAtTheComponentsCorner(OverlayCorner corner, double expected)
+    {
+        var layout = ScreenLayouts.FromLegacy(new Venue.VenueSettings { QrCodeCorner = corner });
+        (layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight) = (9, 5.1, 1, 7);
+
+        Assert.Equal(expected, layout.CornerMargin(ScreenItem.GuestQrCode));
+    }
+
+    [Fact]
+    public void CornerMargin_AComponentThatIsOff_HasNone()
+    {
+        var layout = Layout(0, 0, At(ScreenItem.Marquee, ScreenSlot.Top));
+        layout.MarginTop = 4;
+
+        Assert.Null(layout.CornerMargin(ScreenItem.GuestQrCode));
+    }
+
+    [Fact]
+    public void WriteLegacy_TheQrCodesOldOffset_FollowsItsCornersMargin()
+    {
+        var settings = new Venue.VenueSettings { QrCodeOffset = 1.5 };
+        var layout = ScreenLayouts.FromLegacy(new Venue.VenueSettings { QrCodeCorner = OverlayCorner.BottomLeft });
+        (layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight) = (0, 5.1, 1, 1);
+
+        ScreenLayouts.WriteLegacy(settings, layout);
+
+        Assert.Equal(5.1, settings.QrCodeOffset);
+    }
 }

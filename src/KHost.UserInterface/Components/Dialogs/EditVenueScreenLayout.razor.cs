@@ -26,7 +26,11 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     internal const string WhenToShowTitle = "When to show";
     internal const string WhenToShowText = "Tick the moments of the night this component is on screen. Hover a letter for what each moment covers.";
     internal const string NoSizeText = "Its text size is set in the Marquee section.";
-    internal const string EdgeMarginText = "How far components sit in from the screen\u2019s edges, as a percentage of its shorter side. Zero is the screen\u2019s own.";
+    internal const string EdgeMarginText = "How far everything along each edge sits in from it, as a percentage of the screen\u2019s shorter side: the marquee and lyric bar move with the components beside them. A TV that crops its picture often crops one edge more than another, so each has its own. Zero is the screen\u2019s own.";
+
+    /// <summary>The screen's edges, in the order their margins are listed.</summary>
+    internal static readonly IReadOnlyList<(ScreenEdge Edge, string Key, string Name)> Edges =
+        [(ScreenEdge.Top, "top", "Top"), (ScreenEdge.Bottom, "bottom", "Bottom"), (ScreenEdge.Left, "left", "Left"), (ScreenEdge.Right, "right", "Right")];
 
     /// <summary>The moments in the order of a night, each with the letter its column is headed by.</summary>
     internal static readonly IReadOnlyList<(ScreenMomentInfo Info, string Letter)> MomentColumns =
@@ -90,7 +94,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
             ? $"{address.TrimEnd('/')}{ScreenPreviewEndpoints.Path}"
             : ScreenPreviewEndpoints.Path;
 
-    private bool IsDirty => !Model.Layout.SameAs(_saved);
+    private bool IsDirty => !Model.Layout.SameAs(_saved) || !Model.Layout.SameMarginsAs(_saved);
 
     private string DraftText => !ShowingDraft
         ? "Not on the screen. Changes show here only."
@@ -113,8 +117,18 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
 
     private string? LogoUrl => Model.BrandingImageMediaId is { } id ? MediaImageEndpoints.PathFor(id) : null;
 
-    private string EdgeMarginLabel => Model.QrCodeOffset > 0
-        ? $"{Model.QrCodeOffset.ToString("0.0", CultureInfo.InvariantCulture)}%"
+    private double MarginOf(ScreenEdge edge) => edge switch
+    {
+        ScreenEdge.Top => Model.Layout.MarginTop,
+        ScreenEdge.Bottom => Model.Layout.MarginBottom,
+        ScreenEdge.Left => Model.Layout.MarginLeft,
+        _ => Model.Layout.MarginRight,
+    } ?? 0;
+
+    private string MarginValue(ScreenEdge edge) => MarginOf(edge).ToString(CultureInfo.InvariantCulture);
+
+    private string EdgeMarginLabel(ScreenEdge edge) => MarginOf(edge) is > 0 and var margin
+        ? $"{margin.ToString("0.0", CultureInfo.InvariantCulture)}%"
         : "Screen\u2019s own";
 
     /// <summary>What the preview page posts back: a component dropped, a component clicked, or the
@@ -494,16 +508,34 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         await ChangedAsync();
     }
 
-    private void SetEdgeMargin(ChangeEventArgs e)
+    private async Task SetEdgeMarginAsync(ScreenEdge edge, ChangeEventArgs e)
     {
-        if (double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var margin))
-            Model.QrCodeOffset = Math.Clamp(Math.Round(margin, 1), 0, 20);
+        if (!double.TryParse(e.Value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var typed))
+            return;
+
+        var margin = Math.Clamp(Math.Round(typed, 1), 0, ScreenLayouts.MaxEdgeMargin);
+        switch (edge)
+        {
+            case ScreenEdge.Top: Model.Layout.MarginTop = margin; break;
+            case ScreenEdge.Bottom: Model.Layout.MarginBottom = margin; break;
+            case ScreenEdge.Left: Model.Layout.MarginLeft = margin; break;
+            default: Model.Layout.MarginRight = margin; break;
+        }
+
+        // Through the preview and, while it is on, the draft on the real screen.
+        await ChangedAsync();
     }
 
     private async Task ApplyTemplateAsync(ScreenLayoutTemplate template)
     {
-        // A copy: the venue gets its own layout, and an edit never reaches the template.
+        // A copy: the venue gets its own layout, and an edit never reaches the template. The margins
+        // stay the venue's: they answer its TV, not the template.
+        var margins = Model.Layout;
         Model.Layout = template.Layout.Copy();
+        Model.Layout.MarginTop = margins.MarginTop;
+        Model.Layout.MarginBottom = margins.MarginBottom;
+        Model.Layout.MarginLeft = margins.MarginLeft;
+        Model.Layout.MarginRight = margins.MarginRight;
         ScreenLayouts.Tidy(Model.Layout);
         _picked = null;
         await ChangedAsync();
@@ -531,6 +563,9 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
 
         await LayoutChanged.InvokeAsync();
     }
+
+    /// <summary>A screen edge, for its margin.</summary>
+    internal enum ScreenEdge { Top, Bottom, Left, Right }
 
     /// <summary>One line of the table: a row's heading, or a component (<paramref name="Item"/>) at
     /// <paramref name="Place"/> of <paramref name="Count"/> along its side of the row.</summary>

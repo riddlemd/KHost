@@ -48,7 +48,7 @@ const classic = {
     ],
     topGap: 2,
     bottomGap: 0,
-    edgeMargin: 0,
+    edgeMargins: { top: 0, bottom: 0, left: 0, right: 0 },
 };
 
 const contents = [

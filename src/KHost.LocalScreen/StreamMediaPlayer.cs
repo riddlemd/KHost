@@ -322,7 +322,7 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
                 }),
             topGap = command.TopGap,
             bottomGap = command.BottomGap,
-            edgeMargin = command.EdgeMargin,
+            edgeMargins = new { top = command.MarginTop, bottom = command.MarginBottom, left = command.MarginLeft, right = command.MarginRight },
             draft = command.Draft,
         });
     }

@@ -85,7 +85,13 @@ public static class ScreenPreviewMessages
             ["items"] = items,
             ["topGap"] = layout.TopGap,
             ["bottomGap"] = layout.BottomGap,
-            ["edgeMargin"] = model.QrCodeOffset,
+            ["edgeMargins"] = new JsonObject
+            {
+                ["top"] = model.Layout.MarginTop ?? 0,
+                ["bottom"] = model.Layout.MarginBottom ?? 0,
+                ["left"] = model.Layout.MarginLeft ?? 0,
+                ["right"] = model.Layout.MarginRight ?? 0,
+            },
         };
     }
 

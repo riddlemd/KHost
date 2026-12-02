@@ -791,6 +791,18 @@ namespace KHost.DataAccess.Migrations
                                 {
                                     b2.Property<Guid>("VenueSettingsVenueId");
 
+                                    b2.Property<int>("BottomGap");
+
+                                    b2.Property<double?>("MarginBottom");
+
+                                    b2.Property<double?>("MarginLeft");
+
+                                    b2.Property<double?>("MarginRight");
+
+                                    b2.Property<double?>("MarginTop");
+
+                                    b2.Property<int>("TopGap");
+
                                     b2.HasKey("VenueSettingsVenueId");
 
                                     b2.ToTable("Venues");
@@ -808,6 +820,8 @@ namespace KHost.DataAccess.Migrations
                                             b3.Property<int>("Item");
 
                                             b3.Property<int>("Moments");
+
+                                            b3.Property<int>("Order");
 
                                             b3.Property<int>("Size");
 

@@ -47,14 +47,19 @@ public class ScreenPreviewMessagesTests
             ],
             TopGap = 1,
             BottomGap = 1,
+            MarginTop = 0.5,
+            MarginBottom = 5.1,
+            MarginLeft = 1,
+            MarginRight = 2.5,
         });
-        model.QrCodeOffset = 2.5;
 
         var layout = ScreenPreviewMessages.Layout(model);
 
         Assert.Equal("screen-layout", (string?)layout["type"]);
         // The bottom row holds only a band: nothing sits on its left, so its split is at 0.
-        Assert.Equal((1, 0, 2.5), ((int)layout["topGap"]!, (int)layout["bottomGap"]!, (double)layout["edgeMargin"]!));
+        Assert.Equal((1, 0), ((int)layout["topGap"]!, (int)layout["bottomGap"]!));
+        var margins = layout["edgeMargins"]!;
+        Assert.Equal((0.5, 5.1, 1.0, 2.5), ((double)margins["top"]!, (double)margins["bottom"]!, (double)margins["left"]!, (double)margins["right"]!));
 
         var items = layout["items"]!.AsArray().Select(i => i!.AsObject()).ToDictionary(i => (string)i["key"]!);
         Assert.Equal(ScreenComponents.All.Select(c => c.Key).Order(), items.Keys.Order());

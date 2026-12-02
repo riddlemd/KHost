@@ -208,16 +208,21 @@
                     side. Drag a component on the preview to move it.
                 </p>
 
-                <div class="kh-venue-settings__row @(RootClass)__edge">
-                    <label for="venue-screen-edge-margin" class="kh-form-label">
-                        <Hint Title="Edge margin" Text="@EdgeMarginText">Edge margin</Hint>
-                    </label>
-                    <span class="@(RootClass)__slider">
-                        <input id="venue-screen-edge-margin" type="range" class="@(RootClass)__range"
-                               min="0" max="20" step="0.1"
-                               value="@Model.QrCodeOffset.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                               @oninput="SetEdgeMargin" />
-                        <span class="@(RootClass)__value">@EdgeMarginLabel</span>
+                <div class="kh-venue-settings__row @(RootClass)__edges">
+                    <span class="kh-form-label">
+                        <Hint Title="Edge margins" Text="@EdgeMarginText">Edge margins</Hint>
+                    </span>
+                    <span class="@(RootClass)__edge-grid">
+                        @foreach (var (edge, key, name) in Edges)
+                        {
+                            <label class="@(RootClass)__edge" for="venue-screen-margin-@key">
+                                <span class="@(RootClass)__edge-name">@name</span>
+                                <input id="venue-screen-margin-@key" type="range" class="@(RootClass)__range"
+                                       min="0" max="20" step="0.1" value="@MarginValue(edge)"
+                                       @oninput="e => SetEdgeMarginAsync(edge, e)" />
+                                <span class="@(RootClass)__value">@EdgeMarginLabel(edge)</span>
+                            </label>
+                        }
                     </span>
                 </div>
             </div>

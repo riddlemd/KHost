@@ -1072,16 +1072,17 @@ public class LocalScreenDisplayProviderTests
         Assert.Equal(OverlayCorner.TopRight, (await DrawnLayoutAsync()).CornerOf(ScreenItem.BreakMusicCard));
     }
 
-    /// <summary>The old QR offset is the edge margin of both rows now: every badge keeps it.</summary>
+    /// <summary>A venue that set only the older single margin has it on every edge.</summary>
     [Fact]
-    public async Task TheVenueSetAnInset_IsTheLayoutsEdgeMargin()
+    public async Task TheVenueSetAnInset_IsEveryEdgesMargin()
     {
         ArrangeBreakMusic(offset: 6.5);
         using var provider = DrawingProvider();
 
         _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout => Math.Abs(layout.EdgeMargin - 6.5) < 0.001));
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout =>
+            new[] { layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight }.All(m => Math.Abs(m - 6.5) < 0.001)));
     }
 
     [Fact]
@@ -1092,7 +1093,8 @@ public class LocalScreenDisplayProviderTests
 
         _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout => Math.Abs(layout.EdgeMargin - 0.2) < 0.001));
+        Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout =>
+            new[] { layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight }.All(m => Math.Abs(m - 0.2) < 0.001)));
     }
 
     /// <summary>ExtraLarge is the step appended after Large, and must reach the screen unmapped to

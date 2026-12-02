@@ -56,7 +56,10 @@ public class StreamMediaPlayerScreenComponentTests
             ],
             TopGap = 2,
             BottomGap = 1,
-            EdgeMargin = 2.5,
+            MarginTop = 0.5,
+            MarginBottom = 5.1,
+            MarginLeft = 1,
+            MarginRight = 2.5,
         });
 
         var message = LastMessage("screen-layout");
@@ -80,7 +83,9 @@ public class StreamMediaPlayerScreenComponentTests
 
         Assert.Equal(2, message.GetProperty("topGap").GetInt32());
         Assert.Equal(1, message.GetProperty("bottomGap").GetInt32());
-        Assert.Equal(2.5, message.GetProperty("edgeMargin").GetDouble(), 3);
+        var margins = message.GetProperty("edgeMargins");
+        Assert.Equal((0.5, 5.1, 1.0, 2.5), (margins.GetProperty("top").GetDouble(), margins.GetProperty("bottom").GetDouble(),
+            margins.GetProperty("left").GetDouble(), margins.GetProperty("right").GetDouble()));
         Assert.False(message.GetProperty("draft").GetBoolean());
 
         // Each named as the host names it, for a draft's stand-in.
