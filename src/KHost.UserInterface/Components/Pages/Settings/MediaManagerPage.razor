@@ -47,23 +47,23 @@
                                 <th class="kh-media-manager__col--check">
                                     <Icon Name="@SelectAllIconName" class="kh-media-manager__select-icon" @onclick="OnSelectAllClicked" />
                                 </th>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("title")'>
+                                <th class="kh-table__col--sortable" @onclick='() => SortByAsync("title")'>
                                     Title @if (_search.SortColumn == "title") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
                                 </th>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("artist")'>
+                                <th class="kh-table__col--sortable" @onclick='() => SortByAsync("artist")'>
                                     Artist @if (_search.SortColumn == "artist") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
                                 </th>
                                 <th class="kh-media-manager__col--type">Type</th>
-                                <th class="kh-media-manager__col--format kh-table__col--sortable" @onclick='() => _search.SortByAsync("format")'>
+                                <th class="kh-media-manager__col--format kh-table__col--sortable" @onclick='() => SortByAsync("format")'>
                                     Format @if (_search.SortColumn == "format") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
                                 </th>
-                                <th class="kh-media-manager__col--duration kh-table__col--sortable" @onclick='() => _search.SortByAsync("duration")'>
+                                <th class="kh-media-manager__col--duration kh-table__col--sortable" @onclick='() => SortByAsync("duration")'>
                                     Duration @if (_search.SortColumn == "duration") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
                                 </th>
-                                <th class="kh-media-manager__col--status kh-table__col--sortable" @onclick='() => _search.SortByAsync("status")'>
+                                <th class="kh-media-manager__col--status kh-table__col--sortable" @onclick='() => SortByAsync("status")'>
                                     Status @if (_search.SortColumn == "status") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
                                 </th>
-                                <th class="kh-media-manager__col--date kh-table__col--sortable" @onclick='() => _search.SortByAsync("dateAdded")'>
+                                <th class="kh-media-manager__col--date kh-table__col--sortable" @onclick='() => SortByAsync("dateAdded")'>
                                     Date Added @if (_search.SortColumn == "dateAdded") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
                                 </th>
                                 <th class="kh-media-manager__col--actions"></th>

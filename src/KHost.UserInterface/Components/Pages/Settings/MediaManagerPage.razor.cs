@@ -65,12 +65,28 @@ public partial class MediaManagerPage : IAsyncDisposable
     private void CloseAddFileDialog() => _addFileDialogOpen = false;
 
     private Task OnSearchKeyDownAsync(KeyboardEventArgs e)
-        => e.Key == "Enter" ? _search.SearchChangedAsync() : Task.CompletedTask;
+    {
+        if (e.Key != "Enter") return Task.CompletedTask;
+
+        _selectedIds.Clear();
+        return _search.SearchChangedAsync();
+    }
+
+    // A sort or a new search replaces the rows, as a page move does, so the selection starts
+    // again: the bulk button must count only rows the host can see ticked.
+    private Task SortByAsync(string column)
+    {
+        _selectedIds.Clear();
+        return _search.SortByAsync(column);
+    }
 
     private void OnMediaStateChanged(MediaLibraryChanged message) =>
         InvokeAsync(async () =>
         {
             await _search.SearchAsync();
+
+            // The same page re-read: keep what is still on it, drop a row deleted elsewhere.
+            _selectedIds.IntersectWith(_search.Result?.Items.Select(m => m.Id) ?? []);
             StateHasChanged();
         }).LogFailures(Logger);
 
