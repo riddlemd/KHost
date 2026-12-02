@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
@@ -259,11 +258,7 @@ public sealed class VisualiserPresetService : IVisualiserPresetService
         bare = bare[(bare.LastIndexOf('/') + 1)..];
         if (bare.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) bare = bare[..^5];
 
-        var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':', '*', '?', '"', '<', '>', '|']).ToHashSet();
-        var safe = new StringBuilder(bare.Length);
-        foreach (var c in bare) safe.Append(invalid.Contains(c) || char.IsControl(c) ? '_' : c);
-
-        var name = safe.ToString().Trim().TrimEnd('.');
+        var name = SafeFileNames.ReplaceUnsafeCharacters(bare, '_').Trim().TrimEnd('.');
         if (name.Length > MaxNameLength) name = name[..MaxNameLength].TrimEnd();
 
         return name.Length == 0 || name.Trim('.').Length == 0 ? null : name;
