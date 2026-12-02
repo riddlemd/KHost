@@ -4,7 +4,9 @@ using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components.Layout;
 
-public partial class SetupLayout : IDisposable
+/// <summary>Tells the page script a page has opened, at first and after every navigation, so its
+/// first field takes the caret. Each layout carries one.</summary>
+public partial class PageOpenFocus : IDisposable
 {
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
