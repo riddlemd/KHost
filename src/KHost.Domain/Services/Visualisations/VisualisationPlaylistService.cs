@@ -30,6 +30,8 @@ public class VisualisationPlaylistService : BaseSearchableRepositoryService<Visu
 
     public Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithEntriesAsync() => Repository.ReadAllWithEntriesAsync();
 
+    public Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithoutEntriesAsync() => Repository.ReadAllWithoutEntriesAsync();
+
     public override async Task<bool> DeleteAsync(Guid id)
     {
         // The base refuses a built-in (BuiltInKind) before anything is deleted.

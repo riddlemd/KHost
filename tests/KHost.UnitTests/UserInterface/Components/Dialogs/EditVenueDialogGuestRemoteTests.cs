@@ -25,8 +25,7 @@ public class EditVenueDialogGuestRemoteTests : BunitContext
         Services.AddAppSettings();
         Services.AddScreenLayoutDrafts();
 
-        _mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
-            .Returns(new List<MediaPool>());
+        _mediaPools.ListsPools();
         _breakMusic.Providers.Returns(new List<IBreakMusicProvider>());
 
         Services.AddSingleton(_breakMusic);
@@ -36,7 +35,7 @@ public class EditVenueDialogGuestRemoteTests : BunitContext
 
         // The dialog reads the visualisation playlists as it opens; none is all these need.
         var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ReadAllWithEntriesAsync().Returns(new List<VisualisationPlaylist>());
+        visualisations.ListsPlaylists();
         Services.AddSingleton(visualisations);
 
         // The dialog reads the venue's background folder on open; an empty pack is the

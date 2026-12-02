@@ -168,6 +168,25 @@ public class MediaPoolRepositoryTests : IDisposable
         Assert.Equal("Spots", Assert.Single(pools).Name);
     }
 
+    // The venue dialog lists pools by name only; reading every entry of every pool for that was the
+    // cost this read exists to avoid.
+    [Fact]
+    public async Task ReadAllWithoutEntriesAsync_ReturnsThePoolsInScopeByNameWithNoEntries()
+    {
+        var venueId = Guid.NewGuid();
+        var bed = await SeedPoolAsync("bed", venueId: venueId);
+        await SeedPoolAsync("Another", venueId: null);
+        await SeedPoolAsync("Somewhere else", venueId: Guid.NewGuid());
+        await SeedPoolAsync("Spots", PoolPurpose.Ads);
+        var media = await SeedMediaAsync("Song", MediaType.Audio);
+        await _repository.ReplaceEntriesAsync(bed.Id, [new MediaPoolEntry { MediaId = media.Id }]);
+
+        var pools = await _repository.ReadAllWithoutEntriesAsync(PoolPurpose.BreakMusic, venueId);
+
+        Assert.Equal(["Another", "bed"], pools.Select(p => p.Name));
+        Assert.All(pools, pool => Assert.Empty(pool.Entries));
+    }
+
     // Deleting a media row takes its pool lines with it; the alternative is an entry pointing at
     // nothing, which the selector would skip forever.
     [Fact]

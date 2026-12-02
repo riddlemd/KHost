@@ -26,7 +26,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         Services.AddScreenLayoutDrafts();
 
         var mediaPools = Substitute.For<IMediaPoolService>();
-        mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>()).Returns(new List<MediaPool>());
+        mediaPools.ListsPools();
         var breakMusic = Substitute.For<IBreakMusicService>();
         // The host's own playlists active, so the section shows the playlist row it orders.
         var library = Substitute.For<IBreakMusicProvider>();
@@ -34,7 +34,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         breakMusic.LibraryProvider.Returns(library);
         breakMusic.ActiveProvider.Returns(library);
         var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ReadAllWithEntriesAsync().Returns(new List<VisualisationPlaylist>());
+        visualisations.ListsPlaylists();
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
 

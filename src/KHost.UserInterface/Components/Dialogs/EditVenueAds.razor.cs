@@ -19,7 +19,7 @@ public partial class EditVenueAds
     {
         // Null venue id: a playlist belongs to every venue unless it was scoped to one, and this
         // dialog may be editing a venue that is not the one currently selected.
-        _adPools = await MediaPools.ReadAllWithEntriesAsync(PoolPurpose.Ads, venueId: null);
+        _adPools = await MediaPools.ReadAllWithoutEntriesAsync(PoolPurpose.Ads, venueId: null);
 
         // The field reads "none" over an id that resolves to nothing; saving must agree with it.
         if (!_adPools.Any(pool => pool.Id == Model.AdPoolId))

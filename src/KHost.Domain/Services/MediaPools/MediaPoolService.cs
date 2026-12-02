@@ -56,6 +56,9 @@ public class MediaPoolService : BaseSearchableRepositoryService<MediaPool, IMedi
     public Task<IReadOnlyList<MediaPool>> ReadAllWithEntriesAsync(PoolPurpose purpose, Guid? venueId)
         => Repository.ReadAllWithEntriesAsync(purpose, venueId);
 
+    public Task<IReadOnlyList<MediaPool>> ReadAllWithoutEntriesAsync(PoolPurpose purpose, Guid? venueId)
+        => Repository.ReadAllWithoutEntriesAsync(purpose, venueId);
+
     public async Task<bool> ReplaceEntriesAsync(Guid poolId, IReadOnlyList<MediaPoolEntry> entries)
     {
         var pool = await Repository.ReadWithEntriesAsync(poolId);

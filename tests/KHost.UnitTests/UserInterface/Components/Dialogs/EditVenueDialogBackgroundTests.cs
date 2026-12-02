@@ -28,8 +28,7 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Services.AddAppSettings();
         Services.AddScreenLayoutDrafts();
 
-        _mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
-            .Returns(new List<MediaPool>());
+        _mediaPools.ListsPools();
         _breakMusic.Providers.Returns(new List<IBreakMusicProvider>());
 
         Services.AddSingleton(_breakMusic);
@@ -37,7 +36,7 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(_mediaPools);
 
-        _visualisations.ReadAllWithEntriesAsync().Returns(new List<VisualisationPlaylist> { _night, _party });
+        _visualisations.ListsPlaylists(_night, _party);
         Services.AddSingleton(_visualisations);
 
         var plugins = Substitute.For<IPluginRegistry>();
@@ -96,11 +95,9 @@ public class EditVenueDialogBackgroundTests : BunitContext
     [InlineData(VenueBackgrounds.Advanced, "Advanced Backgrounds")]
     public void ANewVenue_StartsOnThePlaylistAppSettingsNames(VenueBackgrounds chosen, string expected)
     {
-        _visualisations.ReadAllWithEntriesAsync().Returns(new List<VisualisationPlaylist>
-        {
+        _visualisations.ListsPlaylists(
             new() { Id = ShippedVisualisationPlaylists.BasicId, Name = "Basic Backgrounds" },
-            new() { Id = ShippedVisualisationPlaylists.AdvancedId, Name = "Advanced Backgrounds" },
-        });
+            new() { Id = ShippedVisualisationPlaylists.AdvancedId, Name = "Advanced Backgrounds" });
         Services.AddAppSettings(new AppSettings { NewVenueBackgrounds = chosen });
 
         var cut = Render<EditVenueDialog>(ps => ps.Add(p => p.IsOpen, true).Add(p => p.Venue, (Venue?)null));

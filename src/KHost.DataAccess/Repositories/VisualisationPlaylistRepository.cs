@@ -38,6 +38,15 @@ internal class VisualisationPlaylistRepository : BaseSearchableRepository<Visual
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<VisualisationPlaylist>> ReadAllWithoutEntriesAsync()
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        return await context.VisualisationPlaylists
+            .OrderBy(p => p.NameFolded)
+            .ToListAsync();
+    }
+
     public async Task ReplaceEntriesAsync(Guid playlistId, IReadOnlyList<VisualisationEntry> entries)
     {
         using var context = await ContextFactory.CreateDbContextAsync();

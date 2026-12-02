@@ -58,7 +58,7 @@ public partial class EditVenueDialog : IAsyncDisposable
         _editContext = new EditContext(_model);
 
         // Read when the dialog opens, not held, since a new playlist would be missing.
-        _visualisationPlaylists = await VisualisationPlaylists.ReadAllWithEntriesAsync();
+        _visualisationPlaylists = await VisualisationPlaylists.ReadAllWithoutEntriesAsync();
     }
 
     private async Task SubmitAsync()

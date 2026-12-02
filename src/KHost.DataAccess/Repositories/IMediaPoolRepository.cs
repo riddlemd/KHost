@@ -22,6 +22,9 @@ public interface IMediaPoolRepository : IRepository<MediaPool>, ISearchable<Medi
     /// <param name="venueId">Null returns only the pools scoped to no venue.</param>
     Task<IReadOnlyList<MediaPool>> ReadAllWithEntriesAsync(PoolPurpose purpose, Guid? venueId);
 
+    /// <summary>The same pools as <see cref="ReadAllWithEntriesAsync"/> by name, entries left empty.</summary>
+    Task<IReadOnlyList<MediaPool>> ReadAllWithoutEntriesAsync(PoolPurpose purpose, Guid? venueId);
+
     /// <summary>Replaces a pool's entries wholesale, which is how the editor saves a reordering.</summary>
     /// <param name="poolId">The pool whose entries are replaced.</param>
     /// <param name="entries">The new list in play order. Each entry's position is taken from its

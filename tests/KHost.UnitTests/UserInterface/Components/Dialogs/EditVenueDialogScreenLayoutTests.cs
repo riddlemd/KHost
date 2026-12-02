@@ -28,11 +28,11 @@ public class EditVenueDialogScreenLayoutTests : BunitContext
         _drafts = Services.AddScreenLayoutDrafts();
 
         var mediaPools = Substitute.For<IMediaPoolService>();
-        mediaPools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>()).Returns(new List<MediaPool>());
+        mediaPools.ListsPools();
         var breakMusic = Substitute.For<IBreakMusicService>();
         breakMusic.Providers.Returns(new List<IBreakMusicProvider>());
         var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ReadAllWithEntriesAsync().Returns(new List<VisualisationPlaylist>());
+        visualisations.ListsPlaylists();
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
 
