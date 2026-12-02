@@ -280,12 +280,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         // shift where that row splits.
         var from = entry.Slot;
         var target = place.Row != ScreenSlot.Off ? ScreenLayouts.Groups(layout, place.Row) : default;
-        if (from != ScreenSlot.Off && from != place.Row)
-        {
-            var (left, bands, right) = ScreenLayouts.Groups(layout, from);
-            left.Remove(item); bands.Remove(item); right.Remove(item);
-            ScreenLayouts.Arrange(layout, from, left, bands, right);
-        }
+        if (from != place.Row) LeaveRow(layout, item, from);
 
         entry.Slot = place.Row;
         entry.Order = 0;
@@ -329,6 +324,16 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         ScreenLayouts.Arrange(layout, row, groups.Left, groups.Bands, groups.Right);
     }
 
+    /// <summary>Takes a component out of the row it is leaving, keeping that row's sides as they were.</summary>
+    private static void LeaveRow(ScreenLayout layout, ScreenItem item, ScreenSlot row)
+    {
+        if (row == ScreenSlot.Off) return;
+
+        var (left, bands, right) = ScreenLayouts.Groups(layout, row);
+        left.Remove(item); bands.Remove(item); right.Remove(item);
+        ScreenLayouts.Arrange(layout, row, left, bands, right);
+    }
+
     /// <summary>Puts a component at <paramref name="index"/> among <paramref name="row"/>'s components,
     /// as a drop on the preview asks; <paramref name="gapIndex"/>, when the page says how many sit
     /// left of the split once it is there, decides its side. The row is then put in the editor's
@@ -338,12 +343,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         var entry = layout.Find(item);
         var from = entry.Slot;
 
-        if (from != ScreenSlot.Off && from != row)
-        {
-            var (left, bands, right) = ScreenLayouts.Groups(layout, from);
-            left.Remove(item); bands.Remove(item); right.Remove(item);
-            ScreenLayouts.Arrange(layout, from, left, bands, right);
-        }
+        if (from != row) LeaveRow(layout, item, from);
 
         var others = layout.Row(row).Where(e => e.Item != item).Select(e => e.Item).ToList();
         var leftCount = ScreenLayouts.Groups(layout, row).Left.Count(i => i != item);

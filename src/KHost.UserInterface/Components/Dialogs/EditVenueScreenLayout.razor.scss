@@ -247,7 +247,9 @@
         font-size: 0.75rem;
     }
 
-    &__sizes {
+    // A row of joined buttons in one outline: the size steps and the arrows.
+    &__sizes,
+    &__arrows {
         display: inline-flex;
         overflow: hidden;
         border: 1px solid var(--kh-border-bright);
@@ -321,13 +323,6 @@
         font-weight: 400;
         letter-spacing: normal;
         text-transform: none;
-    }
-
-    &__arrows {
-        display: inline-flex;
-        overflow: hidden;
-        border: 1px solid var(--kh-border-bright);
-        border-radius: var(--kh-radius);
     }
 
     &__arrow {
