@@ -45,16 +45,11 @@
                             Settings &rsaquo; Visualisations Manager.
                         </span>
                     </span>
-                    <ComboBox TItem="VisualisationPlaylist"
-                              Class="kh-venue-settings__picker"
-                              Value="_visualisationPlaylist"
-                              ValueChanged="OnVisualisationPlaylistChanged"
-                              @bind-Text="_visualisationPlaylistText"
-                              Search="SearchVisualisationPlaylistsAsync"
-                              DisplayName="@(playlist => playlist.Name)"
-                              MinimumSearchLength="0"
-                              OpenWhenEmpty="true"
-                              Placeholder="None: black under the words" />
+                    <VenuePlaylistPicker TItem="VisualisationPlaylist"
+                                         Items="_visualisationPlaylists"
+                                         Name="@(playlist => playlist.Name)"
+                                         @bind-SelectedId="_model.VisualisationPlaylistId"
+                                         Placeholder="None: black under the words" />
                 </div>
             </VenueSettingsSection>
 

@@ -1,0 +1,11 @@
+@typeparam TItem where TItem : KHost.Abstractions.Models.RepositoryModel
+
+<ComboBox TItem="TItem"
+          Class="@Class"
+          Value="_selected"
+          ValueChanged="OnChangedAsync"
+          Search="SearchAsync"
+          DisplayName="Name"
+          MinimumSearchLength="0"
+          OpenWhenEmpty="true"
+          Placeholder="@Placeholder" />

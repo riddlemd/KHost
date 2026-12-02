@@ -8,16 +8,12 @@
     {
         <div class="kh-venue-settings__row">
             <label class="kh-form-label">Break music playlist</label>
-            <ComboBox TItem="MediaPool"
-                      Class="kh-venue-settings__picker kh-venue-settings__picker--break-music"
-                      Value="_breakMusicPool"
-                      ValueChanged="OnBreakMusicPoolChanged"
-                      @bind-Text="_breakMusicPoolText"
-                      Search="SearchBreakMusicPoolsAsync"
-                      DisplayName="@(pool => pool.Name)"
-                      MinimumSearchLength="0"
-                      OpenWhenEmpty="true"
-                      Placeholder="None: silence between singers" />
+            <VenuePlaylistPicker TItem="MediaPool"
+                                 Class="kh-venue-settings__picker kh-venue-settings__picker--break-music"
+                                 Items="_breakMusicPools"
+                                 Name="@(pool => pool.Name)"
+                                 @bind-SelectedId="Model.BreakMusicPoolId"
+                                 Placeholder="None: silence between singers" />
         </div>
     }
 
