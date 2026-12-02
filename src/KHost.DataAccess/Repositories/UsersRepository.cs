@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Contexts;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -23,9 +22,6 @@ internal class UsersRepository : BaseSearchableRepository<KHostUser, UserSearchO
         : base(contextFactory, logger)
     {
     }
-
-    /// <summary>SQLITE_CONSTRAINT covers every constraint, so the column has to be checked as well.</summary>
-    private const int SqliteConstraintViolation = 19;
 
     private const string FoldedNameIndex = "Users.NameFolded";
 
@@ -57,9 +53,7 @@ internal class UsersRepository : BaseSearchableRepository<KHostUser, UserSearchO
         }
     }
 
-    private static bool IsNameTaken(DbUpdateException ex)
-        => ex.InnerException is SqliteException { SqliteErrorCode: SqliteConstraintViolation } sqlite
-           && sqlite.Message.Contains(FoldedNameIndex, StringComparison.Ordinal);
+    private static bool IsNameTaken(DbUpdateException ex) => IsUniqueViolation(ex, FoldedNameIndex);
 
     // Names are matched folded, so "Mike" and "mike" collide and the message has to explain why a
     // name that looks free is not.
@@ -184,9 +178,7 @@ internal class UsersRepository : BaseSearchableRepository<KHostUser, UserSearchO
             .ExecuteDeleteAsync();
     }
 
-    private static bool IsForeignKeyTaken(DbUpdateException ex)
-        => ex.InnerException is SqliteException { SqliteErrorCode: SqliteConstraintViolation } sqlite
-           && sqlite.Message.Contains(ForeignKeyIndex, StringComparison.Ordinal);
+    private static bool IsForeignKeyTaken(DbUpdateException ex) => IsUniqueViolation(ex, ForeignKeyIndex);
 
     // Translated here for the same reason the taken name is: a raw DbUpdateException reaching
     // Blazor kills the circuit, and this one is reachable from a plugin acting on a stale lookup.

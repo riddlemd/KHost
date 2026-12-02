@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Contexts;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -25,9 +24,6 @@ internal class VenuesRepository : BaseSearchableRepository<Venue>, IVenuesReposi
     protected override IReadOnlyDictionary<string, Expression<Func<Venue, object>>> SortColumns => _sortColumns;
     protected override Expression<Func<Venue, object>> DefaultSortExpression => v => v.NameFolded;
 
-    /// <summary>SQLITE_CONSTRAINT covers every constraint, so the column has to be checked as well.</summary>
-    private const int SqliteConstraintViolation = 19;
-
     private const string NameIndex = "Venues.Name";
 
     // Translated here, as for singers: the constraint is a fact of this layer, and an untranslated
@@ -44,9 +40,7 @@ internal class VenuesRepository : BaseSearchableRepository<Venue>, IVenuesReposi
         }
     }
 
-    private static bool IsNameTaken(DbUpdateException ex)
-        => ex.InnerException is SqliteException { SqliteErrorCode: SqliteConstraintViolation } sqlite
-           && sqlite.Message.Contains(NameIndex, StringComparison.Ordinal);
+    private static bool IsNameTaken(DbUpdateException ex) => IsUniqueViolation(ex, NameIndex);
 
     private static KHostException NameTaken(string name, Exception inner)
         => new($"There is already a venue called “{name}”.",
