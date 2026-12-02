@@ -56,6 +56,13 @@ public static class PluginLoader
         }
     }
 
+    /// <summary>Reads the manifest in a plugin folder; null for a file holding JSON <c>null</c>.</summary>
+    /// <remarks>Throws as the file and JSON readers do: each caller decides what a bad manifest
+    /// means for it (an errored row, a refused install, a folder skipped).</remarks>
+    internal static PluginManifest? ReadManifest(string pluginDirectory)
+        => JsonSerializer.Deserialize<PluginManifest>(
+            File.ReadAllText(Path.Combine(pluginDirectory, ManifestFileName)), JsonSerializerOptions.Web);
+
     public static List<DiscoveredPlugin> Discover(string pluginsDirectory, PluginsState state)
     {
         var plugins = new List<DiscoveredPlugin>();
@@ -109,8 +116,7 @@ public static class PluginLoader
 
         try
         {
-            manifest = JsonSerializer.Deserialize<PluginManifest>(File.ReadAllText(manifestPath), JsonSerializerOptions.Web)
-                ?? throw new JsonException("Manifest is empty.");
+            manifest = ReadManifest(directory) ?? throw new JsonException("Manifest is empty.");
         }
         catch (JsonException ex)
         {
