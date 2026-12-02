@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Abstractions.Services.QueueRotation;
+using KHost.Common.QueueRotation;
 
 namespace KHost.Domain.Services.QueueRotation.Modes;
 
@@ -12,7 +13,7 @@ public class FewestSongsFirstStrategy : IQueueRotationMode
     public Task<IReadOnlyList<Guid>> ApplyAsync(QueueRotationContext context)
     {
         var ordered = context.Queue
-            .OrderBy(u => context.SongsSungTonight.TryGetValue(u.Id, out var count) ? count : 0)
+            .OrderBy(u => context.SongsSungTonightBy(u.Id))
             .ThenBy(u => u.LastSangOn ?? DateTime.MinValue)
             .Select(u => u.Id)
             .ToList();

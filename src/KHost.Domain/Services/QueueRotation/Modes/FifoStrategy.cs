@@ -10,23 +10,7 @@ public class FifoStrategy : IQueueRotationMode
     public string Name => "FIFO (classic)";
     public string Description => "Singers rotate in the order they joined. The finished singer drops back to a configurable position.";
 
+    // A join leaves the order as it is; the joiner was appended at the end.
     public Task<IReadOnlyList<Guid>> ApplyAsync(QueueRotationContext context)
-    {
-        var queueIds = context.Queue.Select(u => u.Id).ToList();
-
-        if (context.JoiningSingerId is { } && context.FinishedSingerId is null)
-            return Task.FromResult<IReadOnlyList<Guid>>(queueIds);
-
-        if (context.FinishedSingerId is not { } finishedId)
-            return Task.FromResult<IReadOnlyList<Guid>>(queueIds);
-
-        var newOrder = DropPositionHelper.ApplyDropPosition(
-            queueIds,
-            finishedId,
-            context.Config.DropPosition,
-            context.Config.DropFixedIndex,
-            Random.Shared);
-
-        return Task.FromResult(newOrder);
-    }
+        => Task.FromResult(context.OrderWithFinishedSingerDropped(context.Config.DropPosition, context.Config.DropFixedIndex));
 }

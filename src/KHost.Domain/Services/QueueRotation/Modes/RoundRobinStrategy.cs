@@ -10,23 +10,7 @@ public class RoundRobinStrategy : IQueueRotationMode
     public string Name => "Round robin (fixed order)";
     public string Description => "Each singer gets exactly one slot per round. No one goes twice until everyone has gone once.";
 
+    // A join leaves the order as it is; the joiner was appended at the end, so last in this round.
     public Task<IReadOnlyList<Guid>> ApplyAsync(QueueRotationContext context)
-    {
-        var queueIds = context.Queue.Select(u => u.Id).ToList();
-
-        if (context.JoiningSingerId is { } && context.FinishedSingerId is null)
-            return Task.FromResult<IReadOnlyList<Guid>>(queueIds);
-
-        if (context.FinishedSingerId is not { } finishedId)
-            return Task.FromResult<IReadOnlyList<Guid>>(queueIds);
-
-        var newOrder = DropPositionHelper.ApplyDropPosition(
-            queueIds,
-            finishedId,
-            DropPositionMode.End,
-            fixedIndex: 0,
-            Random.Shared);
-
-        return Task.FromResult(newOrder);
-    }
+        => Task.FromResult(context.OrderWithFinishedSingerDropped(DropPositionMode.End, fixedIndex: 0));
 }

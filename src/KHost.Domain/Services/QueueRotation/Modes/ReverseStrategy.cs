@@ -12,25 +12,14 @@ public class ReverseStrategy : IQueueRotationMode
 
     public Task<IReadOnlyList<Guid>> ApplyAsync(QueueRotationContext context)
     {
-        var queueIds = context.Queue.Select(u => u.Id).ToList();
-
         if (context.JoiningSingerId is { } joinerId && context.FinishedSingerId is null)
         {
+            var queueIds = context.Queue.Select(u => u.Id).ToList();
             queueIds.Remove(joinerId);
             queueIds.Insert(0, joinerId);
             return Task.FromResult<IReadOnlyList<Guid>>(queueIds);
         }
 
-        if (context.FinishedSingerId is not { } finishedId)
-            return Task.FromResult<IReadOnlyList<Guid>>(queueIds);
-
-        var newOrder = DropPositionHelper.ApplyDropPosition(
-            queueIds,
-            finishedId,
-            DropPositionMode.End,
-            fixedIndex: 0,
-            Random.Shared);
-
-        return Task.FromResult(newOrder);
+        return Task.FromResult(context.OrderWithFinishedSingerDropped(DropPositionMode.End, fixedIndex: 0));
     }
 }

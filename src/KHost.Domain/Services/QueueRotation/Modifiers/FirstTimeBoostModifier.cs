@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Abstractions.Services.QueueRotation;
+using KHost.Common.QueueRotation;
 
 namespace KHost.Domain.Services.QueueRotation.Modifiers;
 
@@ -26,7 +27,7 @@ public class FirstTimeBoostModifier : IQueueRotationStrategy
         var firstTimerIds = context.Queue
             .Where(u => u.Id != context.FinishedSingerId
                 && (u.LastSangOn is null || u.LastSangOn < startOfToday)
-                && (!context.SongsSungTonight.TryGetValue(u.Id, out var c) || c == 0))
+                && context.SongsSungTonightBy(u.Id) == 0)
             .Select(u => u.Id)
             .ToHashSet();
 
