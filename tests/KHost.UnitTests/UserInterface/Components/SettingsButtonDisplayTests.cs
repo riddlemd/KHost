@@ -90,6 +90,12 @@ public class SettingsButtonDisplayTests : BunitContext
         return (menu, menu.FindAll(".kh-settings-menu__flyout .kh-dropdown__item"));
     }
 
+    /// <summary>What the Display row in Quick Settings reads on its right.</summary>
+    private static string DisplayRowValue(IRenderedComponent<SettingsButton> menu)
+        => menu.FindAll(".kh-dropdown__item")
+            .First(i => i.TextContent.Contains("Display", StringComparison.Ordinal))
+            .QuerySelector(".kh-settings-menu__value")!.TextContent.Trim();
+
     private static IElement Row(IReadOnlyList<IElement> rows, string text)
         => rows.FirstOrDefault(r => r.TextContent.Contains(text, StringComparison.Ordinal))
            ?? throw new InvalidOperationException($"No row reads '{text}'");
@@ -117,7 +123,7 @@ public class SettingsButtonDisplayTests : BunitContext
         var menu = Render<SettingsButton>();
         menu.Find(".kh-dropdown__trigger").Click();
 
-        Assert.Equal("None", menu.Instance.DisplayValue);
+        Assert.Equal("None", DisplayRowValue(menu));
     }
 
     /// <summary>A host reads the room, not the wiring, so the device names the row.</summary>
@@ -130,7 +136,7 @@ public class SettingsButtonDisplayTests : BunitContext
         var menu = Render<SettingsButton>();
         menu.Find(".kh-dropdown__trigger").Click();
 
-        Assert.Equal("Living Room TV", menu.Instance.DisplayValue);
+        Assert.Equal("Living Room TV", DisplayRowValue(menu));
     }
 
     /// <summary>A receiver can report a connection before it has listed the device.</summary>
@@ -142,7 +148,7 @@ public class SettingsButtonDisplayTests : BunitContext
         var menu = Render<SettingsButton>();
         menu.Find(".kh-dropdown__trigger").Click();
 
-        Assert.Equal("Chromecast", menu.Instance.DisplayValue);
+        Assert.Equal("Chromecast", DisplayRowValue(menu));
     }
 
     // --- what the flyout offers ---

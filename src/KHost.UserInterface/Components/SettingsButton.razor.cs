@@ -187,11 +187,9 @@ public partial class SettingsButton : IAsyncDisposable
 
     /// <summary>What the row reads on the right: the device, not the transport. A host reads the
     /// room, not the wiring.</summary>
-    internal string DisplayValue => DisplayValueFor(LiveDisplay);
-
-    /// <summary>Takes the live display rather than reading <see cref="LiveDisplay"/> itself, so the
+    /// <remarks>Takes the live display rather than reading <see cref="LiveDisplay"/> itself, so the
     /// markup can compute it once per render and hand it to both this and the flyout's own check
-    /// instead of walking <see cref="Displays"/> twice.</summary>
+    /// instead of walking <see cref="Displays"/> twice.</remarks>
     private static string DisplayValueFor(IDisplayProvider? live)
         => live is null ? "None" : DeviceOf(live)?.Name ?? live.Name;
 
