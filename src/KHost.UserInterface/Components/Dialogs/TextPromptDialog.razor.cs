@@ -32,8 +32,9 @@ public partial class TextPromptDialog
         if (!AllFieldsFilled())
             return;
 
+        // DialogHost closes after awaiting this itself; closing again here would also fire
+        // OnClose's onCancel, marking a submitted prompt as a cancel.
         await OnSubmit.InvokeAsync(_values);
-        await CloseAsync();
     }
 
     public async Task CloseAsync()

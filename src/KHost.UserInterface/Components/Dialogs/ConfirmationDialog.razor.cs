@@ -20,26 +20,11 @@ public partial class ConfirmationDialog
     [Parameter] public EventCallback OnConfirm { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
+    // DialogHost closes after each answer itself; closing again here would also fire OnClose,
+    // which reports a cancel: after a confirm, or a second time after Cancel.
+    public Task ConfirmAsync() => OnConfirm.InvokeAsync();
 
-        await OnClose.InvokeAsync();
-    }
-
-    public async Task ConfirmAsync()
-    {
-        await OnConfirm.InvokeAsync();
-
-        await CloseAsync();
-    }
-
-    public async Task CancelAsync()
-    {
-        await OnCancel.InvokeAsync();
-
-        await CloseAsync();
-    }
+    public Task CancelAsync() => OnCancel.InvokeAsync();
 
     private string GetConfirmButtonClassName()
         => JsonNamingPolicy.KebabCaseLower.ConvertName(ConfirmText);

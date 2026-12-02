@@ -1,4 +1,5 @@
 using Bunit;
+using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Dialogs;
@@ -111,5 +112,52 @@ public class DialogHostSaveTests : BunitContext
         host.Find(".kh-user-group-edit-dialog__cancel-btn").Click();
 
         host.WaitForAssertion(() => Assert.Equal(1, cancelCount));
+    }
+
+    [Fact]
+    public async Task ConfirmingThroughTheDialogHost_ClosesItAndNeverInvokesCancel()
+    {
+        var host = Render<DialogHost>();
+        var confirms = 0;
+        var cancels = 0;
+
+        await _dialogService.ShowConfirmationAsync("Sure?", () => { confirms++; return Task.CompletedTask; }, onCancel: () => cancels++);
+        await host.FindAll(".kh-confirmation-dialog .kh-dialog__footer button")[1].ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
+        Assert.Equal(1, confirms);
+        Assert.Equal(0, cancels);
+    }
+
+    [Fact]
+    public async Task CancellingAConfirmationThroughTheDialogHost_InvokesOnCancelOnce()
+    {
+        var host = Render<DialogHost>();
+        var cancels = 0;
+
+        await _dialogService.ShowConfirmationAsync("Sure?", () => Task.CompletedTask, onCancel: () => cancels++);
+        await host.FindAll(".kh-confirmation-dialog .kh-dialog__footer button")[0].ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
+        Assert.Equal(1, cancels);
+    }
+
+    [Fact]
+    public async Task SubmittingAPromptThroughTheDialogHost_ClosesItAndNeverInvokesCancel()
+    {
+        var host = Render<DialogHost>();
+        IReadOnlyDictionary<string, string>? submitted = null;
+        var cancels = 0;
+
+        await _dialogService.RequestTextPromptAsync(
+            "Sign in", null, [new TextPromptField("login", "Login")],
+            onSubmit: values => { submitted = values; return Task.CompletedTask; },
+            onCancel: () => cancels++);
+        host.Find("#kh-text-prompt-dialog-login").Input("host@example.com");
+        await host.Find(".kh-text-prompt-dialog__submit-btn").ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-text-prompt-dialog")));
+        Assert.Equal("host@example.com", submitted?["login"]);
+        Assert.Equal(0, cancels);
     }
 }
