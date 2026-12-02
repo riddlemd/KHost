@@ -864,7 +864,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (!ReferenceEquals(superseded, built))
             RetireSession(superseded?.Session);
 
-        return DescribeStream(media);
+        return DescribeStream();
     }
 
     /// <summary>Opens <paramref name="media"/> at its start and hands it to the display.</summary>
@@ -985,7 +985,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
         else
         {
-            await LoadOntoDisplayAsync(DescribeStream(media));
+            await LoadOntoDisplayAsync(DescribeStream());
         }
 
         var position = Position;
@@ -1002,7 +1002,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
     }
 
-    private DisplayLoad DescribeStream(Media media) => new()
+    private DisplayLoad DescribeStream() => new()
     {
         // Null when the display plays the parts directly and nothing was encoded for it. The two
         // are never both empty: a rendition with neither would be a song with nowhere to come from.
