@@ -131,12 +131,14 @@ public partial class MediaBrowser : IDisposable
                     .Where(e => e.IsDirectory || !e.AlreadyImported);
             }
 
-            var parentEntry = filtered.FirstOrDefault(e => e.Name == "..");
-            var folders = filtered.Where(e => e.IsDirectory && e.Name != "..").ToList();
-            var files = filtered.Where(e => !e.IsDirectory).ToList();
+            // Read once: each pass below would otherwise run the filters over every entry again.
+            var rows = filtered.ToList();
+            var parentEntry = rows.FirstOrDefault(e => e.Name == "..");
+            var folders = rows.Where(e => e.IsDirectory && e.Name != "..").ToList();
+            var files = rows.Where(e => !e.IsDirectory).ToList();
 
             // Folders only ever answer for Name and Modified; the other columns key on fields that
-            // are the same for every folder (blank extension, never imported, zero size), so a
+            // are the same for every folder (never imported, zero size), so a
             // stable sort by them leaves the folder order exactly as it found it.
             folders = _sortAsc ? folders.OrderBy(SortKey).ToList() : folders.OrderByDescending(SortKey).ToList();
             files = _sortAsc ? files.OrderBy(SortKey).ToList() : files.OrderByDescending(SortKey).ToList();
