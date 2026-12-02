@@ -2,21 +2,11 @@
 // The web half only: a text field's own "Inspect Element" is the webview's to turn off.
 
 (function () {
-    const editableTypes = new Set([
-        'text', 'search', 'email', 'password', 'number', 'tel', 'url', ''
-    ]);
-
     // Where a menu is genuinely useful: cut, copy, paste and spelling in a field being typed into.
+    // browser-keys.js owns that rule; every page that loads this file loads it too, and the menu
+    // only opens after load, so it is read here when needed rather than copied.
     function isTextEntry(element) {
-        if (!element) return false;
-        if (element.isContentEditable) return true;
-
-        const tag = element.tagName;
-        if (tag === 'TEXTAREA') return true;
-        if (tag !== 'INPUT') return false;
-
-        return !element.readOnly && !element.disabled
-            && editableTypes.has((element.getAttribute('type') || 'text').toLowerCase());
+        return !!window.KHostBrowserKeys && window.KHostBrowserKeys.isTextEntry(element);
     }
 
     document.addEventListener('contextmenu', function (event) {
