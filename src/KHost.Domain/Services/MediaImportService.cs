@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.Plugins;
@@ -52,9 +53,11 @@ public class MediaImportService : BaseService, IMediaImportService
     public bool VideoIsKaraoke { get; set; } = true;
 
     /// <inheritdoc />
-    /// <remarks>Case-insensitive: a path typed by a host and one read from a listing differ.</remarks>
+    /// <remarks>Case-insensitive: a path typed by a host and one read from a listing differ.
+    /// Concurrent: the import reads it per file in the background while the host may flip a row's
+    /// type in the browser.</remarks>
     public IDictionary<string, MediaType> TypeOverrides { get; } =
-        new Dictionary<string, MediaType>(StringComparer.OrdinalIgnoreCase);
+        new ConcurrentDictionary<string, MediaType>(StringComparer.OrdinalIgnoreCase);
 
     public MediaImportService(
         ILogger<MediaImportService> logger,
