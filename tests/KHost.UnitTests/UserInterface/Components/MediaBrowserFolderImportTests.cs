@@ -70,7 +70,7 @@ public class MediaBrowserFolderImportTests : BunitContext
         if (OperatingSystem.IsWindows()) return;
         var cut = await OpenRootAndSelectLibraryAsync();
 
-        await cut.Find(".kh-split-btn__primary").ClickAsync(new MouseEventArgs());
+        await ClickAsync(cut, ".kh-split-btn__primary");
 
         await _importService.Received(1).StartAsync(Arg.Is<IEnumerable<string>>(
             paths => _songs.All(paths.Contains) && paths.Count() == _songs.Count));
@@ -82,7 +82,7 @@ public class MediaBrowserFolderImportTests : BunitContext
         if (OperatingSystem.IsWindows()) return;
         var cut = await OpenRootAndSelectLibraryAsync();
 
-        await cut.Find(".kh-split-btn__primary").ClickAsync(new MouseEventArgs());
+        await ClickAsync(cut, ".kh-split-btn__primary");
 
         _flash.Received(1).Show(Arg.Is<string>(text => text.Contains("1 folder")), FlashType.Warning);
     }
@@ -98,10 +98,16 @@ public class MediaBrowserFolderImportTests : BunitContext
         await cut.Find(".kh-media-importer__path-input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
 
         cut.WaitForAssertion(() => Assert.Contains("library", cut.Markup));
-        await cut.Find("tbody .kh-media-importer__check").ClickAsync(new MouseEventArgs());
+        await ClickAsync(cut, "tbody .kh-media-importer__check");
         cut.WaitForAssertion(() => Assert.Contains("bi-check-square", cut.Find("tbody .kh-media-importer__check").ClassName));
         return cut;
     }
+
+    /// <summary>Finds and clicks in one turn of the renderer. The folder counts arrive in the
+    /// background once a folder opens and redraw the rows; a click on an element found before that
+    /// redraw names an event handler that no longer exists.</summary>
+    private static Task ClickAsync(IRenderedComponent<MediaBrowser> cut, string selector)
+        => cut.InvokeAsync(() => cut.Find(selector).ClickAsync(new MouseEventArgs()));
 
     /// <summary>The real reader, except that no default music folder exists: the browser opens on
     /// the drive list, so nothing is read in the background while the test drives it.</summary>
