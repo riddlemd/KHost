@@ -7,6 +7,7 @@ using KHost.DataAccess.Repositories;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -18,6 +19,7 @@ public partial class TipsManagerPage : IDisposable
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<TipsManagerPage> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -102,11 +104,11 @@ public partial class TipsManagerPage : IDisposable
     }
 
     private void OnStateChanged(TipsChanged message)
-        => _ = InvokeAsync(async () =>
+        => InvokeAsync(async () =>
         {
             await _search.ReloadClampedAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     public void Dispose() => _subscriptions.Dispose();
 }

@@ -9,6 +9,7 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Common.Lyrics;
 using KHost.Common.Media;
 using KHost.UserInterface.Services;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -21,6 +22,7 @@ public partial class NowPlayingPanel : IDisposable
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<NowPlayingPanel> Logger { get; set; } = default!;
     [Inject] private INextSingerCardService NextSingerCard { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ITimedLyricsService LyricsService { get; set; } = default!;
@@ -79,12 +81,12 @@ public partial class NowPlayingPanel : IDisposable
     {
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(changed =>
         {
-            _ = InvokeAsync(RefreshLanesAsync);
+            InvokeAsync(RefreshLanesAsync).LogFailures(Logger);
             OnStateChanged(null, EventArgs.Empty);
         }));
 
         // The lanes take the words' own colours, which the adjustments can move mid-song.
-        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() => RefreshLanesAsync(reread: true))));
+        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() => RefreshLanesAsync(reread: true)).LogFailures(Logger)));
 
         // Any of these can change who is up next or what their top song looks like.
         _subscriptions.Add(Broker.Subscribe<SingerQueueChanged>(_ => RequestPlayNext()));
@@ -100,7 +102,7 @@ public partial class NowPlayingPanel : IDisposable
         // it does with either event.
         PlaybackService.PositionChanged += OnStateChanged;
 
-        _ = InvokeAsync(RefreshLanesAsync);
+        InvokeAsync(RefreshLanesAsync).LogFailures(Logger);
         RequestPlayNext();
     }
 
@@ -133,7 +135,7 @@ public partial class NowPlayingPanel : IDisposable
         }
     }
 
-    private void RequestPlayNext() => _ = InvokeAsync(() => _playNextRefresh.RequestAsync(Stale.PlayNext));
+    private void RequestPlayNext() => InvokeAsync(() => _playNextRefresh.RequestAsync(Stale.PlayNext)).LogFailures(Logger);
 
     private async Task RefreshPlayNextAsync()
     {

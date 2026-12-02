@@ -110,7 +110,7 @@ public partial class SettingsButton : IDisposable
     // Handlers run in subscription order and a slow one holds up the rest, so the rebuild is
     // started rather than awaited here. Dispatched through InvokeAsync so the venue
     // reads inside RebuildAsync land on the renderer thread, not the broker's.
-    private void QueueRebuild() => _ = InvokeAsync(RebuildAsync);
+    private void QueueRebuild() => InvokeAsync(RebuildAsync).LogFailures(Logger);
 
     // Announced off the render thread. Themes and displays change no page's visibility, so they
     // need only a redraw, not a re-read of venues.

@@ -9,6 +9,7 @@ using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -26,6 +27,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<SelectedSingerInfoPanel> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
     private readonly CoalescedRefresh<Stale> _refresh;
@@ -272,7 +274,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         StateHasChanged();
     }
 
-    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts));
+    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts)).LogFailures(Logger);
 
     /// <summary>Re-reads only what <paramref name="parts"/> names; the coalescer guarantees no
     /// second call overlaps this one.</summary>

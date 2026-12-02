@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components.Web;
 using KHost.Common.Media;
 using KHost.Abstractions.Models;
 using KHost.UserInterface.Services;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components;
 
@@ -21,6 +22,7 @@ public partial class MediaBrowser : IDisposable
     [Inject] private IMediaRepository MediaRepository { get; set; } = default!;
     [Inject] private IMediaFileParsingService ParsingService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<MediaBrowser> Logger { get; set; } = default!;
     [Inject] private IMediaFolderReader FolderReader { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
 
@@ -622,7 +624,7 @@ public partial class MediaBrowser : IDisposable
     }
 
     private void OnImportStateChanged(MediaImportChanged message) =>
-        _ = InvokeAsync(async () =>
+        InvokeAsync(async () =>
         {
             var state = ImportService.State;
             var justFinished = _prevImportState != ImportState.Idle && state == ImportState.Idle;
@@ -636,7 +638,7 @@ public partial class MediaBrowser : IDisposable
             }
 
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     public void Dispose()
     {

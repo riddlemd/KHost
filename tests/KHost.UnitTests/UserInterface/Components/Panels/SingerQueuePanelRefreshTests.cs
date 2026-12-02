@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Bunit;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
@@ -7,6 +8,7 @@ using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
@@ -101,5 +103,34 @@ public class SingerQueuePanelRefreshTests : BunitContext
         await _venues.DidNotReceive().ReadSelectedVenueAsync();
     }
 
+    /// <summary>A read failing mid-show leaves the old counts up; the log is where the host's
+    /// support finds out why.</summary>
+    [Fact]
+    public async Task ARefreshThatFails_IsLogged()
+    {
+        var logger = new RecordingLogger();
+        Services.AddSingleton<ILogger<SingerQueuePanel>>(logger);
+        var panel = Render<SingerQueuePanel>();
+        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+        var failure = new InvalidOperationException("database is locked");
+        _performances.ReadQueuedAsync().Returns(Task.FromException<List<Performance>>(failure));
+
+        await _broker.PublishAsync(new PerformancesChanged());
+
+        panel.WaitForAssertion(() => Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error && entry.Exception == failure));
+    }
+
     private Performance Turn() => new() { Id = Guid.NewGuid(), SingerId = _ann.Id, MediaId = Guid.NewGuid() };
+
+    private sealed class RecordingLogger : ILogger<SingerQueuePanel>
+    {
+        public ConcurrentQueue<(LogLevel Level, Exception? Exception)> Entries { get; } = new();
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Entries.Enqueue((logLevel, exception));
+    }
 }

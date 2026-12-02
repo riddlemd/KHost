@@ -9,6 +9,7 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -24,6 +25,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private ILogger<SingerQueuePanel> Logger { get; set; } = default!;
 
     /// <summary>Fired when the add-singer target is queued, not a click on an existing singer.</summary>
     [Parameter] public EventCallback OnSingerAdded { get; set; }
@@ -281,7 +283,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
             onCancel: () => _removePending = false);
     }
 
-    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts));
+    private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts)).LogFailures(Logger);
 
     private async Task RefreshAsync(Stale parts)
     {

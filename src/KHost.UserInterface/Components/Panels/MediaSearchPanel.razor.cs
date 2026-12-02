@@ -343,7 +343,7 @@ public partial class MediaSearchPanel : IDisposable
     private MediaProviderAction[] CombineWithGlobalActions(IEnumerable<MediaProviderAction> actions)
         => [.._globalActions, ..actions];
 
-    private void OnStateChanged() => InvokeAsync(() => _refresh.RequestAsync(Stale.Queued));
+    private void OnStateChanged() => InvokeAsync(() => _refresh.RequestAsync(Stale.Queued)).LogFailures(Logger);
 
     /// <summary>Tracks what each singer already queued, so a claimed song is not offered again.</summary>
     private async Task UpdateQueuedMediaAsync()

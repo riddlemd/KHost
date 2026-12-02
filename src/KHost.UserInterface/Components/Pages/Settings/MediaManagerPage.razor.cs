@@ -6,6 +6,7 @@ using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -20,6 +21,7 @@ public partial class MediaManagerPage : IAsyncDisposable
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<MediaManagerPage> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -66,11 +68,11 @@ public partial class MediaManagerPage : IAsyncDisposable
         => e.Key == "Enter" ? _search.SearchChangedAsync() : Task.CompletedTask;
 
     private void OnMediaStateChanged(MediaLibraryChanged message) =>
-        _ = InvokeAsync(async () =>
+        InvokeAsync(async () =>
         {
             await _search.SearchAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     async ValueTask IAsyncDisposable.DisposeAsync()
     {

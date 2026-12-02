@@ -4,6 +4,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -16,6 +17,7 @@ public partial class RemoteSignupsToggle : IDisposable
     [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private ILogger<RemoteSignupsToggle> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -33,7 +35,7 @@ public partial class RemoteSignupsToggle : IDisposable
         {
             await ReadVenueAsync();
             StateHasChanged();
-        })));
+        }).LogFailures(Logger)));
 
         await ReadVenueAsync();
     }

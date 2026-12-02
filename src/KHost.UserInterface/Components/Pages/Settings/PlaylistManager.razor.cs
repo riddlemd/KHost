@@ -4,6 +4,7 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -16,6 +17,7 @@ public partial class PlaylistManager : IDisposable
     [Inject] private IDialogService Dialogs { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<PlaylistManager> Logger { get; set; } = default!;
 
     [Parameter, EditorRequired] public PoolPurpose Purpose { get; set; }
     [Parameter, EditorRequired] public string Title { get; set; } = "";
@@ -65,11 +67,11 @@ public partial class PlaylistManager : IDisposable
     }
 
     private void OnChanged()
-        => _ = InvokeAsync(async () =>
+        => InvokeAsync(async () =>
         {
             await RefreshAsync();
             StateHasChanged();
-        });
+        }).LogFailures(Logger);
 
     private async Task RefreshAsync()
     {
