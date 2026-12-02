@@ -43,8 +43,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     private KHostUser? _pickedSinger;
     private string _newSingerName = string.Empty;
-    private List<Performance> _allQueuedPerformances = [];
-    private Dictionary<Guid, Media?> _mediaCache = [];
+    private Dictionary<Guid, TimeSpan> _nextSongLengths = [];
     private Dictionary<Guid, int> _performanceCounts = [];
     private Dictionary<Guid, RecentVenueVisit> _lastVenues = [];
     private Dictionary<Guid, string> _venueNames = [];
@@ -213,22 +212,20 @@ public partial class SingerQueuePanel : IAsyncDisposable
         return ConfirmRemoveUserAsync(user, selectNeighbour: true);
     }
 
-    private TimeSpan CalculateEwt(int userIndex)
+    /// <summary>Each singer's estimated wait, in queue order: the length of the next song of
+    /// everyone above them. One pass per render, not one per row.</summary>
+    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users)
     {
-        if (userIndex == 0) return TimeSpan.Zero;
-
+        var waits = new TimeSpan[users.Count];
         var total = TimeSpan.Zero;
 
-        for (var i = 0; i < userIndex; i++)
+        for (var i = 0; i < users.Count; i++)
         {
-            var user = SingerQueueService.Users[i];
-            var nextPerf = _allQueuedPerformances.FirstOrDefault(p => p.SingerId == user.Id);
-
-            if (nextPerf is not null && _mediaCache.TryGetValue(nextPerf.MediaId, out var media) && media?.Duration is { } duration)
-                total += duration;
+            waits[i] = total;
+            total += _nextSongLengths.GetValueOrDefault(users[i].Id);
         }
 
-        return total;
+        return waits;
     }
 
     private string FormatEwt(TimeSpan duration)
@@ -321,18 +318,24 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     private async Task RefreshPerformanceCountsAsync()
     {
-        _allQueuedPerformances = await PerformanceService.ReadQueuedAsync();
+        var queued = await PerformanceService.ReadQueuedAsync();
+        var bySinger = queued.GroupBy(p => p.SingerId).ToDictionary(g => g.Key, g => g.ToList());
 
         _performanceCounts.Clear();
         foreach (var user in SingerQueueService.Users)
-            _performanceCounts[user.Id] = _allQueuedPerformances.Count(p => p.SingerId == user.Id);
+            _performanceCounts[user.Id] = bySinger.GetValueOrDefault(user.Id)?.Count ?? 0;
 
-        var nextMediaIds = SingerQueueService.Users
-            .Select(u => _allQueuedPerformances.FirstOrDefault(p => p.SingerId == u.Id)?.MediaId)
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value);
+        // Each queued singer's next turn: the first of theirs in queue order.
+        var nextTurns = SingerQueueService.Users
+            .Select(u => bySinger.GetValueOrDefault(u.Id)?[0])
+            .OfType<Performance>()
+            .ToList();
 
-        _mediaCache = await MediaCacheLoader.ReadByIdAsync(MediaService, nextMediaIds);
+        var media = await MediaCacheLoader.ReadByIdAsync(MediaService, nextTurns.Select(p => p.MediaId));
+
+        _nextSongLengths = nextTurns
+            .Where(p => media.GetValueOrDefault(p.MediaId)?.Duration is not null)
+            .ToDictionary(p => p.SingerId, p => media[p.MediaId]!.Duration!.Value);
     }
 
     public async ValueTask DisposeAsync()
