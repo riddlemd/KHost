@@ -13,7 +13,7 @@ namespace KHost.UserInterface.Components;
 
 public partial class MediaBrowser : IDisposable
 {
-    private enum SortColumn { Name, Type, Status, Size, Modified }
+    private enum SortColumn { Name, Status, Size, Modified }
 
     /// <summary>Matches <c>.kh-media-importer__row</c>'s height in the stylesheet.</summary>
     private const int RowHeightPx = 40;
@@ -155,7 +155,6 @@ public partial class MediaBrowser : IDisposable
 
     private object SortKey(FileEntry entry) => _sortColumn switch
     {
-        SortColumn.Type => entry.Extension,
         SortColumn.Status => entry.AlreadyImported,
         SortColumn.Size => entry.Size,
         SortColumn.Modified => entry.ModifiedDate,
