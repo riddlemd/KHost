@@ -415,8 +415,6 @@ function createLyricsOverlay(canvas, clock) {
     window.addEventListener('resize', () => { if (lyrics) sizeCanvas(); });
 
     return {
-        get isActive() { return lyrics !== null; },
-
         /// Wipes what is drawn and keeps the timing: the next frame draws again if a song is held.
         clear() { wipe(); },
 
@@ -428,8 +426,6 @@ function createLyricsOverlay(canvas, clock) {
             unsungFaint = rgba(colours.unsung, 0.12);
             coloursVersion++;
         },
-
-        get colours() { return { ...colours }; },
 
         /// `value` is the host's TimedLyrics, or null for a song with no words to draw.
         setLyrics(value) {
