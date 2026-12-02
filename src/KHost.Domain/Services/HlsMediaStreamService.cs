@@ -116,6 +116,18 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         finally { _lock.Release(); }
     }
 
+    /// <summary>Tears down an open that failed before its session was handed out.</summary>
+    /// <remarks>Nothing outside holds the id to close it by, and a folder no session was registered
+    /// for is otherwise swept only on the next launch: a plugin's converted copy or an unzipped pair
+    /// would sit in temp for every retry of a broken song.</remarks>
+    private async Task AbandonOpenAsync(string id, string directory)
+    {
+        await CloseAsync(id);
+
+        try { Directory.Delete(directory, recursive: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
     public async Task<MediaStreamSession> OpenWithoutEncodeAsync(
         string filePath,
         CancellationToken cancellationToken = default)
@@ -188,49 +200,57 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
 
         var (id, directory) = NewSession();
 
-        // Into the session's own directory, so a converted copy is swept with the segments when
-        // the session closes and nothing has to remember it exists.
-        var source = await _playableSources.ResolvePlayableAsync(filePath, directory, cancellationToken);
-
-        // Everything below reads the resolved path: a companion audio file sits beside the original, but
-        // what ffmpeg opens, and what decides the graphics-only frame rate, is what it will read.
-        var companionAudio = HlsArguments.ResolveCompanionAudio(source);
-        if (companionAudio is null && HlsArguments.IsGraphicsOnly(source))
-            Logger.LogWarning("No companion audio beside '{FilePath}'; the stream will be silent", source);
-
-        // Read once per open, so a change made mid-song applies from the next song or reopen.
-        var graphicsHeight = GraphicsScaling.SnapToOffered(Options.GraphicsScaleHeight);
-
-        var picture = words is null ? default : await ProbePictureAsync(source, cancellationToken);
-        BurnInPlan? BurnInAt(TimeSpan at) => words is null
-            ? null
-            : PlanBurnIn(source, picture.HasVideo, picture.DurationSeconds, HlsArguments.IsGraphicsOnly(source), words, at, tempo, graphicsHeight);
-
-        var burnIn = BurnInAt(startOffset);
-        var segmentSeconds = Options.SegmentSeconds;
-        var songTime = SongTimeAfter(startOffset, tempo);
-
-        var inputs = new EncodeInputs(source, startOffset, pitch, tempo, segmentSeconds)
+        try
         {
-            CompanionAudioPath = companionAudio,
-            Mix = mix,
-            BurnIn = burnIn?.Overlay,
-            GraphicsHeight = graphicsHeight,
-            DisplayDrawsWords = displayDrawsWords,
-        };
+            // Into the session's own directory, so a converted copy is swept with the segments when
+            // the session closes and nothing has to remember it exists.
+            var source = await _playableSources.ResolvePlayableAsync(filePath, directory, cancellationToken);
 
-        var recipe = new EncodeRecipe(
-            (encoder, part) => HlsArguments.BuildArguments(
-                inputs with { StartOffset = songTime(part.After) }, encoder, part),
-            after => after == TimeSpan.Zero ? burnIn : BurnInAt(songTime(after)),
-            HlsArguments.HasPicture(inputs));
+            // Everything below reads the resolved path: a companion audio file sits beside the original, but
+            // what ffmpeg opens, and what decides the graphics-only frame rate, is what it will read.
+            var companionAudio = HlsArguments.ResolveCompanionAudio(source);
+            if (companionAudio is null && HlsArguments.IsGraphicsOnly(source))
+                Logger.LogWarning("No companion audio beside '{FilePath}'; the stream will be silent", source);
 
-        Logger.LogInformation(
-            "Opening stream {SessionId} for '{FilePath}' at {Offset}{BurnIn}",
-            id, source, startOffset, burnIn is null ? "" : $", words burned in over {burnIn.Overlay.Base}");
+            // Read once per open, so a change made mid-song applies from the next song or reopen.
+            var graphicsHeight = GraphicsScaling.SnapToOffered(Options.GraphicsScaleHeight);
 
-        return await StartEncodeAsync(
-            id, directory, filePath, recipe, startOffset, pitch, tempo, adopted: null, cancellationToken);
+            var picture = words is null ? default : await ProbePictureAsync(source, cancellationToken);
+            BurnInPlan? BurnInAt(TimeSpan at) => words is null
+                ? null
+                : PlanBurnIn(source, picture.HasVideo, picture.DurationSeconds, HlsArguments.IsGraphicsOnly(source), words, at, tempo, graphicsHeight);
+
+            var burnIn = BurnInAt(startOffset);
+            var segmentSeconds = Options.SegmentSeconds;
+            var songTime = SongTimeAfter(startOffset, tempo);
+
+            var inputs = new EncodeInputs(source, startOffset, pitch, tempo, segmentSeconds)
+            {
+                CompanionAudioPath = companionAudio,
+                Mix = mix,
+                BurnIn = burnIn?.Overlay,
+                GraphicsHeight = graphicsHeight,
+                DisplayDrawsWords = displayDrawsWords,
+            };
+
+            var recipe = new EncodeRecipe(
+                (encoder, part) => HlsArguments.BuildArguments(
+                    inputs with { StartOffset = songTime(part.After) }, encoder, part),
+                after => after == TimeSpan.Zero ? burnIn : BurnInAt(songTime(after)),
+                HlsArguments.HasPicture(inputs));
+
+            Logger.LogInformation(
+                "Opening stream {SessionId} for '{FilePath}' at {Offset}{BurnIn}",
+                id, source, startOffset, burnIn is null ? "" : $", words burned in over {burnIn.Overlay.Base}");
+
+            return await StartEncodeAsync(
+                id, directory, filePath, recipe, startOffset, pitch, tempo, adopted: null, cancellationToken);
+        }
+        catch
+        {
+            await AbandonOpenAsync(id, directory);
+            throw;
+        }
     }
 
     public async Task<MediaStreamSession> OpenStemsAsync(
@@ -254,33 +274,41 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
 
             var (id, directory) = NewSession();
 
-            // A stem set has no picture of its own, so the words run for as long as the longest stem.
-            var burnsIn = words is { Pages.Count: > 0 };
-            var longest = burnsIn ? await LongestDurationAsync(inputs, cancellationToken) : 0;
-            var graphicsHeight = GraphicsScaling.SnapToOffered(Options.GraphicsScaleHeight);
-            BurnInPlan? BurnInAt(TimeSpan at) => burnsIn
-                ? PlanBurnIn(sourcePath, hasVideo: false, longest, isGraphicsOnly: false, words!, at, tempo, graphicsHeight)
-                : null;
+            try
+            {
+                // A stem set has no picture of its own, so the words run for as long as the longest stem.
+                var burnsIn = words is { Pages.Count: > 0 };
+                var longest = burnsIn ? await LongestDurationAsync(inputs, cancellationToken) : 0;
+                var graphicsHeight = GraphicsScaling.SnapToOffered(Options.GraphicsScaleHeight);
+                BurnInPlan? BurnInAt(TimeSpan at) => burnsIn
+                    ? PlanBurnIn(sourcePath, hasVideo: false, longest, isGraphicsOnly: false, words!, at, tempo, graphicsHeight)
+                    : null;
 
-            var burnIn = BurnInAt(startOffset);
-            var segmentSeconds = Options.SegmentSeconds;
-            var songTime = SongTimeAfter(startOffset, tempo);
+                var burnIn = BurnInAt(startOffset);
+                var segmentSeconds = Options.SegmentSeconds;
+                var songTime = SongTimeAfter(startOffset, tempo);
 
-            // A stem set has no picture of its own: only burned-in words bring one.
-            var recipe = new EncodeRecipe(
-                (encoder, part) => HlsArguments.BuildStemArguments(
-                    inputs, songTime(part.After), pitch, tempo, segmentSeconds, burnIn?.Overlay, encoder, part),
-                after => after == TimeSpan.Zero ? burnIn : BurnInAt(songTime(after)),
-                HasPicture: burnIn is not null);
+                // A stem set has no picture of its own: only burned-in words bring one.
+                var recipe = new EncodeRecipe(
+                    (encoder, part) => HlsArguments.BuildStemArguments(
+                        inputs, songTime(part.After), pitch, tempo, segmentSeconds, burnIn?.Overlay, encoder, part),
+                    after => after == TimeSpan.Zero ? burnIn : BurnInAt(songTime(after)),
+                    HasPicture: burnIn is not null);
 
-            Logger.LogInformation(
-                "Opening stream {SessionId} from {Count} stems of '{FilePath}' at {Offset}{BurnIn}",
-                id, inputs.Count, sourcePath, startOffset,
-                burnIn is null ? "" : $", words burned in over {burnIn.Overlay.Base}");
+                Logger.LogInformation(
+                    "Opening stream {SessionId} from {Count} stems of '{FilePath}' at {Offset}{BurnIn}",
+                    id, inputs.Count, sourcePath, startOffset,
+                    burnIn is null ? "" : $", words burned in over {burnIn.Overlay.Base}");
 
-            return await StartEncodeAsync(
-                id, directory, sourcePath, recipe, startOffset, pitch, tempo, adopt?.Id, cancellationToken,
-                mixedStems: stems);
+                return await StartEncodeAsync(
+                    id, directory, sourcePath, recipe, startOffset, pitch, tempo, adopt?.Id, cancellationToken,
+                    mixedStems: stems);
+            }
+            catch
+            {
+                await AbandonOpenAsync(id, directory);
+                throw;
+            }
         }
         catch
         {
@@ -434,7 +462,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
                 id, directory, recipe, encoder, new PlaylistPart(TimeSpan.Zero, LeftOpen: encoder.IsHardware),
                 adopted, mixedStems);
         }
-        catch (KHostException)
+        catch
         {
             // Nothing registered the session yet, so nothing else will sweep its folder.
             try { Directory.Delete(directory, recursive: true); } catch (IOException) { }
