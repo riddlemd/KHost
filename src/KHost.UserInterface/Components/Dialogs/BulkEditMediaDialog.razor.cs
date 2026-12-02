@@ -55,5 +55,6 @@ public partial class BulkEditMediaDialog
         public IReadOnlyList<Media> Items { get; }
         public Func<BulkEditMediaModel, Task> OnSave { get; }
         public Action? OnCancel { get; }
+        public override Action? OnDismiss => OnCancel;
     }
 }

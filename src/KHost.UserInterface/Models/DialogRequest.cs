@@ -11,4 +11,8 @@ public abstract record BaseDialogRequest
 
     public Guid Id { get; } = Guid.NewGuid();
     public Action? OnClose { get; }
+
+    /// <summary>What closing it without an answer reports, as the header's X does: what a caller
+    /// awaiting the dialog hears when it fails.</summary>
+    public virtual Action? OnDismiss => OnClose;
 }

@@ -8,9 +8,14 @@
         <ThemeSelector />
     </div>
     <div class="kh-setup-layout__container">
-        @Body
+        @* As on the console's pages: a step that throws is said in a dialog, not the error bar. *@
+        <KHostErrorBoundary>
+            @Body
+        </KHostErrorBoundary>
     </div>
 </div>
+
+<DialogHost />
 
 <div id="blazor-error-ui" class="kh-blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

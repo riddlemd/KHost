@@ -14,4 +14,5 @@ public abstract record EditDialogRequest<T> : BaseDialogRequest
     /// <summary>A Task, not an Action: an async void failure never reaches the error boundary.</summary>
     public Func<T?, Task>? OnSave { get; }
     public Action? OnCancel { get; }
+    public override Action? OnDismiss => OnCancel;
 }

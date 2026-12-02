@@ -60,5 +60,6 @@ public partial class ConfirmationDialog
         public string ConfirmText { get; }
         public Func<Task> OnConfirm { get; }
         public Action? OnCancel { get; }
+        public override Action? OnDismiss => OnCancel;
     }
 }

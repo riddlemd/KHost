@@ -62,5 +62,6 @@ public partial class TextPromptDialog
         public IReadOnlyList<TextPromptField> Fields { get; }
         public Func<IReadOnlyDictionary<string, string>, Task> OnSubmit { get; }
         public Action? OnCancel { get; }
+        public override Action? OnDismiss => OnCancel;
     }
 }

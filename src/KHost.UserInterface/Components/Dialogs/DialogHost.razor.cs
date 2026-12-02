@@ -33,6 +33,14 @@ public partial class DialogHost : IDisposable
         });
     }
 
+    /// <summary>Ends a dialog that failed as its header's X would, so a caller awaiting its answer
+    /// hears it end.</summary>
+    private void Dismiss(BaseDialogRequest request)
+    {
+        request.OnDismiss?.Invoke();
+        Close(request);
+    }
+
     public void Dispose()
     {
         DialogService.ShowRequested -= OnShowRequested;
