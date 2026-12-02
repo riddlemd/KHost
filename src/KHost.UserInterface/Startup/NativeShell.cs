@@ -57,11 +57,7 @@ internal static class NativeShell
 
             // A link to the outside opens the browser, never a second app window.
             var links = app.Services.GetRequiredService<IExternalLinkService>();
-            window.WebContents.SetWindowOpenHandler(details =>
-            {
-                links.Open(details.Url);
-                return WindowOpenHandlerResponse.Deny;
-            });
+            window.WebContents.SetWindowOpenHandler(details => OpenInBrowser(details, links, app.Logger));
 
             window.LoadBlazor<Routes>(app.Services, options: new BlazorWebViewOptions
             {
@@ -89,6 +85,22 @@ internal static class NativeShell
         app.StopAsync().GetAwaiter().GetResult();
         Log.CloseAndFlush();
         return exitCode;
+    }
+
+    /// <summary>A page's request for a new window: a web link opens in the OS's browser, anything else is refused,
+    /// and the window itself never opens.</summary>
+    /// <remarks>Checked here rather than in <see cref="IExternalLinkService"/>, which also opens folders on purpose:
+    /// the OS shell runs whatever it is handed, and a page link (a lyrics plugin's, say) may name a file or a
+    /// program's scheme.</remarks>
+    internal static WindowOpenHandlerResponse OpenInBrowser(WindowOpenDetails details, IExternalLinkService links, Microsoft.Extensions.Logging.ILogger logger)
+    {
+        if (Uri.TryCreate(details.Url, UriKind.Absolute, out var uri)
+            && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+            links.Open(uri.AbsoluteUri);
+        else
+            logger.LogWarning("Refused to open {Url} from the console: only web links open in the browser", details.Url);
+
+        return WindowOpenHandlerResponse.Deny;
     }
 
     /// <summary>Keeps the window titled "KHost".</summary>
