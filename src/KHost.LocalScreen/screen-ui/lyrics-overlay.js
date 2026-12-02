@@ -10,6 +10,18 @@
 // out per syllable with fillText. Kerning across a syllable boundary is therefore the browser's
 // rather than HarfBuzz's, and a script needing joins or reordering will not match.
 
+/// A rounded rectangle as the current path of `ctx`, with corners of radius `r` as given: a caller
+/// whose box may be smaller than two corners clamps `r` itself. The lyric bars draw with it too.
+function canvasRoundedRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+}
+
 /// `clock` answers the song position in seconds, or null when nothing is playing.
 function createLyricsOverlay(canvas, clock) {
     const ctx2d = canvas.getContext('2d');
@@ -119,13 +131,7 @@ function createLyricsOverlay(canvas, clock) {
     }
 
     function roundedRect(x, y, w, h, r) {
-        ctx2d.beginPath();
-        ctx2d.moveTo(x + r, y);
-        ctx2d.arcTo(x + w, y, x + w, y + h, r);
-        ctx2d.arcTo(x + w, y + h, x, y + h, r);
-        ctx2d.arcTo(x, y + h, x, y, r);
-        ctx2d.arcTo(x, y, x + w, y, r);
-        ctx2d.closePath();
+        canvasRoundedRect(ctx2d, x, y, w, h, r);
     }
 
     /// When the first page to arrive inside a count-in's window shows, or null when none does.
