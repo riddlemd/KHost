@@ -143,9 +143,7 @@ public partial class MediaManagerPage : IAsyncDisposable
 
     private void ToggleSelection(Guid mediaId)
     {
-        if (_selectedIds.Contains(mediaId))
-            _selectedIds.Remove(mediaId);
-        else
+        if (!_selectedIds.Remove(mediaId))
             _selectedIds.Add(mediaId);
     }
 
