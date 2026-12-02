@@ -60,6 +60,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     private ElementReference _frameRef;
     private IJSObjectReference? _module;
     private DotNetObjectReference<EditVenueScreenLayout>? _self;
+    private bool _disposed;
     private EditContext? _watched;
 
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
@@ -163,6 +164,8 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+
         if (_watched is not null)
             _watched.OnFieldChanged -= OnFieldChanged;
 
@@ -386,8 +389,18 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         {
             if (firstRender)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/screen-preview.js");
-                if (_module is null) return;
+                var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/screen-preview.js");
+                if (module is null) return;
+
+                // Closed while the script loaded: DisposeAsync found nothing to detach, so hooking
+                // the frame up now would leave this closed section listening to it.
+                if (_disposed)
+                {
+                    await module.DisposeAsync();
+                    return;
+                }
+
+                _module = module;
 
                 _self = DotNetObjectReference.Create(this);
                 await _module.InvokeVoidAsync("attach", _frameRef, _self, nameof(OnPreviewPostAsync));
@@ -405,7 +418,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     /// <summary>Sends the preview what changed since it was last sent, and the moment to show.</summary>
     private async Task SyncPreviewAsync()
     {
-        if (_module is null) return;
+        if (_module is null || _disposed) return;
 
         var changed = new JsonArray();
         foreach (var message in ScreenPreviewMessages.Build(Model, LogoUrl))
