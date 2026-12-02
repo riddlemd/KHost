@@ -94,14 +94,23 @@
   <!-- SCSS is compiled by AspNetCore.SassCompiler; npm only stages vendor scripts. The copies are
        gitignored, so on a clean checkout they did not exist when items were evaluated: staged ahead of
        the build and added as Content, they reach the first build's static asset manifest too. -->
-  <Target Name="CopyVendorScripts" BeforeTargets="BeforeBuild">
+  <ItemGroup>
+    <!-- What package.json's copy:vendors copies, so the copy runs (and node starts) only when one of
+         them changed or a copy is missing. -->
+    <_VisualiserScriptName Include="butterchurn.min.js;visualiser-presets.js;eq-visualisers.js;visualiser.js;lyrics-overlay.js;VISUALISER-NOTICE.md" />
+    <_VendorScriptSource Include="package.json;node_modules\sortablejs\Sortable.min.js;@(_VisualiserScriptName->'..\KHost.LocalScreen\screen-ui\%(Identity)')" />
+    <_VendorScriptCopy Include="wwwroot\js\Sortable.min.js;@(_VisualiserScriptName->'wwwroot\js\visualiser\%(Identity)')" />
+  </ItemGroup>
+
+  <Target Name="CopyVendorScripts" BeforeTargets="BeforeBuild" Inputs="@(_VendorScriptSource)" Outputs="@(_VendorScriptCopy)">
     <Exec Command="npm run copy:vendors" ContinueOnError="false" />
-    <ItemGroup>
-      <_VendorScripts Include="wwwroot\js\Sortable.min.js;wwwroot\js\visualiser\**\*" />
-      <Content Include="@(_VendorScripts)" Exclude="@(Content)" ExcludeFromSingleFile="true" CopyToPublishDirectory="PreserveNewest" />
-    </ItemGroup>
   </Target>
 
+  <Target Name="AddVendorScriptsToContent" AfterTargets="CopyVendorScripts" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <Content Include="@(_VendorScriptCopy)" Exclude="@(Content)" ExcludeFromSingleFile="true" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 
   <!-- A generated Foo.razor.css outlives a deleted Foo.razor (it is gitignored) and fails the build
        with BLAZOR102. The Remove matters as much as the Delete: the file is already an evaluation-time item. -->
@@ -121,7 +130,7 @@
     <ItemGroup>
       <WwwrootFiles Include="wwwroot\**\*" />
     </ItemGroup>
-    <Copy SourceFiles="@(WwwrootFiles)" DestinationFiles="@(WwwrootFiles->'$(OutputPath)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy SourceFiles="@(WwwrootFiles)" DestinationFiles="@(WwwrootFiles->'$(OutputPath)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
   <!-- CopyLocalScreenToOutput only runs after Build, so publish emitted an apphost with no managed dll
