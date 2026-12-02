@@ -13,6 +13,9 @@ namespace KHost.Domain.Services.BreakMusic;
 /// <remarks>It rides the second audio channel, which carries no timeline of its own.</remarks>
 public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisposable
 {
+    /// <summary>How many picks in a row may be passed over as not Ready before the bed gives up.</summary>
+    private const int MaxPicks = 10;
+
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly IMessageBroker _broker;
     private readonly IMediaPoolService _pools;
@@ -61,6 +64,12 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
     {
         get { lock (_lock) return _currentTrack; }
     }
+
+    /// <summary>Stopped once the bed has ended with nothing after it; otherwise the host's own state stands.</summary>
+    /// <remarks>Without it a bed that ran out would stay Playing on the console until the host
+    /// pressed Stop. Null rather than Playing while a track is loaded, so a host's pause holds.</remarks>
+    public Task<BreakMusicPlayback?> ReadPlaybackAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<BreakMusicPlayback?>(_currentTrack is null ? BreakMusicPlayback.Stopped : null);
 
     public async Task<bool> StartAsync(CancellationToken cancellationToken = default)
     {
@@ -138,19 +147,33 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
 
     private async Task AdvanceAfterEndAsync()
     {
+        var ranOut = false;
+
         await _lock.WaitAsync();
         try
         {
-            await PlayNextAsync(CancellationToken.None);
+            ranOut = !await PlayNextAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
+            ranOut = true;
             Logger.LogError(ex, "Failed to advance break music after a track ended");
         }
         finally
         {
+            // The last track is over and nothing replaced it, so nothing is playing: the card and
+            // the console must not go on naming it, and its encode has nobody to serve.
+            if (ranOut)
+            {
+                _currentTrack = null;
+                await CloseStreamAsync();
+            }
+
             _lock.Release();
         }
+
+        if (ranOut)
+            await PublishTrackChangedAsync();
     }
 
     /// <summary>Caller holds the lock.</summary>
@@ -164,22 +187,8 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
             return false;
         }
 
-        var entry = await _pools.SelectNextAsync(poolId, venue.Id);
-
-        // A bed track is the entry's own media; the ad composition's extra parts mean nothing here.
-        if (entry?.MediaId is not { } mediaId)
-        {
-            Logger.LogInformation("Break music not started: pool {PoolId} holds nothing playable", poolId);
+        if (await PickReadyAsync(poolId, venue.Id) is not { } media)
             return false;
-        }
-
-        var media = await _media.ReadAsync(mediaId);
-
-        if (media is null || media.Status != MediaStatus.Ready)
-        {
-            Logger.LogWarning("Break music skipped media {MediaId}: missing or not Ready", mediaId);
-            return false;
-        }
 
         // Closed before the next one opens, not after: an orphaned encode keeps burning CPU
         // for a track nobody is listening to.
@@ -209,6 +218,35 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         await PublishTrackChangedAsync();
 
         return true;
+    }
+
+    /// <summary>The pool's next Ready track, passing over a file gone missing or not fetched.</summary>
+    /// <remarks>The pool picks by entry, not status, so one Broken or NotDownloaded row would otherwise
+    /// end the bed the first time the rotation reached it. Bounded: a pool of nothing but such rows
+    /// gives up rather than spinning.</remarks>
+    private async Task<Media?> PickReadyAsync(Guid poolId, Guid venueId)
+    {
+        for (var pick = 0; pick < MaxPicks; pick++)
+        {
+            var entry = await _pools.SelectNextAsync(poolId, venueId);
+
+            // A bed track is the entry's own media; the ad composition's extra parts mean nothing here.
+            if (entry?.MediaId is not { } mediaId)
+            {
+                Logger.LogInformation("Break music not started: pool {PoolId} holds nothing playable", poolId);
+                return null;
+            }
+
+            var media = await _media.ReadAsync(mediaId);
+
+            if (media is not null && media.Status == MediaStatus.Ready)
+                return media;
+
+            Logger.LogWarning("Break music skipped media {MediaId}: missing or not Ready", mediaId);
+        }
+
+        Logger.LogWarning("Break music not started: pool {PoolId} gave {Count} picks in a row that are not Ready", poolId, MaxPicks);
+        return null;
     }
 
     private async Task CloseStreamAsync()

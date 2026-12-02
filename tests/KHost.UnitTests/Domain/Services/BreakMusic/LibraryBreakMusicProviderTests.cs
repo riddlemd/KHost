@@ -114,6 +114,77 @@ public class LibraryBreakMusicProviderTests : IDisposable
         Assert.True(_sent.OfType<LoadBackgroundCommand>().Count() < 2);
     }
 
+    [Fact]
+    public async Task TheScreenSaysTheBedEnded_NextPickNotReady_PlaysTheOneAfter()
+    {
+        VenueWithPool(_poolId);
+        PoolYields("First");
+        await _provider.StartAsync();
+
+        var gone = MediaWith("Gone", MediaStatus.Broken);
+        var next = MediaWith("Next", MediaStatus.Ready);
+        _pools.SelectNextAsync(_poolId, Arg.Any<Guid?>()).Returns(
+            Task.FromResult<MediaPoolEntry?>(new MediaPoolEntry { MediaId = gone.Id }),
+            Task.FromResult<MediaPoolEntry?>(new MediaPoolEntry { MediaId = next.Id }));
+
+        RaiseBackgroundEnded();
+
+        Assert.True(await WaitForLoadsAsync(2));
+        Assert.Equal("Next", _provider.CurrentTrack?.Title);
+    }
+
+    [Fact]
+    public async Task TheScreenSaysTheBedEnded_NothingReadyAfterIt_ClearsTheTrackAndClosesItsStream()
+    {
+        VenueWithPool(_poolId);
+        PoolYields("First");
+        await _provider.StartAsync();
+        PoolYields("Gone", MediaStatus.Broken);
+
+        var announced = 0;
+        using var subscription = _broker.Subscribe<BreakMusicTrackChanged>(_ => announced++);
+
+        RaiseBackgroundEnded();
+
+        Assert.True(await WaitForAsync(() => _provider.CurrentTrack is null));
+        await _streams.Received(1).CloseAsync("bed-stream");
+        Assert.Equal(1, announced);
+        Assert.Single(_sent.OfType<LoadBackgroundCommand>());
+    }
+
+    [Fact]
+    public async Task ReadPlaybackAsync_AfterTheBedRanOut_SaysStopped()
+    {
+        VenueWithPool(_poolId);
+        PoolYields("First");
+        await _provider.StartAsync();
+        Assert.Null(await ((IBreakMusicProvider)_provider).ReadPlaybackAsync());
+
+        PoolYields("Gone", MediaStatus.NotDownloaded);
+        RaiseBackgroundEnded();
+        Assert.True(await WaitForAsync(() => _provider.CurrentTrack is null));
+
+        Assert.Equal(BreakMusicPlayback.Stopped, await ((IBreakMusicProvider)_provider).ReadPlaybackAsync());
+    }
+
+    private static async Task<bool> WaitForAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            if (condition()) return true;
+            await Task.Delay(10);
+        }
+
+        return false;
+    }
+
+    private Media MediaWith(string title, MediaStatus status)
+    {
+        var media = new Media { Id = Guid.NewGuid(), FilePath = $"/media/{title}.mp3", Title = title, Status = status, Type = MediaType.Audio };
+        _media.ReadAsync(media.Id).Returns(Task.FromResult<Media?>(media));
+        return media;
+    }
+
     public void Dispose()
     {
         _provider.Dispose();

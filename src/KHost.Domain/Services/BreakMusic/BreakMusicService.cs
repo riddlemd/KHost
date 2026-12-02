@@ -344,8 +344,10 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         {
             // The transport may have moved as well as the track: a host pausing in the other app
             // looks like this. Suspended is left alone, since the song that suspended it is still playing.
-            if (State != BreakMusicState.Suspended)
-                await RunLockedAsync(() => AdoptProviderPlaybackAsync(CancellationToken.None), CancellationToken.None);
+            // Asked under the lock: the suspend's own stop announces before the state reads Suspended.
+            await RunLockedAsync(
+                () => State == BreakMusicState.Suspended ? Task.CompletedTask : AdoptProviderPlaybackAsync(CancellationToken.None),
+                CancellationToken.None);
 
             _broker.Announce(new BreakMusicChanged());
         });

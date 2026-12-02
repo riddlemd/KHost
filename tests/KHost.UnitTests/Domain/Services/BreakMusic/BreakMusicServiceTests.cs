@@ -43,6 +43,46 @@ public class BreakMusicServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AProviderThatRanOut_IsShownStopped()
+    {
+        await PlayingAsync();
+        _provider.ReadPlaybackAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<BreakMusicPlayback?>(BreakMusicPlayback.Stopped));
+
+        var changed = new TaskCompletionSource();
+        using var subscription = _broker.Subscribe<BreakMusicChanged>(_ => changed.TrySetResult());
+        await _broker.PublishAsync(new BreakMusicTrackChanged(nameof(LibraryBreakMusicProvider)));
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(BreakMusicState.Stopped, _service.State);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_StaysSuspended_WhenTheProvidersStopAnnouncesTheTrackGone()
+    {
+        // The library provider announces from inside its stop, before this service has recorded the
+        // suspend, and reads Stopped from then on; adopting that would lose the bed for the night.
+        await PlayingAsync();
+        var stopped = false;
+        _provider.ReadPlaybackAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult<BreakMusicPlayback?>(stopped ? BreakMusicPlayback.Stopped : null));
+        _provider.StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>()).Returns(async _ =>
+        {
+            stopped = true;
+            await _broker.PublishAsync(new BreakMusicTrackChanged(nameof(LibraryBreakMusicProvider)));
+            await Task.Delay(50);
+        });
+
+        var changes = 0;
+        var settled = new TaskCompletionSource();
+        using var subscription = _broker.Subscribe<BreakMusicChanged>(_ => { if (++changes == 2) settled.TrySetResult(); });
+
+        await _service.SuspendAsync();
+        await settled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(BreakMusicState.Suspended, _service.State);
+    }
+
+    [Fact]
     public async Task StartAsync_WhileASongHasTheRoom_IsRefused()
     {
         // The bed was the one thing that could reach the room from the host's own button over a
