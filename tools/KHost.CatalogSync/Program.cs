@@ -1,7 +1,5 @@
 using KHost.Abstractions.Models.Plugins;
 using KHost.Domain.Services.Plugins;
-using System.Text.Json.Serialization;
-using System.Text.Json;
 using KHost.Common.Plugins;
 
 namespace KHost.CatalogSync;
@@ -107,8 +105,8 @@ internal static class Program
             return Fail("No KHost.Releases checkout found beside this repo (../../KHost.Releases/main/plugins.json or ../KHost.Releases/plugins.json). Pass --catalog <path>.");
 
         var catalogPath = Path.GetFullPath(catalogOption);
-        var catalog = Read(catalogPath);
-        var before = Serialize(catalog);
+        var catalog = CatalogFile.Read(catalogPath);
+        var before = CatalogFile.Serialize(catalog);
 
         var row = CatalogMerge.ReleaseFor(manifest.Version, required);
 
@@ -128,7 +126,7 @@ internal static class Program
             Release = row,
         });
 
-        var after = Serialize(catalog);
+        var after = CatalogFile.Serialize(catalog);
 
         if (before == after)
         {
@@ -146,25 +144,6 @@ internal static class Program
 
         return 0;
     }
-
-    private static PluginCatalog Read(string path)
-    {
-        var fresh = new PluginCatalog { SchemaVersion = PluginCatalog.SupportedSchemaVersion };
-
-        if (!File.Exists(path))
-            return fresh;
-
-        return JsonSerializer.Deserialize<PluginCatalog>(File.ReadAllText(path), JsonSerializerOptions.Web) ?? fresh;
-    }
-
-    // Nulls are omitted, not written: a neutral release carrying "rid": null is noise in a
-    // document people review, and syncing one plugin would rewrite every other entry to add it.
-    private static string Serialize(PluginCatalog catalog)
-        => JsonSerializer.Serialize(catalog, new JsonSerializerOptions(JsonSerializerOptions.Web)
-        {
-            WriteIndented = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        }) + Environment.NewLine;
 
     private static GitHubAsset? SelectAsset(GitHubRelease release, string? named)
     {
