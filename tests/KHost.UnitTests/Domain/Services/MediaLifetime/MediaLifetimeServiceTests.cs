@@ -24,8 +24,7 @@ public class MediaLifetimeServiceTests : IDisposable
         var options = Substitute.For<IOptionsMonitor<MediaAcquisitionService.ServiceOptions>>();
         options.CurrentValue.Returns(new MediaAcquisitionService.ServiceOptions());
         _acquisition = new MediaAcquisitionService(
-            NullLogger<MediaAcquisitionService>.Instance, _repository, _mediaService, options, _downloads,
-            new MessageBroker(NullLogger<MessageBroker>.Instance));
+            NullLogger<MediaAcquisitionService>.Instance, _repository, _mediaService, options, _downloads);
     }
 
     public void Dispose()

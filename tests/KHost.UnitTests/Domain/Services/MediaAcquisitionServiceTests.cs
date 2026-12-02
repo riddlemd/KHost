@@ -27,7 +27,7 @@ public class MediaAcquisitionServiceTests
         _mediaService.CreateAsync(Arg.Any<Media>()).Returns(call => call.ArgAt<Media>(0));
         _options.CurrentValue.Returns(new MediaAcquisitionService.ServiceOptions());
 
-        _service = new MediaAcquisitionService(_logger, _repository, _mediaService, _options, _downloads, _broker);
+        _service = new MediaAcquisitionService(_logger, _repository, _mediaService, _options, _downloads);
     }
 
     [Fact]
@@ -362,7 +362,7 @@ public class MediaAcquisitionServiceTests
         var media = new Media { Id = Guid.NewGuid(), FilePath = "/downloads/song.mp4", Title = "Song Title", Status = MediaStatus.Downloading };
         repository.ReadAsync(media.Id).Returns(media);
 
-        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads, _broker);
+        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads);
         var raised = 0;
         using var subscription = _broker.Subscribe<MediaLibraryChanged>(_ => raised++);
 
@@ -400,7 +400,7 @@ public class MediaAcquisitionServiceTests
         var media = new Media { Id = Guid.NewGuid(), FilePath = "/downloads/song.mp4", Title = "Song Title", Status = MediaStatus.Downloading };
         repository.ReadAsync(media.Id).Returns(media);
 
-        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads, _broker);
+        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads);
         var raised = 0;
         using var subscription = _broker.Subscribe<MediaLibraryChanged>(_ => raised++);
 
@@ -567,7 +567,7 @@ public class MediaAcquisitionServiceTests
         repository.ReadAsync(media.Id).Returns(media);
         repository.DeleteAsync(media.Id).Returns(true);
 
-        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads, _broker);
+        var service = new MediaAcquisitionService(_logger, repository, mediaService, _options, _downloads);
         var raised = 0;
         using var subscription = _broker.Subscribe<MediaLibraryChanged>(_ => raised++);
 

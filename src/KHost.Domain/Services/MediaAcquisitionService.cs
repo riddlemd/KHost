@@ -1,7 +1,5 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Messaging.Messages;
 using KHost.Common.Media;
 using System.Collections.Concurrent;
 using KHost.DataAccess.Repositories;
@@ -30,8 +28,7 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
         IMediaRepository repository,
         IMediaService mediaService,
         IOptionsMonitor<ServiceOptions> options,
-        IDownloadsService downloadsService,
-        IMessageBroker broker)
+        IDownloadsService downloadsService)
         : base(logger)
     {
         _repository = repository;
