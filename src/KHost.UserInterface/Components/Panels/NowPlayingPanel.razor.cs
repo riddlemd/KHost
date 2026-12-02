@@ -226,9 +226,6 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     private void OnStateChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
 
-    private static string FormatTime(TimeSpan ts) =>
-        $"{(int)ts.TotalMinutes}:{ts.Seconds:D2}";
-
     public async ValueTask DisposeAsync()
     {
         _subscriptions.Dispose();

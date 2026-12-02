@@ -228,9 +228,6 @@ public partial class SingerQueuePanel : IAsyncDisposable
         return waits;
     }
 
-    private string FormatEwt(TimeSpan duration)
-        => $"{((int)Math.Floor(duration.TotalMinutes)):D2}:{duration.Seconds:D2}";
-
     private async Task ScrollToSelectedSingerAsync()
     {
         try

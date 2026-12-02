@@ -28,6 +28,13 @@ public class TimeSpanExtensionsTests
         Assert.Equal("01:59", TimeSpan.FromSeconds(119.9).ToTotalMinutesAndSeconds());
     }
 
+    [Theory]
+    [InlineData(0, 7, "0:07")]
+    [InlineData(3, 5, "3:05")]
+    [InlineData(90, 0, "90:00")]
+    public void ToShortMinutesAndSeconds_PadsOnlyTheSeconds(int minutes, int seconds, string expected)
+        => Assert.Equal(expected, new TimeSpan(0, minutes, seconds).ToShortMinutesAndSeconds());
+
     [Fact]
     public void ToTotalMinutesAndSeconds_PutsMinutesFirst()
     {

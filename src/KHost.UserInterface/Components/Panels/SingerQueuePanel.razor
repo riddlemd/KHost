@@ -1,6 +1,7 @@
 @using KHost.UserInterface.Components.Dialogs
 @using KHost.UserInterface.Services
 @using Microsoft.Extensions.Options
+@using KHost.Common.Chronography
 
 <div class="kh-singer-queue-panel kh-card">
     <div class="kh-card__header">
@@ -91,7 +92,7 @@
                         <span class="@(mediaCount <= 0 ? "kh-singer-queue-panel__empty-queue" : null)">@mediaCount @(mediaCount == 1 ? "song" : "songs") queued</span>
                         @if (_showEwt && ewt > TimeSpan.Zero)
                         {
-                            <span>EWT: @FormatEwt(ewt)</span>
+                            <span>EWT: @ewt.ToTotalMinutesAndSeconds()</span>
                         }
                     </div>
                 </div>

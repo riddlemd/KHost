@@ -3,6 +3,7 @@ using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using Microsoft.AspNetCore.Components;
+using KHost.Common.Chronography;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -81,7 +82,7 @@ public partial class DownloadsManagerPage : IDisposable
         var span = (download.SettledUtc ?? DateTime.UtcNow) - download.StartedUtc;
 
         // Clamped: a row whose clock is a moment ahead of this render would otherwise count down.
-        return span < TimeSpan.Zero ? "0:00" : $"{(int)span.TotalMinutes}:{span.Seconds:00}";
+        return (span < TimeSpan.Zero ? TimeSpan.Zero : span).ToShortMinutesAndSeconds();
     }
 
     /// <summary>The one line about a settled row: a failure says why, success says what it cost.</summary>

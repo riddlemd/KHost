@@ -2,6 +2,7 @@
 @using KHost.Abstractions.Services
 @using KHost.UserInterface.Models
 @using KHost.UserInterface.Services
+@using KHost.Common.Chronography
 
 <PageTitle>KHost: Media Library</PageTitle>
 
@@ -96,7 +97,7 @@
                                     <td>
                                         @if (media.Duration is { } dur)
                                         {
-                                            <span>@(((int)dur.TotalMinutes).ToString("D2")):@dur.Seconds.ToString("D2")</span>
+                                            <span>@dur.ToTotalMinutesAndSeconds()</span>
                                         }
                                         else
                                         {
