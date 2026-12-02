@@ -232,7 +232,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     {
         try
         {
-            await JS.InvokeVoidAsync("scrollIntoViewSmooth", ".kh-singer-queue-panel--selected", -10);
+            await JS.InvokeVoidAsync("scrollIntoViewSmooth", ".kh-singer-queue-panel--selected");
         }
         catch { }
     }
