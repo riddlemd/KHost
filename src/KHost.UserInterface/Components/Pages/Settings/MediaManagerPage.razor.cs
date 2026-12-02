@@ -2,6 +2,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -24,6 +25,13 @@ public partial class MediaManagerPage : IAsyncDisposable
     [Inject] private ILogger<MediaManagerPage> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
+    private readonly CoalescedRefresh<Stale> _reload;
+
+    // Set while a bulk edit or delete runs: each row it changes announces the library, and the
+    // table is read once when the batch is done rather than once per row.
+    private bool _holdReloads;
+
+    public MediaManagerPage() => _reload = new CoalescedRefresh<Stale>(_ => ReloadAsync());
 
     private void NavigateToImporter() => Navigation.NavigateTo("/settings/media-importer");
 
@@ -81,14 +89,35 @@ public partial class MediaManagerPage : IAsyncDisposable
     }
 
     private void OnMediaStateChanged(MediaLibraryChanged message) =>
-        InvokeAsync(async () =>
-        {
-            await _search.SearchAsync();
+        InvokeAsync(() => _reload.RequestAsync(Stale.Rows)).LogFailures(Logger);
 
-            // The same page re-read: keep what is still on it, drop a row deleted elsewhere.
-            _selectedIds.IntersectWith(_search.Result?.Items.Select(m => m.Id) ?? []);
-            StateHasChanged();
-        }).LogFailures(Logger);
+    private async Task ReloadAsync()
+    {
+        if (_holdReloads) return;
+
+        await _search.SearchAsync();
+
+        // The same page re-read: keep what is still on it, drop a row deleted elsewhere.
+        _selectedIds.IntersectWith(_search.Result?.Items.Select(m => m.Id) ?? []);
+        StateHasChanged();
+    }
+
+    /// <summary>Runs a change to many rows, then reads the table once.</summary>
+    private async Task ChangeManyAsync(Func<Task> change)
+    {
+        _holdReloads = true;
+        try
+        {
+            await change();
+        }
+        finally
+        {
+            _holdReloads = false;
+        }
+
+        _selectedIds.Clear();
+        await _reload.RequestAsync(Stale.Rows);
+    }
 
     async ValueTask IAsyncDisposable.DisposeAsync()
     {
@@ -156,17 +185,18 @@ public partial class MediaManagerPage : IAsyncDisposable
             .Where(m => _selectedIds.Contains(m.Id))
             .ToList() ?? [];
 
-        foreach (var media in items)
+        await ChangeManyAsync(async () =>
         {
-            if (model.SwapTitleAndArtist)
-                (media.Title, media.Artist) = (media.Artist, media.Title);
-            if (model.UpdateArtist)
-                media.Artist = model.Artist;
+            foreach (var media in items)
+            {
+                if (model.SwapTitleAndArtist)
+                    (media.Title, media.Artist) = (media.Artist, media.Title);
+                if (model.UpdateArtist)
+                    media.Artist = model.Artist;
 
-            await MediaService.UpdateAsync(media);
-        }
-
-        _selectedIds.Clear();
+                await MediaService.UpdateAsync(media);
+            }
+        });
     }
 
     private async Task DeleteSelectedAsync()
@@ -186,13 +216,12 @@ public partial class MediaManagerPage : IAsyncDisposable
         );
     }
 
-    private async Task DeleteSelectedItemsAsync(List<Media> items)
-    {
-        foreach (var media in items)
-            await MediaService.DeleteAsync(media.Id);
-
-        _selectedIds.Clear();
-    }
+    private Task DeleteSelectedItemsAsync(List<Media> items)
+        => ChangeManyAsync(async () =>
+        {
+            foreach (var media in items)
+                await MediaService.DeleteAsync(media.Id);
+        });
 
     // Every member spelled out rather than a catch-all: under a column headed Type, a row has to
     // say which type it is, and a new member must not quietly inherit another one's label.
@@ -206,4 +235,11 @@ public partial class MediaManagerPage : IAsyncDisposable
     };
 
     private static string GetStatusBadgeClass(MediaStatus status) => MediaStatusDisplay.BadgeClass(status);
+
+    [Flags]
+    private enum Stale
+    {
+        None = 0,
+        Rows = 1,
+    }
 }
