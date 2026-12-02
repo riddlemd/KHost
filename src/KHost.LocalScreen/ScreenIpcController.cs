@@ -8,7 +8,6 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 {
     private readonly IScreenClient _client;
 
-    // Concrete: loading a host stream is not a file load, so it has no place on IMediaPlayer.
     private readonly StreamMediaPlayer _player;
 
     private readonly ILogger<ScreenIpcController> _logger;
