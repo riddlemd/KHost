@@ -108,6 +108,12 @@ public class PerformanceServiceTests
                 });
             });
 
+        _repository.ReadLastSungAtAsync(Arg.Any<Guid>())
+            .Returns(args => _performanceDb
+                .Where(p => p.MediaId == (Guid)args[0] && !p.QueuePosition.HasValue)
+                .Select(p => (DateTime?)p.CreatedDate)
+                .Max());
+
         _repository.ReadByMediaIdAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<PerformanceFilter>())
             .Returns(args =>
             {
@@ -1084,6 +1090,18 @@ public class PerformanceServiceTests
 
         await _interactions.Received(1).RequestAsync(
             Arg.Is<ConfirmDuplicateSongRequest>(r => r.SungWithinHours == 2));
+    }
+
+    /// <summary>The queue is read once for the queue checks and the duplicate count, and once more
+    /// under the lock, where the first read may be minutes stale behind the host's warning.</summary>
+    [Fact]
+    public async Task CreateAndEnqueueAsync_WithTheDuplicateWarningOn_ReadsTheQueueTwice()
+    {
+        _venue.Settings.WarnOnDuplicateSong = true;
+
+        await EnqueueMediaAsync(Guid.NewGuid(), Guid.NewGuid());
+
+        await _repository.Received(2).ReadQueuedAsync();
     }
 
     [Fact]

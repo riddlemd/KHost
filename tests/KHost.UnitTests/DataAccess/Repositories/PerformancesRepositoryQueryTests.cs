@@ -59,6 +59,29 @@ public class PerformancesRepositoryQueryTests : IDisposable
         => new() { SingerId = singerId, MediaId = Guid.NewGuid(), CreatedDate = on, QueuePosition = null };
 
     [Fact]
+    public async Task ReadLastSungAtAsync_IsTheNewestSungPerformanceOfThatSong_IgnoringQueuedTurns()
+    {
+        var song = Guid.NewGuid();
+        Seed(
+            new Performance { SingerId = Guid.NewGuid(), MediaId = song, CreatedDate = Midnight.AddHours(20) },
+            new Performance { SingerId = Guid.NewGuid(), MediaId = song, CreatedDate = Midnight.AddHours(22) },
+            new Performance { SingerId = Guid.NewGuid(), MediaId = song, CreatedDate = Midnight.AddHours(23), QueuePosition = 1 },
+            Sung(Guid.NewGuid(), Midnight.AddHours(23)));
+
+        var last = await _repository.ReadLastSungAtAsync(song);
+
+        Assert.Equal(Midnight.AddHours(22), last);
+    }
+
+    [Fact]
+    public async Task ReadLastSungAtAsync_ASongNeverSung_IsNull()
+    {
+        Seed(Sung(Guid.NewGuid(), Midnight));
+
+        Assert.Null(await _repository.ReadLastSungAtAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
     public async Task CountSungSinceAsync_CountsPerSinger()
     {
         var alice = Guid.NewGuid();

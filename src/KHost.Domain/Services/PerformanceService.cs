@@ -112,12 +112,15 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
     {
         var settings = (await _venuesService.ReadSelectedVenueAsync())?.Settings;
 
+        // Read once for both checks below; the re-check under the lock reads it fresh.
+        var queued = await ReadQueuedAsync();
+
         // Before the duplicate-song warning: a remote's double tap must not put a dialog in front of
         // the host. The plugin that sent it reads the conflict off the result to tell the singer.
-        if (await RefusalByTheQueueAsync(performance, settings, origin) is { } conflict)
+        if (RefusalByTheQueue(performance, queued, settings, origin) is { } conflict)
             return conflict;
 
-        if (!await ConfirmNotADuplicateAsync(performance.MediaId, settings))
+        if (!await ConfirmNotADuplicateAsync(performance.MediaId, queued, settings))
         {
             Logger.LogInformation("Enqueue of media {MediaId} declined at the duplicate warning", performance.MediaId);
             return new EnqueueResult(EnqueueResultType.DeclinedAtWarning);
@@ -161,7 +164,7 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         {
             // Asked again under the lock: two taps arriving together both pass the first check while
             // the gate is awaited, and the lock is not held there because the warning waits on a person.
-            if (await RefusalByTheQueueAsync(performance, settings, origin) is { } lateConflict)
+            if (RefusalByTheQueue(performance, await ReadQueuedAsync(), settings, origin) is { } lateConflict)
                 return lateConflict;
 
             performance.QueuePosition = await Repository.ReadNextQueuePositionForSingerAsync(performance.SingerId);
@@ -230,9 +233,8 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
 
     /// <summary>The refusal a song already in the queue earns, or null when nothing queued stands in
     /// its way.</summary>
-    private async Task<EnqueueResult?> RefusalByTheQueueAsync(Performance performance, Venue.VenueSettings? settings, EnqueueOrigin origin)
+    private EnqueueResult? RefusalByTheQueue(Performance performance, List<Performance> queued, Venue.VenueSettings? settings, EnqueueOrigin origin)
     {
-        var queued = await ReadQueuedAsync();
         var holders = queued.Where(p => p.MediaId == performance.MediaId).ToList();
 
         if (holders.FirstOrDefault(p => p.SingerId == performance.SingerId) is { } own)
@@ -258,12 +260,12 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         return null;
     }
 
-    private async Task<bool> ConfirmNotADuplicateAsync(Guid mediaId, Venue.VenueSettings? settings)
+    private async Task<bool> ConfirmNotADuplicateAsync(Guid mediaId, List<Performance> queued, Venue.VenueSettings? settings)
     {
         if (settings?.WarnOnDuplicateSong != true)
             return true;
 
-        var timesQueued = (await ReadQueuedAsync()).Count(p => p.MediaId == mediaId);
+        var timesQueued = queued.Count(p => p.MediaId == mediaId);
         var sungWithinHours = await GetHoursSinceLastSungAsync(mediaId, settings.DuplicateSongWindowHours);
 
         if (timesQueued == 0 && sungWithinHours is null)
@@ -281,11 +283,7 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         if (windowHours <= 0)
             return null;
 
-        var sung = await ReadByMediaIdAsync(mediaId, filter: PerformanceFilter.UnQueued);
-
-        var mostRecent = sung.Items.Select(p => p.CreatedDate).DefaultIfEmpty().Max();
-
-        if (mostRecent == default)
+        if (await Repository.ReadLastSungAtAsync(mediaId) is not { } mostRecent)
             return null;
 
         // A local clock here shifts every gap by the host's offset, silently moving the
