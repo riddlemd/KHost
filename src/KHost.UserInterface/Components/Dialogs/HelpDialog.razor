@@ -30,7 +30,7 @@
             @foreach (var group in Shortcuts)
             {
                 <div class="@(_rootClassName)__group">
-                    <div class="@(_rootClassName)__group-title">@group.Title</div>
+                    <div class="@(_rootClassName)__group-title kh-label">@group.Title</div>
                     @if (group.Note is { } note)
                     {
                         <p class="@(_rootClassName)__note">@note</p>

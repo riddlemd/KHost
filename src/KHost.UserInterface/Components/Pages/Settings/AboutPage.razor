@@ -47,7 +47,7 @@
                     </div>
                 }
 
-                <button class="kh-about__toggle" @onclick="() => _licenseExpanded = !_licenseExpanded">
+                <button class="kh-about__toggle kh-label" @onclick="() => _licenseExpanded = !_licenseExpanded">
                     <Icon Name="@(_licenseExpanded ? "chevron-down" : "chevron-right")" />
                     <span>License</span>
                 </button>
@@ -59,7 +59,7 @@
                     </div>
                 }
 
-                <button class="kh-about__toggle" @onclick="() => _noticesExpanded = !_noticesExpanded">
+                <button class="kh-about__toggle kh-label" @onclick="() => _noticesExpanded = !_noticesExpanded">
                     <Icon Name="@(_noticesExpanded ? "chevron-down" : "chevron-right")" />
                     <span>Third-Party Notices</span>
                 </button>

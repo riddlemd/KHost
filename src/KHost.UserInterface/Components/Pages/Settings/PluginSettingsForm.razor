@@ -7,7 +7,7 @@
         {
             @if (section.Name is { } heading)
             {
-                <div class="kh-plugins-manager__section">@heading</div>
+                <div class="kh-plugins-manager__section kh-label">@heading</div>
             }
             @foreach (var field in section.Fields)
             {

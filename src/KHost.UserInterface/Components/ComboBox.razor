@@ -57,7 +57,7 @@
 
                     @if (StartsGroup(index))
                     {
-                        <li class="kh-combobox__group" role="presentation">@GroupOf(index)</li>
+                        <li class="kh-combobox__group kh-label" role="presentation">@GroupOf(index)</li>
                     }
 
                     <li role="option" aria-selected="@(index == _highlighted ? "true" : "false")">

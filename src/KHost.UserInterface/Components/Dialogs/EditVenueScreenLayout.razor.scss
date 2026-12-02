@@ -197,9 +197,8 @@
 
     &__group {
         border-bottom: 1px solid var(--kh-border-bright);
+        // The table's own `th` rule is more specific than .kh-label and mutes it.
         color: var(--kh-text-secondary);
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
 
         &.kh-screen-layout__group {
             text-align: center;
@@ -310,11 +309,6 @@
     // A row's heading inside the table: "Top row", "left to right".
     &__section td {
         padding-top: 0.65rem;
-        color: var(--kh-text-secondary);
-        font-size: 0.72rem;
-        font-weight: 600;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
     }
 
     &__section-note {

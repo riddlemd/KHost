@@ -102,10 +102,6 @@
     // Not an option: presentational only, so it is skipped by the arrow keys as well as by AT.
     &__group {
         padding: 0.35em 0.75em 0.15em;
-        color: var(--kh-text-muted);
-        font-size: 0.75em;
-        letter-spacing: 0.1em;
-        text-transform: uppercase;
     }
 
     &__message {

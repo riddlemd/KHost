@@ -1,0 +1,13 @@
+// The small uppercase label: table headers, dropdown group headings, dialog section
+// titles. One look everywhere; a place adds only its own spacing, rule or alignment.
+@mixin label {
+    color: var(--kh-text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.kh-label {
+    @include label;
+}

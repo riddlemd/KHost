@@ -1,3 +1,5 @@
+@use 'label';
+
 // Trigger + anchored menu for DropdownMenu.razor. Global rather than co-located because consumers
 // supply the menu items, so the item classes are theirs to use.
 .kh-dropdown {
@@ -64,11 +66,8 @@
     }
 
     &__heading {
+        @include label.label;
         padding: 0.5em 1em 0.25em;
-        color: var(--kh-text-muted);
-        font-size: 0.72rem;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
         white-space: nowrap;
     }
 
