@@ -761,6 +761,38 @@ public class AppSettingsServiceTests : IDisposable
         Assert.False(overlay.RootElement.TryGetProperty("Plugins", out _));
     }
 
+    /// <summary>The overlay also carries keys put there by hand (a log level, a secret store);
+    /// saving the page must leave them as they are.</summary>
+    [Fact]
+    public async Task SaveAsync_KeepsKeysThePageDoesNotEdit()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
+            """{ "Logging": { "LogLevel": { "Default": "Debug" } }, "MediaStream": { "SegmentSeconds": 6, "Threads": 2 } }""");
+
+        await Service().SaveAsync(new AppSettings { SegmentSeconds = 4 });
+
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.Equal("Debug", overlay.RootElement.GetProperty("Logging").GetProperty("LogLevel").GetProperty("Default").GetString());
+        var stream = overlay.RootElement.GetProperty("MediaStream");
+        Assert.Equal((4, 2), (stream.GetProperty("SegmentSeconds").GetInt32(), stream.GetProperty("Threads").GetInt32()));
+    }
+
+    [Fact]
+    public async Task SaveAsync_AMediaDirectoryClearedToBlank_IsRemovedFromTheOverlay()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
+            """{ "Plugins": { "MediaDirectory": "/data/old" } }""");
+
+        await Service().SaveAsync(new AppSettings { MediaDirectory = "" });
+
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.False(overlay.RootElement.TryGetProperty("Plugins", out _));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);

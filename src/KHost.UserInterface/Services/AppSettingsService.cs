@@ -239,25 +239,33 @@ internal sealed class AppSettingsService : IAppSettingsService
     {
         var before = Current;
 
-        var overlay = new Dictionary<string, object?>();
+        // Merged into what the overlay holds: it also carries keys put there by hand (a log level,
+        // a secret store), which the page does not edit and must not drop.
+        var overlay = await ReadOverlayAsync();
         foreach (var setting in Settings)
         {
             var value = setting.Write(settings);
-            if (value is null && setting.OmitWhenNull) continue;
-
-            if (setting.Section is null)
+            if (value is null && setting.OmitWhenNull)
             {
-                overlay[setting.Key] = value;
+                // Left out, so the deployment's own value applies; a section left empty goes too.
+                var holder = setting.Section is null ? overlay : overlay[setting.Section] as JsonObject;
+                holder?.Remove(setting.Key);
+                if (holder is { Count: 0 } && holder != overlay) overlay.Remove(setting.Section!);
                 continue;
             }
 
-            if (overlay.GetValueOrDefault(setting.Section) is not Dictionary<string, object?> section)
-                overlay[setting.Section] = section = [];
+            var parent = overlay;
+            if (setting.Section is not null)
+            {
+                if (overlay[setting.Section] is not JsonObject section)
+                    overlay[setting.Section] = section = new JsonObject();
+                parent = section;
+            }
 
-            section[setting.Key] = value;
+            parent[setting.Key] = JsonSerializer.SerializeToNode(value, OverlayJson);
         }
 
-        await WriteOverlayAsync(JsonSerializer.Serialize(overlay, OverlayJson));
+        await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
 
         // Read once, on the way up: turning it on now would not open a screen, and turning it
         // off would not close the one already running.
@@ -304,9 +312,7 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// defaults into the overlay of a host who never opened the page.</remarks>
     private async Task SaveOneAsync(params (AppSettingDescriptor Setting, JsonNode? Value)[] values)
     {
-        var overlay = File.Exists(_overlayPath)
-            ? JsonNode.Parse(await File.ReadAllTextAsync(_overlayPath)) as JsonObject ?? new JsonObject()
-            : new JsonObject();
+        var overlay = await ReadOverlayAsync();
 
         foreach (var (setting, value) in values)
         {
@@ -319,6 +325,11 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
     }
+
+    private async Task<JsonObject> ReadOverlayAsync()
+        => File.Exists(_overlayPath)
+            ? JsonNode.Parse(await File.ReadAllTextAsync(_overlayPath)) as JsonObject ?? new JsonObject()
+            : new JsonObject();
 
     private async Task WriteOverlayAsync(string json)
     {
