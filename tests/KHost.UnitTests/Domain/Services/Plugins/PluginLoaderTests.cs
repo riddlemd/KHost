@@ -364,6 +364,50 @@ public class PluginLoaderTests : IDisposable
     }
 
     [Fact]
+    public void ReadState_AFileThatCannotBeOpened_ReturnsDefaults_RatherThanStoppingStartup()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        var cacheDir = Directory.CreateDirectory(Path.Combine(_root.FullName, "cache")).FullName;
+        var path = Path.Combine(cacheDir, "plugins.json");
+        File.WriteAllText(path, """{ "enabledPluginIds": ["khost.youtube"] }""");
+        File.SetUnixFileMode(path, UnixFileMode.None);
+
+        try
+        {
+            var state = PluginLoader.ReadState(cacheDir);
+
+            Assert.Empty(state.EnabledPluginIds);
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Fact]
+    public void Discover_AManifestThatCannotBeOpened_IsAnErroredRow_RatherThanStoppingStartup()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        var directory = Directory.CreateDirectory(Path.Combine(_root.FullName, "plugins", "locked")).FullName;
+        var manifest = Path.Combine(directory, PluginLoader.ManifestFileName);
+        File.WriteAllText(manifest, "{}");
+        File.SetUnixFileMode(manifest, UnixFileMode.None);
+
+        try
+        {
+            var plugins = PluginLoader.Discover(Path.Combine(_root.FullName, "plugins"), new PluginsState());
+
+            Assert.Equal(PluginStatus.Errored, Assert.Single(plugins).Status);
+        }
+        finally
+        {
+            File.SetUnixFileMode(manifest, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
+    [Fact]
     public void ReadState_ValidFile_ReadsEnabledIds()
     {
         var cacheDir = Directory.CreateDirectory(Path.Combine(_root.FullName, "cache")).FullName;

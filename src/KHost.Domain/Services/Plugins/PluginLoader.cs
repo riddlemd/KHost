@@ -47,9 +47,11 @@ public static class PluginLoader
 
             return JsonSerializer.Deserialize<PluginsState>(File.ReadAllText(filePath), JsonSerializerOptions.Web) ?? new PluginsState();
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            // A corrupt state file means every plugin shows as Disabled rather than the app dying.
+            // A corrupt or unopenable state file (held by a sync client or antivirus) means every
+            // plugin shows as Disabled rather than the app dying. Nothing is written back here, and
+            // PluginsService refuses to save over a file it cannot read.
             return new PluginsState();
         }
     }
@@ -113,6 +115,10 @@ public static class PluginLoader
         catch (JsonException ex)
         {
             return Errored(directory, null, $"Invalid {ManifestFileName}: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Errored(directory, null, $"Could not read {ManifestFileName}: {ex.Message}");
         }
 
         if (!seenIds.Add(manifest.Id))
