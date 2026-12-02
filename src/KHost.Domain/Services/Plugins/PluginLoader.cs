@@ -83,9 +83,9 @@ public static class PluginLoader
     }
 
     public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginsState state)
-        => LoadAndRegister(services, plugins, state, new PluginSettingsConfiguration(state.Settings));
+        => LoadAndRegister(services, plugins, new PluginSettingsConfiguration(state.Settings));
 
-    public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginsState state, PluginSettingsConfiguration settings)
+    public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginSettingsConfiguration settings)
     {
         var configuration = new ConfigurationBuilder().Add(settings).Build();
 

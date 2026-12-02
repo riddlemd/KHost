@@ -248,7 +248,7 @@ namespace KHost.Domain
 
             // One for the process: PluginsService reloads the same configuration every plugin's options bind from.
             var settings = new PluginSettingsConfiguration(state.Settings);
-            PluginLoader.LoadAndRegister(serviceCollection, plugins, state, settings);
+            PluginLoader.LoadAndRegister(serviceCollection, plugins, settings);
             serviceCollection.AddSingleton(settings);
 
             serviceCollection.AddSingleton<IPluginRegistry>(new PluginRegistry(plugins));
