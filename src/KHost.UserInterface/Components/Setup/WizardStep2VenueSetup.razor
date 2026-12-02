@@ -36,22 +36,8 @@
                 <div class="kh-venue-settings__section">
                     <span class="kh-venue-settings__section-title">Require confirmation when removing</span>
 
-                    <div class="kh-venue-settings__prompt-grid">
-                        <label class="kh-venue-settings__prompt-item kh-form-check">
-                            <span class="kh-venue-settings__prompt-item-label">
-                                <Icon Name="person-x-fill" />
-                                <span class="kh-form-check-label">Singer from queue</span>
-                            </span>
-                            <InputCheckbox class="kh-form-check-input" @bind-Value="_model.PromptBeforeRemovingSinger" />
-                        </label>
-                        <label class="kh-venue-settings__prompt-item kh-form-check">
-                            <span class="kh-venue-settings__prompt-item-label">
-                                <Icon Name="music-note-beamed" />
-                                <span class="kh-form-check-label">Song from queue</span>
-                            </span>
-                            <InputCheckbox class="kh-form-check-input" @bind-Value="_model.PromptBeforeRemovingPerformance" />
-                        </label>
-                    </div>
+                    <VenueRemovalPrompts @bind-Singer="_model.PromptBeforeRemovingSinger"
+                                         @bind-Song="_model.PromptBeforeRemovingPerformance" />
                 </div>
             </div>
         </div>
