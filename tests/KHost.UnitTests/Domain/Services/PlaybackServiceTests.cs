@@ -337,6 +337,27 @@ public class PlaybackServiceTests : IDisposable
         await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
     }
 
+    // A plugin renderer that never answers holds the reload lock; without a deadline every later
+    // load, key change and rejoin queues behind it until KHost restarts.
+    [Fact]
+    public async Task LoadAsync_ARendererThatNeverAnswers_GivesUpAndTheNextLoadStillWorks()
+    {
+        _renderer.Pending = new TaskCompletionSource<MediaRendition?>().Task;
+        var (performance, media) = CreatePerformance();
+
+        var load = _service.LoadAsync(performance, media);
+        _clock.Advance(new PlaybackService.ServiceOptions().RenderTimeout + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("KH-STREAM-OPEN", error.ReferenceCode);
+
+        _renderer.Pending = null;
+        var (next, nextMedia) = CreateNextPerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+    }
+
     [Fact]
     public async Task LoadAsync_AfterAFailedLoad_TheNextLoadStillWorks()
     {
@@ -1601,11 +1622,18 @@ public class PlaybackServiceTests : IDisposable
 
         public MediaRenderRequest? LastRequest { get; private set; }
 
+        /// <summary>Answered instead of anything else when set: a renderer still working, or one
+        /// that never answers.</summary>
+        public Task<MediaRendition?>? Pending { get; set; }
+
         public bool CanRender(string filePath) => true;
 
         public Task<MediaRendition?> RenderAsync(MediaRenderRequest request, CancellationToken cancellationToken = default)
         {
             LastRequest = request;
+
+            if (Pending is { } pending)
+                return pending;
 
             // Null falls through to the fallback, which is every test that never armed this.
             return Task.FromResult(Answer is { } answer ? answer(request) : Rendition);

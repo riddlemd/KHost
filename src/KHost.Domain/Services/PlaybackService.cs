@@ -64,6 +64,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         /// playing; zero never waits.</summary>
         /// <remarks>Bounded so a display that never reports still runs the song out.</remarks>
         public TimeSpan DisplayStartTimeout { get; set; } = TimeSpan.FromSeconds(15);
+
+        /// <summary>The longest a song may take to be made ready for the display before its load or
+        /// rebuild fails.</summary>
+        /// <remarks>Generous, since a plugin may convert the file first; it exists so a renderer that
+        /// never answers fails one song rather than holding every later load behind it.</remarks>
+        public TimeSpan RenderTimeout { get; set; } = TimeSpan.FromMinutes(2);
     }
 
     private readonly IMessageBroker _broker;
@@ -811,8 +817,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // leaves the room staring at a screen that never starts.
         try
         {
+            // Bounded, since this runs under the reload lock: a renderer that never answers would
+            // otherwise hold every later load, rebuild and rejoin behind it all night.
+            using var deadline = new CancellationTokenSource(Options.RenderTimeout, _time);
+
             // The ad path reaches here and reads zero: PlayAdAsync resets the state first.
-            built = await _renderers.RenderAsync(new MediaRenderRequest
+            var render = _renderers.RenderAsync(new MediaRenderRequest
             {
                 FilePath = media.FilePath,
                 StartOffset = startOffset,
@@ -820,7 +830,24 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
                 Tempo = Tempo,
                 Mix = _sound.CurrentMix,
                 Target = _link.DescribeTarget(),
-            });
+            }, deadline.Token);
+
+            try
+            {
+                // Waited on as well as told: a renderer may ignore the token.
+                built = await render.WaitAsync(deadline.Token);
+            }
+            catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+            {
+                // Whatever it opens after giving up on it is nobody's to close but this.
+                _ = render.ContinueWith(
+                    late => CloseSessionAsync(late.Result.Session),
+                    CancellationToken.None,
+                    TaskContinuationOptions.OnlyOnRanToCompletion,
+                    TaskScheduler.Default);
+
+                throw new TimeoutException($"No rendition after {Options.RenderTimeout}.");
+            }
         }
         catch (Exception ex) when (ex is not KHostException)
         {
