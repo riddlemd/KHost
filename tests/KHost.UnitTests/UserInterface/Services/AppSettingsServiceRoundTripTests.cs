@@ -37,6 +37,7 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Console:SongControlStyle", "Dials", nameof(AppSettings.SongControlStyle), "Dials" },
         { "Console:ShowLyricsOffsetControl", "True", nameof(AppSettings.ShowLyricsOffsetControl), "True" },
         { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
+        { "Show:NightEndsAt", "06:00", nameof(AppSettings.NightEndsAt), new TimeOnly(6, 0).ToString() },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
         { "Venues:NewVenueBackgrounds", "Advanced", nameof(AppSettings.NewVenueBackgrounds), "Advanced" },
@@ -170,6 +171,9 @@ public AppSettingsServiceRoundTripTests()
               },
               "Search": {
                 "DefaultMode": "LocalMediaProvider"
+              },
+              "Show": {
+                "NightEndsAt": "04:00"
               },
               "BreakMusic": {
                 "Provider": null,

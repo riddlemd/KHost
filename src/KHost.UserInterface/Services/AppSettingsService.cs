@@ -90,6 +90,13 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
 
+        // Read through the clock's own parse, so the page shows the cut-off the host actually counts
+        // from: a hand-edited value that names no time is 4:00 am to both.
+        new AppSettingDescriptor<TimeOnly>(
+            ShowNightClock.ServiceOptions.SectionName, nameof(ShowNightClock.ServiceOptions.NightEndsAt), s => s.NightEndsAt,
+            (configuration, path) => ShowNightClock.ReadNightEndsAt(configuration[path]),
+            ShowNightClock.WriteNightEndsAt),
+
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
             BreakMusicService.ServiceOptions.DefaultFadeDuration, BreakMusicFadeChoice),
