@@ -184,7 +184,8 @@ public readonly record struct ContractsVersion : IComparable<ContractsVersion>
 
     private static bool IsNumeric(string identifier) => identifier.All(char.IsAsciiDigit);
 
-    private static int ComparePrerelease(string left, string right)
+    // Shared with PluginVersion, which orders plugin versions by the same rule.
+    internal static int ComparePrerelease(string left, string right)
     {
         var leftParts = left.Split('.');
         var rightParts = right.Split('.');

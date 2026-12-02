@@ -39,6 +39,24 @@ public class PluginVersionTests
         => Assert.Equal(expected, PluginVersion.IsNewer(candidate, installed));
 
     [Fact]
+    public void Parse_ASingleNumber_IsThatMajorVersion()
+        => Assert.Equal(new Version(2, 0, 0, 0), PluginVersion.Parse("2"));
+
+    [Theory]
+    [InlineData("1.2.0", "1.2.0-beta", true)]
+    [InlineData("1.2.0-beta", "1.2.0", false)]
+    [InlineData("1.2.0-beta.2", "1.2.0-beta.1", true)]
+    [InlineData("1.2.0-rc.1", "1.2.0-beta.9", true)]
+    [InlineData("1.2.0+build9", "1.2.0", false)]
+    [InlineData("2", "1.5", true)]
+    public void IsNewer_OrdersAPrereleaseBeforeItsRelease(string candidate, string installed, bool expected)
+        => Assert.Equal(expected, PluginVersion.IsNewer(candidate, installed));
+
+    [Fact]
+    public void Compare_TwoSpellingsOfOneVersion_AreLevel()
+        => Assert.Equal(0, PluginVersion.Compare("1.0", "v1.0.0"));
+
+    [Fact]
     public void IsNewer_UnreadableCandidate_IsNotNewer()
         => Assert.False(PluginVersion.IsNewer("latest", "1.0.0"));
 }
