@@ -1,7 +1,6 @@
 .kh-add-media-dialog {
+    // Coloured and sized by .kh-note--warning; the last line of the body needs no gap under it.
     &__error {
         margin: 0;
-        font-size: 0.8rem;
-        color: var(--kh-danger, #e06c75);
     }
 }
