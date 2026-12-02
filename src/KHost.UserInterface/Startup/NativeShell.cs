@@ -40,6 +40,7 @@ internal static class NativeShell
         BrowserWindow? window = null;
         shell.Ready += (_, _) =>
         {
+            AppMenu.Apply(AppIcon.CurrentPlatform);
             MacDockIcon.TrySet(app.Logger);
 
             window = new BrowserWindow(new BrowserWindowOptions

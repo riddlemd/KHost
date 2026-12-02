@@ -45,6 +45,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\AppIcon.cs" Link="AppIcon.cs" />
+    <Compile Include="..\Shared\AppMenu.cs" Link="AppMenu.cs" />
     <None Include="..\..\assets\icon\khost.ico" Link="icons\khost.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\icon\khost.icns" Link="icons\khost.icns" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\icon\linux\khost-256.png" Link="icons\khost-256.png" CopyToOutputDirectory="PreserveNewest" />
