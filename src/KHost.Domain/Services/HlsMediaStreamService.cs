@@ -323,13 +323,9 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
     /// <remarks>Read off disk where it can be: fetching our own server over loopback only adds a hop.</remarks>
     public string ResolveStemInput(string url)
     {
-        var prefix = MediaPrefix;
-
-        if (url.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        if (IsMediaUrl(url, out var session, out var file))
         {
-            var parts = url[prefix.Length..].Split('/');
-
-            return parts.Length == 2 && ResolveArtifact(parts[0], Uri.UnescapeDataString(parts[1])) is { } path
+            return session is not null && ResolveArtifact(session, file!) is { } path
                 ? path
                 : throw new InvalidOperationException($"The stem '{url}' names a session file that is not there.");
         }
@@ -345,13 +341,27 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
 
     public IReadOnlyList<StemSource>? StemsMixedInto(string streamUrl)
     {
+        if (!IsMediaUrl(streamUrl, out var id, out _) || id is null) return null;
+
+        return _sessions.TryGetValue(id, out var session) ? session.MixedStems : null;
+    }
+
+    /// <summary>Whether <paramref name="url"/> is under this service's <c>/media/</c> address, and if
+    /// it is one session's file, which: <c>/media/{session}/{file}</c>.</summary>
+    /// <param name="session">Null when the address is under <c>/media/</c> but not that shape.</param>
+    /// <param name="file">The file's name, unescaped; null with <paramref name="session"/>.</param>
+    private bool IsMediaUrl(string url, out string? session, out string? file)
+    {
+        session = file = null;
+
         var prefix = MediaPrefix;
-        if (!streamUrl.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+        if (!url.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return false;
 
-        var parts = streamUrl[prefix.Length..].Split('/');
-        if (parts.Length != 2) return null;
+        var parts = url[prefix.Length..].Split('/');
+        if (parts.Length == 2)
+            (session, file) = (parts[0], Uri.UnescapeDataString(parts[1]));
 
-        return _sessions.TryGetValue(parts[0], out var session) ? session.MixedStems : null;
+        return true;
     }
 
     /// <remarks>A stem that cannot be probed counts as zero: the words then last as long as they run.</remarks>
