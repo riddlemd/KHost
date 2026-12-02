@@ -304,6 +304,54 @@ public class MediaAcquisitionServiceTests
         await _mediaService.Received(1).UpdateAsync(Arg.Is<Media>(m => m.Id == media.Id && m.Status == MediaStatus.Ready));
     }
 
+    /// <summary>Two imports of one path at once (a double enqueue) both miss the row; without a
+    /// guard the second create breaks the unique path index instead of returning the first ticket.</summary>
+    [Fact]
+    public async Task BeginImportAsync_TwoAtOnceForOnePath_ShareOneRow()
+    {
+        var request = new MediaImportRequest { FilePath = "/downloads/song.mp4", Title = "Song" };
+        ArrangeASlowLibrary();
+
+        var tickets = await Task.WhenAll(_service.BeginImportAsync(request), _service.BeginImportAsync(request));
+
+        await _mediaService.Received(1).CreateAsync(Arg.Any<Media>());
+        Assert.Equal(tickets[0].MediaId, tickets[1].MediaId);
+    }
+
+    [Fact]
+    public async Task ImportAsync_TwoAtOnceForOnePath_ShareOneRow()
+    {
+        var request = new MediaImportRequest { FilePath = "/downloads/song.mp4", Title = "Song" };
+        ArrangeASlowLibrary();
+
+        var ids = await Task.WhenAll(_service.ImportAsync(request), _service.ImportAsync(request));
+
+        await _mediaService.Received(1).CreateAsync(Arg.Any<Media>());
+        Assert.Equal(ids[0], ids[1]);
+    }
+
+    /// <summary>A lookup that answers what was stored when it was asked, a moment later, as a
+    /// database round trip does; the create stores the row.</summary>
+    private void ArrangeASlowLibrary()
+    {
+        Media? stored = null;
+
+        _repository.FindByFilePathAsync(Arg.Any<string>()).Returns(async _ =>
+        {
+            var seen = Volatile.Read(ref stored);
+            await Task.Delay(50);
+            return seen;
+        });
+
+        _mediaService.CreateAsync(Arg.Any<Media>()).Returns(call =>
+        {
+            var media = call.ArgAt<Media>(0);
+            media.Id = Guid.NewGuid();
+            Volatile.Write(ref stored, media);
+            return media;
+        });
+    }
+
     [Fact]
     public async Task CompleteImportAsync_AnnouncesMediaLibraryChanged()
     {
