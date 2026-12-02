@@ -24,7 +24,11 @@ function assertSameFrames(actual, expected) {
     }
 }
 
-for (const style of EQ_STYLES.filter((s) => s !== 'ambient-embers')) {
+/// Scenes that stamp their glows from sprites: their goldens hold the glows as they were first
+/// drawn, with a gradient each, and each sprite must land as that glow did.
+const SPRITE_STYLES = ['ambient-embers', 'ambient-bokeh'];
+
+for (const style of EQ_STYLES.filter((s) => !SPRITE_STYLES.includes(s))) {
     test(`createEqVisualiser_${style}_DrawsWhatTheGoldenRecorded`, () => {
         assertSameFrames(plain(runEq(style)), golden(`eq-${style}.json`));
     });
@@ -62,14 +66,14 @@ function glowsOf(ops, made) {
     return { glows, rest };
 }
 
-test('createEqVisualiser_AmbientEmbers_DrawsEachSparkWhereTheGoldenDid', () => {
+for (const style of SPRITE_STYLES) test(`createEqVisualiser_${style}_DrawsEachGlowWhereTheGoldenDid`, () => {
     const made = [];
-    const actual = plain(runEq('ambient-embers', { made }));
-    const expected = golden('eq-ambient-embers.json');
+    const actual = plain(runEq(style, { made }));
+    const expected = golden(`eq-${style}.json`);
 
     for (const k of Object.keys(expected)) {
         const now = glowsOf(actual[k], made), then = glowsOf(expected[k], []);
-        assert.deepEqual(now.rest, then.rest, `frame ${k}: everything but the sparks`);
+        assert.deepEqual(now.rest, then.rest, `frame ${k}: everything but the glows`);
         assert.equal(now.glows.length, then.glows.length, `frame ${k}: as many glows`);
         then.glows.forEach((e, i) => {
             const a = now.glows[i];

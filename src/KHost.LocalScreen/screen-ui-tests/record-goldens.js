@@ -12,6 +12,9 @@ const dir = path.join(__dirname, 'golden');
 fs.mkdirSync(dir, { recursive: true });
 const write = (name, value) => fs.writeFileSync(path.join(dir, name), `${JSON.stringify(compact(value))}\n`);
 
-for (const style of EQ_STYLES) write(`eq-${style}.json`, runEq(style));
+// Not the scenes that stamp sprites (embers, bokeh): their goldens hold each glow as a gradient,
+// which draw-recordings.test.js matches each sprite against, and a re-record would lose that.
+const SPRITE_STYLES = ['ambient-embers', 'ambient-bokeh'];
+for (const style of EQ_STYLES.filter((s) => !SPRITE_STYLES.includes(s))) write(`eq-${style}.json`, runEq(style));
 write('lyrics-ltr.json', runLyrics());
 write('lyrics-rtl.json', runLyrics({ rightToLeft: true }));
