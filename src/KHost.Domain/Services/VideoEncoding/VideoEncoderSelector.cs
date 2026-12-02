@@ -202,7 +202,7 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
             // Not "not in this build": a listing that failed lists nothing whatever the build holds.
             if (listing.ExitCode != 0)
             {
-                Logger.LogWarning("Could not list ffmpeg's encoders ({Reason}); using libx264 for now", FirstLine(listing.Error));
+                Logger.LogWarning("Could not list ffmpeg's encoders ({Reason}); using libx264 for now", listing.FirstErrorLine ?? "no error text");
                 return (null, false);
             }
 
@@ -263,7 +263,7 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
             + $" -hls_segment_filename probe_%03d.ts {ProbePlaylist}",
             scratch, ProbeTimeout, CancellationToken.None);
 
-        if (run.ExitCode != 0) return ($"failed the test encode ({FirstLine(run.Error)})", run.TimedOut);
+        if (run.ExitCode != 0) return ($"failed the test encode ({run.FirstErrorLine ?? "no error text"})", run.TimedOut);
 
         var playlist = Path.Combine(scratch, ProbePlaylist);
         if (!File.Exists(playlist)) return ("the test encode wrote no playlist", false);
@@ -279,14 +279,6 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
     private static bool Lists(string listing, string codec) => listing
         .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Any(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries) is [_, var name, ..] && name == codec);
-
-    private static string FirstLine(string text)
-    {
-        var line = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .FirstOrDefault(l => l.Length > 0);
-
-        return line ?? "no error text";
-    }
 
     private static OSPlatform CurrentPlatform()
         => OperatingSystem.IsMacOS() ? OSPlatform.OSX
