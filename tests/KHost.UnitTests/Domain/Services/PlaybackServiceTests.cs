@@ -337,6 +337,27 @@ public class PlaybackServiceTests : IDisposable
         await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
     }
 
+    // The song controls are live as soon as a song is loading, and the first song has no stream
+    // open yet to rebuild; a key pressed while it opens must still reach the room.
+    [Fact]
+    public async Task SetPitchAsync_WhileTheFirstSongIsOpening_RebuildsTheStreamOnceItOpens()
+    {
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        _renderer.Answer = _ => { entered.Set(); release.Wait(TimeSpan.FromSeconds(10)); return null; };
+
+        var (performance, media) = CreatePerformance();
+        var load = Task.Run(() => _service.LoadAsync(performance, media));
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(10)));
+
+        await _service.SetPitchAsync(2);
+        release.Set();
+        await load;
+
+        Assert.True(await WaitForStreamsOpenedAsync(2));
+        await _mediaStreams.Received().OpenAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), 2, Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>());
+    }
+
     // A plugin renderer that never answers holds the reload lock; without a deadline every later
     // load, key change and rejoin queues behind it until KHost restarts.
     [Fact]

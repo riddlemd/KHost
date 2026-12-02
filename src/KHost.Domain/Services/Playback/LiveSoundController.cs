@@ -26,6 +26,9 @@ internal sealed class LiveSoundController
     // Interlocked only: the pending rebuild, replaced by each change inside the settle.
     private CancellationTokenSource? _rebuildSettle;
 
+    // Interlocked only: counts every change the stream has to be rebuilt for.
+    private int _changes;
+
     /// <param name="settleDelay">Read per use: the App Settings page writes it live.</param>
     /// <param name="performance">The row a change is recorded on; null for an ad.</param>
     /// <param name="rendition">What the displays are playing, if anything.</param>
@@ -49,6 +52,11 @@ internal sealed class LiveSoundController
         _rendition = rendition;
         _rebuild = rebuild;
     }
+
+    /// <summary>How many changes the stream has had to be rebuilt for so far.</summary>
+    /// <remarks>Read before and after a load: a change landing while the song is still opening
+    /// finds no stream to rebuild, so the load has to notice it.</remarks>
+    public int Changes => Volatile.Read(ref _changes);
 
     // Every property below is unguarded, like the transport state it rides with.
     public int Pitch { get; private set; }
@@ -232,7 +240,10 @@ internal sealed class LiveSoundController
         // Not on the settle below: a song ending inside that window would lose the change.
         await PersistSoundAsync();
 
-        // Nothing open to rebuild; the row is written and the next load reads it back.
+        Interlocked.Increment(ref _changes);
+
+        // Nothing open to rebuild; the row is written, and a load in progress or the next load
+        // reads it back.
         if (_rendition() is null) return;
 
         ScheduleRebuild();

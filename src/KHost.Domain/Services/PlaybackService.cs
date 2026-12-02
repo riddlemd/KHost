@@ -875,7 +875,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         await _reloadLock.WaitAsync();
         try
         {
+            var changes = _sound.Changes;
+
             await LoadOntoDisplayAsync(await BuildLoadAsync(media, TimeSpan.Zero));
+
+            // A key, tempo or mix change made while the song was opening found no stream to
+            // rebuild, and the one just opened was built from the sound before it.
+            if (_sound.Changes != changes)
+                _sound.ScheduleRebuild();
         }
         finally
         {
