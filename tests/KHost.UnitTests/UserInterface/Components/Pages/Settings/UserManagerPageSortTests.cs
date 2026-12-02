@@ -5,6 +5,7 @@ using KHost.Abstractions.Messaging;
 using KHost.UserInterface.Components.Pages.Settings;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
+using KHost.DataAccess.Repositories;
 
 namespace KHost.UnitTests.UserInterface.Components.Pages.Settings;
 
@@ -24,6 +25,7 @@ public class UserManagerPageSortTests : BunitContext
         appSettings.Current.Returns(new AppSettings());
 
         Services.AddSingleton(Substitute.For<ITipsService>());
+        Services.AddSingleton(Substitute.For<ITipsRepository>());
         Services.AddSingleton(Substitute.For<IVenuesService>());
         Services.AddSingleton(appSettings);
     }

@@ -5,13 +5,14 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
+using KHost.DataAccess.Repositories;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
 public partial class UserManagerPage : IDisposable
 {
     [Inject] private IUsersService UsersService { get; set; } = default!;
-    [Inject] private ITipsService TipsService { get; set; } = default!;
+    [Inject] private ITipsRepository TipsRepository { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
@@ -39,9 +40,9 @@ public partial class UserManagerPage : IDisposable
 
     private async Task RefreshTipTotalsAsync(PaginatedResult<KHostUser> result)
     {
-        _tipTotals = [];
-        foreach (var user in result.Items)
-            _tipTotals[user.Id] = await TipsService.GetTotalInCentsByUserIdAsync(user.Id);
+        // One query for the page: a query per row ran on every search, sort, page and tip.
+        _tipTotals = new Dictionary<Guid, int>(
+            await TipsRepository.GetTotalsInCentsByUserIdsAsync(result.Items.Select(user => user.Id)));
     }
 
     private async Task OpenAddDialogAsync()

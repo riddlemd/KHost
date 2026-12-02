@@ -21,4 +21,9 @@ public interface ITipsRepository : IRepository<Tip>, ISearchable<Tip>
     /// <param name="to">UTC, inclusive; null for no upper bound.</param>
     /// <returns>Zero when the singer has no tips in range.</returns>
     Task<int> GetTotalInCentsByUserIdAsync(Guid userId, DateTime? from = null, DateTime? to = null);
+
+    /// <summary>Each singer's total in whole cents, in one query: a page of singers reads its
+    /// totals together rather than one query per row.</summary>
+    /// <returns>An entry only for a singer who has tips.</returns>
+    Task<IReadOnlyDictionary<Guid, int>> GetTotalsInCentsByUserIdsAsync(IEnumerable<Guid> userIds);
 }

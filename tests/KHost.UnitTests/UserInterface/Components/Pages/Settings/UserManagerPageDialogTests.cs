@@ -49,6 +49,9 @@ public class UserManagerPageDialogTests : BunitContext
         Services.AddSingleton(userGroups);
         Services.AddSingleton(performances);
         Services.AddSingleton(Substitute.For<ITipsService>());
+        var tips = Substitute.For<ITipsRepository>();
+        tips.GetTotalsInCentsByUserIdsAsync(Arg.Any<IEnumerable<Guid>>()).Returns(new Dictionary<Guid, int>());
+        Services.AddSingleton(tips);
         Services.AddSingleton(Substitute.For<IVenuesService>());
         Services.AddSingleton(appSettings);
         Services.AddSingleton<IMessageBroker>(broker);

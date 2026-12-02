@@ -71,6 +71,21 @@ public class TipsRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task GetTotalsInCentsByUserIdsAsync_SumsEachAskedForSinger_AndLeavesOutTheRest()
+    {
+        var userC = Guid.NewGuid();
+        await SeedAsync(
+            MakeTip(UserA, 1000, new DateTime(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc)),
+            MakeTip(UserA, 550, new DateTime(2026, 1, 11, 0, 0, 0, DateTimeKind.Utc)),
+            MakeTip(UserB, 9900, new DateTime(2026, 1, 12, 0, 0, 0, DateTimeKind.Utc)),
+            MakeTip(userC, 300, new DateTime(2026, 1, 12, 0, 0, 0, DateTimeKind.Utc)));
+
+        var totals = await _repository.GetTotalsInCentsByUserIdsAsync([UserA, UserB, Guid.NewGuid()]);
+
+        Assert.Equal(new Dictionary<Guid, int> { [UserA] = 1550, [UserB] = 9900 }, totals);
+    }
+
+    [Fact]
     public async Task GetTotalInCentsByUserIdAsync_IncludesTipsExactlyOnTheFromBoundary()
     {
         var boundary = new DateTime(2026, 1, 10, 12, 0, 0, DateTimeKind.Utc);
