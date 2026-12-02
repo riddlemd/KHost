@@ -102,9 +102,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     private bool _launching;
 
-    /// <summary>Answered by <see cref="OnScreenConnected"/> once the launch this ConnectAsync
-    /// started actually registers. Not reset to null afterwards: a stale completed source left
-    /// here is harmless, and clearing it would race a ConnectAsync that just replaced it.</summary>
+    /// <summary>Answered by <see cref="OnScreenConnected"/> once a launch actually registers, and
+    /// only by it: each ConnectAsync waits on it with its own timeout, so a second press while the
+    /// first is still waiting shares it rather than leaving the first unanswered. Not reset to
+    /// null afterwards: a stale completed source left here is harmless, and clearing it would race
+    /// a ConnectAsync that just replaced it.</summary>
     private volatile TaskCompletionSource<bool>? _registering;
 
     /// <summary>The screen that is up, tracked from the events rather than read back.</summary>
@@ -306,19 +308,24 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // Set before the launch starts: OnScreenConnected can run on the hub thread before this
         // method gets back from awaiting the launch, and a waiter created after that moment would
         // sit unanswered.
-        var waiter = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _registering = waiter;
+        var registered = _registering is { Task.IsCompleted: false } pending
+            ? pending
+            : new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _registering = registered;
 
         await StartDiscoveryAsync(cancellationToken);
 
         if (ConnectedScreen() is not null)
             return true;
 
-        using var timeout = new CancellationTokenSource(_registrationTimeout);
-        using var timeoutRegistration = timeout.Token.Register(() => waiter.TrySetResult(false));
-        using var cancelRegistration = cancellationToken.Register(() => waiter.TrySetResult(false));
-
-        return await waiter.Task;
+        try
+        {
+            return await registered.Task.WaitAsync(_registrationTimeout, cancellationToken);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException)
+        {
+            return false;
+        }
     }
 
     public Task DisconnectAsync(CancellationToken cancellationToken = default)

@@ -309,6 +309,24 @@ public class LocalScreenDisplayProviderTests
         Assert.True(await connectTask.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
+    /// <summary>A second press while the first launch is still registering must not leave the
+    /// first caller waiting on an answer that never comes.</summary>
+    [Fact]
+    public async Task ConnectAsync_PressedAgainBeforeTheScreenRegisters_AnswersBothOnceItDoes()
+    {
+        var launcher = AvailableLauncher();
+        var provider = new LocalScreenDisplayProvider(
+            NullLogger<LocalScreenDisplayProvider>.Instance, _screenServer, [launcher], _broker);
+
+        var first = provider.ConnectAsync(LocalScreenDisplayProvider.LocalScreenId);
+        var second = provider.ConnectAsync(LocalScreenDisplayProvider.LocalScreenId);
+
+        RaiseConnected(Connection(LocalScreenDisplayProvider.LocalScreenId, "conn-a"));
+
+        Assert.True(await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
     /// <summary>A launch that never registers — the exe missing, the screen crashing on start —
     /// must still resolve ConnectAsync rather than hanging it forever.</summary>
     [Fact]
