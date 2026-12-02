@@ -27,7 +27,13 @@ public static class Extensions
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
             // Every client, plugins' included, decompresses as a hand-built HttpClient was set to.
-            http.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All });
+            // Pooled connections are recycled because a typed client held by a singleton keeps its
+            // first handler for good, so the factory's own handler rotation never re-resolves DNS for it.
+            http.ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AutomaticDecompression = DecompressionMethods.All,
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+            });
 
             // A retried POST can replay a sign-in or anything else with side effects; only safe methods are retried.
             http.AddStandardResilienceHandler(options => options.Retry.DisableForUnsafeHttpMethods());

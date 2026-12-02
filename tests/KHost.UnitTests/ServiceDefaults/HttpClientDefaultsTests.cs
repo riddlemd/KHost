@@ -39,6 +39,23 @@ public class HttpClientDefaultsTests
         Assert.Equal(DecompressionMethods.All, Assert.IsType<SocketsHttpHandler>(primary).AutomaticDecompression);
     }
 
+    /// <summary>
+    /// A typed client held by a singleton (LyricsService's LRCLIB client) keeps its first handler for
+    /// the whole night, so the factory's handler rotation never reaches it. Recycling pooled
+    /// connections keeps that client following DNS changes all the same.
+    /// </summary>
+    [Fact]
+    public void EveryClient_RecyclesItsPooledConnections()
+    {
+        var handler = Services().GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("anything");
+
+        var primary = handler;
+        while (primary is DelegatingHandler delegating)
+            primary = delegating.InnerHandler!;
+
+        Assert.NotEqual(Timeout.InfiniteTimeSpan, Assert.IsType<SocketsHttpHandler>(primary).PooledConnectionLifetime);
+    }
+
     /// <summary>A sign-in replayed against a failing server could open a second session, so a POST goes once.</summary>
     [Fact]
     public async Task APostThatFails_IsNotRetried()
