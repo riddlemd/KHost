@@ -165,6 +165,14 @@ public interface IAppSettingsService
     /// <summary>Writes the overlay.</summary>
     Task<AppSettingsSaveResult> SaveAsync(AppSettings settings);
 
+    /// <summary>Saves <see cref="AppSettings.ColorBlindFriendlyLyrics"/> alone, keeping every other
+    /// key in the overlay as it is: a one-click toggle must not pin every default with it.</summary>
+    Task SaveColorBlindFriendlyLyricsAsync(bool on);
+
+    /// <summary>Saves <see cref="AppSettings.LyricsOffsetMilliseconds"/> alone, clamped, as
+    /// <see cref="SaveColorBlindFriendlyLyricsAsync"/> does.</summary>
+    Task SaveLyricsOffsetAsync(int milliseconds);
+
     /// <summary>Saves <see cref="AppSettings.NewVenueBackgrounds"/> alone, keeping every other key in
     /// the overlay as it is.</summary>
     Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds);

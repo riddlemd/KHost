@@ -25,7 +25,6 @@ public class ColorBlindLyricsToggleTests : BunitContext
     {
         // A fresh snapshot per read, as the real service builds one, so a click cannot edit the saved one.
         _appSettings.Current.Returns(_ => _saved with { });
-        _appSettings.SaveAsync(Arg.Any<AppSettings>()).Returns(new AppSettingsSaveResult(true));
 
         Services.AddSingleton(_appSettings);
         Services.AddSingleton(_flash);
@@ -57,21 +56,22 @@ public class ColorBlindLyricsToggleTests : BunitContext
 
         await cut.Find(Toggle).ClickAsync(new());
 
-        // The rest of the snapshot goes back as it was: this saves one setting, not a form.
-        await _appSettings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.ColorBlindFriendlyLyrics == !on && s.SegmentSeconds == 4));
+        // That one key alone: a whole-snapshot save would pin every default into the overlay.
+        await _appSettings.Received(1).SaveColorBlindFriendlyLyricsAsync(!on);
+        await _appSettings.DidNotReceive().SaveAsync(Arg.Any<AppSettings>());
         Assert.Equal((!on).ToString().ToLowerInvariant(), cut.Find(Toggle).GetAttribute("aria-pressed"));
     }
 
     [Fact]
-    public async Task Click_TheSaveIsRefused_StaysAsSaved_AndSaysWhy()
+    public async Task Click_TheSaveFails_StaysAsSaved_AndSaysSo()
     {
-        _appSettings.SaveAsync(Arg.Any<AppSettings>()).Returns(new AppSettingsSaveResult(false, "No admin has a password."));
+        _appSettings.SaveColorBlindFriendlyLyricsAsync(Arg.Any<bool>()).Returns(Task.FromException(new IOException("Disk full")));
         var cut = Render<ColorBlindLyricsToggle>();
 
         await cut.Find(Toggle).ClickAsync(new());
 
         Assert.Equal("false", cut.Find(Toggle).GetAttribute("aria-pressed"));
-        _flash.Received(1).Show("No admin has a password.", FlashType.Warning);
+        _flash.Received(1).Show("Colour-blind friendly lyrics could not be saved.", FlashType.Warning);
     }
 
     /// <summary>Another console, or the App Settings page, saved it: this one follows.</summary>

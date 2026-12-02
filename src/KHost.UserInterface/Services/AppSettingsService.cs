@@ -33,6 +33,13 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly AppSettingDescriptor BreakMusicProvider = Text(
         BreakMusicService.ServiceOptions.SectionName, "Provider", s => s.BreakMusicProvider, Blank);
 
+    private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
+        "Playback", "ColorBlindFriendlyLyrics", s => s.ColorBlindFriendlyLyrics);
+
+    // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
+    private static readonly AppSettingDescriptor LyricsOffsetMilliseconds = Int(
+        "Playback", "LyricsOffsetMilliseconds", s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
+
     private static readonly AppSettingDescriptor NewVenueBackgrounds = Choice(
         NewVenueBackgroundsSection, "NewVenueBackgrounds", s => s.NewVenueBackgrounds, VenueBackgrounds.Basic);
 
@@ -60,9 +67,8 @@ internal sealed class AppSettingsService : IAppSettingsService
         Int("Playback", "LeadInGraceSeconds", s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
         Flag("Playback", "DynamicLeadIns", s => s.DynamicLeadIns),
         Int("Playback", "DynamicLeadInPauseSeconds", s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
-        Flag("Playback", "ColorBlindFriendlyLyrics", s => s.ColorBlindFriendlyLyrics),
-        // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
-        Int("Playback", "LyricsOffsetMilliseconds", s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds),
+        ColorBlindFriendlyLyrics,
+        LyricsOffsetMilliseconds,
 
         Int("MediaStream", "SegmentSeconds", s => s.SegmentSeconds, 2, SegmentClamp),
         Int("MediaStream", "GraphicsScaleHeight", s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
@@ -279,6 +285,12 @@ internal sealed class AppSettingsService : IAppSettingsService
     internal Task SaveBreakMusicProviderAsync(string provider)
         => SaveOneAsync((BreakMusicProvider, provider.Trim()));
 
+    public Task SaveColorBlindFriendlyLyricsAsync(bool on)
+        => SaveOneAsync((ColorBlindFriendlyLyrics, on));
+
+    public Task SaveLyricsOffsetAsync(int milliseconds)
+        => SaveOneAsync((LyricsOffsetMilliseconds, LyricsOffset.ClampMilliseconds(milliseconds)));
+
     public Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds)
         => SaveOneAsync((NewVenueBackgrounds, backgrounds.ToString()));
 
@@ -290,7 +302,7 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Writes the given keys of one section, keeping every other key in the overlay as it is.</summary>
     /// <remarks>Not through <see cref="SaveAsync"/>: that writes every setting, which would pin today's
     /// defaults into the overlay of a host who never opened the page.</remarks>
-    private async Task SaveOneAsync(params (AppSettingDescriptor Setting, string? Value)[] values)
+    private async Task SaveOneAsync(params (AppSettingDescriptor Setting, JsonNode? Value)[] values)
     {
         var overlay = File.Exists(_overlayPath)
             ? JsonNode.Parse(await File.ReadAllTextAsync(_overlayPath)) as JsonObject ?? new JsonObject()

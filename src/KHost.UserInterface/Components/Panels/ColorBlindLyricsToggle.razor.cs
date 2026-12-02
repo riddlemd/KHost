@@ -38,20 +38,19 @@ public partial class ColorBlindLyricsToggle : IDisposable
 
     private async Task ToggleAsync()
     {
-        // The whole snapshot goes back, as the settings page sends it, with this one value moved.
-        if (AppSettings.Current is not { } settings) return;
-
-        settings.ColorBlindFriendlyLyrics = !_on;
+        var on = !_on;
 
         _saving = true;
         try
         {
-            var result = await AppSettings.SaveAsync(settings);
-
-            if (result.Saved)
-                _on = settings.ColorBlindFriendlyLyrics;
-            else
-                Flash.Show(result.Error ?? "Colour-blind friendly lyrics could not be saved.", FlashType.Warning);
+            // This one key alone: the whole snapshot would pin every default into the overlay of a
+            // host who never opened App Settings.
+            await AppSettings.SaveColorBlindFriendlyLyricsAsync(on);
+            _on = on;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Flash.Show("Colour-blind friendly lyrics could not be saved.", FlashType.Warning);
         }
         finally
         {
