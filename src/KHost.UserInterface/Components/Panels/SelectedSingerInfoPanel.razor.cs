@@ -7,6 +7,7 @@ using KHost.UserInterface.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services;
 using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Components.Panels;
@@ -22,6 +23,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private ITipsService TipsService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
+    [Inject] private IShowNightClock ShowNight { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private ILogger<SelectedSingerInfoPanel> Logger { get; set; } = default!;
@@ -322,8 +324,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
 
         var tips = await TipsService.GetByUserIdAsync(userId);
         _lifetimeTotalInCents = tips.Sum(t => t.AmountInCents);
-        _tonightTotalInCents = tips.Where(t => t.CreatedDate.ToLocalTime().Date == DateTime.Now.Date)
-                                   .Sum(t => t.AmountInCents);
+        // The show night, not the calendar day: a show running past midnight keeps its earlier tips.
+        _tonightTotalInCents = tips.Where(t => ShowNight.IsTonight(t.CreatedDate)).Sum(t => t.AmountInCents);
     }
 
     /// <summary>Whether this turn was queued under a name other than the singer's own.</summary>
