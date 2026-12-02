@@ -99,7 +99,12 @@ public class JsonFileCacheService : ICacheService
         }
     }
 
-    private string GetCacheLocation(string key)
-        => Path.Combine(_directory, JsonNamingPolicy.KebabCaseLower.ConvertName(key) + ".json");
+    /// <summary>The file a key is kept in, inside <paramref name="directory"/>.</summary>
+    /// <remarks>Also read by startup (<see cref="Plugins.PluginLoader.ReadState"/>), which runs before
+    /// this service exists, so the two can never name different files.</remarks>
+    public static string PathFor(string directory, string key)
+        => Path.Combine(directory, JsonNamingPolicy.KebabCaseLower.ConvertName(key) + ".json");
+
+    private string GetCacheLocation(string key) => PathFor(_directory, key);
 
 }

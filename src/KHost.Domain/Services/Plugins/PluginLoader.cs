@@ -38,7 +38,7 @@ public static class PluginLoader
 
     public static PluginsState ReadState(string cacheDirectory)
     {
-        var filePath = Path.Combine(cacheDirectory, "plugins.json");
+        var filePath = JsonFileCacheService.PathFor(cacheDirectory, PluginsState.CacheKey);
 
         try
         {
