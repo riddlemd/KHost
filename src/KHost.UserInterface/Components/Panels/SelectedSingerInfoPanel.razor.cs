@@ -2,7 +2,6 @@ using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.UserInterface.Models;
 using KHost.Abstractions.Services;
@@ -120,44 +119,19 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         return RemoveWithConfirmAsync(performance, selectNeighbour: true);
     }
 
-    private async Task LoadAndPlayAsync(Performance performance)
+    private Task LoadAndPlayAsync(Performance performance)
     {
         // An ad is nobody's turn, so it never matches this performance and would trip the guard
         // below for every row on the panel. A host has to be able to take the room back from one.
         if (PlaybackService.State == PlaybackState.Playing
             && !PlaybackService.IsPlayingAd
             && PlaybackService.CurrentPerformance?.Id != performance.Id)
-            return;
+            return Task.CompletedTask;
 
         if (!_mediaCache.TryGetValue(performance.MediaId, out var media) || media is null)
-            return;
+            return Task.CompletedTask;
 
-        // Not just the disabled button: cached media can be a render behind a status change.
-        // LoadAsync guards too, but a no-op falls through to PlayAsync, resuming the old performance.
-        if (media.Status != MediaStatus.Ready)
-            return;
-
-        // Before Load, which already moves the singer to the top and locks the slot.
-        if (!await PlaybackService.HasConnectedScreenAsync())
-        {
-            await DialogService.ShowNoScreensAsync();
-            return;
-        }
-
-        try
-        {
-            await PlaybackService.LoadAsync(performance, media);
-            await PlaybackService.PlayAsync();
-        }
-        catch (KHostException ex)
-        {
-            // Nothing reached the screens, so the host has to be told rather than left watching a
-            // queue that looks like it started.
-            await DialogService.ShowErrorAsync(
-                ex,
-                title: "Couldn't start this song",
-                onRetry: () => _ = LoadAndPlayAsync(performance));
-        }
+        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: () => LoadAndPlayAsync(performance));
     }
 
     private async Task OpenPerformanceHistoryDialogAsync()

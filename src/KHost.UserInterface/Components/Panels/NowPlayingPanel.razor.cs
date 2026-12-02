@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -107,32 +106,13 @@ public partial class NowPlayingPanel : IAsyncDisposable
     }
 
     /// <summary>Same load-then-play path the queue's own ▶ button uses
-    /// (<see cref="Panels.SelectedSingerInfoPanel"/>'s <c>LoadAndPlayAsync</c>): do nothing while a
-    /// song is loaded, and nothing when the top singer's next song is not Ready.</summary>
-    private async Task PlayNextAsync()
+    /// (<see cref="PlaybackStarts.LoadAndPlayAsync"/>): do nothing while a song is loaded.</summary>
+    private Task PlayNextAsync()
     {
-        if (PlaybackService.CurrentPerformance is not null) return;
-        if (_playNextPerformance is not { } performance || _playNextMedia is not { } media) return;
-        if (media.Status != MediaStatus.Ready) return;
+        if (PlaybackService.CurrentPerformance is not null) return Task.CompletedTask;
+        if (_playNextPerformance is not { } performance || _playNextMedia is not { } media) return Task.CompletedTask;
 
-        if (!await PlaybackService.HasConnectedScreenAsync())
-        {
-            await DialogService.ShowNoScreensAsync();
-            return;
-        }
-
-        try
-        {
-            await PlaybackService.LoadAsync(performance, media);
-            await PlaybackService.PlayAsync();
-        }
-        catch (KHostException ex)
-        {
-            await DialogService.ShowErrorAsync(
-                ex,
-                title: "Couldn't start this song",
-                onRetry: () => _ = PlayNextAsync());
-        }
+        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: PlayNextAsync);
     }
 
     private void RequestPlayNext() => InvokeAsync(() => _playNextRefresh.RequestAsync(Stale.PlayNext)).LogFailures(Logger);
