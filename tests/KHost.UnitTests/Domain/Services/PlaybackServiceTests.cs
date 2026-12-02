@@ -3886,6 +3886,22 @@ public class PlaybackServiceTests : IDisposable
         await _mediaStreams.Received().CloseAsync(Arg.Any<string>());
     }
 
+    // The console's ad button stays live during an ad (no performance is loaded), so a second ad
+    // replaces the first: the first one's voiceover must stop and its stream close, not run on.
+    [Fact]
+    public async Task PlayAdAsync_OverAnAdWithItsOwnAudio_ClosesTheFirstAdsAudio()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) });
+        _screenServer.ClearReceivedCalls();
+
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) }));
+
+        await _screenServer.Received().BroadcastCommandAsync(Arg.Any<StopBackgroundCommand>());
+        await _mediaStreams.Received().CloseAsync("stream-1");
+        await _mediaStreams.DidNotReceive().CloseAsync("stream-2");
+        Assert.True(_service.IsPlayingAd);
+    }
+
     // A host who needs the next singer up cannot be held by a fifteen-second card, so a load cuts
     // whatever ad is running rather than being refused behind it.
     [Fact]

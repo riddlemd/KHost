@@ -373,6 +373,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         ResetState();
 
+        // An ad over an ad replaces it. The main channel is reloaded below, but the first ad's own
+        // audio is on the background channel, which only this hands back; left alone it plays on
+        // under the new ad and its stream is never closed.
+        if (IsPlayingAd)
+            await _ads.CancelAsync();
+
         // Only what the room can hear takes the room. A silent still leaves the bed playing under
         // it rather than dropping the venue into fifteen seconds of nothing.
         if (ad.HasOwnAudio())
