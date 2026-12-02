@@ -19,12 +19,31 @@ public sealed class ScreenLayout
     /// <summary>How many of the bottom row's components sit before its gap (at the left).</summary>
     public int BottomGap { get; set; }
 
+    /// <summary>How far the top row sits in from the screen's top edge, as a percent of its shorter
+    /// side. Each edge has its own because a TV crops its edges by different amounts. Null in a layout
+    /// saved before then: it takes the venue's single edge margin (see <c>ScreenLayouts.Resolve</c>).
+    /// Zero takes the screen's own.</summary>
+    public double? MarginTop { get; set; }
+
+    /// <summary>How far the bottom row sits in from the screen's bottom edge; as <see cref="MarginTop"/>.</summary>
+    public double? MarginBottom { get; set; }
+
+    /// <summary>How far both rows sit in from the screen's left edge; as <see cref="MarginTop"/>.</summary>
+    public double? MarginLeft { get; set; }
+
+    /// <summary>How far both rows sit in from the screen's right edge; as <see cref="MarginTop"/>.</summary>
+    public double? MarginRight { get; set; }
+
     /// <summary>An independent copy, items included; changing one never affects the other.</summary>
     public ScreenLayout Clone() => new()
     {
         Items = [.. Items.Select(e => new ScreenLayoutItem { Item = e.Item, Slot = e.Slot, Order = e.Order, Size = e.Size, Moments = e.Moments })],
         TopGap = TopGap,
         BottomGap = BottomGap,
+        MarginTop = MarginTop,
+        MarginBottom = MarginBottom,
+        MarginLeft = MarginLeft,
+        MarginRight = MarginRight,
     };
 }
 

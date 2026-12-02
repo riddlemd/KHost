@@ -165,9 +165,17 @@
             min-width: 0;
         }
 
-        /* The top row hangs from the top edge, the bottom row stands on the bottom edge. */
-        .kh-row[data-row="top"] { align-items: flex-start; }
-        .kh-row[data-row="bottom"] { align-items: flex-end; }
+        /* The top row hangs from the top edge, the bottom row stands on the bottom edge, each held in
+           from its edges by the venue's margins: the whole row, bands and badges alike, so a TV that
+           crops an edge crops none of them and a band stays level with the badges beside it. */
+        .kh-row[data-row="top"] {
+            align-items: flex-start;
+            padding: var(--kh-edge-top, 0.2vmin) var(--kh-edge-right, 0.2vmin) 0 var(--kh-edge-left, 0.2vmin);
+        }
+        .kh-row[data-row="bottom"] {
+            align-items: flex-end;
+            padding: 0 var(--kh-edge-right, 0.2vmin) var(--kh-edge-bottom, 0.2vmin) var(--kh-edge-left, 0.2vmin);
+        }
 
         /* The words' area: the canvas, the intro card and the outro box all fit this. */
         #words {
@@ -204,8 +212,8 @@
         .kh-gap { flex: 1 1 0; align-self: stretch; }
         .kh-gap[data-idle="true"] { display: none; }
 
-        /* Badges are as wide as they are, inset from the screen's edges by the venue's edge margin and
-           held a little off the words: a page's line sits on its box's edge and its outline reaches past
+        /* Badges are as wide as they are, inset from the edges with their row, and held a little off
+           the words: a page's line sits on its box's edge and its outline reaches past
            it. Above the marquee and a still, as the corners always were: a band covering a code stops it
            scanning with no sign why. */
         .kh-row > [data-kind="badge"] {
@@ -214,10 +222,8 @@
             flex: none;
         }
 
-        .kh-row[data-row="top"] > [data-kind="badge"] { margin-top: var(--kh-edge-margin, 0.2vmin); margin-bottom: var(--kh-badge-words-gap); }
-        .kh-row[data-row="bottom"] > [data-kind="badge"] { margin-bottom: var(--kh-edge-margin, 0.2vmin); margin-top: var(--kh-badge-words-gap); }
-        .kh-row > [data-kind="badge"][data-edge-start="true"] { margin-left: var(--kh-edge-margin, 0.2vmin); }
-        .kh-row > [data-kind="badge"][data-edge-end="true"] { margin-right: var(--kh-edge-margin, 0.2vmin); }
+        .kh-row[data-row="top"] > [data-kind="badge"] { margin-bottom: var(--kh-badge-words-gap); }
+        .kh-row[data-row="bottom"] > [data-kind="badge"] { margin-top: var(--kh-badge-words-gap); }
 
         /* A component's size step (S/M/L/XL). */
         [data-component][data-size="small"] { --kh-item-scale: 0.78; }

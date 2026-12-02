@@ -245,18 +245,22 @@ public class EditVenueDialogQrCodeTests : BunitContext
         Assert.DoesNotContain(cut.FindAll(".kh-venue-settings-group__title"), title => title.TextContent == "Placement");
     }
 
-    /// <summary>The edge margin is still kept in the venue's QR offset, so older readers agree.</summary>
+    /// <summary>The margins are saved with the layout; the QR code's old offset follows its corner's,
+    /// so older readers agree.</summary>
     [Fact]
-    public async Task TheEdgeMargin_ReachesTheSavedVenue()
+    public async Task TheEdgeMargins_ReachTheSavedVenue()
     {
         Venue? saved = null;
-        var cut = Render(new Venue.VenueSettings { QrCodeSource = "any", QrCodeOffset = 1.5 }, venue => saved = venue);
+        var cut = Render(new Venue.VenueSettings { QrCodeSource = "any", QrCodeOffset = 1.5, QrCodeCorner = OverlayCorner.BottomLeft }, venue => saved = venue);
 
-        cut.Find("#venue-screen-edge-margin").Input("3.5");
+        cut.Find("#venue-screen-margin-bottom").Input("5.1");
+        cut.Find("#venue-screen-margin-top").Input("0");
         await cut.Find("form").SubmitAsync();
 
         Assert.NotNull(saved);
-        Assert.Equal(3.5, saved!.Settings.QrCodeOffset);
+        var layout = saved!.Settings.ScreenLayout!;
+        Assert.Equal((0.0, 5.1, 1.5, 1.5), (layout.MarginTop!.Value, layout.MarginBottom!.Value, layout.MarginLeft!.Value, layout.MarginRight!.Value));
+        Assert.Equal(5.1, saved.Settings.QrCodeOffset);
     }
 
     /// <summary>A venue that never placed its code opens on where a code would go anyway.</summary>

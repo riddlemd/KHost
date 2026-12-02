@@ -394,22 +394,35 @@ public class EditVenueScreenLayoutTests : BunitContext
         }
     }
 
-    /// <summary>The edge margin is kept in the venue's QR offset, its setting before it moved here.</summary>
+    /// <summary>Each edge has its own slider, which edits only that edge of the layout.</summary>
     [Fact]
-    public void TheEdgeMargin_EditsTheVenuesQrOffset()
+    public void EachEdgesMargin_EditsOnlyThatEdge()
     {
         var model = Model();
-        model.QrCodeOffset = 1.5;
+        (model.Layout.MarginTop, model.Layout.MarginBottom, model.Layout.MarginLeft, model.Layout.MarginRight) = (0, 1.5, 1.5, 1.5);
         var cut = Render(model);
 
-        var slider = cut.Find("#venue-screen-edge-margin");
-        Assert.Equal("1.5", slider.GetAttribute("value"));
+        var bottom = cut.Find("#venue-screen-margin-bottom");
+        Assert.Equal("1.5", bottom.GetAttribute("value"));
 
-        slider.Input("4.2");
+        bottom.Input("5.1");
 
-        Assert.Equal(4.2, model.QrCodeOffset);
-        Assert.Equal("4.2%", cut.Find(".kh-screen-layout__value").TextContent);
-        Assert.Contains("in from the screen\u2019s edges", cut.Find(".kh-screen-layout__edge .kh-hint__text").TextContent);
+        Assert.Equal((0.0, 5.1, 1.5, 1.5), (model.Layout.MarginTop!.Value, model.Layout.MarginBottom!.Value, model.Layout.MarginLeft!.Value, model.Layout.MarginRight!.Value));
+        Assert.Equal(["Screen\u2019s own", "5.1%", "1.5%", "1.5%"], cut.FindAll(".kh-screen-layout__edge .kh-screen-layout__value").Select(v => v.TextContent));
+        Assert.Contains("each has its own", cut.Find(".kh-screen-layout__edges .kh-hint__text").TextContent);
+    }
+
+    /// <summary>A template rearranges the components; the margins answer the venue's TV and stay.</summary>
+    [Fact]
+    public void ATemplate_KeepsTheVenuesMargins()
+    {
+        var model = Model();
+        model.Layout.MarginBottom = 5.1;
+        var cut = Render(model);
+
+        cut.FindAll(".kh-screen-layout__template")[1].Click();
+
+        Assert.Equal(5.1, model.Layout.MarginBottom);
     }
 
     // ── The preview ──

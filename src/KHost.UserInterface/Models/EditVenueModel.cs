@@ -142,11 +142,6 @@ public class EditVenueModel
     /// <summary>White around the code, in its own modules. Zero takes the screen's own.</summary>
     public int QrCodeSafeZone { get; set; }
 
-    /// <summary>The layout's edge margin: how far both rows' components sit in from the screen's
-    /// edges, as a percentage of the shorter side. Zero takes the screen's own. Kept in the QR
-    /// code's old offset setting, which it grew out of.</summary>
-    public double QrCodeOffset { get; set; }
-
     /// <summary>What the dialog opens on. Null <paramref name="venue"/> is Add, which starts from
     /// every default above and on <paramref name="defaults"/>.</summary>
     public static EditVenueModel From(Venue? venue, NewVenueDefaults defaults)
@@ -244,7 +239,6 @@ public class EditVenueModel
             NextSingerBackground = settings.NextSingerBackground,
             LyricProgress = settings.LyricProgress,
             QrCodeSafeZone = settings.QrCodeSafeZone,
-            QrCodeOffset = settings.QrCodeOffset,
         };
     }
 
@@ -310,10 +304,10 @@ public class EditVenueModel
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.LyricProgress = LyricProgress;
         venue.Settings.QrCodeSafeZone = QrCodeSafeZone;
-        venue.Settings.QrCodeOffset = QrCodeOffset;
 
         // A copy, so a later edit in a still-open dialog never reaches the saved venue. The older
-        // placement settings follow it, for anything that still reads them.
+        // placement settings follow it, for anything that still reads them (the edge margins, kept
+        // in the layout, write the QR code's old offset for its corner).
         venue.Settings.ScreenLayout = Layout.Copy();
         ScreenLayouts.WriteLegacy(venue.Settings, Layout);
     }

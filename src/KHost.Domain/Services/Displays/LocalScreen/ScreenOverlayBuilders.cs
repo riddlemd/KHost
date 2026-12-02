@@ -40,8 +40,9 @@ internal static class ScreenOverlayBuilders
 
     /// <summary>The layout as the screen places it: every component listed with its row and place in
     /// it, each row's gap, and the rows' inset from the edges.</summary>
-    /// <remarks>The inset is the venue's old QR offset setting (percent of the shorter side), which
-    /// now means the edge margin of both rows; unset is the screen's default.</remarks>
+    /// <remarks>Each edge's inset is the layout's own (percent of the shorter side), or the venue's
+    /// single older edge margin for a layout saved before edges had their own; zero or unset is the
+    /// screen's default. The draft carries its own, so a margin shows on screen before Save.</remarks>
     internal static SetScreenLayoutCommand BuildScreenLayout(Venue.VenueSettings? settings, ScreenLayout layout, bool draft = false)
     {
         var resolved = ScreenLayouts.Normalise(layout);
@@ -60,9 +61,20 @@ internal static class ScreenOverlayBuilders
             ],
             TopGap = resolved.TopGap,
             BottomGap = resolved.BottomGap,
-            EdgeMargin = settings is { QrCodeOffset: > 0 } ? settings.QrCodeOffset : DefaultEdgeMargin,
+            MarginTop = EdgeMargin(resolved.MarginTop, settings),
+            MarginBottom = EdgeMargin(resolved.MarginBottom, settings),
+            MarginLeft = EdgeMargin(resolved.MarginLeft, settings),
+            MarginRight = EdgeMargin(resolved.MarginRight, settings),
             Draft = draft,
         };
+    }
+
+    // An edge the layout never set takes the venue's single older margin; nothing set at all, the
+    // screen's own.
+    private static double EdgeMargin(double? own, Venue.VenueSettings? settings)
+    {
+        var margin = own ?? settings?.QrCodeOffset ?? 0;
+        return margin > 0 ? margin : DefaultEdgeMargin;
     }
 
     /// <summary>What the screen needs, beside its own song clock, to tell the moments apart.</summary>

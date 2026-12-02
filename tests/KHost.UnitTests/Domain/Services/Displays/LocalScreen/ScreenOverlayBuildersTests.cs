@@ -59,28 +59,46 @@ public class ScreenOverlayBuildersTests
         Assert.False(ScreenOverlayBuilders.BuildScreenLayout(null, Layout()).Draft);
     }
 
+    private static (double Top, double Bottom, double Left, double Right) Margins(SetScreenLayoutCommand command)
+        => (command.MarginTop, command.MarginBottom, command.MarginLeft, command.MarginRight);
+
     [Fact]
-    public void BuildScreenLayout_TheVenuesOffset_IsTheEdgeMargin()
+    public void BuildScreenLayout_EachEdgesOwnMargin_IsSentForThatEdge()
+    {
+        var layout = Layout();
+        (layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight) = (0.5, 5.1, 1.0, 2.5);
+
+        var command = ScreenOverlayBuilders.BuildScreenLayout(new Venue.VenueSettings { QrCodeOffset = 9 }, layout);
+
+        Assert.Equal((0.5, 5.1, 1.0, 2.5), Margins(command));
+    }
+
+    /// <summary>A layout saved before each edge had its own reads the venue's single margin on all four.</summary>
+    [Fact]
+    public void BuildScreenLayout_ALayoutWithNoMarginsOfItsOwn_TakesTheVenuesSingleOne()
     {
         var command = ScreenOverlayBuilders.BuildScreenLayout(new Venue.VenueSettings { QrCodeOffset = 1.5 }, Layout());
 
-        Assert.Equal(1.5, command.EdgeMargin);
+        Assert.Equal((1.5, 1.5, 1.5, 1.5), Margins(command));
     }
 
     [Theory]
     [InlineData(0.0)]
     [InlineData(-1.0)]
-    public void BuildScreenLayout_NoOffsetSet_TakesTheScreensDefault(double offset)
+    public void BuildScreenLayout_NoMarginSet_TakesTheScreensDefault(double offset)
     {
-        var command = ScreenOverlayBuilders.BuildScreenLayout(new Venue.VenueSettings { QrCodeOffset = offset }, Layout());
+        var layout = Layout();
+        layout.MarginBottom = 3;
 
-        Assert.Equal(0.2, command.EdgeMargin);
+        var command = ScreenOverlayBuilders.BuildScreenLayout(new Venue.VenueSettings { QrCodeOffset = offset }, layout);
+
+        Assert.Equal((0.2, 3.0, 0.2, 0.2), Margins(command));
     }
 
     [Fact]
     public void BuildScreenLayout_NoVenue_TakesTheScreensDefault()
     {
-        Assert.Equal(0.2, ScreenOverlayBuilders.BuildScreenLayout(null, Layout()).EdgeMargin);
+        Assert.Equal((0.2, 0.2, 0.2, 0.2), Margins(ScreenOverlayBuilders.BuildScreenLayout(null, Layout())));
     }
 
     [Fact]

@@ -101,7 +101,10 @@ public class ScreenCommandSerializationTests
             ],
             TopGap = 1,
             BottomGap = 0,
-            EdgeMargin = 2.5,
+            MarginTop = 0.5,
+            MarginBottom = 5.1,
+            MarginLeft = 1,
+            MarginRight = 2.5,
         },
         [nameof(SetScreenStateCommand)] = new SetScreenStateCommand { PerformanceUnderWay = true, BreakMusicPlaying = false },
 

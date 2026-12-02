@@ -4,6 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadScreen, plain } = require('./load-screen.js');
 const { createFakeDom } = require('./fake-dom.js');
+const fs = require('node:fs');
+const path = require('node:path');
 
 /// A layout over a fake page: the two rows, the words' layer, and a settable clock.
 function layoutOn(screen) {
@@ -84,7 +86,7 @@ test('screenLayoutNormalise_KeepsOnlyWhatEachComponentMayTake', () => {
         ],
         topGap: 2.7,
         bottomGap: -1,
-        edgeMargin: 1.5,
+        edgeMargins: { top: 0, bottom: 5.1, left: 'wide', right: -2 },
     }));
 
     assert.deepEqual(layout.items.map((e) => e.key),
@@ -95,7 +97,10 @@ test('screenLayoutNormalise_KeepsOnlyWhatEachComponentMayTake', () => {
         'a size it does not know is medium; moments only those the bar has anything to show at');
     assert.equal(layout.items[2].row, 'off', 'a component not listed is off');
     assert.deepEqual([layout.items[5].row, layout.items[5].size, layout.items[5].moments], ['bottom', 'extra-large', ['between']], 'the first entry wins');
-    assert.deepEqual([layout.gaps, layout.edgeMargin], [{ top: 2, bottom: 0 }, 1.5]);
+    assert.deepEqual([layout.gaps, layout.edgeMargins], [{ top: 2, bottom: 0 }, { top: 0, bottom: 5.1, left: 0, right: 0 }],
+        'each edge its own; one that is not a positive number is the screen\'s own');
+    assert.deepEqual(plain(screen.screenLayoutNormalise({ items: [] })).edgeMargins, { top: 0, bottom: 0, left: 0, right: 0 },
+        'none sent, every edge the screen\'s own');
 });
 
 test('screenLayoutMoment_ReadsTheNightFromTheSongAndTheHost', () => {
@@ -166,8 +171,7 @@ test('createScreenLayout_Classic_PutsEachRowInOrderWithTheBandsStackedAndTheGapB
         'the code is not ticked for Singing (the whole song), so it gives its room back');
     assert.deepEqual(shape(rows.bottom), ['[lyric-progress + marquee]'], 'a band takes the gap\'s space; first in the row on top');
 
-    const [singer, , gap] = rows.top.children;
-    assert.deepEqual([singer.dataset.edgeStart, gap.dataset.edgeStart], ['true', undefined]);
+    const [singer] = rows.top.children;
     assert.deepEqual([singer.dataset.row, singer.dataset.kind], ['top', 'badge']);
 
     // Between singers it is up, at the top right, small.
@@ -176,7 +180,7 @@ test('createScreenLayout_Classic_PutsEachRowInOrderWithTheBandsStackedAndTheGapB
     setClock(null);
     assert.equal(layout.tick(), 'between');
     const code = rows.top.children.find((c) => c.dataset && c.dataset.component === 'guest-qr-code');
-    assert.deepEqual([code.dataset.edgeEnd, code.dataset.size, code.dataset.kind], ['true', 'small', 'badge']);
+    assert.deepEqual([code.dataset.size, code.dataset.kind], ['small', 'badge']);
 });
 
 test('createScreenLayout_BandsInOneRow_TellTheBarWhichSideTheMarqueeIsOn', () => {
@@ -413,18 +417,36 @@ test('createScreenLayout_SameLayoutAgain_MovesNothing', () => {
     assert.equal(moves.count, before, 'a draft resent on every edit costs nothing when nothing moved');
 });
 
-test('createScreenLayout_Layout_SetsTheEdgeMarginAndEachComponentsSize', () => {
+test('createScreenLayout_Layout_SetsEachEdgesMarginAndEachComponentsSize', () => {
     const screen = loadScreen();
     const { layout, doc } = layoutOn(screen);
+    const style = doc.documentElement.style;
+    const margins = () => ['top', 'bottom', 'left', 'right'].map((edge) => style.getPropertyValue(`--kh-edge-${edge}`));
 
-    layout.setLayout({ items: [item('guest-qr-code', 'bottom', 0, { size: 'extra-large' }), item('marquee', 'top', 0, { size: 'large' })], edgeMargin: 2.5 });
+    layout.setLayout({ items: [item('guest-qr-code', 'bottom', 0, { size: 'extra-large' }), item('marquee', 'top', 0, { size: 'large' })],
+        edgeMargins: { top: 0.5, bottom: 5.1, left: 1, right: 2.5 } });
 
-    assert.equal(doc.documentElement.style.getPropertyValue('--kh-edge-margin'), '2.5vmin');
+    assert.deepEqual(margins(), ['0.5vmin', '5.1vmin', '1vmin', '2.5vmin'], 'each edge its own, so a TV that crops one more is met there');
     assert.equal(layout.element('guest-qr-code').dataset.size, 'extra-large');
     assert.equal(layout.element('marquee').dataset.size, undefined, 'the marquee sizes by its own text size');
 
-    layout.setLayout({ items: [], edgeMargin: 0 });
-    assert.equal(doc.documentElement.style.getPropertyValue('--kh-edge-margin'), '', 'zero is the screen\'s own margin');
+    layout.setLayout({ items: [], edgeMargins: { top: 0, bottom: 3, left: 0, right: 0 } });
+    assert.deepEqual(margins(), ['', '3vmin', '', ''], 'zero is the screen\'s own margin');
+});
+
+test('screenPage_EdgeMargins_PadTheRowsSoBandsMoveWithTheirBadges', () => {
+    // The rows carry the margins, not the badges: a marquee or lyric bar moves in with the components
+    // beside it, so a TV that crops an edge crops neither, and their tops stay level.
+    const html = fs.readFileSync(path.join(__dirname, '..', 'screen-ui', 'index.html'), 'utf8');
+    const rule = (selector) => {
+        const at = html.indexOf(`${selector} {`);
+        assert.ok(at >= 0, `${selector} has a rule`);
+        return html.slice(at, html.indexOf('}', at));
+    };
+
+    assert.match(rule('.kh-row[data-row="top"]'), /padding:\s*var\(--kh-edge-top[^;]*var\(--kh-edge-right[^;]*\s0\s+var\(--kh-edge-left/);
+    assert.match(rule('.kh-row[data-row="bottom"]'), /padding:\s*0\s+var\(--kh-edge-right[^;]*var\(--kh-edge-bottom[^;]*var\(--kh-edge-left/);
+    assert.doesNotMatch(html, /--kh-edge-margin/, 'no badge keeps a margin of its own from the edge');
 });
 
 test('createScreenLayout_Theme_RedrawsTheLyricBarInTheVenuesSungColour', () => {

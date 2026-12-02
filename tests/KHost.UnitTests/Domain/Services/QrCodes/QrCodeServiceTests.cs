@@ -1,3 +1,4 @@
+using KHost.Common.Display;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
@@ -196,6 +197,21 @@ public class QrCodeServiceTests
         var offer = Assert.IsType<QrCodeOffer>(await service.ReadOfferAsync());
         Assert.Equal(4, offer.SafeZone);
         Assert.Equal(3.5, offer.Offset);
+    }
+
+    /// <summary>A display that only knows corners clears both edges of the code's corner.</summary>
+    [Fact]
+    public async Task ReadOfferAsync_EachEdgeHasItsOwnMargin_OffersTheLargerAtTheCodesCorner()
+    {
+        var layout = ScreenLayouts.FromLegacy(new Venue.VenueSettings { QrCodeCorner = OverlayCorner.BottomLeft });
+        (layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight) = (9, 5.1, 1, 7);
+        Arrange(new Venue.VenueSettings { QrCodeOffset = 3.5, ScreenLayout = layout });
+        var service = Service();
+
+        await service.RegisterAsync(Code("example"));
+
+        var offer = Assert.IsType<QrCodeOffer>(await service.ReadOfferAsync());
+        Assert.Equal(5.1, offer.Offset);
     }
 
     /// <summary>Only the chosen source is offered; the rest stay registered, so switching is instant.</summary>

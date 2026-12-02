@@ -111,7 +111,8 @@ public sealed class QrCodeService : BaseService, IQrCodeService
         // Placed nowhere is shown nowhere; shown at no moment of a song is down while someone sings.
         // The local screen applies the finer moments itself; a display that only knows corners gets
         // the code whenever the layout shows it at all.
-        var placed = ScreenLayouts.Resolve(settings).Find(ScreenItem.GuestQrCode);
+        var layout = ScreenLayouts.Resolve(settings);
+        var placed = layout.Find(ScreenItem.GuestQrCode);
         if (placed.Slot == ScreenSlot.Off)
             return null;
 
@@ -153,7 +154,8 @@ public sealed class QrCodeService : BaseService, IQrCodeService
 
             // A venue never asked stores zero, which means "no preference" rather than "none".
             SafeZone = settings.QrCodeSafeZone > 0 ? settings.QrCodeSafeZone : null,
-            Offset = settings.QrCodeOffset > 0 ? settings.QrCodeOffset : null,
+            // Its corner's margin: each edge has its own now, and a corner display clears both.
+            Offset = layout.CornerMargin(ScreenItem.GuestQrCode) is > 0 and var offset ? offset : null,
         };
     }
 

@@ -40,12 +40,18 @@ function screenLayoutNormalise(message) {
     });
 
     const gap = (value) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0);
-    const margin = Number(message && message.edgeMargin);
+    // Each edge its own, a percent of the shorter side; anything but a positive number is the
+    // screen's own.
+    const sent = (message && message.edgeMargins) || {};
+    const margin = (edge) => {
+        const value = Number(sent[edge]);
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    };
 
     return {
         items,
         gaps: { top: gap(message && message.topGap), bottom: gap(message && message.bottomGap) },
-        edgeMargin: Number.isFinite(margin) && margin > 0 ? margin : 0,
+        edgeMargins: { top: margin('top'), bottom: margin('bottom'), left: margin('left'), right: margin('right') },
         // A layout being edited: everything placed shows, a stand-in for what has nothing to say.
         draft: !!(message && message.draft === true),
     };
@@ -281,13 +287,6 @@ function createScreenLayout({
             fill(stacks[row], bands.map((key) => shownElement(key)));
             setData(gaps[row], 'idle', gapIdle ? 'true' : 'false');
 
-            // The first and last things in the row hold the edge margin from the screen's sides.
-            const real = nodes.filter((node) => node !== gaps[row] || !gapIdle);
-            for (const node of nodes) {
-                setData(node, 'edgeStart', node === real[0] ? 'true' : null);
-                setData(node, 'edgeEnd', node === real[real.length - 1] ? 'true' : null);
-            }
-
             // A band's neighbours in its column, toward the screen's edge and toward the words: the
             // top row's column runs from its edge down, the bottom row's from the words down.
             const towardEdge = row === 'top' ? -1 : 1;
@@ -322,11 +321,13 @@ function createScreenLayout({
             }
         }
 
-        // The badges' inset from the screen's edges, a percent of the shorter side; the
-        // stylesheet's own when the venue left it at zero.
+        // Each edge's inset, a percent of the shorter side, which pads the rows along it: the bands
+        // move in with the badges. The stylesheet's own when the venue left it at zero.
         const style = doc.documentElement.style;
-        if (layout.edgeMargin > 0) style.setProperty('--kh-edge-margin', `${layout.edgeMargin}vmin`);
-        else style.removeProperty('--kh-edge-margin');
+        for (const [edge, margin] of Object.entries(layout.edgeMargins)) {
+            if (margin > 0) style.setProperty(`--kh-edge-${edge}`, `${margin}vmin`);
+            else style.removeProperty(`--kh-edge-${edge}`);
+        }
 
         if (placedListener) placedListener(moment);
     }

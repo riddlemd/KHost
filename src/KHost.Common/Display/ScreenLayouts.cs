@@ -41,12 +41,41 @@ public static class ScreenLayouts
     /// <summary>Whether the component stretches across its row and stacks with the row's other bands.</summary>
     public static bool IsBand(ScreenItem item) => ScreenComponents.Info(item).IsBand;
 
+    /// <summary>The most an edge margin can be, in percent of the screen's shorter side.</summary>
+    public const double MaxEdgeMargin = 20;
+
     /// <summary>The venue's layout, whole and tidy (see <see cref="Normalise"/>). A venue that never
-    /// saved a layout gets the one its older settings describe; no venue places nothing.</summary>
+    /// saved a layout gets the one its older settings describe; no venue places nothing. An edge with
+    /// no margin of its own takes the venue's single older one, so every edge has one.</summary>
     public static ScreenLayout Resolve(Venue.VenueSettings? settings)
     {
         if (settings is null) return Normalise(new ScreenLayout());
-        return Normalise(settings.ScreenLayout ?? FromLegacy(settings));
+
+        var layout = Normalise(settings.ScreenLayout ?? FromLegacy(settings));
+        var single = Math.Clamp(settings.QrCodeOffset, 0, MaxEdgeMargin);
+        layout.MarginTop ??= single;
+        layout.MarginBottom ??= single;
+        layout.MarginLeft ??= single;
+        layout.MarginRight ??= single;
+        return layout;
+    }
+
+    /// <summary>The margin of the corner a placed component is nearest: the larger of its row's edge
+    /// and its side's edge, so a display that only knows corners clears both. Null when it is off,
+    /// or the layout sets neither edge.</summary>
+    public static double? CornerMargin(this ScreenLayout layout, ScreenItem item)
+    {
+        var (rowEdge, sideEdge) = layout.CornerOf(item) switch
+        {
+            OverlayCorner.TopLeft => (layout.MarginTop, layout.MarginLeft),
+            OverlayCorner.TopRight => (layout.MarginTop, layout.MarginRight),
+            OverlayCorner.BottomLeft => (layout.MarginBottom, layout.MarginLeft),
+            OverlayCorner.BottomRight => (layout.MarginBottom, layout.MarginRight),
+            _ => ((double?)null, (double?)null),
+        };
+
+        if (rowEdge is null && sideEdge is null) return null;
+        return Math.Max(rowEdge ?? 0, sideEdge ?? 0);
     }
 
     /// <summary>The entry for one component; every component has one in a normalised layout.</summary>
@@ -151,7 +180,18 @@ public static class ScreenLayouts
         return moments;
     }
 
-    /// <summary>Whether two layouts place everything the same.</summary>
+    /// <summary>Whether two layouts hold every edge the same distance in. Apart from
+    /// <see cref="SameAs"/>, since a template places components and leaves the margins to the venue.</summary>
+    public static bool SameMarginsAs(this ScreenLayout a, ScreenLayout b)
+    {
+        var x = Normalise(a);
+        var y = Normalise(b);
+        return x.MarginTop == y.MarginTop && x.MarginBottom == y.MarginBottom
+            && x.MarginLeft == y.MarginLeft && x.MarginRight == y.MarginRight;
+    }
+
+    /// <summary>Whether two layouts place everything the same (where, how big, when); the edge
+    /// margins are <see cref="SameMarginsAs"/>.</summary>
     public static bool SameAs(this ScreenLayout a, ScreenLayout b)
     {
         var x = Normalise(a);
@@ -198,6 +238,10 @@ public static class ScreenLayouts
             Items = items,
             TopGap = Math.Clamp(layout.TopGap, 0, Count(ScreenSlot.Top)),
             BottomGap = Math.Clamp(layout.BottomGap, 0, Count(ScreenSlot.Bottom)),
+            MarginTop = Margin(layout.MarginTop),
+            MarginBottom = Margin(layout.MarginBottom),
+            MarginLeft = Margin(layout.MarginLeft),
+            MarginRight = Margin(layout.MarginRight),
         };
 
         // In its one order (left side, bands, right side), so two layouts that place everything on
@@ -205,6 +249,10 @@ public static class ScreenLayouts
         Tidy(normal);
         return normal;
     }
+
+    // Unset stays unset (the venue's single margin answers it); a set one is held within range.
+    private static double? Margin(double? value) =>
+        value is { } set && double.IsFinite(set) ? Math.Clamp(set, 0, MaxEdgeMargin) : null;
 
     /// <summary>The layout a venue's older placement settings describe, so it looks as it did: a
     /// component in a left corner sits before its row's bands (or gap), a right one after; in each
@@ -315,6 +363,7 @@ public static class ScreenLayouts
             _ => QrCodeSize.Medium,
         };
         settings.QrCodeHideDuringSong = (qr.Moments & ScreenMoments.Singing) == 0;
+        if (resolved.CornerMargin(ScreenItem.GuestQrCode) is { } qrMargin) settings.QrCodeOffset = qrMargin;
 
         var card = resolved.Find(ScreenItem.BreakMusicCard);
         settings.BreakMusicCardEnabled = card.Slot != ScreenSlot.Off && (card.Moments & ScreenMoments.BetweenSingers) != 0;
