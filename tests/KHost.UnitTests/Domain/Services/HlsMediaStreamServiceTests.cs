@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using KHost.Abstractions.Models;
 using KHost.Domain.Services;
+using KHost.Domain.Services.BurnIn;
 using KHost.Common.Media;
 
 namespace KHost.UnitTests.Domain.Services;
@@ -452,6 +453,36 @@ public class HlsMediaStreamServiceTests : IDisposable
 
         Assert.Contains("[0:a:1]volume=0.300[l1]", arguments);
         Assert.Contains("[0:a:2]volume=0.300[l2]", arguments);
+    }
+
+    [Fact]
+    public void BuildArguments_MixesACdgCompanionsTracks_FromTheAudioInput()
+    {
+        var arguments = HlsArguments.BuildArguments(
+            new EncodeInputs("/songs/a.cdg", TimeSpan.Zero, 0, 0, 2)
+            {
+                CompanionAudioPath = "/songs/a.m4a", Mix = ThreeTrackMix(lead: 40, backing: 80),
+            });
+
+        // The .cdg is input 0 and carries no sound; the tracks are in the audio beside it.
+        Assert.Contains("[1:a:0]volume=1.000[m0]", arguments);
+        Assert.Contains("[1:a:2]volume=0.400[l2]", arguments);
+        Assert.DoesNotContain("[0:a:", arguments);
+    }
+
+    [Fact]
+    public void BuildArguments_MixesACdgCompanionsTracks_FromTheAudioInput_UnderBurnedInWords()
+    {
+        var arguments = HlsArguments.BuildArguments(
+            new EncodeInputs("/songs/a.cdg", TimeSpan.Zero, 0, 0, 2)
+            {
+                CompanionAudioPath = "/songs/a.m4a",
+                Mix = ThreeTrackMix(lead: 40, backing: 80),
+                BurnIn = new BurnInOverlay(1280, 720, 30, BurnInBase.SourceVideo),
+            });
+
+        Assert.Contains("[1:a:1]volume=0.800[b1]", arguments);
+        Assert.DoesNotContain("[0:a:", arguments);
     }
 
     /// <summary>Named and ordered as the real files are: music first, then backing, then lead.</summary>
