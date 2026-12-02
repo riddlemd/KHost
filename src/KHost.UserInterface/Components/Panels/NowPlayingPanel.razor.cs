@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Panels;
 
-public partial class NowPlayingPanel : IDisposable
+public partial class NowPlayingPanel : IAsyncDisposable
 {
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
@@ -229,11 +229,25 @@ public partial class NowPlayingPanel : IDisposable
     private static string FormatTime(TimeSpan ts) =>
         $"{(int)ts.TotalMinutes}:{ts.Seconds:D2}";
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _subscriptions.Dispose();
 
         PlaybackService.PositionChanged -= OnStateChanged;
+
+        // The panel is built again on every return to the dashboard; an import left behind stays
+        // pinned in the page for the rest of the session.
+        try
+        {
+            if (_seekBar is not null)
+                await _seekBar.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit went away before the panel did; there is nothing left to release.
+        }
+
+        GC.SuppressFinalize(this);
     }
 
     [Flags]

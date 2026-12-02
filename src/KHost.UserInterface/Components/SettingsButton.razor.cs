@@ -10,7 +10,7 @@ using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components;
 
-public partial class SettingsButton : IDisposable
+public partial class SettingsButton : IAsyncDisposable
 {
     private const string HomeRoute = "/";
     private const string VenueSection = "venue";
@@ -258,8 +258,20 @@ public partial class SettingsButton : IDisposable
     public static bool IsSameRoute(string path, string route)
         => string.Equals(path.TrimEnd('/'), route.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         _subscriptions.Dispose();
+
+        try
+        {
+            if (_module is not null)
+                await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The circuit went away before the menu did; there is nothing left to release.
+        }
+
+        GC.SuppressFinalize(this);
     }
 }

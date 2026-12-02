@@ -12,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using Microsoft.JSInterop;
 
 namespace KHost.UnitTests.UserInterface.Components;
 
@@ -92,6 +93,21 @@ public class SettingsButtonDisplayTests : BunitContext
     private static IElement Row(IReadOnlyList<IElement> rows, string text)
         => rows.FirstOrDefault(r => r.TextContent.Contains(text, StringComparison.Ordinal))
            ?? throw new InvalidOperationException($"No row reads '{text}'");
+
+    /// <summary>The menu sits in the header for the whole session; a script it imported is let
+    /// go when it does go.</summary>
+    [Fact]
+    public async Task TheFlyoutsScript_IsReleased_WhenTheMenuGoes()
+    {
+        var js = new ModuleRecordingJSRuntime();
+        Services.AddSingleton<IJSRuntime>(js);
+        OpenDisplaySection();
+        Assert.NotEmpty(js.Modules);
+
+        await DisposeComponentsAsync();
+
+        Assert.All(js.Modules, module => Assert.Equal(1, module.Disposals));
+    }
 
     // --- what the row in Quick Settings says ---
 
