@@ -14,14 +14,11 @@ public partial class EditMediaDialog
     [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private IFileRevealService FileReveal { get; set; } = default!;
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public Media? Media { get; set; }
 
     [Parameter] public EventCallback<Media> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private EditMediaModel _model = new();
-    private EditContext _editContext = default!;
 
     private bool IsNotDownloaded => _model.Status == MediaStatus.NotDownloaded;
 
@@ -42,16 +39,10 @@ public partial class EditMediaDialog
                 Status = Media.Status,
                 ImageScaling = Media.ImageScaling
             };
-        _editContext = new EditContext(_model);
+        EditContext = new EditContext(_model);
     }
 
-    private async Task SubmitAsync()
-    {
-        if (_editContext.Validate())
-            await SaveAsync();
-    }
-
-    private async Task SaveAsync()
+    protected override async Task SaveAsync()
     {
         if (Media is null)
         {
@@ -102,12 +93,6 @@ public partial class EditMediaDialog
     private void Reveal()
     {
         if (Media?.FilePath is { Length: > 0 } path) FileReveal.Reveal(path);
-    }
-
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
-        await OnClose.InvokeAsync();
     }
 
     public record DialogRequest : EditDialogRequest<Media>

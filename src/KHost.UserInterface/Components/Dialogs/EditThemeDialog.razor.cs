@@ -11,14 +11,11 @@ public partial class EditThemeDialog
 
     [Inject] private IThemeService ThemeService { get; set; } = default!;
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public ThemeDefinition? Theme { get; set; }
 
     [Parameter] public EventCallback<ThemeDefinition> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private EditThemeModel _model = new();
-    private EditContext _editContext = default!;
 
     // DialogHost keys every dialog by request id, so a fresh instance is created per open; this
     // runs exactly once with Theme already bound.
@@ -36,7 +33,7 @@ public partial class EditThemeDialog
                 : await ThemeService.ReadVariablesAsync(Theme.Id)
         };
 
-        _editContext = new EditContext(_model);
+        EditContext = new EditContext(_model);
     }
 
     private static string FieldId(ThemeVariable field) => $"theme-field-{field.Key.TrimStart('-')}";
@@ -59,25 +56,17 @@ public partial class EditThemeDialog
     private void DeriveShades()
     {
         ThemeCss.DeriveShades(_model.Values);
-        _editContext.Validate();
+        EditContext.Validate();
     }
 
     private void Set(string key, string? value)
     {
         _model.Values[key] = value?.Trim() ?? "";
-        _editContext.Validate();
+        EditContext.Validate();
     }
 
-    public async Task CloseAsync()
+    protected override async Task SaveAsync()
     {
-        IsOpen = false;
-        await OnClose.InvokeAsync();
-    }
-
-    private async Task SaveAsync()
-    {
-        if (!_editContext.Validate()) return;
-
         var theme = new ThemeDefinition
         {
             Id = _model.Id,

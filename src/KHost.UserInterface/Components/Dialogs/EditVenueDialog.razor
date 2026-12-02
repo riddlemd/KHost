@@ -1,3 +1,4 @@
+@inherits EditDialogBase
 @using System.ComponentModel.DataAnnotations
 @using KHost.UserInterface.Models
 
@@ -6,7 +7,7 @@
         <Icon Name="geo-alt-fill" /> @(_isNew ? "Add Venue" : "Edit Venue")
     </Header>
     <Body>
-        <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" OnInvalidSubmit="RevealErrors" class="kh-venue-settings kh-venue-settings--columns">
+        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmit" class="kh-venue-settings kh-venue-settings--columns">
             <DataAnnotationsValidator />
             <div class="kh-venue-settings__section kh-venue-settings__section--head">
                 <div class="kh-venue-settings__field">

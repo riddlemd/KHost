@@ -9,10 +9,7 @@ public partial class ShowLyricsDialog : IDisposable
 {
     private const string _rootClassName = "kh-show-lyrics-dialog";
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public string Query { get; set; } = "";
-
-    [Parameter] public EventCallback OnClose { get; set; }
 
     [Inject] private ILyricsService LyricsService { get; set; } = default!;
 
@@ -40,12 +37,6 @@ public partial class ShowLyricsDialog : IDisposable
         }
 
         _loading = false;
-    }
-
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
-        await OnClose.InvokeAsync();
     }
 
     public void Dispose()

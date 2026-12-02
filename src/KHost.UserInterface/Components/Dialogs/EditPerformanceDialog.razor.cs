@@ -33,7 +33,6 @@ public partial class EditPerformanceDialog
     private SongControlValues _opened = new();
     private IReadOnlyList<AudioTrack> _tracks = [];
     private AliasModel _alias = new();
-    private EditContext _editContext = new(new AliasModel());
 
     /// <summary>Off for a venue never asked, matching where the queue shows an alias at all.</summary>
     private bool _allowAliases;
@@ -58,7 +57,6 @@ public partial class EditPerformanceDialog
 
     private IReadOnlyList<VisualiserPreset> _presets = [];
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public Performance? Performance { get; set; }
 
     /// <summary>The song, for its title and to find which voices it ships apart.</summary>
@@ -68,7 +66,6 @@ public partial class EditPerformanceDialog
     [Parameter] public string? SingerName { get; set; }
 
     [Parameter] public EventCallback<PerformanceEdit> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private string _fallbackName =>
         string.IsNullOrWhiteSpace(SingerName) ? "the singer’s own name" : SingerName!;
@@ -76,6 +73,9 @@ public partial class EditPerformanceDialog
     // DialogHost keys every dialog by request id, so this runs once per open with the turn bound.
     protected override async Task OnInitializedAsync()
     {
+        // A blank alias until the turn is read: the form renders before the first await returns.
+        EditContext = new EditContext(new AliasModel());
+
         _allowAliases = (await VenuesService.ReadSelectedVenueAsync())?.Settings.AllowAliases ?? false;
 
         if (Performance is not { } performance)
@@ -88,7 +88,7 @@ public partial class EditPerformanceDialog
         _offersBackground = performance.QueuePosition is not null && await DrawsBackgroundAsync(Media);
         if (_offersBackground) OpenBackground(performance.Background);
         _alias = new AliasModel { SungAs = performance.SungAs };
-        _editContext = new EditContext(_alias);
+        EditContext = new EditContext(_alias);
 
         // What LoadAsync would start the song at, so the editor opens on what the room would hear.
         _values = new SongControlValues
@@ -113,13 +113,7 @@ public partial class EditPerformanceDialog
         _ready = true;
     }
 
-    private async Task SubmitAsync()
-    {
-        if (_editContext.Validate())
-            await SaveAsync();
-    }
-
-    private async Task SaveAsync()
+    protected override async Task SaveAsync()
     {
         if (!_ready) return;
 
@@ -237,12 +231,6 @@ public partial class EditPerformanceDialog
         Backing = values.Backing,
         Voices = new Dictionary<string, int>(values.Voices),
     };
-
-    private async Task CloseAsync()
-    {
-        IsOpen = false;
-        await OnClose.InvokeAsync();
-    }
 
     private enum BackgroundChoice { Venue, Black, Look }
 

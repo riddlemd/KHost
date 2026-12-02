@@ -1,3 +1,4 @@
+@inherits EditDialogBase
 @using KHost.Common.Monetary
 @using System.ComponentModel.DataAnnotations
 @using KHost.UserInterface.Models
@@ -10,7 +11,7 @@
     <Body>
         <div class="@(_rootClassName)__layout">
         <div class="@(_rootClassName)__main">
-        <EditForm EditContext="_editContext" OnSubmit="SaveAsync">
+        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync">
             <DataAnnotationsValidator />
 
             <div >
@@ -106,7 +107,7 @@
     </Body>
     <Footer>
         <button class="@(_rootClassName)__cancel-btn kh-button kh-button--secondary" @onclick="CloseAsync">Cancel</button>
-        <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SaveAsync">Save</button>
+        <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SubmitAsync">Save</button>
     </Footer>
 </Dialog>
 

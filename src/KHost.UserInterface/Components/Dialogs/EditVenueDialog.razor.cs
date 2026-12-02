@@ -14,11 +14,9 @@ public partial class EditVenueDialog : IAsyncDisposable
 {
     private const string _rootClassName = "kh-venue-edit-dialog";
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public Venue? Venue { get; set; }
 
     [Parameter] public EventCallback<Venue> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     [Inject] private IVisualisationPlaylistService VisualisationPlaylists { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
@@ -28,7 +26,6 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     private bool _isNew;
     private EditVenueModel _model = new();
-    private EditContext _editContext = default!;
 
     // Whether the screen is showing this dialog's unsaved layout. Held here rather than in the
     // section, since however the dialog goes (Save, Cancel, the X, torn down) the draft goes with it.
@@ -55,24 +52,15 @@ public partial class EditVenueDialog : IAsyncDisposable
     {
         _isNew = Venue is null;
         _model = EditVenueModel.From(Venue, NewVenueDefaults.From(AppSettings.Current));
-        _editContext = new EditContext(_model);
+        EditContext = new EditContext(_model);
 
         // Read when the dialog opens, not held, since a new playlist would be missing.
         _visualisationPlaylists = await VisualisationPlaylists.ReadAllWithoutEntriesAsync();
     }
 
-    private async Task SubmitAsync()
-    {
-        if (_editContext.Validate())
-            await SaveAsync();
-        else
-            _revealErrors = true;
-    }
+    protected override void OnInvalidSubmit() => _revealErrors = true;
 
-    private void RevealErrors() => _revealErrors = true;
-
-
-    private async Task SaveAsync()
+    protected override async Task SaveAsync()
     {
         // Applied to a copy, never to Venue itself: a save the caller ends up refusing must leave
         // nothing half-edited on the instance the rest of the app is still showing.
@@ -110,14 +98,12 @@ public partial class EditVenueDialog : IAsyncDisposable
         await ClearDraftAsync();
     }
 
-    public async Task CloseAsync()
+    public override async Task CloseAsync()
     {
         // Cancel puts the saved layout back on the screen.
         await ClearDraftAsync();
 
-        IsOpen = false;
-
-        await OnClose.InvokeAsync();
+        await base.CloseAsync();
     }
 
     public async ValueTask DisposeAsync()

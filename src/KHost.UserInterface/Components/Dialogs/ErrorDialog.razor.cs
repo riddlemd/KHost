@@ -10,7 +10,6 @@ public partial class ErrorDialog
 
     private bool _sendReport;
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public string Title { get; set; } = "Something went wrong";
     [Parameter] public string WhatHappened { get; set; } = "";
     [Parameter] public string Suggestion { get; set; } = "";
@@ -19,20 +18,11 @@ public partial class ErrorDialog
     /// <summary>The stack trace and anything else only a developer wants. Collapsed until asked.</summary>
     [Parameter] public string? Detail { get; set; }
 
-    [Parameter] public EventCallback OnClose { get; set; }
-
     /// <summary>Null hides the retry button: not every failure is worth trying twice.</summary>
     [Parameter] public EventCallback? OnRetry { get; set; }
 
     /// <summary>Off until sending reports is actually built.</summary>
     [Parameter] public bool ReportingAvailable { get; set; }
-
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
-
-        await OnClose.InvokeAsync();
-    }
 
     // DialogHost closes after a retry itself; closing here too would also report a dismissal.
     public async Task RetryAsync()

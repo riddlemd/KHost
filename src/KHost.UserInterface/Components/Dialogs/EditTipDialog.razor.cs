@@ -18,7 +18,6 @@ public partial class EditTipDialog : IAsyncDisposable
 
     private const int SingerResultLimit = 20;
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public Tip? Tip { get; set; }
     [Parameter] public Guid? UserId { get; set; }
 
@@ -26,7 +25,6 @@ public partial class EditTipDialog : IAsyncDisposable
     [Parameter] public bool ShowDate { get; set; } = true;
 
     [Parameter] public EventCallback<Tip> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private ElementReference _amountRef;
     private IJSObjectReference? _currencyModule;
@@ -35,7 +33,6 @@ public partial class EditTipDialog : IAsyncDisposable
     private bool _isNew;
     private KHostUser? _singer;
     private EditTipModel _model = new();
-    private EditContext _editContext = default!;
     // What was last written into the input, so a re-render never overwrites what is being typed.
     private int? _pushedCents;
 
@@ -63,7 +60,7 @@ public partial class EditTipDialog : IAsyncDisposable
         if (UserId.HasValue)
             _model.UserId = UserId.Value;
 
-        _editContext = new EditContext(_model);
+        EditContext = new EditContext(_model);
         _pushedCents = null;
 
         // A stored tip carries an id; the field shows a name.
@@ -95,13 +92,7 @@ public partial class EditTipDialog : IAsyncDisposable
         }
     }
 
-    private async Task SubmitAsync()
-    {
-        if (_editContext.Validate())
-            await SaveAsync();
-    }
-
-    private async Task SaveAsync()
+    protected override async Task SaveAsync()
     {
         // Validation has run, so the singer is set.
         var userId = _model.UserId!.Value;
@@ -141,7 +132,7 @@ public partial class EditTipDialog : IAsyncDisposable
     {
         _singer = singer;
         _model.UserId = singer?.Id;
-        _editContext.NotifyFieldChanged(FieldIdentifier.Create(() => _model.UserId));
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => _model.UserId));
 
         return Task.CompletedTask;
     }
@@ -152,15 +143,8 @@ public partial class EditTipDialog : IAsyncDisposable
         _model.AmountInCents = int.TryParse(digits, out var cents) ? cents : 0;
         // The input already shows what was typed; re-pushing it would fight the caret.
         _pushedCents = _model.AmountInCents;
-        _editContext.NotifyFieldChanged(FieldIdentifier.Create(() => _model.AmountInCents));
+        EditContext.NotifyFieldChanged(FieldIdentifier.Create(() => _model.AmountInCents));
         return Task.CompletedTask;
-    }
-
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
-
-        await OnClose.InvokeAsync();
     }
 
     async ValueTask IAsyncDisposable.DisposeAsync()

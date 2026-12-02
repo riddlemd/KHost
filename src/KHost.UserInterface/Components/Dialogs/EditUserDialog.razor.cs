@@ -19,14 +19,11 @@ public partial class EditUserDialog
     [Inject] private ITipsService TipsService { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public KHostUser? User { get; set; }
 
     [Parameter] public EventCallback<KHostUser> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private EditUserModel _model = new();
-    private EditContext _editContext = default!;
     private List<KHostUserGroup> _availableGroups = [];
     private bool _isExistingUser;
     private int _totalTips;
@@ -50,7 +47,7 @@ public partial class EditUserDialog
                     SelectedGroupIds = User.Groups.Select(g => g.Id).ToList()
                 };
 
-        _editContext = new EditContext(_model);
+        EditContext = new EditContext(_model);
 
         await LoadGroupsAsync();
         await LoadStatsAsync();
@@ -120,17 +117,8 @@ public partial class EditUserDialog
         }
     }
 
-    public async Task CloseAsync()
+    protected override async Task SaveAsync()
     {
-        IsOpen = false;
-
-        await OnClose.InvokeAsync();
-    }
-
-    private async Task SaveAsync()
-    {
-        if (!_editContext.Validate()) return;
-
         var user = User ?? new KHostUser { Id = _model.Id, Name = _model.Name };
         user.Name = _model.Name;
         user.Notes = _model.Notes;

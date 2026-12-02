@@ -1,3 +1,4 @@
+@inherits EditDialogBase
 @using KHost.Common.Chronography
 @using KHost.UserInterface.Components.Panels
 
@@ -35,7 +36,7 @@
 
         @if (_allowAliases)
         {
-            <EditForm EditContext="_editContext" OnValidSubmit="SaveAsync" class="@($"{_rootClassName}__alias")">
+            <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync" class="@($"{_rootClassName}__alias")">
                 <DataAnnotationsValidator />
 
                 <label for="edit-performance-sung-as" class="kh-form-label">Singing As</label>

@@ -13,14 +13,11 @@ public partial class EditUserGroupDialog
 
     [Inject] private IFlashService Flash { get; set; } = default!;
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public KHostUserGroup? Group { get; set; }
 
     [Parameter] public EventCallback<KHostUserGroup> OnSave { get; set; }
-    [Parameter] public EventCallback OnClose { get; set; }
 
     private EditUserGroupModel _model = new();
-    private EditContext _editContext = default!;
 
     // DialogHost keys every dialog by request id, so a fresh instance is created per open; this
     // runs exactly once with Group already bound.
@@ -36,19 +33,11 @@ public partial class EditUserGroupDialog
                 ExcludeFromSingerQueue = Group.ExcludeFromSingerQueue
             };
 
-        _editContext = new EditContext(_model);
+        EditContext = new EditContext(_model);
     }
 
-    public async Task CloseAsync()
+    protected override async Task SaveAsync()
     {
-        IsOpen = false;
-        await OnClose.InvokeAsync();
-    }
-
-    private async Task SaveAsync()
-    {
-        if (!_editContext.Validate()) return;
-
         var group = Group ?? new KHostUserGroup { Id = _model.Id, Name = _model.Name };
         group.Name = _model.Name;
         group.Description = _model.Description;

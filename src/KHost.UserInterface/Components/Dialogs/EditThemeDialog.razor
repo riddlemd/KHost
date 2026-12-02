@@ -1,3 +1,4 @@
+@inherits EditDialogBase
 @using KHost.UserInterface.Models
 @using KHost.UserInterface.Services
 
@@ -6,7 +7,7 @@
         <Icon Name="palette-fill" /> @(Theme is null ? "Add Theme" : "Edit Theme")
     </Header>
     <Body>
-        <EditForm EditContext="_editContext" OnSubmit="SaveAsync">
+        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync">
             <DataAnnotationsValidator />
             <ValidationSummary />
 
@@ -64,6 +65,6 @@
     </Body>
     <Footer>
         <button class="@(_rootClassName)__cancel-btn kh-button kh-button--secondary" @onclick="CloseAsync">Cancel</button>
-        <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SaveAsync">Save</button>
+        <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SubmitAsync">Save</button>
     </Footer>
 </Dialog>

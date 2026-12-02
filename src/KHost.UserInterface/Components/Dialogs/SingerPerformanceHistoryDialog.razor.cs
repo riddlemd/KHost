@@ -11,10 +11,7 @@ public partial class SingerPerformanceHistoryDialog
 {
     private const string _rootClassName = "kh-singer-performance-history-dialog";
 
-    [Parameter] public bool IsOpen { get; set; }
     [Parameter] public Guid UserId { get; set; }
-
-    [Parameter] public EventCallback OnClose { get; set; }
 
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;
@@ -66,13 +63,6 @@ public partial class SingerPerformanceHistoryDialog
         _media = mediaResults.Where(m => m is not null).Cast<Media>().ToList();
 
         StateHasChanged();
-    }
-
-    public async Task CloseAsync()
-    {
-        IsOpen = false;
-
-        await OnClose.InvokeAsync();
     }
 
     private async Task EnqueueAsync(Media media, Performance sung)
