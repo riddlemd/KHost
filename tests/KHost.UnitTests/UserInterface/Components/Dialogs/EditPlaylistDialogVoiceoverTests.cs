@@ -51,8 +51,7 @@ public class EditPlaylistDialogVoiceoverTests : BunitContext
                 return Task.FromResult(new PaginatedResult<Media> { Items = hits, TotalCount = hits.Count, PageNumber = 1, PageSize = 50 });
             });
 
-        foreach (var media in library)
-            _media.ReadAsync(media.Id).Returns(Task.FromResult<Media?>(media));
+        _media.ReadsMany(id => library.FirstOrDefault(media => media.Id == id));
 
         _pools.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
             .Returns(Task.FromResult<IReadOnlyList<MediaPool>>([]));

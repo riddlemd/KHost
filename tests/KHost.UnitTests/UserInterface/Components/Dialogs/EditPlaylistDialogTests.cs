@@ -16,6 +16,7 @@ public class EditPlaylistDialogTests : BunitContext
     private readonly IMediaPoolService _pools = Substitute.For<IMediaPoolService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IAppSettingsService _appSettings = Substitute.For<IAppSettingsService>();
+    private readonly Dictionary<Guid, Media> _rows = [];
 
     private readonly Media _bed = new()
     {
@@ -41,6 +42,7 @@ public class EditPlaylistDialogTests : BunitContext
     public EditPlaylistDialogTests()
     {
         this.AddKHostTestDefaults(media: _media);
+        _media.ReadsMany(_rows.GetValueOrDefault);
 
         // NSubstitute hands back a completed task wrapping null otherwise, and the dialog counts it.
         _media.SearchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(),
@@ -173,7 +175,7 @@ public class EditPlaylistDialogTests : BunitContext
             Status = MediaStatus.Ready,
         };
 
-        _media.ReadAsync(media.Id).Returns(media);
+        _rows[media.Id] = media;
 
         return media;
     }
@@ -224,6 +226,41 @@ public class EditPlaylistDialogTests : BunitContext
         dialog.FindAll("button").First(button => button.TextContent.Contains("Add entry")).Click();
 
         return dialog.FindComponent<ComboBox<EditPlaylistDialog.AddChoice>>();
+    }
+
+    /// <summary>Opening a long playlist read its rows one query at a time before anything showed.</summary>
+    [Fact]
+    public async Task Opening_ReadsEveryEntrysRowsInOneCall_AndKeepsTheEntryOrder()
+    {
+        var first = Media("first.mp4", "MP4", TimeSpan.FromSeconds(10));
+        var second = Media("second.png", "PNG", null);
+        var voice = Media("voice.mp3", "MP3", TimeSpan.FromSeconds(20));
+        var third = Media("third.mp4", "MP4", TimeSpan.FromSeconds(30));
+
+        // Answered back to front: the batch read promises no order, the playlist keeps its own.
+        _media.ReadManyAsync(Arg.Any<IEnumerable<Guid>>())
+            .Returns(call => (IReadOnlyList<Media>)[.. call.Arg<IEnumerable<Guid>>().Reverse().Select(id => _rows[id])]);
+
+        var pool = new MediaPool
+        {
+            Name = "Spots",
+            Purpose = PoolPurpose.Ads,
+            Entries =
+            [
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = first.Id, Position = 0 },
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = second.Id, AudioMediaId = voice.Id, Position = 1 },
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = third.Id, Position = 2 },
+            ],
+        };
+
+        var rendered = RenderDialog(pool, PoolPurpose.Ads);
+
+        Assert.Equal(
+            ["first.mp4", "second.png", "third.mp4"],
+            rendered.FindAll("tbody tr > td.kh-table__cell--fill").Select(cell => cell.FirstChild!.TextContent.Trim()));
+        await _media.Received(1).ReadManyAsync(Arg.Is<IEnumerable<Guid>>(ids =>
+            ids.Order().SequenceEqual(new[] { first.Id, second.Id, voice.Id, third.Id }.Order())));
+        await _media.DidNotReceive().ReadAsync(Arg.Any<Guid>());
     }
 
     private static MediaPool WithEntry(MediaPoolEntry entry)

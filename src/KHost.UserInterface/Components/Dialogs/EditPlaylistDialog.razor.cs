@@ -107,12 +107,14 @@ public partial class EditPlaylistDialog
     {
         _media.Clear();
 
-        foreach (var id in _entries.SelectMany(e => new[] { e.MediaId, e.AudioMediaId })
-                     .OfType<Guid>().Distinct())
-        {
-            if (await Media.ReadAsync(id) is { } media)
-                _media[id] = media;
-        }
+        var ids = _entries.SelectMany(e => new[] { e.MediaId, e.AudioMediaId })
+            .OfType<Guid>().Distinct().ToList();
+        if (ids.Count == 0)
+            return;
+
+        // One query for the lot; the entries keep their own order, this is only a lookup.
+        foreach (var media in await Media.ReadManyAsync(ids))
+            _media[media.Id] = media;
     }
 
     /// <summary>Artist as well as title: search covers both, so an artist-only match reads fine.</summary>
