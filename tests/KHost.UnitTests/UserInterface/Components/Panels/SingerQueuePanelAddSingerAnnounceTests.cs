@@ -53,8 +53,8 @@ public class SingerQueuePanelAddSingerAnnounceTests : BunitContext
             _userDb.TryGetValue((Guid)callInfo[0], out var user);
             return Task.FromResult(user);
         });
-        // The panel's own add flow: no match by exact name, so it creates a new singer.
-        users.SearchAsync(Arg.Any<string>()).Returns(new PaginatedResult<KHostUser>());
+        // The panel's own add flow: no singer by that name, so it creates a new one.
+        users.FindByNameAsync(Arg.Any<string>()).Returns((KHostUser?)null);
         users.SearchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<SortDescriptor?>(), Arg.Any<UserSearchOptions?>())
             .Returns(new PaginatedResult<KHostUser>());
         users.CreateAsync(Arg.Any<KHostUser>()).Returns(callInfo =>

@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -22,6 +23,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
 
     /// <summary>Fired when the add-singer target is queued, not a click on an existing singer.</summary>
     [Parameter] public EventCallback OnSingerAdded { get; set; }
@@ -159,11 +161,23 @@ public partial class SingerQueuePanel : IAsyncDisposable
         var name = _newSingerName.Trim();
 
         // A singer picked from the list is already the one meant; a name that matches nobody is a
-        // new singer. Typing after picking clears the pick, so the two cannot disagree.
-        var user = _pickedSinger
-            ?? (await UsersService.SearchAsync(name)).Items
-                   .FirstOrDefault(u => u.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-            ?? await UsersService.CreateAsync(new KHostUser { Name = name });
+        // new singer. Typing after picking clears the pick, so the two cannot disagree. The lookup
+        // folds case and accents as the unique index does, so "Jose" finds "José" rather than
+        // trying to create a second one.
+        KHostUser user;
+        try
+        {
+            user = _pickedSinger
+                ?? await UsersService.FindByNameAsync(name)
+                ?? await UsersService.CreateAsync(new KHostUser { Name = name });
+        }
+        catch (KHostException taken)
+        {
+            // A name taken between the lookup and the create is the host's to correct, not a
+            // reason for the error boundary to rebuild the dashboard.
+            Flash.Show(taken.WhatHappened, FlashType.Warning);
+            return;
+        }
 
         await SingerQueueService.AddAndSelectUserAsync(user.Id);
 
