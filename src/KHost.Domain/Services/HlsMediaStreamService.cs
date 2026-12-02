@@ -10,7 +10,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using KHost.Common.Media;
 using KHost.Domain.Services.BurnIn;
-using KHost.Domain.Services.FFmpeg;
 using KHost.Domain.Services.VideoEncoding;
 
 namespace KHost.Domain.Services;

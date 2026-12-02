@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using System.Reflection;
 using KHost.Domain.Services;
 using KHost.Domain.Services.QrCodes;
 

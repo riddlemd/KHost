@@ -1,12 +1,9 @@
 using KHost.Domain.Services.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Domain.Services.Plugins;
 using KHost.Domain.Services.Plugins.Secrets;
-using KHost.Secrets;
 using KHost.UnitTests.Secrets;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.QrCodes;
 

@@ -1,6 +1,4 @@
 using Bunit;
-using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.MediaProviders;
 using KHost.UserInterface.Components.Panels;

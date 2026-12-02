@@ -2,9 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using KHost.Abstractions.Models;
 using KHost.Domain.Services;
-using KHost.Abstractions.Services;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace KHost.IntegrationTests.Domain.Services;
 

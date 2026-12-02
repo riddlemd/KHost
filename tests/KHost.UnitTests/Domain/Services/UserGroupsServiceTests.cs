@@ -2,8 +2,6 @@ using KHost.Abstractions.Models;
 using KHost.DataAccess.Repositories;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
-using Xunit;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Abstractions.Messaging.Messages;

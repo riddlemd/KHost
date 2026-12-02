@@ -4,7 +4,6 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain;
-using KHost.Domain.Services;
 using KHost.Domain.Services.QrCodes;
 using KHost.Domain.Services.Messaging;
 using Microsoft.Extensions.DependencyInjection;

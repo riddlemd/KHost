@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using KHost.Abstractions.Models;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.VideoEncoding;

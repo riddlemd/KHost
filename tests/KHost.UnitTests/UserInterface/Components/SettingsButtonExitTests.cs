@@ -1,6 +1,5 @@
 using AngleSharp.Dom;
 using Bunit;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface;
@@ -9,7 +8,6 @@ using KHost.UserInterface.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using NSubstitute;
 
 namespace KHost.UnitTests.UserInterface.Components;
 

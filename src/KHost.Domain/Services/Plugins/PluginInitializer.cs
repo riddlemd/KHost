@@ -1,5 +1,4 @@
 using KHost.Abstractions.Models.Plugins;
-using KHost.Abstractions.Services;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services.Plugins;

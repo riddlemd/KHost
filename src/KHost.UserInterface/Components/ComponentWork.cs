@@ -1,5 +1,3 @@
-using Microsoft.Extensions.Logging;
-
 namespace KHost.UserInterface.Components;
 
 /// <summary>Work a component starts from a broker or timer handler, which has nothing to await

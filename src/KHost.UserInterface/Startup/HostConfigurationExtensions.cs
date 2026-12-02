@@ -2,7 +2,6 @@ using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Telemetry;
 using KHost.UserInterface.Services;
 using Serilog;
-using Serilog.Events;
 using KHost.Common.Storage;
 
 namespace KHost.UserInterface.Startup;

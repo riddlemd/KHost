@@ -9,7 +9,6 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Panels;
 

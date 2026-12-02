@@ -4,7 +4,6 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Logging;
 using KHost.DataAccess.Repositories;
 
 namespace KHost.UserInterface.Components.Pages.Settings;

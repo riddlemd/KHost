@@ -10,7 +10,6 @@ using KHost.Domain.Services.QueueRotation.Modes;
 using KHost.Abstractions.Messaging.Messages;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 
 namespace KHost.UnitTests.Domain.Services;
 

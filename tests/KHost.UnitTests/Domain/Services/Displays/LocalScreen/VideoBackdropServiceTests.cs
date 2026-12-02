@@ -3,7 +3,6 @@ using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using NSubstitute;
 
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 

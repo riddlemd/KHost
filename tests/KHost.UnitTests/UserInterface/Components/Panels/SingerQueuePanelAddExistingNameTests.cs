@@ -10,7 +10,6 @@ using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.QueueRotation;
 using KHost.UnitTests.DataAccess;
 using KHost.UserInterface.Components.Panels;
-using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 

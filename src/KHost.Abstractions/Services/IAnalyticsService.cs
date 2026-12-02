@@ -1,5 +1,3 @@
-using KHost.Abstractions.Models;
-
 namespace KHost.Abstractions.Services;
 
 /// <summary>Records the host's own metrics and trace spans.</summary>

@@ -1,6 +1,5 @@
 using KHost.Domain.Services.Plugins;
 using KHost.Abstractions.Models.Plugins;
-using KHost.Abstractions.Models;
 using System.Text.Json;
 
 namespace KHost.UnitTests.Domain.Services.Plugins;

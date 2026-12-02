@@ -1,7 +1,6 @@
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
 using KHost.UserInterface.Models;
 
 namespace KHost.UserInterface.Services;

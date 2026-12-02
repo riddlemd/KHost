@@ -2,7 +2,6 @@ using System.Reflection;
 using KHost.Abstractions.Models;
 using KHost.UserInterface.Components.Pages.Settings;
 using KHost.UserInterface.Services;
-using NSubstitute;
 
 namespace KHost.UnitTests.UserInterface.Components.Pages.Settings;
 

@@ -2,7 +2,6 @@ using System.Reflection;
 using KHost.Abstractions.Exceptions;
 using KHost.UserInterface.Components;
 using KHost.UserInterface.Services;
-using NSubstitute;
 
 namespace KHost.UnitTests.UserInterface.Components;
 

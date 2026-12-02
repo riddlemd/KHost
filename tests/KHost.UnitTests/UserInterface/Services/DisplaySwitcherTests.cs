@@ -1,4 +1,3 @@
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.Logging.Abstractions;

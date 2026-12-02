@@ -7,7 +7,6 @@ using Microsoft.AspNetCore.Components.Web;
 using KHost.Common.Media;
 using KHost.Abstractions.Models;
 using KHost.UserInterface.Services;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components;
 

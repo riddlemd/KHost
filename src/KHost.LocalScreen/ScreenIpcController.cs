@@ -1,4 +1,3 @@
-using KHost.Abstractions.Models;
 using KHost.IPC.SignalR.Contracts;
 using Microsoft.Extensions.Logging;
 

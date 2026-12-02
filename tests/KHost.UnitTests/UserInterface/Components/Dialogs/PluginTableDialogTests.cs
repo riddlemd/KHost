@@ -1,6 +1,5 @@
 using Bunit;
 using KHost.Abstractions.Interactions.Requests;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Domain.Services.Messaging;

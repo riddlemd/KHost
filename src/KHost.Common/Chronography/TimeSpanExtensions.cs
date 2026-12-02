@@ -1,8 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-
-namespace KHost.Common.Chronography
+﻿namespace KHost.Common.Chronography
 {
     /// <summary>Formatting a duration the way the console shows it, rather than a raw <see cref="TimeSpan"/>.</summary>
     public static class TimeSpanExtensions

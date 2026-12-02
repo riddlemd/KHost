@@ -4,7 +4,6 @@ using KHost.Common.Display;
 using KHost.IPC.SignalR.Contracts;
 using KHost.LocalScreen;
 using Microsoft.Extensions.Logging.Abstractions;
-using NSubstitute;
 
 namespace KHost.UnitTests.LocalScreen;
 

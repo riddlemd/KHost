@@ -1,5 +1,3 @@
-using KHost.Abstractions.Models;
-
 namespace KHost.UserInterface.Models;
 
 public abstract record BaseDialogRequest

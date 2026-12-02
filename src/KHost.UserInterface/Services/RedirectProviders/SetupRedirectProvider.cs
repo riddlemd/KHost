@@ -1,5 +1,4 @@
 using KHost.Abstractions.Services;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Services.RedirectProviders;
 

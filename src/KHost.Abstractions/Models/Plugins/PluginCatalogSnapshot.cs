@@ -1,4 +1,3 @@
-using KHost.Abstractions.Models.Plugins;
 namespace KHost.Abstractions.Models.Plugins;
 
 /// <summary>A catalog read plus when it was read, cached so the browse list renders offline.</summary>

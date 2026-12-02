@@ -7,7 +7,6 @@ using KHost.Domain.Services;
 using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.QrCodes;
 using KHost.UserInterface.Components.Dialogs;
-using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;

@@ -1,4 +1,3 @@
-using System.Reflection;
 using KHost.Domain.Services.Plugins;
 using KHost.UnitTests.Conventions;
 

@@ -1,4 +1,3 @@
-using KHost.Abstractions.Models.Plugins;
 using KHost.Domain.Services.Plugins;
 using KHost.Common.Plugins;
 

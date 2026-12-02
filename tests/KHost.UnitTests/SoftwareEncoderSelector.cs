@@ -1,4 +1,3 @@
-using KHost.Abstractions.Models;
 using KHost.Domain.Services.VideoEncoding;
 
 namespace KHost.UnitTests;

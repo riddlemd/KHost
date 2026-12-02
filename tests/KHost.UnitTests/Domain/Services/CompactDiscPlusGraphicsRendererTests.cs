@@ -2,7 +2,6 @@ using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
-using NSubstitute;
 
 namespace KHost.UnitTests.Domain.Services;
 

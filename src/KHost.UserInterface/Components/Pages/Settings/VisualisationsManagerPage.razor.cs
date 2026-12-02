@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Routing;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 

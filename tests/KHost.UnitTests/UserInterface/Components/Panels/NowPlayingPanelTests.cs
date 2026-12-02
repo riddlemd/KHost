@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Domain.Services.Messaging;
 using Bunit;

@@ -6,7 +6,6 @@ using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.Plugins;
 using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Models;
 using KHost.UserInterface.Components.Pages.Settings;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;

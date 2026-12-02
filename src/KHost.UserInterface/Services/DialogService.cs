@@ -1,11 +1,8 @@
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Dialogs;
 using KHost.UserInterface.Models;
-using Microsoft.Extensions.Logging;
-
 
 namespace KHost.UserInterface.Services;
 

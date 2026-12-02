@@ -1,5 +1,4 @@
 using System.Buffers;
-using KHost.Secrets.Interop;
 using KHost.Secrets.Interop.Windows;
 
 namespace KHost.Secrets;

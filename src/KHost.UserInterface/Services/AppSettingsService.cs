@@ -8,7 +8,6 @@ using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.FFmpeg;
 using KHost.Domain.Services.VideoEncoding;
 using KHost.UserInterface.Models;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Primitives;
 using KHost.Common.Media;
 using KHost.Common.Storage;

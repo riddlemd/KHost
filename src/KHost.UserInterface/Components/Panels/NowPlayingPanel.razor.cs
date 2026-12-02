@@ -8,7 +8,6 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Common.Lyrics;
 using KHost.Common.Media;
 using KHost.UserInterface.Services;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.UserInterface.Components.Panels;
 
