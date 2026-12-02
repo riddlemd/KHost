@@ -29,7 +29,9 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
     private readonly IVenuesService _venues;
 
     private MediaStreamSession? _stream;
-    private BreakMusicTrack? _currentTrack;
+    // Volatile, not locked, for the readers outside _lock (CurrentTrack, ReadPlaybackAsync): a
+    // SemaphoreSlim cannot be taken by a plain lock, and one reference read needs no more.
+    private volatile BreakMusicTrack? _currentTrack;
 
     private Task PublishTrackChangedAsync()
         => _broker.PublishAsync(new BreakMusicTrackChanged(SourceName));
@@ -60,10 +62,7 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
     public string DisplayName => "Library";
     public string SourceName => nameof(LibraryBreakMusicProvider);
 
-    public BreakMusicTrack? CurrentTrack
-    {
-        get { lock (_lock) return _currentTrack; }
-    }
+    public BreakMusicTrack? CurrentTrack => _currentTrack;
 
     /// <summary>Stopped once the bed has ended with nothing after it; otherwise the host's own state stands.</summary>
     /// <remarks>Without it a bed that ran out would stay Playing on the console until the host
