@@ -122,12 +122,6 @@ public partial class PluginsManagerPage : IDisposable
         draft.CommitAll();
     }
 
-    private void OpenFolder(string directory)
-    {
-        if (Directory.Exists(directory))
-            ExternalLinks.Open(directory);
-    }
-
     /// <summary>Runs a plugin's button and re-reads its state. Nothing else redraws the row when
     /// login reports "Sign out"; blocked from re-entering while already running.</summary>
     private async Task RunButtonAsync(string pluginId, string key)

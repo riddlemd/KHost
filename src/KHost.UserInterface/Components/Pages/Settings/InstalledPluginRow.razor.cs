@@ -47,12 +47,6 @@ public partial class InstalledPluginRow
         await OnChanged.InvokeAsync();
     }
 
-    private void OpenFolder(string directory)
-    {
-        if (Directory.Exists(directory))
-            ExternalLinks.Open(directory);
-    }
-
     /// <summary>Manifest-only, never guessed: guessing would let the same plugin wear a different
     /// glyph installed than in the catalog; worn by anything that has not said otherwise.</summary>
     private static string GetGlyph(DiscoveredPlugin plugin)

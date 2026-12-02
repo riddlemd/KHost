@@ -75,7 +75,7 @@ public class PluginsManagerPageTests : BunitContext
         var cut = Render<PluginsManagerPage>();
         cut.Find("button[title='Open the plugins folder']").Click();
 
-        _externalLinks.Received(1).Open(_pluginsDirectory);
+        _externalLinks.Received(1).OpenFolder(_pluginsDirectory);
     }
 
     [Fact]
