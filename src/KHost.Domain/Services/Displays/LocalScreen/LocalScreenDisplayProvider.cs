@@ -858,16 +858,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     {
         var venue = await read.VenueAsync();
 
-        if (venue?.Settings.BrandingImageMediaId is not { } brandingId
-            || _services?.GetService<IMediaService>() is not { } library
-            || _services.GetService<IMediaStreamService>() is not { } streams)
-        {
-            await SendAsync(new HideImageCommand());
-            return;
-        }
-
-        // A branding row pointing at a song would be handed over as an image URL serving nothing.
-        if (await library.ReadAsync(brandingId) is not { } media || !MediaFormats.IsImage(media.Format))
+        if (venue is null || await VenueBrandingImage.ReadAsync(venue, _services) is not { } branding)
         {
             await SendAsync(new HideImageCommand());
             return;
@@ -877,8 +868,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // different shapes, and a host adjusting it here need not go edit the library image.
         await SendAsync(new ShowImageCommand
         {
-            Url = streams.BuildImageUrl(media.Id),
-            Scaling = venue.Settings.BrandingImageScaling ?? media.ImageScaling,
+            Url = branding.Url,
+            Scaling = venue.Settings.BrandingImageScaling ?? branding.Media.ImageScaling,
         });
     }
 
