@@ -2,7 +2,6 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Common.Display;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services.Displays;
@@ -15,10 +14,7 @@ namespace KHost.Domain.Services.Displays;
 public sealed class NextSingerCardService : BaseService, INextSingerCardService, IDisposable
 {
     private readonly IMessageBroker _broker;
-    private readonly IVenuesService _venuesService;
-    private readonly ISingerQueueService _singerQueue;
-    private readonly IPerformanceService _performances;
-    private readonly IMediaService _media;
+    private readonly IUpNextService _upNext;
     private readonly IPlaybackService _playback;
     private readonly SubscriptionSet _subscriptions = new();
     private readonly Lock _gate = new();
@@ -31,18 +27,12 @@ public sealed class NextSingerCardService : BaseService, INextSingerCardService,
     public NextSingerCardService(
         ILogger<NextSingerCardService> logger,
         IMessageBroker broker,
-        IVenuesService venuesService,
-        ISingerQueueService singerQueue,
-        IPerformanceService performances,
-        IMediaService media,
+        IUpNextService upNext,
         IPlaybackService playback)
         : base(logger)
     {
         _broker = broker;
-        _venuesService = venuesService;
-        _singerQueue = singerQueue;
-        _performances = performances;
-        _media = media;
+        _upNext = upNext;
         _playback = playback;
 
         // A pause or a seek is PlaybackChanged too, and leaves the picture, and so the card, alone.
@@ -59,31 +49,15 @@ public sealed class NextSingerCardService : BaseService, INextSingerCardService,
         get { lock (_gate) return _isAnnounced; }
     }
 
+    /// <remarks>The first of the up-next list, so the card names exactly who and what the marquee
+    /// does: the singer at the microphone skipped, their first queued song, trimmed, and no artist
+    /// promised without a title.</remarks>
     public async Task<NextSingerCard?> BuildAsync(CancellationToken cancellationToken = default)
     {
-        // The singer at the microphone is not up next, and a card saying so would disagree with
-        // the room. The same rule the marquee applies, for the same reason.
-        var singing = _playback.CurrentPerformance?.SingerId;
-
-        if (_singerQueue.Users.FirstOrDefault(singer => singer.Id != singing) is not { } next)
+        if ((await _upNext.ReadAsync(1, cancellationToken)).FirstOrDefault() is not { } next)
             return null;
 
-        // First by queue order: the one they are about to sing.
-        var queued = await _performances.ReadQueuedAsync();
-        var performance = queued.FirstOrDefault(entry => entry.SingerId == next.Id);
-        var song = performance is null ? null : await _media.ReadAsync(performance.MediaId);
-
-        var aliasesAllowed = (await _venuesService.ReadSelectedVenueAsync())?.Settings.AllowAliases ?? false;
-
-        return new NextSingerCard
-        {
-            Singer = SingerNames.DisplayedFor(performance, next, aliasesAllowed),
-
-            // A singer on the list with nothing queued is named alone. The card must not promise a
-            // song that does not exist.
-            Song = string.IsNullOrWhiteSpace(song?.Title) ? null : song.Title,
-            Artist = string.IsNullOrWhiteSpace(song?.Artist) ? null : song.Artist,
-        };
+        return new NextSingerCard { Singer = next.Singer, Song = next.Title, Artist = next.Artist };
     }
 
     public async Task<bool> AnnounceAsync(CancellationToken cancellationToken = default)

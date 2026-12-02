@@ -1,7 +1,9 @@
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Displays;
+using Microsoft.Extensions.DependencyInjection;
 using KHost.Domain.Services.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -17,6 +19,7 @@ public class NextSingerCardServiceToggleTests : IDisposable
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly UpNextService _upNext;
     private readonly NextSingerCardService _service;
 
     private int _withdrawn;
@@ -31,7 +34,9 @@ public class NextSingerCardServiceToggleTests : IDisposable
         _performances.ReadQueuedAsync().Returns(_ => []);
         _playback.CurrentProgram.Returns(new PlaybackProgram.Idle());
 
-        _service = new(NullLogger<NextSingerCardService>.Instance, _broker, _venues, _queue, _performances, _media, _playback);
+        _upNext = new UpNextService(NullLogger<UpNextService>.Instance, _broker, _venues, _queue, _performances, _media,
+            new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), TimeProvider.System);
+        _service = new(NullLogger<NextSingerCardService>.Instance, _broker, _upNext, _playback);
         _withdrawnCounter = _broker.Subscribe<NextSingerWithdrawn>(_ => _withdrawn++);
         _announcedProbe = _broker.Subscribe<NextSingerAnnounced>(_ => _upWhenAnnounced = _service.IsAnnounced);
     }
@@ -138,5 +143,6 @@ public class NextSingerCardServiceToggleTests : IDisposable
         _withdrawnCounter.Dispose();
         _announcedProbe.Dispose();
         _service.Dispose();
+        _upNext.Dispose();
     }
 }
