@@ -227,8 +227,6 @@ namespace KHost.DataAccess.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Artist");
-
                     b.HasIndex("ContentHash");
 
                     b.HasIndex("DateAdded");
@@ -239,10 +237,6 @@ namespace KHost.DataAccess.Migrations
                     b.HasIndex("FileSize");
 
                     b.HasIndex("Status");
-
-                    b.HasIndex("Title");
-
-                    b.HasIndex("Type");
 
                     b.HasIndex("Type", "ArtistFolded");
 
