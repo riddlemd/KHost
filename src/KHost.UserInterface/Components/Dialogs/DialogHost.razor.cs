@@ -33,8 +33,17 @@ public partial class DialogHost : IDisposable
         });
     }
 
-    /// <summary>Ends a dialog that failed as its header's X would, so a caller awaiting its answer
-    /// hears it end.</summary>
+    /// <summary>An edit dialog's Save: the caller's save first, then the dialog goes. A save the
+    /// caller refuses by throwing leaves it open.</summary>
+    private Func<T?, Task> SaveThenClose<T>(EditDialogRequest<T> request) where T : class
+        => async value =>
+        {
+            if (request.OnSave is not null) await request.OnSave(value);
+            Close(request);
+        };
+
+    /// <summary>Ends a dialog as its header's X would: the request hears it end, then it goes. A
+    /// dialog that failed is ended the same way, so a caller awaiting its answer hears it.</summary>
     private void Dismiss(BaseDialogRequest request)
     {
         request.OnDismiss?.Invoke();
