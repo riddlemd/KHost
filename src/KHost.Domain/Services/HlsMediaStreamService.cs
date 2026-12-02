@@ -406,12 +406,16 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         {
             encoder = VideoEncoderProfile.Vp9;
         }
+        else if (!recipe.HasPicture)
+        {
+            // Audio alone names no encoder, so there is no hardware run to fall back from, and no
+            // reason to wait on the hardware probe.
+            encoder = VideoEncoderProfile.Software;
+        }
         else
         {
             var chosen = await _encoders.SelectAsync(Options.Encoder, cancellationToken);
-
-            // Audio alone names no encoder, so there is no hardware run to fall back from.
-            encoder = chosen.IsHardware && recipe.HasPicture ? chosen : VideoEncoderProfile.Software;
+            encoder = chosen.IsHardware ? chosen : VideoEncoderProfile.Software;
         }
 
         var started = await TryStartAsync(id, directory, recipe, encoder, adopted, mixedStems, cancellationToken);

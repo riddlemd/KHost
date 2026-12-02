@@ -16,6 +16,7 @@ public sealed class HlsMediaStreamServiceAudioEncoderTests : IDisposable
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("khost-audio-encoder-");
     private readonly IFFmpegService _ffmpeg = Substitute.For<IFFmpegService>();
     private readonly CommandLineLogger _logger = new();
+    private readonly HardwareEncoderSelector _encoders = new();
     private readonly HlsMediaStreamService _service;
 
     public HlsMediaStreamServiceAudioEncoderTests()
@@ -31,7 +32,7 @@ public sealed class HlsMediaStreamServiceAudioEncoderTests : IDisposable
             new PlayableMediaSourceService(NullLogger<PlayableMediaSourceService>.Instance, []),
             TimeProvider.System,
             _ffmpeg,
-            new HardwareEncoderSelector());
+            _encoders);
     }
 
     public void Dispose()
@@ -61,6 +62,28 @@ public sealed class HlsMediaStreamServiceAudioEncoderTests : IDisposable
         Assert.DoesNotContain("omit_endlist", Assert.Single(_logger.CommandLines));
     }
 
+    /// <summary>The first song after start would otherwise wait out the hardware probe, up to 20 s
+    /// a candidate, for an encoder it then throws away.</summary>
+    [Fact]
+    public async Task OpenUnderDrawnWordsAsync_AudioSource_NeverWaitsOnTheEncoderProbe()
+    {
+        var song = Song("song.mp3");
+
+        await Assert.ThrowsAsync<KHostException>(() => _service.OpenUnderDrawnWordsAsync(song, TimeSpan.Zero, 0, 0, null));
+
+        Assert.Equal(0, _encoders.Asked);
+    }
+
+    [Fact]
+    public async Task OpenStemsAsync_AudioAlone_NeverWaitsOnTheEncoderProbe()
+    {
+        await Assert.ThrowsAsync<KHostException>(() => _service.OpenStemsAsync(
+            "/songs/a.lrk", [new StemSource(0, AudioTrackRole.Music, "http://stems.test/music.ogg", 100)],
+            TimeSpan.Zero, 0, 0, words: null, adopt: null));
+
+        Assert.Equal(0, _encoders.Asked);
+    }
+
     /// <summary>The control: the same open with a picture does take the hardware encoder.</summary>
     [Fact]
     public async Task OpenUnderDrawnWordsAsync_VideoSource_RunsTheChosenHardware()
@@ -83,10 +106,17 @@ public sealed class HlsMediaStreamServiceAudioEncoderTests : IDisposable
 
     private sealed class HardwareEncoderSelector : IVideoEncoderSelector
     {
+        private int _asked;
+
+        public int Asked => Volatile.Read(ref _asked);
+
         public Task WarmAsync(VideoEncoderPreference preference) => Task.CompletedTask;
 
         public Task<VideoEncoderProfile> SelectAsync(VideoEncoderPreference preference, CancellationToken cancellationToken = default)
-            => Task.FromResult(VideoEncoderProfile.VideoToolbox);
+        {
+            Interlocked.Increment(ref _asked);
+            return Task.FromResult(VideoEncoderProfile.VideoToolbox);
+        }
 
         public void ReportFailure(VideoEncoderProfile encoder) { }
     }
