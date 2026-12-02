@@ -16,6 +16,10 @@ internal sealed class LyricTextShaper : IDisposable
 {
     private readonly Dictionary<IntPtr, HarfBuzzSharp.Font> _fonts = [];
     private readonly HBBuffer _buffer = new();
+    private int _heldTables;
+
+    /// <summary>Font tables this shaper has handed HarfBuzz and HarfBuzz still holds.</summary>
+    internal int HeldTables => Volatile.Read(ref _heldTables);
 
     /// <summary>One glyph, positioned from the start of the run, and the character it came from.</summary>
     public readonly record struct Glyph(ushort Id, float X, float Y, float Advance, int Cluster);
@@ -63,24 +67,46 @@ internal sealed class LyricTextShaper : IDisposable
         _fonts.Clear();
     }
 
+    /// <remarks>The face reads only the tables shaping asks for, straight from the typeface, rather
+    /// than a copy of the whole font file: a fallback face (PingFang, Apple Color Emoji) runs to tens
+    /// or hundreds of megabytes, nearly all of it outlines and bitmaps shaping never reads, and it
+    /// was copied twice per painting thread on every encode. The face is handed to the font and its
+    /// own wrapper disposed, so disposing the font frees the face and every table with it; an
+    /// undisposed wrapper never frees its native object.</remarks>
     private HarfBuzzSharp.Font FontFor(SKTypeface typeface)
     {
         if (_fonts.TryGetValue(typeface.Handle, out var existing)) return existing;
 
-        using var asset = typeface.OpenStream(out var collectionIndex);
-        var length = asset.Length;
-        var data = new byte[length];
-        asset.Read(data, length);
-
-        // Pinned for as long as HarfBuzz holds the blob; the release callback unpins it.
-        var handle = GCHandle.Alloc(data, GCHandleType.Pinned);
-        var blob = new Blob(handle.AddrOfPinnedObject(), length, MemoryMode.Duplicate, () => handle.Free());
-        var face = new Face(blob, (uint)collectionIndex) { UnitsPerEm = typeface.UnitsPerEm };
+        using var face = new Face((_, tag) => TableOf(typeface, tag)) { UnitsPerEm = typeface.UnitsPerEm };
 
         var font = new HarfBuzzSharp.Font(face);
         font.SetScale(typeface.UnitsPerEm, typeface.UnitsPerEm);
         font.SetFunctionsOpenType();
         _fonts[typeface.Handle] = font;
         return font;
+    }
+
+    /// <summary>One table of the typeface in native memory HarfBuzz owns and frees, or null when
+    /// the face has no such table.</summary>
+    /// <remarks>Returned to HarfBuzz, which takes the reference: the wrapper is never disposed here.
+    /// </remarks>
+    private Blob? TableOf(SKTypeface typeface, Tag tag)
+    {
+        var length = typeface.GetTableSize(tag);
+        if (length <= 0) return null;
+
+        var data = Marshal.AllocHGlobal(length);
+        if (!typeface.TryGetTableData(tag, 0, length, data))
+        {
+            Marshal.FreeHGlobal(data);
+            return null;
+        }
+
+        Interlocked.Increment(ref _heldTables);
+        return new Blob(data, length, MemoryMode.ReadOnly, () =>
+        {
+            Marshal.FreeHGlobal(data);
+            Interlocked.Decrement(ref _heldTables);
+        });
     }
 }

@@ -14,6 +14,21 @@ public sealed class LyricTextShaperTests : IDisposable
 
     public void Dispose() => _shaper.Dispose();
 
+    /// <summary>Every encode makes new shapers; a font table left behind by each was memory never
+    /// given back for the rest of the night.</summary>
+    [Fact]
+    public void Dispose_GivesBackEveryFontTableItRead()
+    {
+        var shaper = new LyricTextShaper();
+        var typeface = LyricFonts.For("Hello");
+        shaper.Shape(typeface, "Hello", Size, rightToLeft: false);
+        Assert.True(shaper.HeldTables > 0);
+
+        shaper.Dispose();
+
+        Assert.Equal(0, shaper.HeldTables);
+    }
+
     [Fact]
     public void Shape_Latin_IsOneGlyphPerLetterLaidLeftToRightFromZero()
     {
