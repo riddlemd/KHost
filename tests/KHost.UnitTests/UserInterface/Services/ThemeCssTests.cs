@@ -30,7 +30,7 @@ public class ThemeCssTests
             Id = themeName,
             Name = themeName,
             Variables = source
-                .Where(v => ThemeVariableCatalog.IsKnown(v.Key))
+                .Where(v => ThemeVariableCatalog.Find(v.Key) is not null)
                 .ToDictionary(v => v.Key, v => v.Value, StringComparer.Ordinal)
         };
 
