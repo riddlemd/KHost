@@ -17,7 +17,15 @@ public interface IMediaFolderReader
     /// <paramref name="extensions"/>. A folder that cannot be read is left out.</summary>
     Task<IReadOnlyDictionary<string, int>> CountFilesAsync(
         IReadOnlyList<string> folders, IReadOnlySet<string> extensions, CancellationToken cancellationToken);
+
+    /// <summary>Every file at any depth below <paramref name="folders"/> whose extension is in
+    /// <paramref name="extensions"/>. A folder that cannot be read is skipped and counted, and the
+    /// walk carries on past it.</summary>
+    Task<MediaFolderWalk> ReadFilesBelowAsync(IReadOnlyList<string> folders, IReadOnlySet<string> extensions);
 }
+
+/// <param name="UnreadableFolders">How many folders the walk could not list.</param>
+public sealed record MediaFolderWalk(IReadOnlyList<string> Files, int UnreadableFolders);
 
 public sealed record MediaFolderListing(IReadOnlyList<MediaFolderItem> Folders, IReadOnlyList<MediaFolderItem> Files);
 

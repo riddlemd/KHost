@@ -22,6 +22,7 @@ public partial class MediaBrowser : IDisposable
     [Inject] private IMediaFileParsingService ParsingService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IMediaFolderReader FolderReader { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -602,24 +603,19 @@ public partial class MediaBrowser : IDisposable
         if (folderPaths.Count > 0)
         {
             var supportedExts = ImportService.SupportedExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var folderFiles = await Task.Run(() =>
-            {
-                var results = new List<string>();
-                foreach (var folder in folderPaths)
-                {
-                    try
-                    {
-                        results.AddRange(
-                            Directory.EnumerateFiles(folder, "*.*", SearchOption.AllDirectories)
-                                .Where(f => supportedExts.Contains(Path.GetExtension(f))));
-                    }
-                    catch { }
-                }
-                return results;
-            });
+            var walk = await FolderReader.ReadFilesBelowAsync(folderPaths, supportedExts);
 
-            foreach (var f in folderFiles)
+            foreach (var f in walk.Files)
                 filePaths.Add(f);
+
+            // Said rather than swallowed: "N imported" alone reads as the whole folder.
+            if (walk.UnreadableFolders > 0)
+            {
+                var count = walk.UnreadableFolders;
+                Flash.Show(
+                    $"{count} folder{(count == 1 ? "" : "s")} could not be read and {(count == 1 ? "was" : "were")} skipped.",
+                    FlashType.Warning);
+            }
         }
 
         await ImportService.StartAsync(filePaths);
