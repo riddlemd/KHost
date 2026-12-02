@@ -24,6 +24,7 @@ public class SingerQueueServiceTests : IDisposable
     private readonly IQueueRotationStrategyFactory _rotationFactory;
     private readonly Dictionary<Guid, KHostUser> _userDb = [];
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
+    private readonly IShowNightClock _showNight = Substitute.For<IShowNightClock>();
     private readonly SingerQueueService _service;
 
     public SingerQueueServiceTests()
@@ -52,7 +53,7 @@ public class SingerQueueServiceTests : IDisposable
         StubStrategy(ctx => ctx.Queue.Select(u => u.Id).ToList());
 
         var analyticsQueue = Substitute.For<IAnalyticsService>();
-        _service = new SingerQueueService(NullLogger<SingerQueueService>.Instance, _cacheService, _performanceService, _usersRepository, _performancesRepository, _venuesService, analyticsQueue, _rotationFactory, _broker);
+        _service = new SingerQueueService(NullLogger<SingerQueueService>.Instance, _cacheService, _performanceService, _usersRepository, _performancesRepository, _venuesService, analyticsQueue, _rotationFactory, _showNight, _broker);
     }
 
     private List<KHostUser> ReadFromUserDb(IEnumerable<Guid> ids)
@@ -479,7 +480,7 @@ public class SingerQueueServiceTests : IDisposable
     {
         var log = new RecordingLogger();
         var service = new SingerQueueService(log, _cacheService, _performanceService, _usersRepository, _performancesRepository,
-            _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, _broker);
+            _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, Substitute.For<IShowNightClock>(), _broker);
         _venuesService.ReadSelectedVenueAsync().Returns((Venue?)null);
 
         await service.ClearAsync();
@@ -493,7 +494,7 @@ public class SingerQueueServiceTests : IDisposable
     {
         var log = new RecordingLogger();
         var service = new SingerQueueService(log, _cacheService, _performanceService, _usersRepository, _performancesRepository,
-            _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, _broker);
+            _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, Substitute.For<IShowNightClock>(), _broker);
         _venuesService.ReadSelectedVenueAsync()
             .Returns(new Venue { Name = "Test", Settings = new Venue.VenueSettings { ClearQueueOnClose = false } });
 
@@ -548,6 +549,7 @@ public class SingerQueueServiceTests : IDisposable
         _venuesService,
         Substitute.For<IAnalyticsService>(),
         _rotationFactory,
+        _showNight,
         _broker);
 
     [Fact]
@@ -584,6 +586,25 @@ public class SingerQueueServiceTests : IDisposable
 
         Assert.Equal([bob.Id], service.Users.Select(u => u.Id));
         Assert.Equal(bob.Id, service.SelectedUserId);
+    }
+
+    [Fact]
+    public async Task RotateQueueAsync_CountsSongsSungTonight_FromTheShowNightsStart()
+    {
+        // 4:00 am the morning before, as the clock reports it: a show past midnight is one night.
+        var tonight = new DateTime(2026, 5, 15, 9, 0, 0, DateTimeKind.Utc);
+        _showNight.TonightStartedAtUtc().Returns(tonight);
+        QueueRotationContext? seen = null;
+        StubStrategy(ctx => { seen = ctx; return ctx.Queue.Select(u => u.Id).ToList(); });
+        var alice = await EnqueueAsync("Alice");
+        await EnqueueAsync("Bob");
+        _performanceService.ClearReceivedCalls();
+
+        await _service.RotateQueueAsync(alice.Id);
+
+        await _performanceService.Received().CountSungSinceAsync(Arg.Any<IEnumerable<Guid>>(), tonight);
+        await _performanceService.DidNotReceive().CountSungSinceAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Is<DateTime>(d => d != tonight));
+        Assert.Equal(tonight, seen?.TonightStartedAt);
     }
 
     [Fact]
@@ -687,6 +708,7 @@ public class SingerQueueServiceTests : IDisposable
         _venuesService,
         Substitute.For<IAnalyticsService>(),
         new QueueRotationStrategyFactory([new FifoStrategy()]),
+        _showNight,
         _broker);
 
     /// <summary>An unresolvable id must be dropped, or the count disagrees with the rotation.</summary>
@@ -711,7 +733,7 @@ public class SingerQueueServiceTests : IDisposable
     {
         var cache = new GatedCache();
         var service = new SingerQueueService(NullLogger<SingerQueueService>.Instance, cache, _performanceService, _usersRepository, _performancesRepository,
-            _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, _broker);
+            _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, Substitute.For<IShowNightClock>(), _broker);
         var bob = new KHostUser { Id = Guid.NewGuid(), Name = "Bob" };
         _userDb[bob.Id] = bob;
         await service.AddUserAsync(bob.Id);

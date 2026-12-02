@@ -73,7 +73,7 @@ public class SingerQueuePanelAddExistingNameTests : BunitContext
 
         var queue = new SingerQueueService(
             NullLogger<SingerQueueService>.Instance, cache, performances, usersRepository, performancesRepository,
-            venues, analytics, rotationFactory, _broker);
+            venues, analytics, rotationFactory, Substitute.For<IShowNightClock>(), _broker);
 
         Services.AddSingleton<ISingerQueueService>(queue);
         Services.AddSingleton(venues);

@@ -51,7 +51,7 @@ public class SingerQueuePanelRoomMarkRefreshTests : BunitContext
         var cache = new JsonFileCacheService(
             NullLogger<JsonFileCacheService>.Instance, Substitute.For<IAnalyticsService>(), _cacheDir);
         _queue = new SingerQueueService(NullLogger<SingerQueueService>.Instance, cache, performances, UsersReadFrom(_userDb), LastSungNever(),
-            venues, Substitute.For<IAnalyticsService>(), rotation, _broker);
+            venues, Substitute.For<IAnalyticsService>(), rotation, Substitute.For<IShowNightClock>(), _broker);
 
         Services.AddSingleton<ISingerQueueService>(_queue);
         Services.AddSingleton(venues);

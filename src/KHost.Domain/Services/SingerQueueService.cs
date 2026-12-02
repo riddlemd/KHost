@@ -21,6 +21,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     private readonly IVenuesService _venuesService;
     private readonly IAnalyticsService _analytics;
     private readonly IQueueRotationStrategyFactory _rotationStrategyFactory;
+    private readonly IShowNightClock _showNight;
     private readonly IMessageBroker _broker;
     private readonly List<Guid> _userIds = [];
     // A singleton with no other synchronization: ReconcileSingersAsync runs on its own
@@ -54,6 +55,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         IVenuesService venuesService,
         IAnalyticsService analytics,
         IQueueRotationStrategyFactory rotationStrategyFactory,
+        IShowNightClock showNight,
         IMessageBroker broker)
     {
         _logger = logger;
@@ -64,6 +66,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         _venuesService = venuesService;
         _analytics = analytics;
         _rotationStrategyFactory = rotationStrategyFactory;
+        _showNight = showNight;
         _broker = broker;
 
         // The queue holds ids only and caches what they resolve to, so deletes and edits (a foreign
@@ -506,16 +509,19 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     {
         try
         {
+            // The show night, not a calendar day, so the count does not reset while the room is
+            // still singing. Read once: the count and the first-time boost must agree on it.
+            var tonight = _showNight.TonightStartedAtUtc();
+
             var context = new QueueRotationContext
             {
                 Queue = await BuildRotationSnapshotsAsync(config),
                 FinishedSingerId = finishedSingerId,
                 JoiningSingerId = joiningSingerId,
                 Config = config,
-                // Local midnight, expressed as UTC: a UTC midnight falls mid-show for most of the
-                // Americas, and the count would reset while the room is still singing.
-                SongsSungTonight = await _performanceService.CountSungSinceAsync(_userIds, DateTime.Today.ToUniversalTime()),
+                SongsSungTonight = await _performanceService.CountSungSinceAsync(_userIds, tonight),
                 Now = DateTime.UtcNow,
+                TonightStartedAt = tonight,
             };
 
             var newOrder = await _rotationStrategyFactory.Resolve(config).ApplyAsync(context);

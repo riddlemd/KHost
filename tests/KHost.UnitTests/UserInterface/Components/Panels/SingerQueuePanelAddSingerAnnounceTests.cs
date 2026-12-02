@@ -70,7 +70,7 @@ public class SingerQueuePanelAddSingerAnnounceTests : BunitContext
         rotationFactory.Resolve(Arg.Any<QueueRotationConfig>()).Returns(strategy);
 
         var queue = new SingerQueueService(
-            NullLogger<SingerQueueService>.Instance, cache, performances, UsersReadFrom(_userDb), LastSungNever(), venues, analytics, rotationFactory, _broker);
+            NullLogger<SingerQueueService>.Instance, cache, performances, UsersReadFrom(_userDb), LastSungNever(), venues, analytics, rotationFactory, Substitute.For<IShowNightClock>(), _broker);
 
         Services.AddSingleton<ISingerQueueService>(queue);
         Services.AddSingleton(venues);

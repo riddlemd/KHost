@@ -30,8 +30,11 @@ internal static class QueueRotationTestHelpers
         Guid? joiningSingerId = null,
         QueueRotationConfig? config = null,
         IReadOnlyDictionary<Guid, int>? songsSung = null,
-        DateTime? now = null)
+        DateTime? now = null,
+        DateTime? tonightStartedAt = null)
     {
+        var at = now ?? DateTime.UtcNow;
+
         return new QueueRotationContext
         {
             Queue = queue,
@@ -39,7 +42,9 @@ internal static class QueueRotationTestHelpers
             JoiningSingerId = joiningSingerId,
             Config = config ?? new QueueRotationConfig(),
             SongsSungTonight = songsSung ?? new Dictionary<Guid, int>(),
-            Now = now ?? DateTime.UtcNow,
+            Now = at,
+            // A show already some hours in, as the host would set it.
+            TonightStartedAt = tonightStartedAt ?? at.AddHours(-12),
         };
     }
 }

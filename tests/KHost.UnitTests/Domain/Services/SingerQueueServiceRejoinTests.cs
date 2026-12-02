@@ -39,7 +39,7 @@ public class SingerQueueServiceRejoinTests : IDisposable
         _rotationFactory.Resolve(Arg.Any<QueueRotationConfig>()).Returns(new ReverseStrategy());
 
         _service = new SingerQueueService(NullLogger<SingerQueueService>.Instance, cache, _performanceService, _usersRepository,
-            _performancesRepository, _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, _broker);
+            _performancesRepository, _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, Substitute.For<IShowNightClock>(), _broker);
     }
 
     public void Dispose()
