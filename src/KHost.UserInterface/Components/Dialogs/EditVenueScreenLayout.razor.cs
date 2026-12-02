@@ -299,10 +299,6 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
             entry.Moments = ScreenLayouts.ApplicableMoments(item);
     }
 
-    /// <summary>Puts a component in a row (a badge on its right side), or off.</summary>
-    internal static void SetRow(ScreenLayout layout, ScreenItem item, ScreenSlot slot)
-        => Place(layout, item, slot == ScreenSlot.Off ? ScreenPlace.Off : new(slot, null));
-
     /// <summary>The group a placed component moves within: its side's badges, or the row's bands.</summary>
     private static List<ScreenItem> GroupOf((List<ScreenItem> Left, List<ScreenItem> Bands, List<ScreenItem> Right) groups, ScreenItem item)
         => groups.Left.Contains(item) ? groups.Left : groups.Bands.Contains(item) ? groups.Bands : groups.Right;
