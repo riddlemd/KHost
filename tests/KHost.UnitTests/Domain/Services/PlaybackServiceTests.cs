@@ -323,6 +323,21 @@ public class PlaybackServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LoadAsync_TheQueueWillNotMoveTheSinger_LeavesNothingLoaded()
+    {
+        var (performance, media) = CreatePerformance();
+
+        _queueService.MoveUserToStartAsync(Arg.Any<Guid>()).Returns<Task>(_ => throw new IOException("cache write failed"));
+
+        await Assert.ThrowsAsync<IOException>(() => _service.LoadAsync(performance, media));
+
+        // Left set, Play would run the clock over nothing and then dequeue the singer as if sung.
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Null(_service.CurrentMedia);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task LoadAsync_AfterAFailedLoad_TheNextLoadStillWorks()
     {
         var (failed, failedMedia) = CreatePerformance();

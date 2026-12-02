@@ -267,40 +267,42 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         ResetState();
 
-        // A song takes the room back from an ad still running. The still comes down with the card
-        // below, but an ad's own audio is on the background channel, which nothing else clears.
-        if (IsPlayingAd)
-            await _ads.CancelAsync();
-
-        // Before the load goes out, so a display takes the card down ahead of the song.
-        _program = new PlaybackProgram.Playing(media, performance);
-
-        // On load rather than on play: the host lines the next singer up while the room is still
-        // listening to the bed, and a song that starts over the top of it is two songs at once.
-        await _breakMusic.SuspendAsync();
-
-        CurrentPerformance = performance;
-        CurrentMedia = media;
-        CurrentSingerName = await NameForAsync(performance);
-        Position = TimeSpan.Zero;
-
-        // After ResetState, which cleared them: a performance carries how it was sung.
-        _sound.TakeFrom(performance, Options.DefaultBackingVolume);
-
-        // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
-        // would otherwise keep whatever its tracks were called at import.
-        _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
-
-        _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
-        _sessionActivity.SetTag("media_id", media.Id);
-
-        await _singerQueueService.MoveUserToStartAsync(performance.SingerId);
-        _singerQueueService.LockTopSlot();
-
-        Logger.LogInformation("Loading media '{Title}' for performance {PerformanceId}", media.Title, performance.Id);
-
+        // Everything from here is undone if any step fails, not only the encode: a song left half
+        // loaded would let Play run the clock over nothing and then dequeue the singer as if sung.
         try
         {
+            // A song takes the room back from an ad still running. The still comes down with the card
+            // below, but an ad's own audio is on the background channel, which nothing else clears.
+            if (IsPlayingAd)
+                await _ads.CancelAsync();
+
+            // Before the load goes out, so a display takes the card down ahead of the song.
+            _program = new PlaybackProgram.Playing(media, performance);
+
+            // On load rather than on play: the host lines the next singer up while the room is still
+            // listening to the bed, and a song that starts over the top of it is two songs at once.
+            await _breakMusic.SuspendAsync();
+
+            CurrentPerformance = performance;
+            CurrentMedia = media;
+            CurrentSingerName = await NameForAsync(performance);
+            Position = TimeSpan.Zero;
+
+            // After ResetState, which cleared them: a performance carries how it was sung.
+            _sound.TakeFrom(performance, Options.DefaultBackingVolume);
+
+            // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
+            // would otherwise keep whatever its tracks were called at import.
+            _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
+
+            _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
+            _sessionActivity.SetTag("media_id", media.Id);
+
+            await _singerQueueService.MoveUserToStartAsync(performance.SingerId);
+            _singerQueueService.LockTopSlot();
+
+            Logger.LogInformation("Loading media '{Title}' for performance {PerformanceId}", media.Title, performance.Id);
+
             // A display that draws the words loads them itself, inside this call.
             await LoadFromStartAsync(media);
         }
