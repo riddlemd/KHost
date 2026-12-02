@@ -1,4 +1,5 @@
 using Bunit;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -159,5 +160,24 @@ public class DialogHostSaveTests : BunitContext
         host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-text-prompt-dialog")));
         Assert.Equal("host@example.com", submitted?["login"]);
         Assert.Equal(0, cancels);
+    }
+
+    [Fact]
+    public async Task DismissingAnError_TellsTheCaller_AndTryingAgainDoesNot()
+    {
+        var host = Render<DialogHost>();
+        var closes = 0;
+        var retries = 0;
+        var error = new KHostException("The file went away.", "Check the drive.", "KH-TEST");
+
+        await _dialogService.ShowErrorAsync(error, onRetry: () => retries++, onClose: () => closes++);
+        await host.FindAll(".kh-error-dialog .kh-dialog__footer button").Single(b => b.TextContent == "Try again").ClickAsync(new());
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-error-dialog")));
+        Assert.Equal((1, 0), (retries, closes));
+
+        await _dialogService.ShowErrorAsync(error, onRetry: () => retries++, onClose: () => closes++);
+        await host.FindAll(".kh-error-dialog .kh-dialog__footer button").Single(b => b.TextContent == "Dismiss").ClickAsync(new());
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-error-dialog")));
+        Assert.Equal((1, 1), (retries, closes));
     }
 }

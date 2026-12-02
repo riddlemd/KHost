@@ -34,11 +34,10 @@ public partial class ErrorDialog
         await OnClose.InvokeAsync();
     }
 
+    // DialogHost closes after a retry itself; closing here too would also report a dismissal.
     public async Task RetryAsync()
     {
         if (OnRetry is { } retry) await retry.InvokeAsync();
-
-        await CloseAsync();
     }
 
     public record DialogRequest : BaseDialogRequest

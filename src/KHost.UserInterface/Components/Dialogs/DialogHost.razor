@@ -10,7 +10,7 @@
             Title="@error.Title" WhatHappened="@error.WhatHappened" Suggestion="@error.Suggestion"
             ReferenceCode="@error.ReferenceCode" Detail="@error.Detail"
             OnRetry="@(error.OnRetry is null ? null : EventCallback.Factory.Create(this, () => { error.OnRetry.Invoke(); Close(error); }))"
-            OnClose="@(() => Close(error))" />
+            OnClose="@(() => Dismiss(error))" />
         continue;
     }
 
