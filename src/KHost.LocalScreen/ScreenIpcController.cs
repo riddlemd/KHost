@@ -200,21 +200,12 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 break;
         }
 
-        // The bed reports on its own channel. Answering with playback state would tell the host
-        // the song had moved because a background command arrived.
-        if (IsBackgroundCommand(command))
-            await SendBackgroundStateAsync(hasEnded: false);
-        // Overlay commands change nothing the host tracks, so a report would only be noise.
-        else if (IsTransportCommand(command))
+        // Overlay commands change nothing the host tracks, so a report would only be noise. A
+        // background command is answered by nothing: the host acts only on a bed that has ended
+        // (OnBackgroundEnded), and playback state would tell it the song had moved.
+        if (IsTransportCommand(command))
             await SendCurrentStateAsync();
     }
-
-    private static bool IsBackgroundCommand(IScreenCommand command) => command
-        is LoadBackgroundCommand
-        or PlayBackgroundCommand
-        or PauseBackgroundCommand
-        or StopBackgroundCommand
-        or SetBackgroundVolumeCommand;
 
     private static bool IsTransportCommand(IScreenCommand command) => command
         is LoadMediaCommand
