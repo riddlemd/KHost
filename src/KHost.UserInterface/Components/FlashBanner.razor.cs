@@ -28,6 +28,9 @@ public partial class FlashBanner : IDisposable
     private AppUpdateService? Updates { get; set; }
 
     private readonly SubscriptionSet _subscriptions = new();
+
+    // Touched only on the renderer's dispatcher: a flash arrives on whichever thread showed it,
+    // and a countdown ends on a timer's, and a plain set taken from both at once can lose an id.
     private readonly HashSet<Guid> _counting = [];
 
     protected override void OnInitialized()
@@ -41,7 +44,7 @@ public partial class FlashBanner : IDisposable
 
     private void RestartToUpdate() => Updates?.RestartToUpdate();
 
-    private void OnFlashChanged(FlashChanged flashChanged)
+    private void OnFlashChanged(FlashChanged flashChanged) => _ = InvokeAsync(() =>
     {
         foreach (var message in Flash.Messages)
         {
@@ -51,8 +54,8 @@ public partial class FlashBanner : IDisposable
                 _ = WithdrawAsync(message);
         }
 
-        _ = InvokeAsync(StateHasChanged);
-    }
+        StateHasChanged();
+    });
 
     private async Task WithdrawAsync(FlashMessage message)
     {
@@ -62,7 +65,7 @@ public partial class FlashBanner : IDisposable
 
         await Delay(visibleMilliseconds);
 
-        _counting.Remove(message.Id);
+        await InvokeAsync(() => _counting.Remove(message.Id));
         Flash.Dismiss(message);
     }
 
