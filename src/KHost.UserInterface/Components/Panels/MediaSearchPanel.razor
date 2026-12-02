@@ -201,6 +201,11 @@
                             }
                         </tbody>
                     </table>
+
+                    @if (ResultsCut)
+                    {
+                        <p class="kh-media-search-panel__truncated">Showing the first @MaxVisibleResults: refine the search to see the rest.</p>
+                    }
                 }
             </div>
         }

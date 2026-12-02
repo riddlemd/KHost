@@ -40,7 +40,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
 
         _search.Providers.Returns([local, example]);
         _search.SearchAsync(Arg.Any<string>()).Returns([]);
-        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>()).Returns([]);
+        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>()).Returns([]);
 
         var queue = Substitute.For<ISingerQueueService>();
         queue.Users.Returns(_ => []);
@@ -79,7 +79,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
 
         panel.Find(PrimarySelector).Click();
 
-        _search.Received(1).SearchAsync(Arg.Any<string>(), LocalSource);
+        _search.Received(1).SearchAsync(Arg.Any<string>(), LocalSource, Arg.Any<int>(), Arg.Any<int>());
     }
 
     [Fact]

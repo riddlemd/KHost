@@ -201,7 +201,7 @@ public class MediaSearchPanelColumnsTests : BunitContext
         // The panel reaches the library by source name like any other provider once one is
         // registered, so stub both overloads rather than betting on which it picks.
         _search.SearchAsync(Arg.Any<string>()).Returns(results);
-        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(results);
+        _search.SearchAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>()).Returns(results);
 
         var panel = Render<MediaSearchPanel>();
         panel.Find(".kh-split-button, button").Click();

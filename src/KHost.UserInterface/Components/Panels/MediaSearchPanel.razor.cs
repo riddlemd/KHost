@@ -34,6 +34,10 @@ public partial class MediaSearchPanel : IDisposable
     /// <summary>Rows drawn at most; a longer list is cut here, and the keyboard walks only these.</summary>
     private const int MaxVisibleResults = 300;
 
+    /// <summary>What a library search asks for: one past what is drawn, so the panel knows it cut.
+    /// Asking for nothing gets the repository's page of 50, with no sign there were more.</summary>
+    private const int LibraryPageSize = MaxVisibleResults + 1;
+
     private readonly SubscriptionSet _subscriptions = new();
     private readonly CoalescedRefresh<Stale> _refresh;
 
@@ -155,10 +159,17 @@ public partial class MediaSearchPanel : IDisposable
     private static string? OfferImage(MediaSearchEntity entity)
         => entity.Fields.GetValueOrDefault(MediaResultColumn.ThumbnailKey);
 
+    /// <remarks>Only the library is given a page size: a plugin's provider keeps its own default,
+    /// since a remote search may be metered by the row.</remarks>
     private Task RunSearchAsync()
         => SearchTarget is { } provider
-            ? RunSearchCoreAsync(provider.DisplayName, service => service.SearchAsync(_query, provider.SourceName))
+            ? RunSearchCoreAsync(provider.DisplayName, provider.SourceName == nameof(LocalMediaProvider)
+                ? service => service.SearchAsync(_query, provider.SourceName, 1, LibraryPageSize)
+                : service => service.SearchAsync(_query, provider.SourceName))
             : RunSearchCoreAsync("the library", service => service.SearchAsync(_query));
+
+    /// <summary>More rows came back than are drawn.</summary>
+    private bool ResultsCut => _results is not null && _results.Count > MaxVisibleResults;
 
     /// <summary>Picking a source only aims the button, since a remote provider is a metered call.
     /// With "Remember the last one used" configured, the pick also becomes next time's start;
