@@ -103,6 +103,28 @@ public class SingerQueuePanelRefreshTests : BunitContext
         await _venues.DidNotReceive().ReadSelectedVenueAsync();
     }
 
+    /// <summary>A venue renamed from the menu's flyout, without leaving the dashboard, names the
+    /// singers' group in the add box at once.</summary>
+    [Fact]
+    public async Task AVenueRenamed_NamesTheGroupInTheAddBoxByItsNewName()
+    {
+        var users = Services.GetRequiredService<IUsersService>();
+        users.SearchAsync(Arg.Any<string>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<SortDescriptor?>(), Arg.Any<UserSearchOptions?>())
+            .Returns(new PaginatedResult<KHostUser> { Items = [_ann], TotalCount = 1 });
+        _performances.ReadLastVenueBySingersAsync(Arg.Any<IEnumerable<Guid>>())
+            .Returns(new Dictionary<Guid, RecentVenueVisit> { [_ann.Id] = new(_venue.Id, DateTime.UtcNow) });
+        _venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>())
+            .Returns(_ => new PaginatedResult<Venue> { Items = [new Venue { Id = _venue.Id, Name = _venue.Name }], TotalCount = 1 });
+        var panel = Render<SingerQueuePanel>();
+        panel.WaitForAssertion(() => Assert.Contains("1 song queued", panel.Find(InfoSelector).TextContent));
+
+        _venue.Name = "The Pub";
+        await _broker.PublishAsync(new VenuesChanged());
+        panel.Find("input.kh-combobox__input").Input("An");
+
+        panel.WaitForAssertion(() => Assert.Equal("The Pub", panel.Find(".kh-combobox__group").TextContent.Trim()));
+    }
+
     /// <summary>A read failing mid-show leaves the old counts up; the log is where the host's
     /// support finds out why.</summary>
     [Fact]

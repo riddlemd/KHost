@@ -59,7 +59,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     public SingerQueuePanel() => _refresh = new CoalescedRefresh<Stale>(RefreshAsync);
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         // The row itself drags. Its buttons are filtered out so a press on remove or an arrow
         // does what it says, and the locked row still refuses to move.
@@ -73,9 +73,6 @@ public partial class SingerQueuePanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => Request(Stale.Venue)));
         // Rows read who is singing off the service as they draw; nothing loaded here goes stale.
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
-
-        var venues = await VenuesService.ReadAllAsync(pageSize: 0);
-        _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
     }
 
     protected override Task OnParametersSetAsync() => _refresh.RequestAsync(Stale.All);
@@ -296,13 +293,17 @@ public partial class SingerQueuePanel : IAsyncDisposable
     }
 
     // Rendering needs this synchronously, and the venue read is async, so cache it and refresh
-    // on venue state changes so saving the setting takes effect without a reload.
+    // on venue state changes so saving the setting takes effect without a reload. The names are
+    // read here too: a venue renamed from the menu's flyout must head its singers' group at once.
     private async Task RefreshVenueSettingsAsync()
     {
         var venue = await VenuesService.ReadSelectedVenueAsync();
 
         _showEwt = venue?.Settings.ShowEstimatedWaitTime ?? true;
         _promptBeforeRemovingSinger = venue?.Settings.PromptBeforeRemovingSinger ?? false;
+
+        var venues = await VenuesService.ReadAllAsync(pageSize: 0);
+        _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
     }
 
     private string GetSingerRowClasses(Guid userId, bool isFirst)
