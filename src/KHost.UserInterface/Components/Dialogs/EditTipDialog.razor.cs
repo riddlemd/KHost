@@ -77,6 +77,13 @@ public partial class EditTipDialog : IAsyncDisposable
             _currencyModule = await JS.InvokeAsync<IJSObjectReference>("import", "/js/currency-input.js");
             _currencyHandle = await _currencyModule.InvokeAsync<IJSObjectReference>("init", _amountRef);
         }
+
+        // Not before the import is in: Blazor does not wait for one OnAfterRenderAsync before the
+        // next, so the render the singer's read causes can arrive while the first is still
+        // importing. That first pass pushes whatever the model holds once the module lands.
+        if (_currencyHandle is null)
+            return;
+
         // Only when the value actually changed underneath us. Pushing on every render put the
         // model's value back over whatever was half-typed, and the next change event reported that.
         if (_pushedCents != _model.AmountInCents)
@@ -147,9 +154,16 @@ public partial class EditTipDialog : IAsyncDisposable
 
     async ValueTask IAsyncDisposable.DisposeAsync()
     {
-        if (_currencyHandle is not null) await _currencyHandle.InvokeVoidAsync("dispose");
-        if (_currencyHandle is not null) await _currencyHandle.DisposeAsync();
-        if (_currencyModule is not null) await _currencyModule.DisposeAsync();
+        try
+        {
+            if (_currencyHandle is not null) await _currencyHandle.InvokeVoidAsync("dispose");
+            if (_currencyHandle is not null) await _currencyHandle.DisposeAsync();
+            if (_currencyModule is not null) await _currencyModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone, and the listeners and module with it.
+        }
     }
 
     public record DialogRequest : EditDialogRequest<Tip>
