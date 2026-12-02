@@ -1,49 +1,17 @@
-using System.Globalization;
-using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using KHost.LrcLib.Models;
-using Microsoft.Extensions.Logging;
 
 namespace KHost.LrcLib;
 
 public class LrcLibClient : ILrcLibClient
 {
     private readonly HttpClient _httpClient;
-    private readonly ILogger<LrcLibClient> _logger;
 
-    public LrcLibClient(HttpClient httpClient, ILogger<LrcLibClient> logger)
+    public LrcLibClient(HttpClient httpClient)
     {
         _httpClient = httpClient;
-        _logger = logger;
-    }
-
-    public Task<LyricsRecord?> GetAsync(GetLyricsRequest request, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(request.TrackName) || string.IsNullOrWhiteSpace(request.ArtistName))
-            throw new ArgumentException("track_name and artist_name are required.", nameof(request));
-
-        var url = BuildGetUrl("api/get", request);
-
-        return GetRecordAsync(url, cancellationToken);
-    }
-
-    public Task<LyricsRecord?> GetCachedAsync(GetLyricsRequest request, CancellationToken cancellationToken = default)
-    {
-        if (string.IsNullOrWhiteSpace(request.TrackName) || string.IsNullOrWhiteSpace(request.ArtistName))
-            throw new ArgumentException("track_name and artist_name are required.", nameof(request));
-
-        var url = BuildGetUrl("api/get-cached", request);
-
-        return GetRecordAsync(url, cancellationToken);
-    }
-
-    public Task<LyricsRecord?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
-    {
-        var url = $"api/get/{id.ToString(CultureInfo.InvariantCulture)}";
-
-        return GetRecordAsync(url, cancellationToken);
     }
 
     public async Task<IReadOnlyList<LyricsRecord>> SearchAsync(SearchLyricsRequest request, CancellationToken cancellationToken = default)
@@ -63,34 +31,6 @@ public class LrcLibClient : ILrcLibClient
         var results = await response.Content.ReadFromJsonAsync<List<LyricsRecord>>(JsonSerializerOptions.Web, cancellationToken);
 
         return results ?? [];
-    }
-
-    private async Task<LyricsRecord?> GetRecordAsync(string url, CancellationToken cancellationToken)
-    {
-        using var response = await _httpClient.GetAsync(url, cancellationToken);
-
-        if (response.StatusCode == HttpStatusCode.NotFound)
-        {
-            _logger.LogDebug("LRCLIB returned 404 for {Url}", url);
-            return null;
-        }
-
-        response.EnsureSuccessStatusCode();
-
-        return await response.Content.ReadFromJsonAsync<LyricsRecord>(JsonSerializerOptions.Web, cancellationToken);
-    }
-
-    private static string BuildGetUrl(string path, GetLyricsRequest request)
-    {
-        var builder = new QueryStringBuilder(path);
-        builder.Add("track_name", request.TrackName);
-        builder.Add("artist_name", request.ArtistName);
-        builder.Add("album_name", request.AlbumName);
-
-        if (request.Duration is { } duration)
-            builder.Add("duration", duration.ToString("0.###", CultureInfo.InvariantCulture));
-
-        return builder.Build();
     }
 
     private sealed class QueryStringBuilder
