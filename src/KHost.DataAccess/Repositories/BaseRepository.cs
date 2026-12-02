@@ -160,7 +160,7 @@ internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryM
         var sw = Stopwatch.StartNew();
         try
         {
-            var result = await _searchableComponent.SearchAsync(query, pageNumber, pageSize, q => ApplySort(filter(q), sort));
+            var result = await _searchableComponent.SearchAsync(pageNumber, pageSize, q => ApplySort(filter(q), sort));
             Logger.LogDebug("SearchAsync<{EntityType}> q={Query} sort={Sort} elapsed={ElapsedMs}ms results={ResultCount}",
                 _entityTypeName, query, sort?.Column, sw.ElapsedMilliseconds, result.TotalCount);
             return result;
