@@ -410,8 +410,9 @@ internal sealed class StreamMediaPlayer : IMediaPlayer
 
     public void Pause() => Send(new { type = "pause" });
 
+    /// <summary>Null stops at once, as <c>StopCommand</c> promises: the host waits out only the fade it asked for.</summary>
     public void Stop(TimeSpan? fadeDuration = null)
-        => Send(new { type = "stop", fadeMs = (fadeDuration ?? TimeSpan.FromSeconds(5)).TotalMilliseconds });
+        => Send(new { type = "stop", fadeMs = fadeDuration?.TotalMilliseconds ?? 0 });
 
     /// <summary>A move within the stream the page already holds: no encode restart.</summary>
     public void Seek(TimeSpan position)

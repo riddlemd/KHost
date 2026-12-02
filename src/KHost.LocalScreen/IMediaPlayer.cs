@@ -38,7 +38,7 @@ internal interface IMediaPlayer : IDisposable
     void Pause();
 
     /// <summary>Stops playback, fading out over <paramref name="fadeDuration"/>.</summary>
-    /// <param name="fadeDuration">Null uses the player's own default fade.</param>
+    /// <param name="fadeDuration">Null or zero stops at once.</param>
     void Stop(TimeSpan? fadeDuration = null);
 
     /// <summary>Seeks to <paramref name="position"/>; stays playing or paused, whichever it was.</summary>
