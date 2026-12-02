@@ -114,18 +114,28 @@
                 white-space: nowrap;
             }
 
+            // Queued, wait and sung tonight on one line, each an icon and a figure; a narrow
+            // panel wraps whole items, never inside one.
             &__info {
                 font-size: 0.9rem;
                 color: var(--kh-text-muted);
-                // Stacked rather than inline: the two together wrap mid-phrase at this width.
                 display: flex;
-                flex-direction: column;
+                flex-wrap: wrap;
+                column-gap: 0.75em;
             }
         }
     }
 
     &__singer-queue .sortable-ghost {
         opacity: 0.4;
+    }
+
+    &__stat {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3em;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
     }
 
     &__empty-queue {

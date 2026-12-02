@@ -7,6 +7,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 
@@ -16,6 +17,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 {
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
+    [Inject] private IShowNightClock ShowNight { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private IUsersService UsersService { get; set; } = default!;
@@ -44,6 +46,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     private string _newSingerName = string.Empty;
     private Dictionary<Guid, TimeSpan> _nextSongLengths = [];
     private Dictionary<Guid, int> _performanceCounts = [];
+    private IReadOnlyDictionary<Guid, int> _sungTonight = new Dictionary<Guid, int>();
     private Dictionary<Guid, RecentVenueVisit> _lastVenues = [];
     private Dictionary<Guid, string> _venueNames = [];
     private bool _showEwt = true;
@@ -273,6 +276,8 @@ public partial class SingerQueuePanel : IAsyncDisposable
             onCancel: () => _removePending = false);
     }
 
+    private static string QueuedText(int count) => $"{count} {(count == 1 ? "song" : "songs")} queued";
+
     private void Request(Stale parts) => InvokeAsync(() => _refresh.RequestAsync(parts)).LogFailures(Logger);
 
     private async Task RefreshAsync(Stale parts)
@@ -326,6 +331,10 @@ public partial class SingerQueuePanel : IAsyncDisposable
             .Select(u => bySinger.GetValueOrDefault(u.Id)?[0])
             .OfType<Performance>()
             .ToList();
+
+        // Songs sung tonight, from the show night's start (App Settings → Tonight), in one query.
+        _sungTonight = await PerformanceService.CountSungSinceAsync(
+            SingerQueueService.Users.Select(u => u.Id), ShowNight.TonightStartedAtUtc());
 
         var media = await MediaCacheLoader.ReadByIdAsync(MediaService, nextTurns.Select(p => p.MediaId));
 
