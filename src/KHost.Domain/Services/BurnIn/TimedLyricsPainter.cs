@@ -281,7 +281,6 @@ public sealed class TimedLyricsPainter
 
             var fontSize = h * 0.82f;
             var syllables = new List<SyllableLayout>();
-            SKFont? font = null;
 
             if (ranges.Count > 0)
             {
@@ -296,7 +295,7 @@ public sealed class TimedLyricsPainter
                     shaped = worker.Shaper.Shape(typeface, text.ToString(), fontSize, rtl);
                 }
 
-                font = worker.Font(typeface, fontSize);
+                var font = worker.Font(typeface, fontSize);
 
                 // A right-to-left line starts at its box's right edge, where its lead-in arrives.
                 var penX = rtl ? left + Math.Max(boxWidth, shaped.Width) - shaped.Width : left;
