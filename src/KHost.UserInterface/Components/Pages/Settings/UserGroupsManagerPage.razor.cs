@@ -41,17 +41,7 @@ public partial class UserGroupsManagerPage : IDisposable
         await DialogService.RequestEditAsync(group, async updated => await SaveAsync(updated));
     }
 
-    private async Task SaveAsync(KHostUserGroup? group)
-    {
-        if (group is null)
-            return;
-
-        var existing = await UserGroupsService.ReadAsync(group.Id);
-        if (existing is null)
-            await UserGroupsService.CreateAsync(group);
-        else
-            await UserGroupsService.UpdateAsync(group);
-    }
+    private Task SaveAsync(KHostUserGroup? group) => UserGroupsService.CreateOrUpdateAsync(group);
 
     // Always confirmed: deleting a group affects every user in it, not just the row clicked.
     private async Task StartDeleteAsync(KHostUserGroup group)

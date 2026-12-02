@@ -63,19 +63,7 @@ public partial class UserManagerPage : IDisposable
         await DialogService.ShowSingerPerformanceHistoryAsync(user.Id);
     }
 
-    private async Task SaveAsync(KHostUser? user)
-    {
-        if (user is null)
-            return;
-
-        // A name already in use throws KHostException, left to reach the dialog: it says so and
-        // stays open, so the host corrects the name without losing the rest of the edit.
-        var existing = await UsersService.ReadAsync(user.Id);
-        if (existing is null)
-            await UsersService.CreateAsync(user);
-        else
-            await UsersService.UpdateAsync(user);
-    }
+    private Task SaveAsync(KHostUser? user) => UsersService.CreateOrUpdateAsync(user);
 
     // Unconditional: a destructive action must not hinge on which venue is selected.
     private async Task StartDeleteAsync(KHostUser user)

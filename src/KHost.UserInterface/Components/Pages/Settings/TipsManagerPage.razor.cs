@@ -79,16 +79,7 @@ public partial class TipsManagerPage : IDisposable
         await DialogService.RequestEditAsync(tip, async updated => await SaveAsync(updated));
     }
 
-    private async Task SaveAsync(Tip? tip)
-    {
-        if (tip is null) return;
-
-        var existing = await TipsService.ReadAsync(tip.Id);
-        if (existing is null)
-            await TipsService.CreateAsync(tip);
-        else
-            await TipsService.UpdateAsync(tip);
-    }
+    private Task SaveAsync(Tip? tip) => TipsService.CreateOrUpdateAsync(tip);
 
     // Unconditional: a destructive action must not hinge on which venue is selected.
     private async Task StartDeleteAsync(Tip tip)

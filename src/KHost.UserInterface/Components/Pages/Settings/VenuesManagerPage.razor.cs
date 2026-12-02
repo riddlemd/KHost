@@ -74,18 +74,7 @@ public partial class VenuesManagerPage : IDisposable
         return $"{Guid.NewGuid()}"[..NameMaxLength];
     }
 
-    private async Task SaveAsync(Venue? venue)
-    {
-        if (venue is null) return;
-
-        // A name already in use throws KHostException, left to reach the dialog: it says so and
-        // stays open, so the host corrects the name without losing the rest of the edit.
-        var existing = await VenuesService.ReadAsync(venue.Id);
-        if (existing is null)
-            await VenuesService.CreateAsync(venue);
-        else
-            await VenuesService.UpdateAsync(venue);
-    }
+    private Task SaveAsync(Venue? venue) => VenuesService.CreateOrUpdateAsync(venue);
 
     private async Task StartDeleteAsync(Venue venue)
     {
