@@ -69,6 +69,7 @@ public class ThemeCssTests
     [InlineData("red; } body { display: none", false)]
     [InlineData("</style><script>", false)]
     [InlineData("blue /* comment */", false)]
+    [InlineData("red\\9", false)]
     [InlineData("", false)]
     [InlineData("   ", false)]
     public void IsValidValue_RejectsAnythingThatCouldLeaveTheDeclaration(string value, bool expected)
