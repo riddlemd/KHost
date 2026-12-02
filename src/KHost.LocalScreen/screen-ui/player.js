@@ -920,7 +920,7 @@ background.addEventListener('error', () => {
 /// the visualiser's tap on it is rebuilt (rebuildElementTapAfterWake).
 async function rebuildStemsAfterWake() {
     const old = stemMixer;
-    const create = (stems) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume);
+    const create = (stems, buffers) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume, buffers);
 
     try {
         const rebuilt = await rebuildStemMixer(old, create, () => stemMixer === old);

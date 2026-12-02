@@ -72,7 +72,10 @@ function clampLevel(value) {
 ///
 /// `volume` is the room's level. The venue sends it only on connect and on an edit, so a mix
 /// that started at unity would play every song after the first at full level.
-function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
+///
+/// `buffers`, one per stem where given, are stems a mix before this one already decoded (a wake's
+/// rebuild): those are played as they are rather than downloaded and decoded again.
+function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null) {
     const ctx = stemAudioContext();
 
     // The room's level and the stop fade. What the visualiser taps, so it hears what the room does.
@@ -86,13 +89,14 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
     edge.gain.setValueAtTime(0, ctx.currentTime);
     edge.connect(master);
 
-    const parts = stems.map((stem) => {
+    const parts = stems.map((stem, index) => {
         const gain = ctx.createGain();
         gain.gain.value = levelOf(stem);
         gain.connect(edge);
 
         // The level as the host last set it, kept so a rebuilt mix can start where this one is.
-        return { stem, gain, buffer: null, source: null, volume: stem.volume };
+        // A decoded buffer belongs to no context, so one carried over plays here as it is.
+        return { stem, gain, buffer: (buffers && buffers[index]) || null, source: null, volume: stem.volume };
     });
 
     // Song seconds, absolute. Where the mix sits when it is not running, and what it was started
@@ -120,6 +124,8 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
 
     async function decodeAll(signal) {
         await Promise.all(parts.map(async (part) => {
+            if (part.buffer) return;
+
             const response = await fetch(part.stem.url, { signal });
             if (!response.ok) throw new Error(`${part.stem.url} answered ${response.status}`);
 
@@ -308,11 +314,12 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
         },
 
         /// Everything a fresh mixer needs to carry on from here: the stems at their current levels,
-        /// the position, and whether the host has it playing — started, not sounding, since a
-        /// context a wake left behind may report either.
+        /// those already decoded, the position, and whether the host has it playing — started, not
+        /// sounding, since a context a wake left behind may report either.
         snapshot() {
             return {
                 stems: parts.map((part) => ({ ...part.stem, volume: part.volume })),
+                buffers: parts.map((part) => part.buffer),
                 currentTime: songTime() - startOffsetSeconds,
                 playing: startedAt !== null,
             };
@@ -345,6 +352,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1) {
 
 /// Replaces a mix with one on a fresh context, at the same place and levels, for a machine that
 /// slept under it. Resolves null when `stillWanted()` says a load or stop replaced it meanwhile.
+/// `create(stems, buffers)` is handed the stems already decoded, so the song is not fetched again.
 ///
 /// The old context is closed before the new one opens: a context opened while another is still
 /// open may be handed that one's output, and a wake is what leaves an output dead. This is the one
@@ -362,7 +370,7 @@ async function rebuildStemMixer(mixer, create, stillWanted) {
 
     if (!stillWanted()) return null;
 
-    const next = create(state.stems);
+    const next = create(state.stems, state.buffers);
     next.currentTime = state.currentTime;
 
     return { mixer: next, playing: state.playing, position: state.currentTime };

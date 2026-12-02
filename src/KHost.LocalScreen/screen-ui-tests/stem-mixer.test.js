@@ -124,3 +124,23 @@ test('setStemVolume_OnAPlayingMix_RampsTheVoiceRatherThanSteppingIt', () => {
         ['ramp', 0.4, 10 + page.screen.$('LEVEL_RAMP_SECONDS')],
     ]);
 });
+
+test('rebuildStemMixer_AfterAWake_PlaysTheStemsAlreadyDecodedWithoutFetchingThemAgain', async () => {
+    const page = stemPage();
+    const mixer = page.mixer([stem('Music', 'music.wav'), stem('LeadVocals', 'lead.wav')]);
+    await settle();
+    for (const f of page.fetches) f.resolve(answered);
+    for (let i = 0; i < 5 && page.decodes.length < 2; i++) await settle();
+    page.decodes.forEach((d, i) => d.resolve({ duration: 200 + i }));
+    for (let i = 0; i < 5 && mixer.readyState !== 4; i++) await settle();
+    assert.equal(mixer.readyState, 4);
+
+    const create = (stems, buffers) => page.screen.createStemMixer(stems, 0, (m) => page.reported.push(m), 1, buffers);
+    const rebuilt = await page.screen.rebuildStemMixer(mixer, create, () => true);
+    await settle();
+
+    assert.equal(page.fetches.length, 2, 'nothing downloaded again');
+    assert.equal(page.decodes.length, 2, 'nothing decoded again');
+    assert.equal(rebuilt.mixer.readyState, 4, 'ready at once');
+    assert.equal(rebuilt.mixer.duration, 201);
+});
