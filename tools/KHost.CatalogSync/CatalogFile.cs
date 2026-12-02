@@ -7,6 +7,13 @@ namespace KHost.CatalogSync;
 /// <summary>Reads and writes the catalog document, <c>plugins.json</c>.</summary>
 public static class CatalogFile
 {
+    // Built once: JsonSerializer caches what it learns about a type per options instance.
+    private static readonly JsonSerializerOptions _writeOptions = new(JsonSerializerOptions.Web)
+    {
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
     /// <summary>The catalog at <paramref name="path"/>, or a fresh one when there is no file yet.</summary>
     /// <exception cref="InvalidOperationException">The file is of a schema this tool does not write.</exception>
     public static PluginCatalog Read(string path)
@@ -31,9 +38,5 @@ public static class CatalogFile
     /// <remarks>Nulls are omitted, not written: a neutral release carrying "rid": null is noise in a
     /// document people review, and syncing one plugin would rewrite every other entry to add it.</remarks>
     public static string Serialize(PluginCatalog catalog)
-        => JsonSerializer.Serialize(catalog, new JsonSerializerOptions(JsonSerializerOptions.Web)
-        {
-            WriteIndented = true,
-            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-        }) + Environment.NewLine;
+        => JsonSerializer.Serialize(catalog, _writeOptions) + Environment.NewLine;
 }
