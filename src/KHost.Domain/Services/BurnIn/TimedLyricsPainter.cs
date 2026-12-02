@@ -23,10 +23,11 @@ namespace KHost.Domain.Services.BurnIn;
 public sealed class TimedLyricsPainter
 {
     /// <summary>The screen's theme colour for words already sung, when the timing names none.</summary>
-    internal static readonly SKColor ThemeActive = new(0x85, 0x58, 0xFA);
+    /// <remarks>The colour-blind adjustment's own, so it judges the fallback actually painted.</remarks>
+    internal static readonly SKColor ThemeActive = ColorOf(ColorBlindSafeLyrics.ThemeActive, SKColors.Empty);
 
     /// <summary>The theme colour for words not yet reached, when the timing names none.</summary>
-    internal static readonly SKColor ThemeInactive = SKColors.White;
+    internal static readonly SKColor ThemeInactive = ColorOf(ColorBlindSafeLyrics.ThemeInactive, SKColors.Empty);
 
     /// <summary>The outline under every word, the lead-in's edge and the countdown's.</summary>
     internal static readonly SKColor OutlineColor = new(0, 0, 0, 217);
