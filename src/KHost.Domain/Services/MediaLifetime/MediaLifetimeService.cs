@@ -45,13 +45,13 @@ public sealed class MediaLifetimeService : IMediaLifetimeService
             }
             catch (OperationCanceledException) when (ticket.Cancellation.IsCancellationRequested)
             {
-                await _acquisition.DiscardImportAsync(media.Id);
+                await SettleAsync(media, () => _acquisition.DiscardImportAsync(media.Id));
             }
             catch (Exception ex)
             {
                 // The provider broke its side of the ticket; settled here so the row does not sit Downloading.
                 _logger.LogWarning(ex, "{Source} failed to fetch the file of media {MediaId} again", media.Source, media.Id);
-                await _acquisition.FailImportAsync(media.Id);
+                await SettleAsync(media, () => _acquisition.FailImportAsync(media.Id));
             }
         });
 
@@ -90,6 +90,21 @@ public sealed class MediaLifetimeService : IMediaLifetimeService
 
         if (await RemoveFileAsync(media))
             _logger.LogInformation("Removed the file of single-use media {MediaId} after it was sung", mediaId);
+    }
+
+    /// <summary>Settles a refetch the provider left unsettled.</summary>
+    /// <remarks>Runs on a task nobody awaits, so a throw (the database busy) is logged here or lost.
+    /// The row then stays Downloading until the next start squares it.</remarks>
+    private async Task SettleAsync(Media media, Func<Task> settle)
+    {
+        try
+        {
+            await settle();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Could not settle the refetch of media {MediaId}; it shows as downloading until KHost restarts", media.Id);
+        }
     }
 
     /// <summary>Deletes the file and keeps the row as NotDownloaded; the host's own transition.</summary>

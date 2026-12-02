@@ -4,6 +4,7 @@ using KHost.DataAccess.Repositories;
 using KHost.Domain.Services;
 using KHost.Domain.Services.MediaLifetime;
 using KHost.Domain.Services.Messaging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -121,6 +122,24 @@ public class MediaLifetimeServiceTests : IDisposable
         await Service().RefetchAsync(media);
 
         await WaitUntilAsync(() => media.Status == MediaStatus.NotDownloaded);
+    }
+
+    /// <summary>The settle runs on a task nobody awaits, so a throw there would vanish without a trace.</summary>
+    [Fact]
+    public async Task RefetchAsync_SettlingAFailedFetchThrows_IsLogged()
+    {
+        var logger = Substitute.For<ILogger<MediaLifetimeService>>();
+        var media = Row(MediaStatus.NotDownloaded, file: false, ephemeral: true);
+        Refetcher(claims: true, run: (_, _) =>
+        {
+            _mediaService.UpdateAsync(Arg.Any<Media>()).Returns(Task.FromException(new IOException("database is locked")));
+            throw new InvalidOperationException("network");
+        });
+
+        await new MediaLifetimeService(logger, _repository, _mediaService, _acquisition, _refetchers).RefetchAsync(media);
+
+        await WaitUntilAsync(() => logger.ReceivedCalls().Any(call =>
+            call.GetMethodInfo().Name == nameof(ILogger.Log) && (LogLevel)call.GetArguments()[0]! == LogLevel.Error));
     }
 
     [Fact]
