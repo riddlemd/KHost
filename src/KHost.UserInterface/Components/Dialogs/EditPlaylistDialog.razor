@@ -117,7 +117,7 @@
                                             Sound from
                                             <input type="number" class="kh-form-control kh-playlist-dialog__start-input"
                                                    min="0" step="1" placeholder="0"
-                                                   value="@(entry.AudioStart?.TotalSeconds)"
+                                                   value="@FieldSeconds(entry.AudioStart)"
                                                    @onchange="e => SetAudioStart(index, e.Value?.ToString())" />
                                             sec
                                         </label>
@@ -138,7 +138,7 @@
                                         <input type="number" class="kh-form-control kh-playlist-dialog__duration"
                                                min="@MinAdDurationSeconds" max="@MaxAdDurationSeconds" step="1"
                                                placeholder="@DescribeDefaultDuration(entry)"
-                                               value="@(entry.Duration?.TotalSeconds)"
+                                               value="@FieldSeconds(entry.Duration)"
                                                @onchange="e => SetEntryDuration(index, e.Value?.ToString())" />
                                     </td>
                                 }

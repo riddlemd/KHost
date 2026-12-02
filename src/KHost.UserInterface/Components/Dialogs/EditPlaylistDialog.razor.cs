@@ -1,3 +1,4 @@
+using System.Globalization;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Services;
@@ -169,7 +170,7 @@ public partial class EditPlaylistDialog
     {
         var entry = _entries[index];
 
-        if (!double.TryParse(value, out var seconds))
+        if (!TryReadSeconds(value, out var seconds))
         {
             entry.AudioStart = null;
             return;
@@ -196,7 +197,7 @@ public partial class EditPlaylistDialog
     /// <summary>Blank hands the entry back to the default, which is the point of showing it as one.</summary>
     /// <remarks>Held to the same bounds as the App Settings default it stands in for.</remarks>
     private void SetEntryDuration(int index, string? value)
-        => _entries[index].Duration = double.TryParse(value, out var seconds) && seconds > 0
+        => _entries[index].Duration = TryReadSeconds(value, out var seconds) && seconds > 0
             ? TimeSpan.FromSeconds(Math.Clamp(seconds, MinAdDurationSeconds, MaxAdDurationSeconds))
             : null;
 
@@ -224,6 +225,13 @@ public partial class EditPlaylistDialog
     }
 
     private static string Seconds(TimeSpan length) => $"{length.TotalSeconds:0.#}";
+
+    /// <summary>A number field always reports and takes a point, whatever the machine's language,
+    /// so its value is read and written without the machine's culture.</summary>
+    private static bool TryReadSeconds(string? value, out double seconds)
+        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds);
+
+    private static string? FieldSeconds(TimeSpan? value) => value?.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Focused a render late: the box does not exist until the one that revealed it.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)

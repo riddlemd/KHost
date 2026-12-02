@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using Bunit;
 using KHost.Abstractions.Models;
@@ -371,6 +372,35 @@ public class EditPlaylistDialogTests : BunitContext
         rendered.Find(".kh-button--primary").Click();
 
         Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>A number field always speaks with a point, whatever the machine's language, so a
+    /// German machine must neither read "12.5" as 125 nor write "12,5" back into the field.</summary>
+    [Fact]
+    public void AnAdsSeconds_ReadAndShownWithAPoint_OnAMachineThatWritesACommaInstead()
+    {
+        var culture = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+        try
+        {
+            MediaPool? saved = null;
+            var rendered = RenderDialog(new MediaPool
+            {
+                Name = "Spots",
+                Entries = [new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = Guid.NewGuid(), Duration = TimeSpan.FromSeconds(7.5) }],
+            }, PoolPurpose.Ads, pool => saved = pool);
+
+            Assert.Equal("7.5", rendered.Find(".kh-playlist-dialog__duration").GetAttribute("value"));
+
+            rendered.Find(".kh-playlist-dialog__duration").Change("12.5");
+            rendered.Find(".kh-button--primary").Click();
+
+            Assert.Equal(TimeSpan.FromSeconds(12.5), Assert.Single(saved!.Entries).Duration);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 
     // Cancel has to leave the stored playlist alone, so the dialog edits a copy.
