@@ -10,6 +10,11 @@
     gap: 0;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
 
+    // Focused itself when it has nothing to type in (focusFirstInput); not a control, so no ring.
+    &:focus {
+        outline: none;
+    }
+
     &__header {
         display: flex;
         align-items: center;

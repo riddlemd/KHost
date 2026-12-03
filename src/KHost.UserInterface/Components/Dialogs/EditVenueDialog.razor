@@ -2,7 +2,7 @@
 @using System.ComponentModel.DataAnnotations
 @using KHost.UserInterface.Models
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync" OnEscape="EscapeAsync">
     <Header>
         <Icon Name="geo-alt-fill" /> @(_isNew ? "Add Venue" : "Edit Venue")
     </Header>

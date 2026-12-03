@@ -2,7 +2,7 @@
 @using KHost.UserInterface.Models
 @using KHost.UserInterface.Services
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" OnEscape="EscapeAsync">
     <Header>
         <Icon Name="palette-fill" /> @(Theme is null ? "Add Theme" : "Edit Theme")
     </Header>

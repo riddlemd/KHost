@@ -5,7 +5,7 @@
 @using KHost.UserInterface.Services
 @using KHost.Abstractions.Services
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" OnEscape="EscapeAsync">
     <Header>
         <Icon Name="coin" /> @(_isNew ? "Add Tip" : "Edit Tip")
     </Header>

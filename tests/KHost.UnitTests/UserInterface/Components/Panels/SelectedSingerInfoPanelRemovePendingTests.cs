@@ -113,7 +113,7 @@ public class SelectedSingerInfoPanelRemovePendingTests : BunitContext
         var (host, panel) = RenderWithTheSecondSongSelected();
 
         panel.Find(BodySelector).KeyDown(new KeyboardEventArgs { Key = "Delete" });
-        host.WaitForElement(".kh-confirmation-dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        host.WaitForElement(".kh-confirmation-dialog [data-kh-escape]").Click(); // Esc (shortcuts.js)
 
         host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
         _performances.DidNotReceive().DeleteAsync(Arg.Any<Guid>());

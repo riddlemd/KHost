@@ -32,29 +32,17 @@ public class ConfirmationDialogTests : BunitContext
             .Add(d => d.OnClose, () => cancelled = true)
             .Add(d => d.OnConfirm, () => confirmed = true));
 
-        cut.Find(".kh-dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        // shortcuts.js clicks the top dialog's escape target on Esc.
+        cut.Find("[data-kh-escape]").Click();
 
         Assert.True(cancelled);
         Assert.False(confirmed);
     }
 
+    /// <summary>Esc is matched in shortcuts.js, not here: the dialog carries no key handler, so
+    /// typing in one never crosses the circuit.</summary>
     [Fact]
-    public void AnotherKey_LeavesItOpen()
-    {
-        var closed = false;
-        var cut = Render<ConfirmationDialog>(p => p
-            .Add(d => d.IsOpen, true)
-            .Add(d => d.OnClose, () => closed = true));
-
-        cut.Find(".kh-dialog").KeyDown(new KeyboardEventArgs { Key = "ArrowUp" });
-
-        Assert.False(closed);
-    }
-
-    /// <summary>A dialog that did not ask for Esc carries no key handler at all, so typing in one
-    /// never crosses the circuit and a ComboBox's own Esc cannot close the dialog around it.</summary>
-    [Fact]
-    public void ADialogNotAskingForEscape_HasNoKeyHandler()
+    public void ADialog_HasNoKeyHandler()
     {
         var cut = Render<Dialog>(p => p
             .Add(d => d.IsOpen, true)
@@ -62,5 +50,35 @@ public class ConfirmationDialogTests : BunitContext
 
         Assert.Throws<MissingEventHandlerException>(
             () => cut.Find(".kh-dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" }));
+    }
+
+    /// <summary>Every dialog answers Esc by default, as its header X does.</summary>
+    [Fact]
+    public void ADialog_ByDefault_ClosesOnEscape()
+    {
+        var closed = false;
+        var cut = Render<Dialog>(p => p
+            .Add(d => d.IsOpen, true)
+            .Add(d => d.OnClose, () => closed = true));
+
+        cut.Find("[data-kh-escape]").Click();
+
+        Assert.True(closed);
+    }
+
+    [Fact]
+    public void ADialog_WithItsOwnEscape_RunsThatInsteadOfClosing()
+    {
+        var closed = false;
+        var escaped = false;
+        var cut = Render<Dialog>(p => p
+            .Add(d => d.IsOpen, true)
+            .Add(d => d.OnClose, () => closed = true)
+            .Add(d => d.OnEscape, () => escaped = true));
+
+        cut.Find("[data-kh-escape]").Click();
+
+        Assert.True(escaped);
+        Assert.False(closed);
     }
 }

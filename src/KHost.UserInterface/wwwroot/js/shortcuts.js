@@ -131,3 +131,41 @@
         button.click();
     });
 })();
+
+// Esc closes the dialog on top, as its header X does (an edit dialog with changes asks first). It
+// clicks that dialog's [data-kh-escape] target, so no key crosses the circuit for typing. Left alone
+// when something inside took the key first: a ComboBox or other open menu shuts on Esc itself.
+(function () {
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+
+        const target = event.target;
+        if (target instanceof Element && target.closest('[aria-expanded="true"], [data-menu-open="true"]')) return;
+
+        // Dialogs stack in page order, so the last one is on top.
+        const targets = document.querySelectorAll('.kh-dialog [data-kh-escape]');
+        const escape = targets[targets.length - 1];
+        if (!escape) return;
+
+        event.preventDefault();
+        escape.click();
+    });
+})();
+
+// Ctrl/Cmd+B opens the Sound Board, and closes it while it is up. Over any other dialog it does
+// nothing, like "?". Matched on the key's position, so it works on any layout.
+(function () {
+    document.addEventListener('keydown', function (event) {
+        if (event.code !== 'KeyB' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+
+        const closeBtn = document.querySelector('.kh-sound-board .kh-dialog__close-btn');
+        if (!closeBtn && document.querySelector('.kh-scrim')) return;
+
+        const button = closeBtn ?? document.querySelector('[data-kh-shortcut="sound-board"]');
+        if (!button) return;
+
+        event.preventDefault();
+        button.click();
+    });
+})();

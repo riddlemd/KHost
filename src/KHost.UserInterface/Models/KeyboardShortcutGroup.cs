@@ -16,7 +16,10 @@ public static class KeyboardShortcuts
         new("General",
         [
             new(["?"], "Open help and keyboard shortcuts"),
-        ]),
+            new([Accel, "b"], "Open or close the Sound Board"),
+            new(["esc"], "Close the dialog on top; an edit dialog with changes asks first"),
+        ],
+        "Esc closes an open list or menu first. Cmd+B works as well as Ctrl+B."),
 
         new("Panels",
         [

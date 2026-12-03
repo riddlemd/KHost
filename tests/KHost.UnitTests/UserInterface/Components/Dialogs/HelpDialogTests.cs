@@ -28,7 +28,7 @@ public class HelpDialogTests : BunitContext
             .Add(d => d.IsOpen, true)
             .Add(d => d.OnClose, () => closed = true));
 
-        dialog.Find(".kh-dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        dialog.Find("[data-kh-escape]").Click();
 
         Assert.True(closed);
     }

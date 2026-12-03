@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components.Dialogs;
@@ -15,9 +14,12 @@ public partial class Dialog
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public bool CloseOnScrimClick { get; set; }
 
-    /// <summary>Esc closes it as the header X does. Off by default: a dialog holding a ComboBox
-    /// takes Esc to shut the menu, and the keydown would bubble on up and shut the dialog too.</summary>
-    [Parameter] public bool CloseOnEscape { get; set; }
+    /// <summary>Esc closes it as the header X does (or runs <see cref="OnEscape"/>). On for every
+    /// dialog; an open ComboBox menu or other popup takes its own Esc first (shortcuts.js).</summary>
+    [Parameter] public bool CloseOnEscape { get; set; } = true;
+
+    /// <summary>What Esc does instead of closing: an edit dialog asks before dropping changes.</summary>
+    [Parameter] public EventCallback OnEscape { get; set; }
     [Parameter] public string Class { get; set; } = "";
 
     [Parameter] public RenderFragment? Header { get; set; }
@@ -33,13 +35,11 @@ public partial class Dialog
         await OnClose.InvokeAsync();
     }
 
-    // No handler at all unless asked for, so typing in an edit dialog never crosses the circuit.
-    private EventCallback<KeyboardEventArgs> EscapeHandler
-        => CloseOnEscape ? EventCallback.Factory.Create<KeyboardEventArgs>(this, OnKeyDownAsync) : default;
-
-    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    private async Task EscapeAsync()
     {
-        if (e.Key == "Escape")
+        if (OnEscape.HasDelegate)
+            await OnEscape.InvokeAsync();
+        else
             await CloseAsync();
     }
 

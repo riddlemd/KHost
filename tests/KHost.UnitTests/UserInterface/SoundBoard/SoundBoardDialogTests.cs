@@ -87,6 +87,23 @@ public class SoundBoardDialogTests : BunitContext
         Assert.Equal("Airhorn", dialog.Find(".kh-sound-board__editor input.kh-form-control").GetAttribute("value"));
     }
 
+    /// <summary>Esc shuts an open pad editor like a menu; the board goes only on the next Esc.</summary>
+    [Fact]
+    public void Escape_ClosesThePadEditorFirst_ThenTheBoard()
+    {
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 2, Name = "Airhorn", MediaId = _clip.Id }] };
+        var closed = false;
+        var dialog = Render<SoundBoardDialog>(p => p.Add(d => d.IsOpen, true).Add(d => d.OnClose, () => closed = true));
+        dialog.Find("[data-slot='2']").ContextMenu();
+
+        dialog.Find("[data-kh-escape]").Click();
+        Assert.Empty(dialog.FindAll(".kh-sound-board__editor"));
+        Assert.False(closed);
+
+        dialog.Find("[data-kh-escape]").Click();
+        Assert.True(closed);
+    }
+
     [Fact]
     public async Task Done_SavesThePad_InItsSlot()
     {

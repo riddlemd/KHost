@@ -2,7 +2,7 @@
 @using KHost.Common.Chronography
 @using KHost.UserInterface.Components.Panels
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync" OnEscape="EscapeAsync">
     <Header>
         <Icon Name="pencil-square" /> Edit Performance
     </Header>

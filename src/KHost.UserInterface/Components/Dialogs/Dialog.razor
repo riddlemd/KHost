@@ -1,6 +1,11 @@
 <Scrim IsOpen="IsOpen" OnClick="OnScrimClickAsync">
-    <div class="@($"{_rootClassName} {Class?.Trim()}".Trim())" @ref="_dialogRef" @onclick:stopPropagation
-         @onkeydown="EscapeHandler">
+    <div class="@($"{_rootClassName} {Class?.Trim()}".Trim())" @ref="_dialogRef" @onclick:stopPropagation tabindex="-1">
+        @* Esc is matched in shortcuts.js, which clicks the top dialog's target: no key handler here,
+           so typing in a dialog never crosses the circuit. *@
+        @if (CloseOnEscape)
+        {
+            <button type="button" hidden tabindex="-1" data-kh-escape @onclick="EscapeAsync"></button>
+        }
         <div class="@(_rootClassName)__header">
             <span>@Header</span>
             <button class="@(_rootClassName)__close-btn kh-button--icon-minimal" @onclick="CloseAsync" type="button"><Icon Name="x-lg" /></button>

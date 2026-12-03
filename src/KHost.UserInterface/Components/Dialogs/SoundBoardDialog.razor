@@ -4,7 +4,7 @@
 @using KHost.UserInterface.Endpoints
 @using KHost.UserInterface.Models
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" CloseOnEscape="true">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" OnEscape="EscapeAsync">
     <Header>
         <Icon Name="grid-3x3-gap" /> Sound Board
     </Header>

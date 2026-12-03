@@ -53,6 +53,16 @@ public partial class SoundBoardDialog
 
     private void CancelEdit() => _editing = null;
 
+    /// <summary>Esc shuts a pad's editor first, like a menu, without its changes; the board after.</summary>
+    private Task EscapeAsync()
+    {
+        if (_editing is null)
+            return CloseAsync();
+
+        CancelEdit();
+        return Task.CompletedTask;
+    }
+
     private async Task OnSoundPickedAsync(Guid? mediaId)
     {
         if (_editing is null)

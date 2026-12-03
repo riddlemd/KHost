@@ -1,8 +1,9 @@
 @* Opens the sound board; styled as the colour-blind toggle beside it in the Now Playing header. *@
 <button type="button"
         class="kh-header-toggle"
-        title="Sound Board"
+        title="Sound Board (Ctrl+B)"
         aria-label="Sound Board"
+        data-kh-shortcut="sound-board"
         @onclick="OpenAsync">
     <Icon Name="@IconName" Class="kh-header-toggle__icon" />
 </button>
