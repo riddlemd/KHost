@@ -1,5 +1,38 @@
 .kh-singer-performance-history-dialog {
 
+    // One badge, two halves, built like the card-header count badges: tonight in the theme's main
+    // colour, all time in its info colour. The header is uppercase and spaced; a figure isn't.
+    &__totals {
+        display: inline-flex;
+        margin-left: 0.8em;
+        vertical-align: middle;
+        overflow: hidden;
+        border: 1px solid var(--kh-border-bright);
+        border-radius: 5px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.55;
+        letter-spacing: 0;
+        text-transform: none;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__tonight,
+    &__all-time {
+        padding: 0 0.5em;
+    }
+
+    &__tonight {
+        background: var(--kh-primary-active);
+        color: var(--kh-primary-bright);
+    }
+
+    &__all-time {
+        border-left: 1px solid var(--kh-border-bright);
+        background: var(--kh-badge-info-bg);
+        color: var(--kh-badge-info-text);
+    }
+
     &__pitch,
     &__tempo {
         display: inline-block;

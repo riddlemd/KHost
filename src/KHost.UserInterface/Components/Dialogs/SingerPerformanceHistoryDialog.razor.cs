@@ -1,6 +1,7 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Visualisations;
+using KHost.Domain.Services;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -18,11 +19,17 @@ public partial class SingerPerformanceHistoryDialog
     [Inject] private IDialogService DialogService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettingsService { get; set; } = default!;
+    [Inject] private IShowNightClock ShowNight { get; set; } = default!;
 
     private PaginatedResult<Performance>? _paginatedPerformances;
     private List<Media> _media = [];
     private int _pageSize = AppSettings.DefaultPerformanceHistoryPageSize;
     private int _currentPage = 1;
+
+    // Songs this singer has finished tonight: the same count, from the same night start, as the
+    // ✓ in the Singer Queue. The all-time figure is the list's own total, so it always matches
+    // the rows the pages hold (a deleted performance leaves both).
+    private int _sungTonight;
 
     private int TotalPages => _paginatedPerformances?.TotalPages ?? 0;
 
@@ -56,6 +63,10 @@ public partial class SingerPerformanceHistoryDialog
     private async Task LoadPageAsync()
     {
         _paginatedPerformances = await PerformanceService.ReadBySingerIdAsync(UserId, pageNumber: _currentPage, pageSize: _pageSize, PerformanceFilter.UnQueued);
+
+        // Re-read with every page load, so a delete or an edit is counted straight away.
+        var sungTonight = await PerformanceService.CountSungSinceAsync([UserId], ShowNight.TonightStartedAtUtc());
+        _sungTonight = sungTonight.GetValueOrDefault(UserId);
 
         var mediaIds = _paginatedPerformances.Items.Select(p => p.MediaId).Distinct().ToList();
         var mediaResults = await Task.WhenAll(mediaIds.Select(id => MediaService.ReadAsync(id)));
