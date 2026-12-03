@@ -1,0 +1,114 @@
+namespace KHost.UserInterface.Models;
+
+/// <summary>The host's sound board: one for the whole machine, played only on this computer.</summary>
+public sealed class SoundBoard
+{
+    public const string CacheKey = "sound-board";
+
+    public const int Columns = 8;
+    public const int Rows = 3;
+    public const int Slots = Columns * Rows;
+
+    /// <summary>The keys, by slot, matched on the key's position (<c>KeyboardEvent.code</c>), so a
+    /// layout that moves the letters keeps the grid's shape.</summary>
+    public static readonly IReadOnlyList<string> KeyCodes =
+    [
+        "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8",
+        "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI",
+        "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK",
+    ];
+
+    /// <summary>What each slot's key reads as on a pad.</summary>
+    public static string KeyLabel(int slot) => KeyCodes[slot] is var code && code.StartsWith("Digit")
+        ? code["Digit".Length..]
+        : KeyCodes[slot]["Key".Length..];
+
+    /// <summary>The colours a pad can take; the first is a new pad's.</summary>
+    public static readonly IReadOnlyList<string> Colours =
+        ["#e0483c", "#c78a1c", "#22a06b", "#3f8f8f", "#1d9bc4", "#5267c9", "#7b5cd6", "#d64b9a"];
+
+    public List<SoundBoardPad> Pads { get; set; } = [];
+
+    /// <summary>The board a machine starts with: KHost's built-in sounds, grouped by row (cheers,
+    /// neutral cues, groans). Replaced by the host's own board the first time they change a pad.</summary>
+    public static SoundBoard Starter() => new()
+    {
+        Pads = [.. BuiltInSounds.All.Select(sound => new SoundBoardPad
+        {
+            Slot = sound.Slot,
+            Name = sound.Name,
+            Clip = sound.File,
+            Colour = Colours[sound.Colour],
+            Volume = sound.Volume,
+        })],
+    };
+
+    public SoundBoardPad? At(int slot) => Pads.FirstOrDefault(b => b.Slot == slot);
+}
+
+/// <summary>One pad: a name, a colour and an audio row of the library.</summary>
+public sealed class SoundBoardPad
+{
+    public int Slot { get; set; }
+
+    public string Name { get; set; } = "";
+
+    /// <summary>A clip from the media library, or null.</summary>
+    public Guid? MediaId { get; set; }
+
+    /// <summary>One of KHost's built-in sounds (<see cref="BuiltInSounds"/>), by file name, or null.
+    /// A pad plays one or the other.</summary>
+    public string? Clip { get; set; }
+
+    public string Colour { get; set; } = SoundBoard.Colours[0];
+
+    /// <summary>0 to 1: how loud this pad plays.</summary>
+    public double Volume { get; set; } = DefaultVolume;
+
+    public const double DefaultVolume = 0.8;
+
+    public bool HasSound => MediaId is not null || BuiltInSounds.Find(Clip) is not null;
+
+    public SoundBoardPad Copy() => new() { Slot = Slot, Name = Name, MediaId = MediaId, Clip = Clip, Colour = Colour, Volume = Volume };
+}
+
+/// <summary>A sound that ships with KHost, in <c>wwwroot/sounds/board</c>. Where each came from and
+/// its licence is in THIRD-PARTY-NOTICES.md.</summary>
+/// <remarks>The files are level-matched (their loudest moments, EBU R128 momentary, all at about
+/// -14.4 LUFS); <see cref="Volume"/> makes up what a file couldn't take without clipping.</remarks>
+public sealed record BuiltInSound(string File, string Name, int Slot, int Colour, double Volume = BuiltInSounds.LevelledVolume);
+
+public static class BuiltInSounds
+{
+    public const string RoutePrefix = "/sounds/board/";
+
+    /// <summary>A built-in pad's starting volume: below a new pad's, so a clip a host adds at the
+    /// default sits a little above the levelled set rather than under it.</summary>
+    public const double LevelledVolume = 0.75;
+
+    /// <summary>By row: cheers on top (green), neutral cues in the middle (blue), groans on the
+    /// bottom (red).</summary>
+    public static readonly IReadOnlyList<BuiltInSound> All =
+    [
+        new("airhorn.mp3", "Airhorn", 0, 2),
+        new("cheer.mp3", "Cheer", 1, 2),
+        new("crowd-roar.mp3", "Crowd roar", 2, 2),
+        new("applause.mp3", "Applause", 3, 2),
+        new("fanfare.mp3", "Fanfare", 4, 2),
+        new("ta-da.mp3", "Ta-da", 5, 2),
+        new("wolf-whistle.mp3", "Wolf whistle", 6, 2),
+        new("boathorn.mp3", "Boathorn", 8, 4),
+        new("record-scratch.mp3", "Record scratch", 9, 4),
+        new("rimshot.mp3", "Rimshot", 10, 4, Volume: 1.0), // one sharp hit: its peak limits the file's gain
+        new("gong.mp3", "Gong", 11, 4),
+        new("fahh.mp3", "FAHH", 16, 0),
+        new("boo.mp3", "Boo", 17, 0),
+        new("sad-trombone.mp3", "Sad trombone", 18, 0),
+        new("crickets.mp3", "Crickets", 19, 0, Volume: 0.25), // a steady high chirp: sounds louder than it measures; set by ear
+        new("buzzer.mp3", "Wrong!", 20, 0),
+    ];
+
+    public static BuiltInSound? Find(string? file) => file is null ? null : All.FirstOrDefault(s => s.File == file);
+
+    public static string UrlFor(BuiltInSound sound) => RoutePrefix + sound.File;
+}

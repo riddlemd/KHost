@@ -93,6 +93,11 @@
                     OnClose="@(() => Dismiss(r))" />
                 break;
 
+            case SoundBoardDialog.DialogRequest r:
+                <SoundBoardDialog @key="r.Id" IsOpen="true"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
             case ShowLyricsDialog.DialogRequest r:
                 <ShowLyricsDialog @key="r.Id" IsOpen="true" Query="@r.Query"
                     OnClose="@(() => Dismiss(r))" />

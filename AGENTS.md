@@ -423,6 +423,8 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
   - A list's arrow keys: Blazor `@onkeydown` on a focusable element *inside* the panel (`tabindex` + `data-kh-keylist`). A handler on the column around the panel never sees it.
   - Global chords: `shortcuts.js`, focusing `[data-kh-shortcut]`, matched in JS so typing never crosses the circuit. None of them act while a dialog is open (`.kh-scrim` in the DOM), and closing the last dialog hands focus back to what held it before (`scroll-utils.js`).
   - Both share `ListKeyboardShortcuts.Resolve`. Every new shortcut must also be added to `KeyboardShortcuts.All` (the menu's dialog is the only place a host discovers one).
+- **Sound Board** (`SoundBoardDialog`, opened beside the colour-blind toggle in Now Playing): plays only in the console's own page (`wwwroot/js/sound-board.js`), never through the room or the screen, and never ducks the song. One board per machine, in the JSON cache (`sound-board`). A pad's key is its place (1–8, Q–I, A–K on `event.code`) and works only while the board is open, so it is not a `KeyboardShortcuts.All` entry. Volume is per pad; no board volume.
+  - Built-in clips live in `wwwroot/sounds/board/` (`BuiltInSounds`, credited in `THIRD-PARTY-NOTICES.md` §1b). A new one needs its notice row, a file level-matched to the others, and a place in its mood row: positive top, neutral middle, negative bottom.
 - Both queues reorder by dragging the row through `khSortable` (`sortable-interop.js`), keyed per list (one shared instance made two lists tear each other down). It must keep:
   - reverting the DOM to pre-drag order before telling .NET (Blazor diffs against its own tree);
   - filtering the row's `button`s so pressing play/remove is not a drag;

@@ -40,6 +40,9 @@ public interface IDialogService
     /// <summary>Keyboard shortcuts plus a short quick guide; not the About page.</summary>
     Task ShowHelpAsync(Action? onClose = null);
 
+    /// <summary>The sound board: pads that play short clips on this computer only.</summary>
+    Task ShowSoundBoardAsync(Action? onClose = null);
+
     /// <summary>Tells the host playback needs a screen, offering to open the Screens dialog.</summary>
     Task ShowNoScreensAsync();
 

@@ -102,6 +102,44 @@ exists but adds a maintenance-fee EULA on top of the MIT source; KHost does not 
 
 ---
 
+## 1b. Sound board clips distributed with KHost
+
+The built-in Sound Board pads play these clips, bundled in
+`src/KHost.UserInterface/wwwroot/sounds/board/`. Each was trimmed where noted,
+level-matched with one plain gain (their loudest moments, EBU R128 momentary, at
+about -14.4 LUFS, short of clipping) and re-encoded once as MP3 from the source's
+preview file.
+
+All but one are dedicated to the public domain under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) by their authors on
+Freesound; the licence was confirmed on each clip's own page. No attribution is
+required, but it is given here.
+
+| File | Pad | Author / source | Licence | Changes |
+|---|---|---|---|---|
+| `airhorn.mp3` | Airhorn | [jacksonacademyashmore](https://freesound.org/people/jacksonacademyashmore/sounds/414208/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `boathorn.mp3` | Boathorn | [PearceWilsonKing](https://freesound.org/people/PearceWilsonKing/sounds/346108/) | CC0 1.0 | leading silence trimmed, level-matched, re-encoded MP3 |
+| `cheer.mp3` | Cheer | [jayfrosting](https://freesound.org/people/jayfrosting/sounds/333404/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `crowd-roar.mp3` | Crowd roar | [benfree](https://freesound.org/people/benfree/sounds/130568/) | CC0 1.0 | trimmed to 6s, faded, level-matched, re-encoded MP3 |
+| `applause.mp3` | Applause | [Bansemer](https://freesound.org/people/Bansemer/sounds/160493/) | CC0 1.0 | trimmed to 7s, faded, level-matched, re-encoded MP3 |
+| `record-scratch.mp3` | Record scratch | [simkiott](https://freesound.org/people/simkiott/sounds/43404/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `rimshot.mp3` | Rimshot | [OverlookHotelRecords](https://freesound.org/people/OverlookHotelRecords/sounds/271208/) | CC0 1.0 | trimmed to 2.2s, faded, level-matched, re-encoded MP3 |
+| `sad-trombone.mp3` | Sad trombone | [kirbydx](https://freesound.org/people/kirbydx/sounds/175409/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `crickets.mp3` | Crickets | [FreethinkerAnon](https://freesound.org/people/FreethinkerAnon/sounds/129678/) | CC0 1.0 | trimmed to 6s, faded, level-matched, re-encoded MP3 |
+| `boo.mp3` | Boo | [dr_skitz](https://freesound.org/people/dr_skitz/sounds/353925/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `gong.mp3` | Gong | [BOSS MUSIC](https://freesound.org/people/BOSS%20MUSIC/sounds/121800/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `fanfare.mp3` | Fanfare | [FunWithSound](https://freesound.org/people/FunWithSound/sounds/456966/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `ta-da.mp3` | Ta-da | [plasterbrain](https://freesound.org/people/plasterbrain/sounds/397355/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `wolf-whistle.mp3` | Wolf whistle | [OwlStorm](https://freesound.org/people/OwlStorm/sounds/320150/) | CC0 1.0 | level-matched, re-encoded MP3 |
+| `buzzer.mp3` | Wrong! | [KevinVG207](https://freesound.org/people/KevinVG207/sounds/331912/) | CC0 1.0 | level-matched, re-encoded MP3 |
+
+**`fahh.mp3` (FAHH).** From [BigSoundBank](https://bigsoundbank.com/fah-scream-s3591.html), uploaded by an anonymous
+author ("Anonyme"). That page states no licence. It is included at the KHost
+maintainer's decision; it is not CC0, and it is the one clip to remove if its
+rights holder asks. Changes: level-matched, re-encoded MP3.
+
+---
+
 ## 2. FFmpeg (NOT distributed with KHost)
 
 KHost uses **FFmpeg** (and `ffprobe`) for media decoding and metadata, invoked as a

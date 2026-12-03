@@ -1,0 +1,119 @@
+@inherits DialogBase
+@implements IAsyncDisposable
+@using KHost.Abstractions.Models
+@using KHost.UserInterface.Endpoints
+@using KHost.UserInterface.Models
+
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" CloseOnEscape="true">
+    <Header>
+        <Icon Name="grid-3x3-gap" /> Sound Board
+    </Header>
+    <Body>
+        <div class="@(_rootClassName)__board" @ref="_boardRef" data-editing="@(_editing is null ? "false" : "true")">
+            <div class="@(_rootClassName)__grid">
+                @for (var slot = 0; slot < SoundBoard.Slots; slot++)
+                {
+                    var at = slot;
+                    var pad = _board.At(at);
+                    var key = SoundBoard.KeyLabel(at);
+
+                    if (pad is not null && UrlOf(pad) is { } url)
+                    {
+                        <div class="@(_rootClassName)__pad @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null)"
+                             style="--kh-pad: @pad.Colour"
+                             role="button" tabindex="0"
+                             title="@($"{pad.Name} ({key}). Right-click to edit.")"
+                             data-slot="@at" data-key="@SoundBoard.KeyCodes[at]" data-url="@url" data-volume="@VolumeText(pad.Volume)"
+                             @oncontextmenu="() => Edit(at)" @oncontextmenu:preventDefault>
+                            <span class="@(_rootClassName)__name">@pad.Name</span>
+                            <span class="@(_rootClassName)__key">@key</span>
+                            <button type="button" class="@(_rootClassName)__edit" data-edit title="Edit" aria-label="@($"Edit {pad.Name}")"
+                                    @onclick="() => Edit(at)" @onclick:stopPropagation>
+                                <Icon Name="pencil" />
+                            </button>
+                            <span class="@(_rootClassName)__progress"></span>
+                        </div>
+                    }
+                    else
+                    {
+                        <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null)"
+                                title="@($"Add a sound ({key})")" data-slot="@at"
+                                @onclick="() => Edit(at)">
+                            <Icon Name="plus-lg" />
+                            <span class="@(_rootClassName)__key">@key</span>
+                        </button>
+                    }
+                }
+            </div>
+
+            @if (_editing is { } editing)
+            {
+                <div class="@(_rootClassName)__editor"
+                     style="--kh-col: @(editing.Slot % SoundBoard.Columns)"
+                     data-side="@(editing.Slot % SoundBoard.Columns < SoundBoard.Columns / 2 + 1 ? "right" : "left")">
+                    <label class="@(_rootClassName)__field">
+                        <span class="kh-label">Name</span>
+                        <input class="kh-form-control" @bind="editing.Name" @bind:event="oninput" maxlength="40" placeholder="Name on the pad" />
+                    </label>
+                    <div class="@(_rootClassName)__field">
+                        <span class="kh-label">Sound</span>
+                        <select class="kh-form-control @(_rootClassName)__source" aria-label="Built-in sound or one from the library"
+                                value="@(editing.Clip ?? "")" @onchange="OnBuiltInPicked">
+                            <option value="">From the library…</option>
+                            @foreach (var sound in BuiltInSounds.All)
+                            {
+                                <option value="@sound.File">Built-in: @sound.Name</option>
+                            }
+                        </select>
+                        @if (editing.Clip is null)
+                        {
+                            <MediaPicker Types="[MediaType.Audio]" MediaId="editing.MediaId" MediaIdChanged="OnSoundPickedAsync"
+                                         Placeholder="Pick a sound" BrowseTitle="Browse for a sound to add to the library" />
+                        }
+                    </div>
+                    <div class="@(_rootClassName)__field">
+                        <span class="kh-label">Volume</span>
+                        <div class="@(_rootClassName)__volume">
+                            <Icon Name="volume-down" />
+                            <input type="range" min="0" max="100" value="@Percent(editing.Volume)"
+                                   aria-label="Pad volume" @oninput="OnVolumeInput" />
+                            <span class="@(_rootClassName)__percent">@Percent(editing.Volume)%</span>
+                            <button type="button" class="kh-button kh-button--secondary @(_rootClassName)__try"
+                                    title="Play it at this volume" aria-label="Play it at this volume"
+                                    disabled="@(!editing.HasSound)" @onclick="TryItAsync">
+                                <Icon Name="play-fill" />
+                            </button>
+                        </div>
+                    </div>
+                    <div class="@(_rootClassName)__field">
+                        <span class="kh-label">Colour</span>
+                        <div class="@(_rootClassName)__swatches">
+                            @foreach (var colour in SoundBoard.Colours)
+                            {
+                                var c = colour;
+                                <button type="button" class="@(_rootClassName)__swatch @(editing.Colour == c ? $"{_rootClassName}__swatch--on" : null)"
+                                        style="--kh-pad: @c" title="@c" aria-label="@($"Colour {c}")" aria-pressed="@(editing.Colour == c ? "true" : "false")"
+                                        @onclick="() => editing.Colour = c"></button>
+                            }
+                        </div>
+                    </div>
+                    <p class="kh-note">Key: <strong>@SoundBoard.KeyLabel(editing.Slot)</strong>, set by the pad's place.</p>
+                    <div class="@(_rootClassName)__editor-actions">
+                        @if (_board.At(editing.Slot) is not null)
+                        {
+                            <button type="button" class="kh-button kh-button--secondary @(_rootClassName)__clear" @onclick="ClearAsync">Clear</button>
+                        }
+                        <span class="@(_rootClassName)__spacer"></span>
+                        <button type="button" class="kh-button kh-button--secondary" @onclick="CancelEdit">Cancel</button>
+                        <button type="button" class="kh-button" disabled="@(!editing.HasSound)" @onclick="SaveAsync">Done</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </Body>
+    <Footer>
+        <span class="@(_rootClassName)__hint">Click a pad or press its key. Right-click to edit.</span>
+        <button type="button" class="kh-button kh-button--secondary" @onclick="StopAllAsync"><Icon Name="stop-fill" /> Stop all</button>
+        <button type="button" class="kh-button kh-button--secondary" @onclick="CloseAsync">Close</button>
+    </Footer>
+</Dialog>
