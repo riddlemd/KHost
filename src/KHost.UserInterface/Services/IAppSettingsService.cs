@@ -4,6 +4,7 @@ using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.MediaProviders;
+using KHost.Domain.Services.Playback;
 using KHost.Domain.Services.VideoEncoding;
 using KHost.UserInterface.Models;
 
@@ -16,6 +17,11 @@ public sealed record AppSettings
     public string? MediaDirectory { get; set; }
 
     public double StopFadeSeconds { get; set; } = 5;
+
+    /// <summary>Seconds a song plays on past its last sung word before it stops with the
+    /// <see cref="StopFadeSeconds"/> fade; zero lets every outro run out. One of
+    /// <see cref="OutroStopChoices"/>.</summary>
+    public int OutroStopSeconds { get; set; }
     public int SegmentSeconds { get; set; } = 2;
 
     /// <summary>The frame height a CD+G is scaled into; one of <see cref="GraphicsScaling.Heights"/>,
@@ -150,6 +156,9 @@ public sealed record AppSettings
     public static readonly IReadOnlyList<double> BreakMusicFadeChoices = [0, 0.5, 1, 1.5, 2, 3, 4, 5];
 
     public static readonly IReadOnlyList<double> StopFadeChoices = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
+
+    /// <summary>Off, then each whole second up to <see cref="OutroStop.MaxSeconds"/>.</summary>
+    public static readonly IReadOnlyList<int> OutroStopChoices = [.. Enumerable.Range(0, OutroStop.MaxSeconds + 1)];
 
     // Below one second is no segment at all; past ten, a seek or a key change waits a whole
     // segment before the screen has anything to play.

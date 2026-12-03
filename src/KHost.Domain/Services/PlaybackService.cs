@@ -24,6 +24,13 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         /// <summary>How long screens fade audio and video out for on stop. Zero stops instantly.</summary>
         public TimeSpan StopFadeDuration { get; set; } = TimeSpan.FromSeconds(5);
 
+        /// <summary>How long a song plays on past its last sung word before it is stopped, with the
+        /// ordinary <see cref="StopFadeDuration"/>; zero lets every outro run to the end.</summary>
+        /// <remarks>The words are read at load only while this is on, so switching it on applies from
+        /// the next song; a new number of seconds applies to the song already playing. Songs with no
+        /// timed words are never cut short. Clamped to <see cref="OutroStop.MaxSeconds"/>.</remarks>
+        public int OutroStopSeconds { get; set; }
+
         /// <summary>Collapses a burst of key, tempo, mix or lyric-setting changes into one stream
         /// rebuild, each a hole in the song.</summary>
         /// <remarks>Bound from <c>Playback:PitchSettleDelay</c>, the key it was first saved under.</remarks>
@@ -92,6 +99,13 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     private IDisposable? _displaySubscription;
     private IDisposable? _lyricSettingsSubscription;
+
+    // Where the loaded song's last sung word ends, for OutroStopSeconds; null with nothing sung.
+    private TimeSpan? _lastWordEnd;
+
+    // Set once the outro stop has been asked for, so a host who presses Play during its fade keeps
+    // the song; a seek back before the stop point clears it.
+    private bool _outroStopTaken;
 
     // Unguarded, like the transport state.
     private IAnalyticsActivity? _sessionActivity;
@@ -300,6 +314,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
             // would otherwise keep whatever its tracks were called at import.
             _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
+
+            // Only when wanted: reading the words is a second parse of the song beside the screen's.
+            _lastWordEnd = Options.OutroStopSeconds > 0 ? await LastWordEndAsync(media) : null;
 
             _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
             _sessionActivity.SetTag("media_id", media.Id);
@@ -535,6 +552,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _clock.Stop();
         Position = target;
 
+        // Back before the stop point, the outro is the room's again and earns its stop again.
+        if (OutroStop.StopAt(_lastWordEnd, Options.OutroStopSeconds) is { } stopAt && target < stopAt)
+            _outroStopTaken = false;
+
         _clock.ReleaseHold();
         _clock.MarkTransportMoved();
 
@@ -567,6 +588,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // An ad, or a song with nothing open, is left to ReopenStreamAsync to refuse, as a key change is.
         if (CurrentMedia is not { } media) return;
 
+        // The offset moves the last word too, and the outro stop counts from where the room sees it.
+        if (CurrentPerformance is not null && Options.OutroStopSeconds > 0)
+        {
+            var lastWord = await LastWordEndAsync(media);
+            if (ReferenceEquals(media, CurrentMedia))
+                _lastWordEnd = lastWord;
+        }
+
         if (!_link.DescribeTarget().BurnLyrics) return;
 
         TimedLyrics? words;
@@ -583,6 +612,22 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         Logger.LogInformation("Lyric adjustments changed; rebuilding '{Title}' with its words redrawn", media.Title);
 
         _sound.ScheduleRebuild();
+    }
+
+    /// <summary>Where the song's last sung word ends, from the words the screen is given.</summary>
+    /// <remarks>Null, so the outro runs to the end, when the song has no timed words or they cannot
+    /// be read: a song is never cut short on a guess.</remarks>
+    private async Task<TimeSpan?> LastWordEndAsync(Media media)
+    {
+        try
+        {
+            return OutroStop.LastWordEnd(await _timedLyrics.GetTimedLyricsAsync(media.FilePath));
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not read the words of '{Title}'; its outro will not be cut short", media.Title);
+            return null;
+        }
     }
 
     private static TimeSpan Clamp(TimeSpan position, TimeSpan? duration)
@@ -796,6 +841,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _sessionActivity = null;
 
         CurrentlyPerformingUserId = null;
+
+        _lastWordEnd = null;
+        _outroStopTaken = false;
 
         _sound.CancelPendingRebuild();
 
@@ -1192,10 +1240,38 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             return;
         }
 
+        if (HasOutroRunItsCourse())
+        {
+            _outroStopTaken = true;
+            Logger.LogInformation("Stopping {Seconds}s into the outro, at {Position}", Options.OutroStopSeconds, Position);
+
+            // Off the tick: the stop waits out its fade, and the clock must not stall for it.
+            DeferConclusion(async () =>
+            {
+                try
+                {
+                    await StopAsync();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Failed to stop the song at the end of its outro");
+                }
+            });
+        }
+
         // Not PlaybackChanged: the queue panels answer that one with a queue read and a media read
         // per singer, and at twice a second for a whole night that is the console's entire load.
         PositionChanged?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Whether a singer's song has played the set time past its last word.</summary>
+    private bool HasOutroRunItsCourse()
+        => State == PlaybackState.Playing
+            && CurrentPerformance is not null
+            && !IsPlayingAd
+            && !_outroStopTaken
+            && OutroStop.StopAt(_lastWordEnd, Options.OutroStopSeconds) is { } stopAt
+            && Position >= stopAt;
 
     private bool HasPlaybackEnded()
     {
