@@ -22,8 +22,10 @@ public sealed class AppInfoService : IAppInfoService
     {
         var assembly = Assembly.GetExecutingAssembly();
 
-        // AssemblyVersion in the csproj.
-        Version = assembly.GetName().Version?.ToString() ?? "_ERROR_";
+        // The version the build was given (-p:Version=x.y.z in a release), without the "+<commit>"
+        // the SDK appends. AssemblyVersion is pinned in the csproj, so it never tracks releases.
+        var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        Version = informational?.Split('+')[0] ?? assembly.GetName().Version?.ToString() ?? "_ERROR_";
 
         LicenseText = ReadResource(assembly, "LICENSE");
         ThirdPartyNotices = ReadResource(assembly, "THIRD-PARTY-NOTICES.md");
