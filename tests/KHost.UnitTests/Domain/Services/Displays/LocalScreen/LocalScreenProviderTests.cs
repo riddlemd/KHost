@@ -361,7 +361,7 @@ public class LocalScreenProviderTests
             if (OperatingSystem.IsWindows())
             {
                 Path = System.IO.Path.Combine(_directory, "screen.cmd");
-                File.WriteAllText(Path, "@timeout /t 60 /nobreak >nul\r\n");
+                File.WriteAllText(Path, "@ping -n 61 127.0.0.1 >nul\r\n");
             }
             else
             {
