@@ -147,6 +147,7 @@ public static class ScreenPreviewMessages
     private static JsonObject Theme(Venue.VenueSettings settings)
     {
         var colours = settings.ResolveScreenColours();
+        var card = NextSingerCardLook.Resolve(settings);
         return new JsonObject
         {
             ["type"] = "screen-theme",
@@ -159,6 +160,14 @@ public static class ScreenPreviewMessages
             ["nextSingerText"] = colours.NextSingerText,
             ["nextSingerName"] = colours.NextSingerName,
             ["nextSingerPanel"] = colours.NextSingerPanel,
+            ["nextSingerPanelEdgeColour"] = colours.NextSingerPanelEdge,
+            ["nextSingerWordEdgeColour"] = colours.NextSingerWordEdge,
+            ["nextSingerPanelOpacity"] = card.PanelOpacity,
+            ["nextSingerPanelBlur"] = card.PanelBlur,
+            ["nextSingerPanelEdge"] = card.PanelEdge,
+            ["nextSingerWordEdge"] = card.WordEdge,
+            ["nextSingerFullStrengthLines"] = card.FullStrengthLines,
+            ["nextSingerNameSize"] = card.NameSize,
             ["breakMusicCardText"] = colours.BreakMusicCardText,
             ["breakMusicCardBackground"] = colours.BreakMusicCardBackground,
             ["qrCodeFrame"] = colours.QrCodeFrame,

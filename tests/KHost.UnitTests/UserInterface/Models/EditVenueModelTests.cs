@@ -211,6 +211,62 @@ public class EditVenueModelTests
         Assert.Equal(clearQueue, venue.Settings.ClearQueuedSongsOnClose);
     }
 
+    private static readonly NewVenueDefaults Defaults = new(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch);
+
+    /// <summary>A venue that never set the card's opacity keeps following the card's own, so a later
+    /// change to the default reaches it; one that chose a number keeps that number.</summary>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(62, null)]
+    [InlineData(100, 100)]
+    [InlineData(0, 0)]
+    public void NextSingerPanelOpacity_TheDefaultStaysUnset(int? stored, int? saved)
+    {
+        var source = new Venue { Name = "Room", Settings = new Venue.VenueSettings { NextSingerPanelOpacity = stored } };
+
+        var model = EditVenueModel.From(source, Defaults);
+        var target = new Venue { Name = "Room" };
+        model.ApplyTo(target);
+
+        Assert.Equal(saved, target.Settings.NextSingerPanelOpacity);
+    }
+
+    /// <summary>A number the select doesn't offer (a hand edit) opens on the nearest it does.</summary>
+    [Fact]
+    public void NextSingerPanelOpacity_AnOddNumber_OpensOnTheNearestChoice()
+        => Assert.Equal(75, EditVenueModel.From(new Venue { Name = "Room", Settings = new Venue.VenueSettings { NextSingerPanelOpacity = 73 } }, Defaults).NextSingerPanelOpacity);
+
+    /// <summary>A preset sets every style choice and leaves the colours as they were.</summary>
+    [Fact]
+    public void NextSingerCardPreset_SetsTheStyle_NotTheColours()
+    {
+        var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() }, Defaults);
+        var colours = (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor);
+
+        NextSingerCardPresets.All.Single(p => p.Name == "High contrast").ApplyTo(model);
+
+        Assert.Equal((100, NextSingerPanelBlur.Off, NextSingerPanelEdge.Thick, NextSingerWordEdge.Outline, true, NextSingerNameSize.Large),
+            (model.NextSingerPanelOpacity, model.NextSingerPanelBlur, model.NextSingerPanelEdge, model.NextSingerWordEdge, model.NextSingerFullStrengthLines, model.NextSingerNameSize));
+        Assert.Equal(colours, (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor));
+    }
+
+    /// <summary>The Default preset is the card exactly as a venue that never set any of it.</summary>
+    [Fact]
+    public void NextSingerCardPreset_Default_IsTheUnsetCard()
+    {
+        var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() }, Defaults);
+        NextSingerCardPresets.All.Single(p => p.Name == "Default").ApplyTo(model);
+        var target = new Venue { Name = "Room" };
+        model.ApplyTo(target);
+
+        Assert.Equal(NextSingerCardLook.Resolve(new Venue.VenueSettings()), NextSingerCardLook.Resolve(target.Settings));
+    }
+
+    /// <summary>Every opacity a preset sets is one the select offers, so it shows as chosen.</summary>
+    [Fact]
+    public void NextSingerCardPresets_UseOnlyOfferedOpacities()
+        => Assert.All(NextSingerCardPresets.All, p => Assert.Contains(p.PanelOpacity, NextSingerCardPresets.OpacityChoices));
+
     private static Venue.VenueSettings DistinctSettings() => new()
     {
         ShowEstimatedWaitTime = false,
@@ -259,6 +315,14 @@ public class EditVenueModelTests
         NextSingerTextColor = "#b0000b",
         NextSingerNameColor = "#b0000c",
         NextSingerPanelColor = "#b0000d",
+        NextSingerPanelEdgeColor = "#b00012",
+        NextSingerWordEdgeColor = "#b00013",
+        NextSingerPanelOpacity = 85,
+        NextSingerPanelBlur = NextSingerPanelBlur.Light,
+        NextSingerPanelEdge = NextSingerPanelEdge.Thick,
+        NextSingerWordEdge = NextSingerWordEdge.Shadow,
+        NextSingerFullStrengthLines = true,
+        NextSingerNameSize = NextSingerNameSize.Small,
         BreakMusicCardTextColor = "#b0000e",
         BreakMusicCardBackgroundColor = "#b0000f",
         QrCodeFrameColor = "#b00010",

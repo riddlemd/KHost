@@ -6,6 +6,16 @@
 // What the next-singer card may be drawn over, as the host spells it.
 const CARD_BACKGROUNDS = ['over', 'blackout', 'visualisation'];
 
+// The "Up next" card's look, from the host's words to what its rules draw. Sized off the shorter
+// side like the rest of the card; the word edges in em, so they follow each line's own size.
+const NEXT_BLUR = { off: null, light: '0.6vmin', strong: '1.5vmin' };
+const NEXT_PANEL_EDGE = { none: null, thin: '0.25vmin', thick: '0.6vmin' };
+const NEXT_NAME_SCALE = { small: '0.8', medium: null, large: '1.25' };
+const NEXT_WORD_SHADOW = {
+    shadow: '0 0.08em 0.15em var(--next-word-edge, #000), 0 0 0.12em var(--next-word-edge, #000), 0 0 0.06em var(--next-word-edge, #000)',
+    glow: '0 0 0.25em var(--next-word-edge, #000), 0 0 0.5em var(--next-word-edge, #000)',
+};
+
 function createScreenChrome({
     doc,
     overlay,
@@ -129,12 +139,34 @@ function createScreenChrome({
             // The singer's name on the "On the mic" component is drawn in it.
             '--lyrics-sung': message.lyricsSung,
         };
+        Object.assign(properties, nextSingerCardLook(message));
         for (const [name, value] of Object.entries(properties)) {
             if (value) root.setProperty(name, value);
             else root.removeProperty(name);
         }
 
         overlay.setColours({ sung: message.lyricsSung, unsung: message.lyricsUnsung, outline: message.lyricsOutline });
+    }
+
+    /// The "Up next" card beyond its colours, as the properties its rules read. A choice the message
+    /// leaves out, or names no choice the page knows, removes the property and leaves the card's own.
+    function nextSingerCardLook(message) {
+        const edge = message.nextSingerWordEdgeColour || null;
+        const opacity = Number.isFinite(message.nextSingerPanelOpacity)
+            ? `${Math.min(100, Math.max(0, message.nextSingerPanelOpacity))}%`
+            : null;
+        return {
+            '--next-panel-edge': message.nextSingerPanelEdgeColour,
+            '--next-word-edge': edge,
+            '--next-panel-opacity': opacity,
+            '--next-panel-blur': NEXT_BLUR[message.nextSingerPanelBlur] ?? null,
+            '--next-panel-edge-width': NEXT_PANEL_EDGE[message.nextSingerPanelEdge] ?? null,
+            '--next-word-stroke': message.nextSingerWordEdge === 'outline' ? '0.14em' : null,
+            '--next-word-shadow': NEXT_WORD_SHADOW[message.nextSingerWordEdge] ?? null,
+            '--next-label-strength': message.nextSingerFullStrengthLines ? '1' : null,
+            '--next-song-strength': message.nextSingerFullStrengthLines ? '1' : null,
+            '--next-name-scale': NEXT_NAME_SCALE[message.nextSingerNameSize] ?? null,
+        };
     }
 
     return {

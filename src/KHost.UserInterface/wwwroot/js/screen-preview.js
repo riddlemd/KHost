@@ -18,6 +18,7 @@ export function attach(frame, dotnet, method) {
         messages: new Map(),
         moment: null,
         editable: null,
+        backdrop: null,
     };
 
     const send = (data) => frame.contentWindow?.postMessage(data, '*');
@@ -26,6 +27,7 @@ export function attach(frame, dotnet, method) {
         if (state.messages.size) send({ khostPreview: 'messages', messages: [...state.messages.values()] });
         if (state.editable) send(state.editable);
         if (state.moment) send(state.moment);
+        if (state.backdrop) send(state.backdrop);
     };
 
     const onMessage = (event) => {
@@ -74,6 +76,9 @@ export function post(frame, message) {
             break;
         case 'editable':
             state.editable = message;
+            break;
+        case 'backdrop':
+            state.backdrop = message;
             break;
     }
 

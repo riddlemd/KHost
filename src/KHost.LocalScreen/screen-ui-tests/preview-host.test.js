@@ -205,6 +205,15 @@ function classicOnScreen() {
     return { ...page, el };
 }
 
+/// The "Up next" card's preview swaps what sits behind everything, to judge the card's contrast.
+test('previewHost_Backdrop_SetsTheStageAndFallsBackToDark', () => {
+    const { dom, fromConsole } = classicOnScreen();
+    fromConsole({ khostPreview: 'backdrop', backdrop: 'white' });
+    assert.equal(dom.doc.documentElement.dataset.khBackdrop, 'white');
+    fromConsole({ khostPreview: 'backdrop', backdrop: 'sparkles' });
+    assert.equal(dom.doc.documentElement.dataset.khBackdrop, 'dark');
+});
+
 test('previewHost_NotEditable_IgnoresThePointer', () => {
     const { el, pointer, posted } = classicOnScreen();
 

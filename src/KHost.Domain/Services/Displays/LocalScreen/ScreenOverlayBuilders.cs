@@ -20,6 +20,7 @@ internal static class ScreenOverlayBuilders
         if (settings is null) return new SetScreenThemeCommand();
 
         var colours = settings.ResolveScreenColours();
+        var card = NextSingerCardLook.Resolve(settings);
         return new SetScreenThemeCommand
         {
             Background = colours.Background,
@@ -31,6 +32,14 @@ internal static class ScreenOverlayBuilders
             NextSingerText = colours.NextSingerText,
             NextSingerName = colours.NextSingerName,
             NextSingerPanel = colours.NextSingerPanel,
+            NextSingerPanelEdgeColour = colours.NextSingerPanelEdge,
+            NextSingerWordEdgeColour = colours.NextSingerWordEdge,
+            NextSingerPanelOpacity = card.PanelOpacity,
+            NextSingerPanelBlur = card.PanelBlur,
+            NextSingerPanelEdge = card.PanelEdge,
+            NextSingerWordEdge = card.WordEdge,
+            NextSingerFullStrengthLines = card.FullStrengthLines,
+            NextSingerNameSize = card.NameSize,
             BreakMusicCardText = colours.BreakMusicCardText,
             BreakMusicCardBackground = colours.BreakMusicCardBackground,
             QrCodeFrame = colours.QrCodeFrame,

@@ -687,11 +687,27 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("NextSingerBackground");
 
+                            b1.Property<bool>("NextSingerFullStrengthLines");
+
                             b1.Property<string>("NextSingerNameColor");
+
+                            b1.Property<int>("NextSingerNameSize");
+
+                            b1.Property<int>("NextSingerPanelBlur");
 
                             b1.Property<string>("NextSingerPanelColor");
 
+                            b1.Property<int>("NextSingerPanelEdge");
+
+                            b1.Property<string>("NextSingerPanelEdgeColor");
+
+                            b1.Property<int?>("NextSingerPanelOpacity");
+
                             b1.Property<string>("NextSingerTextColor");
+
+                            b1.Property<int>("NextSingerWordEdge");
+
+                            b1.Property<string>("NextSingerWordEdgeColor");
 
                             b1.Property<bool>("PromptBeforeRemovingPerformance");
 

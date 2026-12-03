@@ -348,6 +348,30 @@ public sealed class SetScreenThemeCommand : ScreenCommandBase
     /// <summary>The panel behind the "Up next" card.</summary>
     public string? NextSingerPanel { get; init; }
 
+    /// <summary>The line round the "Up next" card's panel.</summary>
+    public string? NextSingerPanelEdgeColour { get; init; }
+
+    /// <summary>The edge round each of the "Up next" card's words.</summary>
+    public string? NextSingerWordEdgeColour { get; init; }
+
+    /// <summary>How solid the "Up next" card's panel is, 0–100.</summary>
+    public int NextSingerPanelOpacity { get; init; } = 62;
+
+    /// <summary>off, light or strong: the blur behind the "Up next" card's panel.</summary>
+    public string? NextSingerPanelBlur { get; init; }
+
+    /// <summary>none, thin or thick: the line round the "Up next" card's panel.</summary>
+    public string? NextSingerPanelEdge { get; init; }
+
+    /// <summary>none, outline, shadow or glow: the edge round the "Up next" card's words.</summary>
+    public string? NextSingerWordEdge { get; init; }
+
+    /// <summary>Draws the card's label and song line unfaded.</summary>
+    public bool NextSingerFullStrengthLines { get; init; }
+
+    /// <summary>small, medium or large: the singer's name on the "Up next" card.</summary>
+    public string? NextSingerNameSize { get; init; }
+
     /// <summary>The break music card's words.</summary>
     public string? BreakMusicCardText { get; init; }
 

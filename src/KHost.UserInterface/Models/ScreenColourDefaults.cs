@@ -14,6 +14,8 @@ public static class ScreenColourDefaults
     public const string NextSingerText = "#ffffff";
     public const string NextSingerName = "#ffffff";
     public const string NextSingerPanel = "#000000";
+    public const string NextSingerPanelEdge = "#ffffff";
+    public const string NextSingerWordEdge = "#000000";
     public const string BreakMusicCardText = "#ffffff";
     public const string BreakMusicCardBackground = "#101014";
     public const string QrCodeFrame = "#ffffff";

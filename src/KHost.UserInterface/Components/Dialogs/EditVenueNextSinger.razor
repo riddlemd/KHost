@@ -1,0 +1,125 @@
+@using KHost.Abstractions.Models
+@using KHost.Common.Display
+@using KHost.UserInterface.Models
+
+<VenueSettingsSection Title="“Up next” card">
+    @* The screen's own page between singers, as on the Screen layout preview, so the card here is the
+       card the room will see. *@
+    <div class="kh-venue-settings__field @(RootClass)__preview">
+        <div class="@(RootClass)__backdrops" role="group" aria-label="Preview over">
+            <span class="kh-form-label">Preview over</span>
+            @foreach (var (key, label) in Backdrops)
+            {
+                <button type="button" class="@(RootClass)__backdrop" data-backdrop="@key"
+                        aria-pressed="@(_backdrop == key ? "true" : "false")"
+                        @onclick="() => PickBackdropAsync(key)">@label</button>
+            }
+        </div>
+        <div class="@(RootClass)__screen">
+            <iframe class="@(RootClass)__frame" src="@PreviewSrc" sandbox="allow-scripts"
+                    title="&ldquo;Up next&rdquo; card preview" @ref="_frameRef"></iframe>
+        </div>
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-next-singer-background" class="kh-form-label">Behind the card</label>
+            <span class="kh-note">
+                A visualisation comes from this venue's visualisation playlist; with none, the card
+                sits over the placeholder image.
+            </span>
+        </span>
+        <InputSelect id="venue-next-singer-background" class="kh-form-select"
+                     @bind-Value="Model.NextSingerBackground">
+            <option value="@NextSingerBackground.Over">Placeholder image</option>
+            <option value="@NextSingerBackground.Blackout">Black</option>
+            <option value="@NextSingerBackground.Visualisation">A visualisation</option>
+        </InputSelect>
+    </div>
+
+    <VenueSettingsGroup Title="Style" Note="Its colours are under Screen colours">
+        <div class="kh-venue-settings__row kh-venue-next-singer__presets">
+            <span class="kh-venue-settings__labelled">
+                <span class="kh-form-label">Presets</span>
+                <span class="kh-note">Fill the settings below in one go; adjust any of them afterwards.</span>
+            </span>
+            <span class="kh-venue-next-singer__preset-buttons">
+                @foreach (var preset in NextSingerCardPresets.All)
+                {
+                    <button type="button" class="kh-button kh-button--secondary kh-venue-next-singer__preset"
+                            title="@preset.Description" @onclick="() => ApplyPresetAsync(preset)">@preset.Name</button>
+                }
+            </span>
+        </div>
+
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-next-panel-opacity" class="kh-form-label">Panel opacity</label>
+                <span class="kh-note">How solid the panel is. 100% hides the picture behind it completely.</span>
+            </span>
+            <InputSelect id="venue-next-panel-opacity" class="kh-form-select" @bind-Value="Model.NextSingerPanelOpacity">
+                @foreach (var opacity in NextSingerCardPresets.OpacityChoices)
+                {
+                    <option value="@opacity">@(opacity)%@(opacity == NextSingerCardLook.DefaultPanelOpacity ? " (default)" : "")</option>
+                }
+            </InputSelect>
+        </div>
+
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-next-panel-blur" class="kh-form-label">Panel blur</label>
+                <span class="kh-note">Blurs the picture behind the panel, so busy detail stops fighting the words.</span>
+            </span>
+            <InputSelect id="venue-next-panel-blur" class="kh-form-select" @bind-Value="Model.NextSingerPanelBlur">
+                <option value="@NextSingerPanelBlur.Off">Off</option>
+                <option value="@NextSingerPanelBlur.Light">Light</option>
+                <option value="@NextSingerPanelBlur.Strong">Strong</option>
+            </InputSelect>
+        </div>
+
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-next-panel-edge" class="kh-form-label">Panel edge</label>
+                <span class="kh-note">A line round the panel, so it stands apart from a light picture.</span>
+            </span>
+            <InputSelect id="venue-next-panel-edge" class="kh-form-select" @bind-Value="Model.NextSingerPanelEdge">
+                <option value="@NextSingerPanelEdge.None">None</option>
+                <option value="@NextSingerPanelEdge.Thin">Thin line</option>
+                <option value="@NextSingerPanelEdge.Thick">Thick line</option>
+            </InputSelect>
+        </div>
+
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-next-word-edge" class="kh-form-label">Word edge</label>
+                <span class="kh-note">An outline or shadow round every word, so the words read even where the panel doesn't cover the picture.</span>
+            </span>
+            <InputSelect id="venue-next-word-edge" class="kh-form-select" @bind-Value="Model.NextSingerWordEdge">
+                <option value="@NextSingerWordEdge.None">None</option>
+                <option value="@NextSingerWordEdge.Outline">Outline</option>
+                <option value="@NextSingerWordEdge.Shadow">Drop shadow</option>
+                <option value="@NextSingerWordEdge.Glow">Glow</option>
+            </InputSelect>
+        </div>
+
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-next-small-lines" class="kh-form-label">Small lines</label>
+                <span class="kh-note">"Up next" and the song are faded behind the name; full strength draws them as bright as it.</span>
+            </span>
+            <InputSelect id="venue-next-small-lines" class="kh-form-select" @bind-Value="Model.NextSingerFullStrengthLines">
+                <option value="false">Faded</option>
+                <option value="true">Full strength</option>
+            </InputSelect>
+        </div>
+
+        <div class="kh-venue-settings__row">
+            <label for="venue-next-name-size" class="kh-form-label">Name size</label>
+            <InputSelect id="venue-next-name-size" class="kh-form-select" @bind-Value="Model.NextSingerNameSize">
+                <option value="@NextSingerNameSize.Small">Small</option>
+                <option value="@NextSingerNameSize.Medium">Medium</option>
+                <option value="@NextSingerNameSize.Large">Large</option>
+            </InputSelect>
+        </div>
+    </VenueSettingsGroup>
+</VenueSettingsSection>
