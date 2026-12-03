@@ -7,6 +7,14 @@
 <Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
     <Header>
         <Icon Name="clock-history" /> Performance History
+        @if (_paginatedPerformances is not null)
+        {
+            var totals = $"{_sungTonight} sung tonight · {_paginatedPerformances.TotalCount} all time";
+            <span class="@(_rootClassName)__totals" title="@totals" aria-label="@totals">
+                <span class="@(_rootClassName)__tonight"><Icon Name="music-note" /> @_sungTonight</span>
+                <span class="@(_rootClassName)__all-time">@_paginatedPerformances.TotalCount</span>
+            </span>
+        }
     </Header>
     <Body>
         @if (_paginatedPerformances?.Items.Count > 0)
