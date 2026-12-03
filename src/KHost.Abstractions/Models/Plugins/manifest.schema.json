@@ -1,9 +1,9 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "KHost Plugin Manifest",
-  "description": "Metadata for a KHost plugin. Place as manifest.json beside the plugin's entry assembly.",
+  "description": "Metadata for a KHost plugin. Place as manifest.json at the root of the plugin's folder, beside its entry assembly if it has one.",
   "type": "object",
-  "required": ["id", "name", "version", "entryAssembly"],
+  "required": ["id", "name", "version"],
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
@@ -23,7 +23,7 @@
     "entryAssembly": {
       "type": "string",
       "pattern": "\\.dll$",
-      "description": "File name of the plugin assembly, relative to this manifest."
+      "description": "File name of the plugin assembly, relative to this manifest. Omit it for a content-only plugin (themes and nothing else), which needs KHost contracts 1.2.0 or later."
     },
     "apiVersion": {
       "type": "integer",
@@ -79,6 +79,23 @@
         "label": {
           "type": "string",
           "description": "What the venue's source list calls it; omitted falls back to the plugin's name."
+        }
+      }
+    },
+    "themes": {
+      "type": "array",
+      "description": "Console themes this plugin ships, offered beside the built-ins while the plugin is loaded and served as written. Needs KHost contracts 1.2.0 or later.",
+      "items": {
+        "type": "object",
+        "required": ["file"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "What the theme picker calls it; omitted falls back to the file name." },
+          "file": {
+            "type": "string",
+            "pattern": "^([^/\\\\]+/)*[a-z0-9]+(-[a-z0-9]+)*\\.css$",
+            "description": "A .css stylesheet inside the plugin's folder, relative to this manifest, under 256 KB. Its file name (lowercase letters, digits and dashes) is the theme's id, so it must not match a built-in's."
+          }
         }
       }
     }
