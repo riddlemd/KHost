@@ -1142,15 +1142,17 @@ public class LocalScreenDisplayProviderTests
         Assert.Empty(Sent<ShowImageCommand>());
     }
 
+    /// <summary>Hidden for the song, not dropped: the screen puts the venue's picture back itself when
+    /// a stop's fade ends, before the host's copy arrives.</summary>
     [Fact]
-    public async Task PlaybackChanged_ToASong_TakesThePictureDown()
+    public async Task PlaybackChanged_ToASong_TakesThePictureDownForTheSong()
     {
         using var provider = DrawingProvider();
         _playback.CurrentProgram.Returns(Song());
 
         _realBroker.Announce(new PlaybackChanged());
 
-        Assert.True(await WaitForSentAsync<HideImageCommand>());
+        Assert.True(await WaitForSentAsync<HideImageCommand>(hide => hide.ForSong));
     }
 
     /// <summary>The same picture cards two rooms of different shapes; the venue's scaling wins.</summary>
@@ -1181,7 +1183,7 @@ public class LocalScreenDisplayProviderTests
         _playback.CurrentProgram.Returns(new PlaybackProgram.Idle());
         _realBroker.Announce(new PlaybackChanged());
 
-        Assert.True(await WaitForSentAsync<HideImageCommand>());
+        Assert.True(await WaitForSentAsync<HideImageCommand>(hide => !hide.ForSong));
     }
 
     /// <summary>A branding row pointing at a song would reach the screen as a URL serving nothing.</summary>

@@ -3,6 +3,10 @@
 // things it shares and asks it to draw. The marquee, codes and cards are components of their own
 // (components/), placed by the screen layout.
 
+// How a still fills a screen of another shape, from the host's word to CSS: fit shows all of it, fill
+// fills and crops, stretch distorts, original is native pixels centred.
+const STILL_SCALING = { fit: 'contain', fill: 'cover', stretch: 'fill', original: 'none' };
+
 // What the next-singer card may be drawn over, as the host spells it.
 const CARD_BACKGROUNDS = ['over', 'blackout', 'visualisation'];
 
@@ -33,6 +37,54 @@ function createScreenChrome({
 
     // Whether the visualiser on screen is the card's rather than a song's.
     let cardVisualiser = false;
+
+    // A song has the screen: the venue's picture is kept (hidden) for when it is over, never drawn
+    // over the song, since the still sits above it.
+    let songUp = false;
+
+    /// A still from the host: the venue's card or an ad. Only sent while no song is on.
+    function showStill(message) {
+        songUp = false;
+        // The placeholder is the 'nothing here' card, so it goes while a still is up.
+        placeholder.hidden = true;
+        still.style.objectFit = STILL_SCALING[message.scaling] || 'contain';
+        still.setAttribute('src', message.url);
+        still.hidden = false;
+    }
+
+    /// Takes the still down. For a song it stays up until the song draws (songDrawing), and is kept
+    /// after that: the page puts the venue's picture back the moment a stop's fade ends, ahead of the
+    /// host's copy. Either gap left empty showed the placeholder ("KHost"). Otherwise the picture is
+    /// gone, and the placeholder is what an empty screen looks like.
+    function hideStill(message) {
+        if (message && message.forSong) {
+            songUp = true;
+            return;
+        }
+
+        songUp = false;
+        still.hidden = true;
+        still.removeAttribute('src');
+        placeholder.hidden = false;
+    }
+
+    /// A song is loading onto the screen.
+    function songStarted() {
+        songUp = true;
+    }
+
+    /// The song is playing, so it has the screen: the still sits above it and goes.
+    function songDrawing() {
+        songUp = true;
+        still.hidden = true;
+        placeholder.hidden = true;
+    }
+
+    /// A stop's fade has run out: the screen is the venue's again.
+    function songEnded() {
+        songUp = false;
+        showIdlePicture();
+    }
 
     /// Names who is up, over the whole picture. Nothing here takes it down: the next thing drawn does.
     function showNextSinger(message) {
@@ -117,6 +169,12 @@ function createScreenChrome({
     /// The venue's still if it set one, else the placeholder. Asked of the still's source, not its
     /// visibility: the card hid the still, and the host does not resend a picture it never took down.
     function showIdlePicture() {
+        if (songUp) {
+            still.hidden = true;
+            placeholder.hidden = true;
+            return;
+        }
+
         still.hidden = !still.getAttribute('src');
         placeholder.hidden = !still.hidden;
     }
@@ -174,5 +232,10 @@ function createScreenChrome({
         showNextSinger,
         clearNextSinger,
         showIdlePicture,
+        showStill,
+        hideStill,
+        songStarted,
+        songDrawing,
+        songEnded,
     };
 }

@@ -830,7 +830,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
                     break;
 
                 case PlaybackProgram.Playing:
-                    await SendAsync(new HideImageCommand());
+                    await SendAsync(new HideImageCommand { ForSong = true });
                     break;
 
                 default:

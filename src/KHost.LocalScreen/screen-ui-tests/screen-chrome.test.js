@@ -221,6 +221,88 @@ test('clearNextSinger_NoStill_PutsThePlaceholderBack', () => {
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, false]);
 });
 
+// The host hides the venue's picture for a song and sends it again once the song is over, but the
+// page puts it back itself the moment a stop's fade ends. It must still have the picture then, or
+// the room reads "KHost" until the host's copy lands.
+test('songEnded_AfterTheHostHidThePictureForTheSong_PutsTheVenuesPictureBack', () => {
+    const { chrome, elements } = chromePage();
+
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.hideStill({ forSong: true });
+    chrome.songStarted();
+    chrome.songDrawing();
+    assert.equal(elements.still.hidden, true, 'the song has the screen');
+
+    chrome.songEnded();
+
+    assert.deepEqual(
+        [elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden],
+        [false, 'venue.png', true]);
+});
+
+test('hideStill_PictureGone_ForgetsItSoTheEmptyScreenIsThePlaceholder', () => {
+    const { chrome, elements } = chromePage();
+
+    chrome.showStill({ url: 'venue.png', scaling: 'contain' });
+    chrome.hideStill({});
+
+    assert.deepEqual([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden], [true, null, false]);
+
+    chrome.songStarted();
+    chrome.songEnded();
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, false], 'nothing to put back');
+});
+
+test('showStill_Scaling_FitsThePictureAndUnknownScalingContainsIt', () => {
+    const { chrome, elements } = chromePage();
+
+    chrome.showStill({ url: 'a.png', scaling: 'fill' });
+    assert.equal(elements.still.style.objectFit, 'cover');
+
+    chrome.showStill({ url: 'a.png', scaling: 'sideways' });
+    assert.equal(elements.still.style.objectFit, 'contain');
+});
+
+// Between the host's hide and the song's first picture the screen would otherwise be empty, and
+// the page used to put "KHost" there: the venue's picture stays up until the song draws.
+test('hideStill_ForASong_KeepsThePictureUpUntilTheSongDraws', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fit' });
+
+    chrome.hideStill({ forSong: true });
+    chrome.songStarted();
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true], 'picture, never "KHost"');
+
+    chrome.songDrawing();
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, true]);
+});
+
+// The picture sits above the song, so holding it through the song must not let it cover the song.
+test('nextSinger_DuringASong_NeverPutsTheHeldPictureOverTheSong', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'contain' });
+    chrome.hideStill({ forSong: true });
+    chrome.songStarted();
+    chrome.songDrawing();
+
+    chrome.showNextSinger({ singer: 'Ana', background: 'over' });
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, true], 'card over the song');
+
+    chrome.clearNextSinger();
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, true], 'the song again, nothing over it');
+});
+
+// A song that runs to its end has no fade to finish, so the host's picture is what ends it.
+test('showStill_AfterASongEndedOnItsOwn_IsTheIdlePictureAgain', () => {
+    const { chrome, elements } = chromePage();
+    chrome.songStarted();
+
+    chrome.showStill({ url: 'venue.png', scaling: 'contain' });
+    chrome.showNextSinger({ singer: 'Ana', background: 'over' });
+
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
+});
+
 test('showNextSinger_Visualisation_DrawsTheLookWithoutAVideoAndFallsBackWhenItCannot', async () => {
     const { chrome, elements, shown, calls } = chromePage({ visualiser: { showResult: false } });
 
