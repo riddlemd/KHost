@@ -90,6 +90,11 @@ public sealed record AppSettings
     /// <remarks>Off by default: a machine with no second display puts the screen over the console.</remarks>
     public bool LaunchScreenOnStartup { get; set; }
 
+    /// <summary>Downloads a new version in the background at launch and installs it the next time KHost starts;
+    /// off, a new version is only announced. Checked once a run, at launch, either way.</summary>
+    /// <remarks>On by default. Read as KHost starts, so a change applies from the next start.</remarks>
+    public bool AutomaticUpdates { get; set; } = true;
+
     /// <summary>The local time of day one show night ends and the next begins: tips, songs sung
     /// tonight and the first-time boost count from it.</summary>
     /// <remarks>4:00 am by default, so a show running past midnight stays one night.</remarks>

@@ -42,7 +42,6 @@ public partial class FlashBanner : IDisposable
 
     private void OnUpdateChanged() => _ = InvokeAsync(StateHasChanged);
 
-    private void RestartToUpdate() => Updates?.RestartToUpdate();
 
     private void OnFlashChanged(FlashChanged flashChanged) => _ = InvokeAsync(() =>
     {

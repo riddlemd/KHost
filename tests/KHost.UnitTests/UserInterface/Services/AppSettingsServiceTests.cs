@@ -96,6 +96,22 @@ public class AppSettingsServiceTests : IDisposable
         Assert.True(service.Current.LaunchScreenOnStartup);
     }
 
+    /// <summary>On unless turned off: a host who never opens App Settings keeps getting fixes.</summary>
+    [Fact]
+    public void AutomaticUpdates_DefaultsToOn()
+        => Assert.True(Service().Current.AutomaticUpdates);
+
+    /// <summary>Read once, as KHost starts, before Velopack decides whether to install what it holds.</summary>
+    [Fact]
+    public async Task AutomaticUpdates_Changed_AsksForARestart()
+    {
+        var service = Service();
+
+        await service.SaveAsync(new AppSettings { AutomaticUpdates = false });
+
+        Assert.True(service.RestartRequired);
+    }
+
     /// <summary>Off unless asked: a machine with one display would put the screen over the console.</summary>
     [Fact]
     public void LaunchScreenOnStartup_DefaultsToOff()

@@ -122,12 +122,12 @@ public class FlashBannerTests : BunitContext
     /// reaches only markup it renders itself, which is how the card shipped unstyled in 2.1.0 when a
     /// separate component drew it.</summary>
     [Fact]
-    public void AnUpdateReady_ShowsInTheSameStackAsTheNotices()
+    public void AnUpdateAvailable_ShowsInTheSameStackAsTheNotices()
     {
         var updates = RegisterUpdates();
         var cut = Render<FlashBanner>();
 
-        updates.MarkReady("9.9.9");
+        updates.MarkAvailable("9.9.9");
         _flash.Show("App settings saved.");
 
         cut.WaitForAssertion(() =>
@@ -135,21 +135,23 @@ public class FlashBannerTests : BunitContext
             var stack = Assert.Single(cut.FindAll(".kh-flash-stack"));
             var cards = stack.QuerySelectorAll(".kh-flash");
             Assert.Equal(2, cards.Length);
-            Assert.Contains("KHost 9.9.9 is ready to install", cards[0].TextContent);
-            Assert.Equal("Restart to update", cards[0].QuerySelector("button")!.TextContent.Trim());
+            Assert.Contains("KHost 9.9.9 is available", cards[0].TextContent);
         });
     }
 
+    /// <summary>Only shown with automatic updates off, so it says where to turn them on; it offers no
+    /// restart, since nothing was downloaded to install.</summary>
     [Fact]
-    public void AnUpdateReady_ShowsWithNoOtherNotice_AndStays()
+    public void AnUpdateAvailable_PointsToTheSetting_OffersNoRestart_AndStays()
     {
         var updates = RegisterUpdates();
         var cut = Render<FlashBanner>();
         Assert.Empty(cut.FindAll(".kh-flash-stack"));
 
-        updates.MarkReady("9.9.9");
+        updates.MarkAvailable("9.9.9");
 
-        cut.WaitForAssertion(() => Assert.Contains("9.9.9", cut.Find(".kh-flash--update").TextContent));
+        cut.WaitForAssertion(() => Assert.Contains("App Settings", cut.Find(".kh-flash--update").TextContent));
+        Assert.Empty(cut.FindAll(".kh-flash--update button"));
         Assert.Empty(cut.FindAll(".kh-flash__dismiss"));
     }
 

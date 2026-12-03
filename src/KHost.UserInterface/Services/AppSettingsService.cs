@@ -110,6 +110,9 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         Flag("LocalScreen", "LaunchOnStartup", s => s.LaunchScreenOnStartup),
 
+        // On unless turned off; read once at launch (AppUpdateService.AutomaticAtStartup).
+        Flag("Updates", "Automatic", s => s.AutomaticUpdates, fallback: true),
+
         // Written even when blank: clearing it must reach the overlay.
         Text(null, FFmpegService.ConfigurationKey, s => s.FFmpegPath, Blank),
 
@@ -177,9 +180,10 @@ internal sealed class AppSettingsService : IAppSettingsService
         string key, Expression<Func<AppSettings, int>> property, int fallback = AppSettings.DefaultPageSize)
         => Int("Pagination", key, property, fallback, PaginationClamp);
 
-    private static AppSettingDescriptor Flag(string section, string key, Expression<Func<AppSettings, bool>> property)
+    private static AppSettingDescriptor Flag(
+        string section, string key, Expression<Func<AppSettings, bool>> property, bool fallback = false)
         => new AppSettingDescriptor<bool>(section, key, property,
-            (configuration, path) => configuration.GetValue<bool?>(path) ?? false,
+            (configuration, path) => configuration.GetValue<bool?>(path) ?? fallback,
             value => value);
 
     /// <summary>Held as seconds, kept in configuration as a TimeSpan.</summary>
@@ -286,7 +290,8 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         // Read once, on the way up: turning it on now would not open a screen, and turning it
         // off would not close the one already running.
-        if (settings.LaunchScreenOnStartup != before.LaunchScreenOnStartup)
+        if (settings.LaunchScreenOnStartup != before.LaunchScreenOnStartup
+            || settings.AutomaticUpdates != before.AutomaticUpdates)
             RestartRequired = true;
 
         if (Blank(settings.FFmpegPath) != before.FFmpegPath)
