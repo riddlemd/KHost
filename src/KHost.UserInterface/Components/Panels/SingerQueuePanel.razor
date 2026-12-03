@@ -2,6 +2,7 @@
 @using KHost.UserInterface.Services
 @using Microsoft.Extensions.Options
 @using KHost.Common.Chronography
+@using KHost.UserInterface.Models
 
 <div class="kh-singer-queue-panel kh-card">
     <div class="kh-card__header">
@@ -97,10 +98,11 @@
                         </span>
                         @if (_showEwt && ewt > TimeSpan.Zero)
                         {
-                            var wait = ewt.ToTotalMinutesAndSeconds();
+                            var rounding = AppSettings.Current.EstimatedWaitRounding;
+                            var waitText = EstimatedWaitDisplay.Describe(ewt, rounding);
                             <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--wait"
-                                  title="Estimated wait: @wait" aria-label="Estimated wait: @wait">
-                                <Icon Name="stopwatch" />@wait
+                                  title="@waitText" aria-label="@waitText">
+                                <Icon Name="stopwatch" />@EstimatedWaitDisplay.Format(ewt, rounding)
                             </span>
                         }
                         <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--sung"

@@ -173,6 +173,18 @@ public class AppSettingsServiceTests : IDisposable
 
     [Theory]
     [InlineData(null, 0)]
+    [InlineData("120", 120)]
+    [InlineData("100", 90)]
+    [InlineData("999", 300)]
+    public void EstimatedWaitGapSeconds_DefaultsToOff_AndReadsAsTheNearestChoice(string? typed, int expected)
+    {
+        var service = typed is null ? Service() : Service(new KeyValuePair<string, string?>("Console:EstimatedWaitGapSeconds", typed));
+
+        Assert.Equal(expected, service.Current.EstimatedWaitGapSeconds);
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
     [InlineData("4", 4)]
     [InlineData("25", 10)]
     [InlineData("-3", 0)]

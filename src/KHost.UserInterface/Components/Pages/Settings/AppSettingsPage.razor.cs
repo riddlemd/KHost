@@ -150,6 +150,17 @@ public partial class AppSettingsPage : IDisposable
 
     private static IReadOnlyList<int> OutroStopChoices => KHost.UserInterface.Services.AppSettings.OutroStopChoices;
 
+    private static IReadOnlyList<int> EstimatedWaitGapChoices => KHost.UserInterface.Services.AppSettings.EstimatedWaitGapChoices;
+
+    private static string EstimatedWaitGapLabel(int seconds) => seconds switch
+    {
+        0 => "Off",
+        30 => "30 seconds",
+        60 => "1 minute",
+        90 => "1\u00BD minutes",
+        _ => $"{seconds / 60} minutes",
+    };
+
     private static string OutroStopLabel(int seconds) => seconds == 0 ? "Off" : SecondsLabel(seconds) + " after";
 
     private static IReadOnlyList<double> BreakMusicFadeChoices => KHost.UserInterface.Services.AppSettings.BreakMusicFadeChoices;

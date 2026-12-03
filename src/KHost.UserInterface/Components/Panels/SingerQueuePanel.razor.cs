@@ -27,6 +27,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ILogger<SingerQueuePanel> Logger { get; set; } = default!;
+    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
 
     /// <summary>Fired when the add-singer target is queued, not a click on an existing singer.</summary>
     [Parameter] public EventCallback OnSingerAdded { get; set; }
@@ -215,16 +216,21 @@ public partial class SingerQueuePanel : IAsyncDisposable
     }
 
     /// <summary>Each singer's estimated wait, in queue order: the length of the next song of
-    /// everyone above them. One pass per render, not one per row.</summary>
+    /// everyone above them, plus the App Setting's changeover for each of those who has one.
+    /// One pass per render, not one per row.</summary>
     private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users)
     {
         var waits = new TimeSpan[users.Count];
         var total = TimeSpan.Zero;
+        var changeover = TimeSpan.FromSeconds(AppSettings.Current.EstimatedWaitGapSeconds);
 
         for (var i = 0; i < users.Count; i++)
         {
             waits[i] = total;
-            total += _nextSongLengths.GetValueOrDefault(users[i].Id);
+
+            // A singer with nothing queued is passed over, so there is no changeover to count.
+            if (_nextSongLengths.TryGetValue(users[i].Id, out var length))
+                total += length + changeover;
         }
 
         return waits;

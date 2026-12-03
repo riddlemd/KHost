@@ -2,6 +2,8 @@ using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Panels;
+using KHost.UserInterface.Models;
+using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
@@ -55,6 +57,65 @@ public class SingerQueuePanelEwtTests : BunitContext
             // Ann's second song is not her next one; Bob's 4:05 is.
             Assert.Equal("Estimated wait: 07:05", rows[2].QuerySelector(".kh-singer-queue-panel__stat--wait")?.GetAttribute("title"));
         });
+    }
+
+    [Fact]
+    public void TheWait_IsRoundedUpAsTheAppSettingSays_WithTheExactFigureInTheHoverText()
+    {
+        var settings = Substitute.For<IAppSettingsService>();
+        settings.Current.Returns(new AppSettings { EstimatedWaitRounding = EstimatedWaitRounding.FiveMinutes });
+        Services.AddSingleton(settings);
+
+        var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));
+        _performances.ReadQueuedAsync().Returns([annFirst]);
+
+        var panel = Render<SingerQueuePanel>();
+
+        panel.WaitForAssertion(() =>
+        {
+            var wait = panel.FindAll(InfoSelector)[1].QuerySelector(".kh-singer-queue-panel__stat--wait");
+            Assert.Equal("5 min", wait?.TextContent.Trim());
+            Assert.Equal("Estimated wait: 5 min (04:05)", wait?.GetAttribute("title"));
+        });
+    }
+
+    [Fact]
+    public void EachSingerAhead_AddsTheChangeover_ButNotOneWithNothingQueued()
+    {
+        var settings = Substitute.For<IAppSettingsService>();
+        settings.Current.Returns(new AppSettings { EstimatedWaitGapSeconds = 120 });
+        Services.AddSingleton(settings);
+
+        // Ann has nothing queued: she is passed over, so she adds neither a song nor a changeover.
+        var bobFirst = Turn(_bob, TimeSpan.FromMinutes(3));
+        _performances.ReadQueuedAsync().Returns([bobFirst]);
+        _queue.Users.Returns(_ => [_ann, _bob, _cat]);
+
+        var panel = Render<SingerQueuePanel>();
+
+        panel.WaitForAssertion(() =>
+        {
+            var rows = panel.FindAll(InfoSelector);
+            Assert.Null(rows[1].QuerySelector(".kh-singer-queue-panel__stat--wait"));
+            Assert.Equal("Estimated wait: 05:00", rows[2].QuerySelector(".kh-singer-queue-panel__stat--wait")?.GetAttribute("title"));
+        });
+    }
+
+    [Fact]
+    public void TheChangeover_IsAddedBeforeTheRounding()
+    {
+        var settings = Substitute.For<IAppSettingsService>();
+        settings.Current.Returns(new AppSettings { EstimatedWaitGapSeconds = 60, EstimatedWaitRounding = EstimatedWaitRounding.FiveMinutes });
+        Services.AddSingleton(settings);
+
+        // 4:05 of song and a minute's changeover is 5:05: past 5, so it reads 10.
+        var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));
+        _performances.ReadQueuedAsync().Returns([annFirst]);
+
+        var panel = Render<SingerQueuePanel>();
+
+        panel.WaitForAssertion(() =>
+            Assert.Equal("10 min", panel.FindAll(InfoSelector)[1].QuerySelector(".kh-singer-queue-panel__stat--wait")?.TextContent.Trim()));
     }
 
     private Performance Turn(KHostUser singer, TimeSpan length)
