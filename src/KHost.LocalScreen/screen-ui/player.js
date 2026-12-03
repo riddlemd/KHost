@@ -833,6 +833,7 @@ const commandHandlers = {
     'hide-image': onHideImage,
     'screen-theme': onScreenTheme,
     'next-singer': screenChrome.showNextSinger,
+    'hide-next-singer': screenChrome.clearNextSinger,
     'screen-layout': screenLayout.setLayout,
     'screen-component': onScreenComponent,
     'screen-state': screenLayout.setState,
@@ -847,9 +848,10 @@ function handleCommand(raw) {
     let message;
     try { message = JSON.parse(raw); } catch { return; }
 
-    // Taking the screen back: a song starting, or the picture being set. Deliberately not a
-    // component's content, which would cancel an announcement the host had only just made.
-    if (['load', 'play', 'stop', 'show-image', 'hide-image'].includes(message.type)) screenChrome.clearNextSinger();
+    // Taking the screen back: a song starting. Not a stop or a picture: the host announces in the
+    // outro and the venue's picture comes back under the card; it says so outright to take the card
+    // down (hide-next-singer), and an ad still is preceded by that. Never a component's content.
+    if (['load', 'play'].includes(message.type)) screenChrome.clearNextSinger();
 
     // Own keys only: a type such as 'constructor' would otherwise reach Object.prototype.
     if (Object.prototype.hasOwnProperty.call(commandHandlers, message.type)) commandHandlers[message.type](message);

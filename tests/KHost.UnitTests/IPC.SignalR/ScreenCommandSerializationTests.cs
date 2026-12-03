@@ -90,6 +90,7 @@ public class ScreenCommandSerializationTests
             NextSingerFullStrengthLines = true,
             NextSingerNameSize = "large",
         },
+        [nameof(HideNextSingerCommand)] = new HideNextSingerCommand(),
         [nameof(ShowNextSingerCommand)] = new ShowNextSingerCommand
         {
             Singer = "Ada",

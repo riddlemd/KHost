@@ -186,7 +186,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         _subscriptions.Add(broker.Subscribe<TimedLyricsSettingsChanged>((_, _) => ReplaceTimedLyricsAsync()));
         _subscriptions.Add(broker.Subscribe<NextSingerAnnounced>((announced, _) => ShowNextSingerAsync(announced.Card)));
         // Awaited, so the host's button settles once the card is down.
-        _subscriptions.Add(broker.Subscribe<NextSingerWithdrawn>((_, _) => DrawPictureAsync(PictureCause.CardWithdrawn, new VenueRead(ReadSelectedVenueAsync))));
+        _subscriptions.Add(broker.Subscribe<NextSingerWithdrawn>(async (_, _) =>
+        {
+            await SendAsync(new HideNextSingerCommand());
+            await DrawPictureAsync(PictureCause.CardWithdrawn, new VenueRead(ReadSelectedVenueAsync));
+        }));
     }
 
     /// <summary>What it is, not where it is. "This computer" read as a location a host might be

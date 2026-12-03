@@ -77,10 +77,10 @@ public class LocalScreenNextSingerCardTests
             .Select(call => call.GetArguments()[0])
             .OfType<IScreenCommand>()];
 
-    /// <summary>The picture command is what takes the card, and any visualisation behind it, down
-    /// on the screen; with no venue picture that is a clear screen.</summary>
+    /// <summary>Taking the card down is said outright, then the picture under it is drawn again; with
+    /// no venue picture that is a clear screen.</summary>
     [Fact]
-    public async Task NextSingerWithdrawn_WhileIdle_RedrawsTheIdlePicture()
+    public async Task NextSingerWithdrawn_WhileIdle_HidesTheCardAndRedrawsTheIdlePicture()
     {
         using var provider = Provider();
         await AnnounceAsync();
@@ -88,6 +88,7 @@ public class LocalScreenNextSingerCardTests
 
         await _broker.PublishAsync(new NextSingerWithdrawn());
 
+        Assert.IsType<HideNextSingerCommand>(Commands().First());
         Assert.Single(Commands().OfType<HideImageCommand>());
         Assert.Contains(Commands().OfType<SetVisualiserCommand>(), visualiser => !visualiser.Enabled);
     }
@@ -106,9 +107,10 @@ public class LocalScreenNextSingerCardTests
         Assert.Equal(still.ImageUrl, Assert.Single(Commands().OfType<ShowImageCommand>()).Url);
     }
 
-    /// <summary>A song's picture is its stream: a picture command would put the placeholder over it.</summary>
+    /// <summary>A song's picture is its stream: only the card goes, with no picture command to put the
+    /// placeholder over the song. Before, nothing was sent and the card stayed up until the next load.</summary>
     [Fact]
-    public async Task NextSingerWithdrawn_OverASong_SendsNothing()
+    public async Task NextSingerWithdrawn_OverASong_HidesOnlyTheCard()
     {
         _playback.CurrentProgram.Returns(new PlaybackProgram.Playing(new Media { Title = "Africa", FilePath = "/a.mp4" }, new Performance()));
         using var provider = Provider();
@@ -116,7 +118,7 @@ public class LocalScreenNextSingerCardTests
 
         await _broker.PublishAsync(new NextSingerWithdrawn());
 
-        Assert.Empty(Commands());
+        Assert.IsType<HideNextSingerCommand>(Assert.Single(Commands()));
     }
 
     [Fact]

@@ -50,6 +50,16 @@ function createScreenChrome({
         still.style.objectFit = STILL_SCALING[message.scaling] || 'contain';
         still.setAttribute('src', message.url);
         still.hidden = false;
+        keepCardBackground();
+    }
+
+    /// Black or a visualisation behind the card replaces the venue's picture while the card is up; a
+    /// picture arriving meanwhile waits behind it until the card goes (clearNextSinger redraws it).
+    function keepCardBackground() {
+        if (nextSinger.hidden || nextSinger.dataset.background === 'over') return;
+
+        still.hidden = true;
+        placeholder.hidden = true;
     }
 
     /// Takes the still down. For a song it stays up until the song draws (songDrawing), and is kept
@@ -57,20 +67,18 @@ function createScreenChrome({
     /// host's copy. Either gap left empty showed the placeholder ("KHost"). Otherwise the picture is
     /// gone, and the placeholder is what an empty screen looks like.
     function hideStill(message) {
-        if (message && message.forSong) {
-            songUp = true;
-            return;
-        }
+        // The song has the screen only once it plays (songDrawing); until then the picture stays up.
+        if (message && message.forSong) return;
 
         songUp = false;
         still.hidden = true;
         still.removeAttribute('src');
         placeholder.hidden = false;
+        keepCardBackground();
     }
 
-    /// A song is loading onto the screen.
+    /// A song is loading onto the screen. Whatever is up stays until it plays (songDrawing).
     function songStarted() {
-        songUp = true;
     }
 
     /// The song is playing, so it has the screen: the still sits above it and goes.
