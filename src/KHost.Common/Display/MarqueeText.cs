@@ -11,6 +11,10 @@ public static class MarqueeText
     /// <summary>The entry a venue gets when it has written no wording of its own.</summary>
     public const string DefaultEntryFormat = "{song} - {singer}";
 
+    /// <summary>The tag for how many singers are in the queue. The message's only: an entry repeats
+    /// for every upcoming singer, so a count there would repeat with it.</summary>
+    public const string SingersTag = "{singers-count}";
+
     /// <summary>One upcoming turn as the band reads it, from the venue's
     /// <see cref="Venue.VenueSettings.MarqueeEntryFormat"/>.</summary>
     /// <param name="entry">The turn to name.</param>
@@ -32,6 +36,12 @@ public static class MarqueeText
             .Replace("{singer}", entry.Singer, StringComparison.OrdinalIgnoreCase)
             .Replace("{position}", entry.Position.ToString(), StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>The venue's <see cref="Venue.VenueSettings.MarqueeMessage"/> as the band says it:
+    /// one line, with <c>{singers-count}</c> read as how many singers are in the queue.</summary>
+    /// <returns>Null for a null or blank message, which means the band carries no message.</returns>
+    public static string? ComposeMessage(string? message, int singersInQueue)
+        => CollapseToOneLine(message)?.Replace(SingersTag, singersInQueue.ToString(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The venue's <see cref="Venue.VenueSettings.MarqueeMessage"/> as one line.</summary>
     /// <returns>Every run of whitespace, line breaks included, as one space, trimmed; null for a

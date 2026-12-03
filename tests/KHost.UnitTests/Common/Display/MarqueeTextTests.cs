@@ -34,6 +34,21 @@ public class MarqueeTextTests
     public void ComposeEntry_NoArtist_LeavesThatTagEmpty()
         => Assert.Equal("Africa / ", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), "{song} / {artist}"));
 
+    /// <summary>The count is the message's alone: in an entry it would repeat for every singer.</summary>
+    [Fact]
+    public void ComposeEntry_LeavesTheSingersCountTagAlone()
+        => Assert.Equal("Ada {singers-count}", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), "{singer} {singers-count}"));
+
+    [Fact]
+    public void ComposeMessage_ReadsSingers_OnOneLine()
+        => Assert.Equal("12 singers tonight! Add your name", MarqueeText.ComposeMessage("12 singers tonight!\n Add your name".Replace("12", "{singers-count}"), 12));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void ComposeMessage_Blank_IsNoMessage(string? blank)
+        => Assert.Null(MarqueeText.ComposeMessage(blank, 4));
+
     [Fact]
     public void CollapseToOneLine_KeepsTheWordsAndLosesTheShape()
         => Assert.Equal("Happy hour until 8 ask", MarqueeText.CollapseToOneLine("  Happy hour\n\nuntil 8\task  "));

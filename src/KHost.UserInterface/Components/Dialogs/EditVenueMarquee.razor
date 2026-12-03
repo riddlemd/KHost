@@ -16,6 +16,10 @@
                            @bind-Value="Model.MarqueeMessage"
                            placeholder="Happy hour until 8. Ask your host about specials" />
                 <ValidationMessage For="() => Model.MarqueeMessage" />
+                <p class="kh-note">
+                    <code>{singers-count}</code> reads as how many singers are in the queue, for example
+                    <code>{singers-count} singers tonight. Add your name!</code>
+                </p>
             </div>
 
             <div class="kh-venue-settings__field">

@@ -17,9 +17,23 @@ internal sealed class MarqueeSource : IScreenComponentSource
 {
     public ScreenItem Item => ScreenItem.Marquee;
 
-    /// <summary>Who is next, however the queue, the turns or the mic moved it.</summary>
+    /// <summary>Who is next, however the queue, the turns or the mic moved it; and the queue itself,
+    /// since the message's <c>{singers-count}</c> counts it and a singer joining at the back moves no one who is next.</summary>
     public IDisposable Watch(IMessageBroker broker, Action changed)
-        => broker.Subscribe<UpNextChanged>(_ => changed());
+    {
+        var upNext = broker.Subscribe<UpNextChanged>(_ => changed());
+        var queue = broker.Subscribe<SingerQueueChanged>(_ => changed());
+        return new Both(upNext, queue);
+    }
+
+    private sealed class Both(IDisposable first, IDisposable second) : IDisposable
+    {
+        public void Dispose()
+        {
+            first.Dispose();
+            second.Dispose();
+        }
+    }
 
     public async Task<ScreenComponentContent?> ReadAsync(ScreenComponentContext context, CancellationToken cancellationToken = default)
     {
@@ -28,6 +42,8 @@ internal sealed class MarqueeSource : IScreenComponentSource
             return null;
 
         var upcoming = await upNext.ReadAsync(settings.MarqueeSingerCount, cancellationToken);
+        // The Singer Queue's own count, as its header badge shows it.
+        var singers = context.Services?.GetService<ISingerQueueService>()?.Users.Count ?? 0;
         var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
         var colours = settings.ResolveScreenColours();
 
@@ -44,7 +60,7 @@ internal sealed class MarqueeSource : IScreenComponentSource
         return new MarqueeContent
         {
             Entries = segments,
-            Message = MarqueeText.CollapseToOneLine(settings.MarqueeMessage),
+            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, singers),
 
             BackgroundColor = colours.MarqueeBackground,
             TextColor = colours.MarqueeText,
