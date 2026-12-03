@@ -22,6 +22,10 @@ public class DiscoveredPlugin
     /// <summary>Set only when the plugin shipped a usable icon; false degrades to a glyph.</summary>
     public bool HasIconImage { get; set; }
 
+    /// <summary>The themes the manifest declares that passed the host's checks; offered while the plugin is
+    /// loaded.</summary>
+    public List<PluginThemeFile> Themes { get; } = [];
+
     /// <summary>What the plugin registered on load; empty until loaded, unscanned when disabled.</summary>
     public List<string> Capabilities { get; } = [];
 

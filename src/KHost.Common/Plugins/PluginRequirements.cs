@@ -49,16 +49,24 @@ public static class PluginRequirements
     public static ContractsVersion? FromLegacyApiVersion(int? apiVersion)
         => apiVersion == LegacyApiVersion ? ContractsVersion.Legacy : null;
 
+    /// <summary>What a plugin with no entry assembly needs: the contracts that introduced plugins carrying
+    /// only content (themes), so an older host refuses it as needing a newer KHost.</summary>
+    public static ContractsVersion ContentOnly { get; } = ContractsVersion.Parse("1.2.0");
+
     /// <summary>Where the plugin in <paramref name="folder"/> keeps its <c>.deps.json</c>: beside its
     /// entry assembly, under the same name.</summary>
     public static string DepsJsonPath(string folder, PluginManifest manifest)
-        => Path.Combine(folder, Path.ChangeExtension(manifest.EntryAssembly, ".deps.json"));
+        => Path.Combine(folder, Path.ChangeExtension(manifest.EntryAssembly ?? "", ".deps.json"));
 
     /// <summary>The contracts the plugin unpacked in <paramref name="folder"/> needs: what its
     /// <c>.deps.json</c> names, else what its legacy <see cref="PluginManifest.ApiVersion"/> means.
     /// Null when neither says.</summary>
     public static ContractsVersion? ReadFromFolder(string folder, PluginManifest manifest)
     {
+        // No code, so no .deps.json: what it needs is the contracts that first allowed a plugin without any.
+        if (string.IsNullOrWhiteSpace(manifest.EntryAssembly))
+            return ContentOnly;
+
         var path = DepsJsonPath(folder, manifest);
         ContractsVersion? fromDeps = null;
 

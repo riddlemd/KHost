@@ -87,6 +87,27 @@ public class PluginPayloadReaderTests : IDisposable
     public void UnpackForCatalog_EntryAssemblyMissing_StillRefuses()
         => Assert.Throws<InvalidOperationException>(() => _reader.UnpackForCatalog(BuildZip($"{ContractsVersion.ThisHost.Major + 1}.0.0", includeEntryAssembly: false), Destination()));
 
+    /// <summary>A plugin of themes alone has no code to read a requirement from; it needs the contracts
+    /// that introduced themes, which this host has.</summary>
+    [Fact]
+    public void Unpack_AThemeOnlyPlugin_ReturnsTheManifest()
+    {
+        var path = Path.Combine(_root.FullName, $"{Guid.NewGuid():N}.zip");
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            Write(archive, PluginLoader.ManifestFileName, """
+                { "id": "7e000000-0000-4000-8000-0000000007e2", "name": "Theme Pack", "version": "1.0.0",
+                  "themes": [{ "name": "Neon", "file": "neon.css" }] }
+                """);
+            Write(archive, "neon.css", ":root { --kh-primary: #ff00aa; }");
+        }
+
+        var unpacked = _reader.Unpack(path, Destination());
+
+        Assert.Null(unpacked.Manifest.EntryAssembly);
+        Assert.Equal("neon.css", Assert.Single(unpacked.Manifest.Themes).File);
+    }
+
     private string Destination() => Path.Combine(_root.FullName, Guid.NewGuid().ToString("N"));
 
     private string BuildZip(string? contracts, int? apiVersion = null, bool includeEntryAssembly = true)

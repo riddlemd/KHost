@@ -21,7 +21,7 @@ public class ThemeServiceTests : IDisposable
         var themes = Path.Combine(_webRoot, "css", "themes");
         Directory.CreateDirectory(themes);
 
-        File.WriteAllText(Path.Combine(themes, "grape.css"),
+        File.WriteAllText(Path.Combine(themes, "inkwell.css"),
             ":root { --kh-primary: #5D2B90; --kh-text: #DDD4F0; --kh-border: rgba(93, 43, 144, 0.28); }");
         File.WriteAllText(Path.Combine(themes, "cherry.css"),
             ":root { --kh-primary: #dc2626; --kh-text: #fce7e7; }");
@@ -50,14 +50,19 @@ public class ThemeServiceTests : IDisposable
         return service;
     }
 
+    /// <summary>A new install, with nothing saved, starts on Inkwell.</summary>
+    [Fact]
+    public async Task InitializeAsync_NothingSaved_StartsOnInkwell()
+        => Assert.Equal("inkwell", (await CreateInitialisedAsync()).CurrentTheme);
+
     [Fact]
     public async Task InitializeAsync_DiscoversBuiltInThemesFromTheWebRoot()
     {
         var service = await CreateInitialisedAsync();
 
-        Assert.Equal(["cherry", "grape"], service.AllThemes.Select(t => t.Id));
+        Assert.Equal(["cherry", "inkwell"], service.AllThemes.Select(t => t.Id));
         Assert.All(service.AllThemes, t => Assert.True(t.IsBuiltIn));
-        Assert.Equal("grape", service.CurrentTheme);
+        Assert.Equal("inkwell", service.CurrentTheme);
     }
 
     [Fact]
@@ -77,10 +82,10 @@ public class ThemeServiceTests : IDisposable
     {
         var service = await CreateInitialisedAsync();
 
-        await service.SetEnabledAsync("grape", false);
+        await service.SetEnabledAsync("inkwell", false);
 
-        Assert.True(service.Read("grape")!.IsEnabled);
-        Assert.Contains("grape", service.AvailableThemes);
+        Assert.True(service.Read("inkwell")!.IsEnabled);
+        Assert.Contains("inkwell", service.AvailableThemes);
     }
 
     [Fact]
@@ -164,7 +169,7 @@ public class ThemeServiceTests : IDisposable
 
         await service.SetThemeAsync("cherry");
 
-        Assert.Equal("grape", service.CurrentTheme);
+        Assert.Equal("inkwell", service.CurrentTheme);
     }
 
     [Fact]
@@ -172,7 +177,7 @@ public class ThemeServiceTests : IDisposable
     {
         var service = await CreateInitialisedAsync();
         await service.SetThemeAsync("cherry");
-        await service.SetThemeAsync("grape");
+        await service.SetThemeAsync("inkwell");
         await service.SetEnabledAsync("cherry", false);
         await _cache.SaveAsync("theme", "cherry");
 
@@ -234,7 +239,7 @@ public class ThemeServiceTests : IDisposable
     {
         var service = await CreateInitialisedAsync();
 
-        await service.SaveAsync(new ThemeDefinition { Id = "grape", Name = "Hijacked", IsBuiltIn = true });
+        await service.SaveAsync(new ThemeDefinition { Id = "inkwell", Name = "Hijacked", IsBuiltIn = true });
 
         // Asserting on Read alone would pass even if a custom row were stored, because built-ins
         // are listed first, so check nothing was added at all.
@@ -288,9 +293,9 @@ public class ThemeServiceTests : IDisposable
     {
         var service = await CreateInitialisedAsync();
 
-        await service.DeleteAsync("grape");
+        await service.DeleteAsync("inkwell");
 
-        Assert.Contains("grape", service.AllThemes.Select(t => t.Id));
+        Assert.Contains("inkwell", service.AllThemes.Select(t => t.Id));
     }
 
     [Fact]
@@ -302,7 +307,7 @@ public class ThemeServiceTests : IDisposable
 
         await service.DeleteAsync(clone.Id);
 
-        Assert.Equal("grape", service.CurrentTheme);
+        Assert.Equal("inkwell", service.CurrentTheme);
         Assert.DoesNotContain(clone.Id, service.AllThemes.Select(t => t.Id));
     }
 
@@ -311,7 +316,7 @@ public class ThemeServiceTests : IDisposable
     {
         var service = await CreateInitialisedAsync();
 
-        Assert.Equal("/css/themes/grape.css", service.CurrentThemeHref);
+        Assert.Equal("/css/themes/inkwell.css", service.CurrentThemeHref);
     }
 
     [Fact]
@@ -336,9 +341,9 @@ public class ThemeServiceTests : IDisposable
     {
         var service = await CreateInitialisedAsync();
 
-        Assert.Equal("grape-2", service.BuildId("Grape"));
+        Assert.Equal("inkwell-2", service.BuildId("Inkwell"));
         Assert.Equal("my-theme", service.BuildId("My Theme!"));
-        Assert.Equal("grape", service.BuildId("Grape", ignoreId: "grape"));
+        Assert.Equal("inkwell", service.BuildId("Inkwell", ignoreId: "inkwell"));
     }
 
     [Fact]
@@ -348,7 +353,7 @@ public class ThemeServiceTests : IDisposable
         await service.SaveAsync(new ThemeDefinition { Id = "night-shift", Name = "Night Shift" });
 
         Assert.Equal("Night Shift", service.DisplayNameFor("night-shift"));
-        Assert.Equal("Grape", service.DisplayNameFor("grape"));
+        Assert.Equal("Inkwell", service.DisplayNameFor("inkwell"));
     }
 
     // Mirrors JsonFileCacheService's own options, so what these tests see written is the shape that
@@ -429,7 +434,7 @@ public class ThemeServiceTests : IDisposable
         await reader;
     }
 
-    private sealed class FakeCache : ICacheService
+    internal sealed class FakeCache : ICacheService
     {
         private readonly Dictionary<string, string> _store = [];
         private readonly TaskCompletionSource _themesSaveReached = new();

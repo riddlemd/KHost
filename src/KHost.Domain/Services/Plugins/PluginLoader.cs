@@ -12,7 +12,7 @@ using System.Text.Json;
 namespace KHost.Domain.Services.Plugins;
 
 /// <summary>Runs before the container is built: no DI, so failures land on DiscoveredPlugin.</summary>
-public static class PluginLoader
+public static partial class PluginLoader
 {
     public const string ManifestFileName = "manifest.json";
 
@@ -91,7 +91,12 @@ public static class PluginLoader
         {
             try
             {
-                LoadOne(services, plugin, settings, configuration);
+                // A plugin of content alone has no code to load; its themes are offered all the same.
+                if (!string.IsNullOrWhiteSpace(plugin.Manifest!.EntryAssembly))
+                    LoadOne(services, plugin, settings, configuration);
+
+                if (plugin.Themes.Count > 0)
+                    plugin.Capabilities.Add("Themes");
 
                 plugin.Status = PluginStatus.Loaded;
             }
@@ -133,8 +138,14 @@ public static class PluginLoader
         if (ContractsVersion.ThisHost.DescribeRefusal(required, manifest.ApiVersion) is { } refusal)
             return Incompatible(directory, manifest, refusal);
 
-        if (!File.Exists(Path.Combine(directory, manifest.EntryAssembly)))
+        var hasCode = !string.IsNullOrWhiteSpace(manifest.EntryAssembly);
+
+        if (hasCode && !File.Exists(Path.Combine(directory, manifest.EntryAssembly!)))
             return Errored(directory, manifest, $"Entry assembly '{manifest.EntryAssembly}' not found.");
+
+        // Nothing to run and nothing to offer is a broken plugin, not an empty one.
+        if (!hasCode && manifest.Themes.Count == 0)
+            return Errored(directory, manifest, "No entry assembly, and no themes or other content to load.");
 
         var plugin = new DiscoveredPlugin
         {
@@ -146,9 +157,74 @@ public static class PluginLoader
         };
 
         ApplyIcon(plugin, directory, manifest);
+        ApplyThemes(plugin, directory, manifest);
 
         return plugin;
     }
+
+    /// <summary>Keeps each declared theme that is a <c>.css</c> file inside the plugin's folder, under the size
+    /// cap, with a usable id; each one refused is told to the author in Warnings.</summary>
+    private static void ApplyThemes(DiscoveredPlugin plugin, string directory, PluginManifest manifest)
+    {
+        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
+
+        foreach (var declared in manifest.Themes)
+        {
+            var file = declared.File ?? "";
+            var path = Path.GetFullPath(Path.Combine(directory, file));
+
+            // The host serves this path, so a name that steps out of the folder would serve any file.
+            if (Path.IsPathRooted(file) || !path.StartsWith(root, StringComparison.Ordinal))
+            {
+                plugin.Warnings.Add($"Theme '{file}' points outside the plugin folder.");
+                continue;
+            }
+
+            if (!string.Equals(Path.GetExtension(path), ".css", StringComparison.OrdinalIgnoreCase))
+            {
+                plugin.Warnings.Add($"Theme '{file}' is not a .css file.");
+                continue;
+            }
+
+            var id = Path.GetFileNameWithoutExtension(path);
+
+            if (!ThemeIdPattern().IsMatch(id))
+            {
+                plugin.Warnings.Add($"Theme '{file}': a theme's file name may hold only lowercase letters, digits and dashes.");
+                continue;
+            }
+
+            var info = new FileInfo(path);
+
+            if (!info.Exists)
+            {
+                plugin.Warnings.Add($"Theme '{file}' is missing.");
+                continue;
+            }
+
+            if (info.Length > PluginThemeFile.MaxBytes)
+            {
+                plugin.Warnings.Add($"Theme '{file}' is larger than {PluginThemeFile.MaxBytes / 1024} KB.");
+                continue;
+            }
+
+            if (plugin.Themes.Any(t => t.Id == id))
+            {
+                plugin.Warnings.Add($"Theme '{id}' is declared twice; the first is kept.");
+                continue;
+            }
+
+            var name = string.IsNullOrWhiteSpace(declared.Name) ? TitleCase(id) : declared.Name.Trim();
+            plugin.Themes.Add(new PluginThemeFile(id, name, path));
+        }
+    }
+
+    private static string TitleCase(string id)
+        => string.Join(' ', id.Split('-', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
+
+    [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
+    private static partial System.Text.RegularExpressions.Regex ThemeIdPattern();
 
     /// <summary>Settles whether a plugin image can draw, here rather than at render time.</summary>
     /// <remarks>A bad image is told to the author in Warnings, not silently swapped for a glyph.</remarks>
@@ -214,7 +290,7 @@ public static class PluginLoader
     private static void LoadOne(IServiceCollection services, DiscoveredPlugin plugin, PluginSettingsConfiguration settings, IConfiguration configuration)
     {
         var manifest = plugin.Manifest!;
-        var entryPath = Path.Combine(plugin.Directory, manifest.EntryAssembly);
+        var entryPath = Path.Combine(plugin.Directory, manifest.EntryAssembly!);
         var context = new PluginLoadContext(manifest.Id.ToString(), entryPath);
         var assembly = context.LoadFromAssemblyPath(entryPath);
 

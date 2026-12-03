@@ -22,7 +22,9 @@ public class PluginManifest
     public string? Description { get; set; }
 
     /// <summary>Path to the plugin's entry point assembly, relative to this manifest's own folder.</summary>
-    public required string EntryAssembly { get; set; }
+    /// <remarks>Null or blank for a plugin that only ships content, such as <see cref="Themes"/>: it has no
+    /// code to load, and needs contracts 1.2.0.</remarks>
+    public string? EntryAssembly { get; set; }
 
     /// <summary>The legacy plugin API number, read only from a manifest built before contracts 1.0
     /// and only when the plugin's <c>.deps.json</c> names no <c>KHost.Abstractions</c>. A new
@@ -44,4 +46,8 @@ public class PluginManifest
 
     /// <summary>Lists this plugin as a QR code source; nothing draws until the venue picks it.</summary>
     public PluginQrCodeDefinition? QrCode { get; set; }
+
+    /// <summary>Console themes this plugin ships: stylesheets the host offers beside its built-ins and
+    /// serves as written, while the plugin is loaded.</summary>
+    public List<PluginThemeDefinition> Themes { get; set; } = [];
 }

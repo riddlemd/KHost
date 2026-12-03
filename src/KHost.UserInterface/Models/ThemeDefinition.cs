@@ -14,6 +14,9 @@ public sealed class ThemeDefinition
     /// <summary>Set for the themes shipped as SCSS; those are read-only and clone rather than edit.</summary>
     public bool IsBuiltIn { get; set; }
 
+    /// <summary>The plugin that ships this theme, for a plugin theme (read-only, like a built-in); else null.</summary>
+    public string? PluginName { get; set; }
+
     /// <summary>Never stored: the store's disabled list is the one authority on IsEnabled.</summary>
     [JsonIgnore]
     public bool IsEnabled { get; set; } = true;
