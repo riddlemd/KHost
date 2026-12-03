@@ -29,7 +29,7 @@ public class MarqueeSourceTests
         var upNext = new UpNextService(
             NullLogger<UpNextService>.Instance, Substitute.For<IMessageBroker>(), _venues, _queue, _performances, _media,
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), TimeProvider.System);
-        var services = new ServiceCollection().AddSingleton<IUpNextService>(upNext).BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton<IUpNextService>(upNext).AddSingleton(_queue).BuildServiceProvider();
 
         var context = new ScreenComponentContext(
             venue, ScreenLayouts.Resolve(venue?.Settings), services, _playback.CurrentPerformance is not null);
@@ -424,6 +424,41 @@ public class MarqueeSourceTests
 
     private void Singing(KHostUser singer)
         => _playback.CurrentPerformance.Returns(new Performance { SingerId = singer.Id, MediaId = Guid.NewGuid() });
+
+    /// <summary>{singers-count} counts the whole queue, as the Singer Queue's badge does, in the message
+    /// only: the entries leave it as typed.</summary>
+    [Fact]
+    public async Task Singers_IsTheQueuesCount_InTheMessageOnly()
+    {
+        var ada = Singer("Ada");
+        Arrange(new Venue.VenueSettings
+        {
+            MarqueeEnabled = true,
+            MarqueeSingerCount = 1,
+            MarqueeMessage = "{Singers-Count} singers tonight!",
+            MarqueeEntryFormat = "{singer} (of {singers-count})",
+        }, ada, Singer("Bo"), Singer("Cy"));
+        Queued(ada, "Africa");
+
+        var band = await BuildAsync();
+
+        Assert.Equal("3 singers tonight!", band.Message);
+        Assert.Equal("Ada (of {singers-count})", string.Concat(band.Entries.Select(e => e.Text)));
+    }
+
+    /// <summary>A singer joining at the back moves nobody who is next, but changes the count.</summary>
+    [Fact]
+    public void Watch_HearsTheQueueChange_NotOnlyWhoIsNext()
+    {
+        var broker = new KHost.Domain.Services.Messaging.MessageBroker(NullLogger<KHost.Domain.Services.Messaging.MessageBroker>.Instance);
+        var heard = 0;
+        using var watch = new MarqueeSource().Watch(broker, () => heard++);
+
+        broker.Announce(new KHost.Abstractions.Messaging.Messages.SingerQueueChanged());
+        broker.Announce(new KHost.Abstractions.Messaging.Messages.UpNextChanged());
+
+        Assert.Equal(2, heard);
+    }
 
     private void Arrange(Venue.VenueSettings settings, params KHostUser[] queued)
     {

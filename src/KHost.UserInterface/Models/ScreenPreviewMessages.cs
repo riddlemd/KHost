@@ -239,7 +239,7 @@ public static class ScreenPreviewMessages
         return new MarqueeContent
         {
             Entries = entries,
-            Message = MarqueeText.CollapseToOneLine(settings.MarqueeMessage),
+            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count),
             BackgroundColor = colours.MarqueeBackground,
             TextColor = colours.MarqueeText,
             SingerColor = colours.MarqueeSinger,
