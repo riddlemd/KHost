@@ -1,0 +1,35 @@
+<div class="kh-plugins-manager__filters">
+    <div class="kh-plugins-manager__search">
+        <Icon Name="search" Class="kh-plugins-manager__search-icon" />
+        <input type="text" class="kh-form-control" placeholder="@Placeholder" aria-label="@Placeholder"
+               autocomplete="off" value="@Query" @oninput="OnQueryInputAsync" />
+        @if (!string.IsNullOrEmpty(Query))
+        {
+            <button type="button" class="kh-plugins-manager__search-clear" title="Clear the search"
+                    aria-label="Clear the search" @onclick="ClearQueryAsync">
+                <Icon Name="x-lg" />
+            </button>
+        }
+    </div>
+    <select class="kh-form-select" aria-label="Type" title="Show only plugins of one type" @onchange="OnTypeChangedAsync">
+        <option value="" selected="@string.IsNullOrEmpty(Type)">All types</option>
+        @foreach (var type in Types)
+        {
+            <option value="@type" selected="@(type == Type)">@type</option>
+        }
+    </select>
+    <select class="kh-form-select" aria-label="Status" title="Show only plugins in one state" @onchange="OnStatusChangedAsync">
+        <option value="" selected="@string.IsNullOrEmpty(Status)">All statuses</option>
+        @foreach (var status in Statuses)
+        {
+            <option value="@status" selected="@(status == Status)">@status</option>
+        }
+    </select>
+    @if (IsFiltering)
+    {
+        <span class="kh-plugins-manager__shown">
+            @Shown of @Total
+            <button type="button" class="kh-plugins-manager__clear-filters" @onclick="ClearAllAsync">Clear filters</button>
+        </span>
+    }
+</div>

@@ -24,7 +24,14 @@ public partial class AvailablePluginsTab
     /// this tab mutates it through the page rather than keeping a second copy.</summary>
     [Parameter, EditorRequired] public Func<string, bool, Task> SetEnabledAsync { get; set; } = default!;
 
+    /// <summary>The search text, owned by the page so it carries over between tabs.</summary>
+    [Parameter] public string Query { get; set; } = "";
+    [Parameter] public EventCallback<string> QueryChanged { get; set; }
+
     private bool _catalogBusy;
+    // The dropdowns belong to this tab, so they start clear each time it opens.
+    private string _type = "";
+    private string _status = "";
 
     private IReadOnlyList<DiscoveredPlugin> Plugins => PluginsService.Plugins;
 
@@ -66,6 +73,21 @@ public partial class AvailablePluginsTab
 
     private PluginInstallInfo? GetLastInstall(Guid pluginId)
         => Installer.Snapshot().FirstOrDefault(i => i.PluginId == pluginId);
+
+    /// <summary>The catalog rows the search box and dropdowns let through, sorted by name.</summary>
+    private List<PluginCatalogEntry> FilteredEntries => CatalogEntries
+        .Where(e => PluginListFilter.MatchesQuery(Query, e.Name, e.Description, e.Author))
+        .Where(e => PluginListFilter.MatchesType(_type, e.Capabilities))
+        .Where(e => PluginListFilter.MatchesStatus(_status, PluginListFilter.AvailableStatusOf(GetAvailableState(e))))
+        .OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase)
+        .ToList();
+
+    private async Task ClearFiltersAsync()
+    {
+        _type = "";
+        _status = "";
+        await QueryChanged.InvokeAsync("");
+    }
 
     private AvailableState GetAvailableState(PluginCatalogEntry entry)
     {
@@ -190,7 +212,7 @@ public partial class AvailablePluginsTab
     /// glyph until install, kept as a method so the row reads the same as the installed one.</summary>
     private static string GetAvailableGlyph(PluginCatalogEntry entry) => PluginsManagerPage.DefaultGlyph;
 
-    private enum AvailableState
+    internal enum AvailableState
     {
         Installable,
         UpdateAvailable,

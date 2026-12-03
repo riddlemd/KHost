@@ -36,6 +36,11 @@ public partial class PluginsManagerPage : IDisposable
     private HashSet<string> _enabledIds = new(StringComparer.OrdinalIgnoreCase);
 
     private Tab _tab = Tab.Installed;
+
+    /// <summary>The search text, shared by both tabs so it carries over when switching.</summary>
+    private string _query = "";
+    private string _installedType = "";
+    private string _installedStatus = "";
     private PluginStagingState _staging = PluginStagingState.Empty;
 
     private IReadOnlyList<DiscoveredPlugin> Plugins => PluginsService.Plugins;
@@ -190,7 +195,30 @@ public partial class PluginsManagerPage : IDisposable
         }
     }
 
-    private void SelectTab(Tab tab) => _tab = tab;
+    /// <summary>Switching tabs keeps the search text; the dropdowns belong to one tab, so they reset.</summary>
+    private void SelectTab(Tab tab)
+    {
+        if (tab == _tab) return;
+
+        _tab = tab;
+        _installedType = "";
+        _installedStatus = "";
+    }
+
+    /// <summary>The Installed rows the search box and dropdowns let through, in their usual order.</summary>
+    private List<DiscoveredPlugin> FilteredPlugins => Plugins
+        .Where(p => PluginListFilter.MatchesQuery(_query, p.DisplayName, p.Manifest?.Description, p.Error))
+        .Where(p => PluginListFilter.MatchesType(_installedType, p.Capabilities))
+        .Where(p => PluginListFilter.MatchesStatus(_installedStatus,
+            PluginListFilter.InstalledStatusOf(GetRowState(p), IsPendingRemoval(p))))
+        .ToList();
+
+    private void ClearInstalledFilters()
+    {
+        _query = "";
+        _installedType = "";
+        _installedStatus = "";
+    }
 
     /// <summary>The folder a row stands for. Two rows may share a manifest id (a plugin dropped
     /// in by hand under a second name), and only this tells them apart.</summary>

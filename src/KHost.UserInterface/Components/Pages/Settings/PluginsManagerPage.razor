@@ -35,7 +35,8 @@
             <div class="kh-card__body">
                 @if (_tab == Tab.Available)
                 {
-                    <AvailablePluginsTab Staging="_staging" PluginsDirectory="PluginDirectories.PluginsDirectory" SetEnabledAsync="SetEnabledAsync" />
+                    <AvailablePluginsTab Staging="_staging" PluginsDirectory="PluginDirectories.PluginsDirectory" SetEnabledAsync="SetEnabledAsync"
+                                         @bind-Query="_query" />
                 }
                 else if (Plugins.Count == 0)
                 {
@@ -46,7 +47,23 @@
                 }
                 else
                 {
-                    @foreach (var plugin in Plugins)
+                    var shown = FilteredPlugins;
+
+                    <PluginFilterBar @bind-Query="_query" @bind-Type="_installedType" @bind-Status="_installedStatus"
+                                     Types="PluginListFilter.TypesOf(Plugins.Select(p => p.Capabilities))"
+                                     Statuses="PluginListFilter.InstalledStatuses"
+                                     Placeholder="Search installed plugins…" Shown="shown.Count" Total="Plugins.Count" />
+
+                    @if (shown.Count == 0)
+                    {
+                        <div class="kh-panel--empty kh-panel--empty-lg">
+                            <Icon Name="search" />
+                            <span>No installed plugins match.</span>
+                            <button type="button" class="kh-button kh-button--secondary" @onclick="ClearInstalledFilters">Clear filters</button>
+                        </div>
+                    }
+
+                    @foreach (var plugin in shown)
                     {
                         <InstalledPluginRow @key="plugin.Directory" Plugin="plugin" Draft="_drafts.GetValueOrDefault(plugin.Id)"
                                              Enabled="IsEnabled(plugin.Id)" Open="IsOpen(plugin)"
