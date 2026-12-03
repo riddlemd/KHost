@@ -1,3 +1,4 @@
+using System.Reflection;
 using KHost.UserInterface.Services;
 
 namespace KHost.UnitTests.UserInterface.Services;
@@ -6,12 +7,16 @@ public class AppInfoServiceTests
 {
     private readonly AppInfoService _service = new();
 
+    // The release build passes -p:Version=<x.y.z>, which lands in the informational version. The
+    // AssemblyVersion is pinned in the csproj and never changes, so it can't be what the About page shows.
     [Fact]
-    public void Version_MatchesTheAssemblyVersion()
+    public void Version_IsTheBuiltVersion_WithoutTheCommitSuffix()
     {
-        var expected = typeof(AppInfoService).Assembly.GetName().Version?.ToString();
+        var informational = typeof(AppInfoService).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
-        Assert.Equal(expected, _service.Version);
+        Assert.Equal(informational.Split('+')[0], _service.Version);
+        Assert.DoesNotContain("+", _service.Version);
     }
 
     [Fact]
