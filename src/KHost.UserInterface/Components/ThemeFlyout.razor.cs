@@ -15,6 +15,10 @@ public partial class ThemeFlyout
     internal static string NameOf(IThemeService themes, string? theme)
         => string.IsNullOrEmpty(theme) ? "" : themes.DisplayNameFor(theme);
 
+    // Alphabetical by the name shown, whichever source a theme comes from (built-in, plugin or custom).
+    private IEnumerable<string> SortedThemes
+        => ThemeService.AvailableThemes.OrderBy(t => NameOf(ThemeService, t), StringComparer.CurrentCultureIgnoreCase);
+
     private async Task SelectThemeAsync(string theme)
     {
         await ThemeService.SetThemeAsync(theme);
