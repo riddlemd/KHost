@@ -70,6 +70,8 @@ public partial class EditVenueTheme
             Row("next-text", "Text", Text, "text", ScreenColourDefaults.NextSingerText, () => Model.NextSingerTextColor, v => Model.NextSingerTextColor = v),
             Row("next-name", "Singer's name", Highlight, "highlight", ScreenColourDefaults.NextSingerName, () => Model.NextSingerNameColor, v => Model.NextSingerNameColor = v),
             Row("next-panel", "Panel", Shadow, "shadow", ScreenColourDefaults.NextSingerPanel, () => Model.NextSingerPanelColor, v => Model.NextSingerPanelColor = v),
+            Row("next-panel-edge", "Panel edge", Text, "text", ScreenColourDefaults.NextSingerPanelEdge, () => Model.NextSingerPanelEdgeColor, v => Model.NextSingerPanelEdgeColor = v),
+            Row("next-word-edge", "Word edge", Shadow, "shadow", ScreenColourDefaults.NextSingerWordEdge, () => Model.NextSingerWordEdgeColor, v => Model.NextSingerWordEdgeColor = v),
         ]),
         new("Break music card",
         [

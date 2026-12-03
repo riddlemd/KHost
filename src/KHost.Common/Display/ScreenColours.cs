@@ -27,6 +27,10 @@ public sealed record ScreenColourSet
     public string? NextSingerName { get; init; }
     /// <inheritdoc cref="Venue.VenueSettings.NextSingerPanelColor"/>
     public string? NextSingerPanel { get; init; }
+    /// <inheritdoc cref="Venue.VenueSettings.NextSingerPanelEdgeColor"/>
+    public string? NextSingerPanelEdge { get; init; }
+    /// <inheritdoc cref="Venue.VenueSettings.NextSingerWordEdgeColor"/>
+    public string? NextSingerWordEdge { get; init; }
     /// <inheritdoc cref="Venue.VenueSettings.BreakMusicCardTextColor"/>
     public string? BreakMusicCardText { get; init; }
     /// <inheritdoc cref="Venue.VenueSettings.BreakMusicCardBackgroundColor"/>
@@ -76,6 +80,8 @@ public static class ScreenColours
             NextSingerText = Own(settings.NextSingerTextColor, text),
             NextSingerName = Own(settings.NextSingerNameColor, highlight),
             NextSingerPanel = Own(settings.NextSingerPanelColor, shadow),
+            NextSingerPanelEdge = Own(settings.NextSingerPanelEdgeColor, text),
+            NextSingerWordEdge = Own(settings.NextSingerWordEdgeColor, shadow),
             BreakMusicCardText = Own(settings.BreakMusicCardTextColor, text),
             BreakMusicCardBackground = Own(settings.BreakMusicCardBackgroundColor, shadow),
             QrCodeFrame = Own(settings.QrCodeFrameColor, text),

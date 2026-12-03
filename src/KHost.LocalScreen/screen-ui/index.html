@@ -592,11 +592,25 @@
             gap: 2vmin;
             padding: 4vmin 7vmin;
             border-radius: 2vmin;
-            background: color-mix(in srgb, var(--next-panel, #000) 62%, transparent);
+            /* The venue may make it more or less solid, blur the picture through it, and edge it. */
+            background: color-mix(in srgb, var(--next-panel, #000) var(--next-panel-opacity, 62%), transparent);
+            border: var(--next-panel-edge-width, 0) solid var(--next-panel-edge, #fff);
+            -webkit-backdrop-filter: blur(var(--next-panel-blur, 0));
+            backdrop-filter: blur(var(--next-panel-blur, 0));
         }
 
-        /* On black a panel would only draw a faint box. */
+        /* On black a panel would only draw a faint box; its edge, if the venue asked for one, stays. */
         #nextSinger[data-background="blackout"] .kh-next__panel { background: none; }
+
+        /* An outline sits under the fill (paint-order), so it thickens the letters' edge rather than
+           eating into them; a shadow or glow is text-shadow in the edge colour. */
+        #nextSinger .kh-next__label,
+        #nextSinger .kh-next__singer,
+        #nextSinger .kh-next__song {
+            -webkit-text-stroke: var(--next-word-stroke, 0) var(--next-word-edge, #000);
+            paint-order: stroke fill;
+            text-shadow: var(--next-word-shadow, none);
+        }
 
         /* Sized off the shorter side like everything else here, so the words hold their
            proportions from a laptop lid to a projector. */
@@ -604,12 +618,12 @@
             font-size: 3vmin;
             letter-spacing: 0.4vmin;
             text-transform: uppercase;
-            opacity: 0.65;
+            opacity: var(--next-label-strength, 0.65);
         }
 
-        #nextSinger .kh-next__singer { font-size: 9vmin; font-weight: 700; color: var(--next-name-fg, inherit); }
+        #nextSinger .kh-next__singer { font-size: calc(9vmin * var(--next-name-scale, 1)); font-weight: 700; color: var(--next-name-fg, inherit); }
 
-        #nextSinger .kh-next__song { font-size: 3.4vmin; opacity: 0.8; max-width: 80vw; }
+        #nextSinger .kh-next__song { font-size: 3.4vmin; opacity: var(--next-song-strength, 0.8); max-width: 80vw; }
 
         /* The display above is an id rule and outranks the browser's own [hidden], so without this
            the card is painted from page load and never comes down, over the song and all. */

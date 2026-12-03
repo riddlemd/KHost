@@ -281,6 +281,31 @@ public class Venue : RepositoryModel
         /// <summary>The panel behind the "Up next" card. Null takes the theme's shadow.</summary>
         public string? NextSingerPanelColor { get; set; }
 
+        /// <summary>How solid the "Up next" card's panel is, 0–100. Null is the card's own 62.</summary>
+        public int? NextSingerPanelOpacity { get; set; }
+
+        /// <summary>How much the picture behind the "Up next" card's panel is blurred. Off when unset.</summary>
+        public NextSingerPanelBlur NextSingerPanelBlur { get; set; }
+
+        /// <summary>The line round the "Up next" card's panel. None when unset.</summary>
+        public NextSingerPanelEdge NextSingerPanelEdge { get; set; }
+
+        /// <summary>That line's colour. Null takes the theme's text.</summary>
+        public string? NextSingerPanelEdgeColor { get; set; }
+
+        /// <summary>The edge round each of the "Up next" card's words. None when unset.</summary>
+        public NextSingerWordEdge NextSingerWordEdge { get; set; }
+
+        /// <summary>That edge's colour. Null takes the theme's shadow.</summary>
+        public string? NextSingerWordEdgeColor { get; set; }
+
+        /// <summary>Draws the card's "Up next" label and song line at full strength rather than faded
+        /// behind the name. Faded when unset.</summary>
+        public bool NextSingerFullStrengthLines { get; set; }
+
+        /// <summary>How big the singer's name is on the "Up next" card. Medium when unset.</summary>
+        public NextSingerNameSize NextSingerNameSize { get; set; }
+
         /// <summary>The words of the card naming what plays between singers. Null takes the theme's text.</summary>
         public string? BreakMusicCardTextColor { get; set; }
 

@@ -14,7 +14,7 @@ public class EditVenueDialogSectionsTests : BunitContext
 {
     private static readonly string[] SectionTitles =
     [
-        "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "Visualisations", "Break music", "Ads", "Queue behavior",
+        "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "“Up next” card", "Visualisations", "Break music", "Ads", "Queue behavior",
         "Guests on their phones", "Tipping", "Require confirmation when removing", "Notes",
     ];
 
@@ -85,7 +85,8 @@ public class EditVenueDialogSectionsTests : BunitContext
                 "Text size", "Scroll speed", "Divider", "Hold “Up next” at the edge instead of scrolling it",
             ]
         },
-        { "General", ["Placeholder image", "Behind the “Up next” card"] },
+        { "General", ["Placeholder image"] },
+        { "“Up next” card", ["Preview over", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
         { "Break music", ["Break music playlist"] },
         { "Ads", ["Ad playlist"] },
         {

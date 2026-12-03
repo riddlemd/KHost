@@ -133,6 +133,51 @@ test('setScreenTheme_Colours_AreSetOnTheRootAndRemovedWhenNull', () => {
     assert.deepEqual(colours[0], { sung: '#ff0000', outline: '#000000' });
 });
 
+/// The card's look rides on the theme: each choice becomes the property its rule reads, and the card's
+/// own look (no property) comes back when the venue sets nothing.
+test('setScreenTheme_NextSingerLook_SetsTheCardsPropertiesAndClearsThemBack', () => {
+    const { chrome, root } = chromePage();
+    const prop = name => root.style.getPropertyValue(name);
+
+    chrome.setScreenTheme({
+        nextSingerPanelOpacity: 92,
+        nextSingerPanelBlur: 'strong',
+        nextSingerPanelEdge: 'thick',
+        nextSingerPanelEdgeColour: '#ffff00',
+        nextSingerWordEdge: 'outline',
+        nextSingerWordEdgeColour: '#000000',
+        nextSingerFullStrengthLines: true,
+        nextSingerNameSize: 'large',
+    });
+    assert.equal(prop('--next-panel-opacity'), '92%');
+    assert.equal(prop('--next-panel-blur'), '1.5vmin');
+    assert.equal(prop('--next-panel-edge-width'), '0.6vmin');
+    assert.equal(prop('--next-panel-edge'), '#ffff00');
+    assert.equal(prop('--next-word-stroke'), '0.14em');
+    assert.equal(prop('--next-word-edge'), '#000000');
+    assert.equal(prop('--next-word-shadow'), '', 'an outline is a stroke, not a shadow');
+    assert.equal(prop('--next-label-strength'), '1');
+    assert.equal(prop('--next-song-strength'), '1');
+    assert.equal(prop('--next-name-scale'), '1.25');
+
+    chrome.setScreenTheme({ nextSingerWordEdge: 'glow', nextSingerPanelBlur: 'nonsense' });
+    assert.match(prop('--next-word-shadow'), /0\.25em/);
+    assert.equal(prop('--next-word-stroke'), '');
+    for (const name of ['--next-panel-opacity', '--next-panel-blur', '--next-panel-edge-width', '--next-panel-edge',
+        '--next-label-strength', '--next-song-strength', '--next-name-scale']) {
+        assert.equal(prop(name), '', `${name} falls back to the card's own`);
+    }
+});
+
+/// The page's own look and the host's Default must be the same card: the rules' fallbacks are today's.
+test('nextSingerCard_RulesFallBackToTheCardsOwnLook', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '../screen-ui/index.html'), 'utf8');
+    assert.match(html, /var\(--next-panel-opacity, 62%\)/);
+    assert.match(html, /opacity: var\(--next-label-strength, 0\.65\)/);
+    assert.match(html, /opacity: var\(--next-song-strength, 0\.8\)/);
+    assert.match(html, /calc\(9vmin \* var\(--next-name-scale, 1\)\)/);
+});
+
 /// The layout hears the card go up and down, so Up next can sit it out.
 test('showNextSinger_AndClear_TellTheLayout', () => {
     const { chrome, cards } = chromePage({ stillSrc: 'venue.png' });

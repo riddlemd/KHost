@@ -114,6 +114,8 @@ public class EditVenueModel
     public string? NextSingerTextColor { get; set; }
     public string? NextSingerNameColor { get; set; }
     public string? NextSingerPanelColor { get; set; }
+    public string? NextSingerPanelEdgeColor { get; set; }
+    public string? NextSingerWordEdgeColor { get; set; }
     public string? BreakMusicCardTextColor { get; set; }
     public string? BreakMusicCardBackgroundColor { get; set; }
     public string? QrCodeFrameColor { get; set; }
@@ -127,6 +129,14 @@ public class EditVenueModel
     public Guid? VisualisationPlaylistId { get; set; }
 
     public NextSingerBackground NextSingerBackground { get; set; }
+
+    /// <summary>The "Up next" card's panel opacity, 0–100; the card's own 62 when never set.</summary>
+    public int NextSingerPanelOpacity { get; set; } = NextSingerCardLook.DefaultPanelOpacity;
+    public NextSingerPanelBlur NextSingerPanelBlur { get; set; }
+    public NextSingerPanelEdge NextSingerPanelEdge { get; set; }
+    public NextSingerWordEdge NextSingerWordEdge { get; set; }
+    public bool NextSingerFullStrengthLines { get; set; }
+    public NextSingerNameSize NextSingerNameSize { get; set; }
 
     /// <summary>Null takes the image's own answer, which is what a venue that never asks gets.</summary>
     public ImageScaling? BrandingImageScaling { get; set; }
@@ -226,6 +236,8 @@ public class EditVenueModel
             NextSingerTextColor = ScreenColours.HexOrNull(settings.NextSingerTextColor),
             NextSingerNameColor = ScreenColours.HexOrNull(settings.NextSingerNameColor),
             NextSingerPanelColor = ScreenColours.HexOrNull(settings.NextSingerPanelColor),
+            NextSingerPanelEdgeColor = ScreenColours.HexOrNull(settings.NextSingerPanelEdgeColor),
+            NextSingerWordEdgeColor = ScreenColours.HexOrNull(settings.NextSingerWordEdgeColor),
             BreakMusicCardTextColor = ScreenColours.HexOrNull(settings.BreakMusicCardTextColor),
             BreakMusicCardBackgroundColor = ScreenColours.HexOrNull(settings.BreakMusicCardBackgroundColor),
             QrCodeFrameColor = ScreenColours.HexOrNull(settings.QrCodeFrameColor),
@@ -237,6 +249,14 @@ public class EditVenueModel
             QrCodeSource = settings.QrCodeSource,
             BrandingImageScaling = settings.BrandingImageScaling,
             NextSingerBackground = settings.NextSingerBackground,
+            // The nearest the select offers, so a hand-edited number still shows as a choice.
+            NextSingerPanelOpacity = NextSingerCardPresets.OpacityChoices.MinBy(choice =>
+                Math.Abs(choice - (settings.NextSingerPanelOpacity ?? NextSingerCardLook.DefaultPanelOpacity))),
+            NextSingerPanelBlur = settings.NextSingerPanelBlur,
+            NextSingerPanelEdge = settings.NextSingerPanelEdge,
+            NextSingerWordEdge = settings.NextSingerWordEdge,
+            NextSingerFullStrengthLines = settings.NextSingerFullStrengthLines,
+            NextSingerNameSize = settings.NextSingerNameSize,
             LyricProgress = settings.LyricProgress,
             QrCodeSafeZone = settings.QrCodeSafeZone,
         };
@@ -294,6 +314,8 @@ public class EditVenueModel
         venue.Settings.NextSingerTextColor = ScreenColours.HexOrNull(NextSingerTextColor);
         venue.Settings.NextSingerNameColor = ScreenColours.HexOrNull(NextSingerNameColor);
         venue.Settings.NextSingerPanelColor = ScreenColours.HexOrNull(NextSingerPanelColor);
+        venue.Settings.NextSingerPanelEdgeColor = ScreenColours.HexOrNull(NextSingerPanelEdgeColor);
+        venue.Settings.NextSingerWordEdgeColor = ScreenColours.HexOrNull(NextSingerWordEdgeColor);
         venue.Settings.BreakMusicCardTextColor = ScreenColours.HexOrNull(BreakMusicCardTextColor);
         venue.Settings.BreakMusicCardBackgroundColor = ScreenColours.HexOrNull(BreakMusicCardBackgroundColor);
         venue.Settings.QrCodeFrameColor = ScreenColours.HexOrNull(QrCodeFrameColor);
@@ -302,6 +324,15 @@ public class EditVenueModel
         venue.Settings.QrCodeSource = QrCodeSource;
         venue.Settings.BrandingImageScaling = BrandingImageScaling;
         venue.Settings.NextSingerBackground = NextSingerBackground;
+        // The card's own opacity stays unset, so a venue nobody touched keeps following the default.
+        venue.Settings.NextSingerPanelOpacity = NextSingerPanelOpacity == NextSingerCardLook.DefaultPanelOpacity
+            ? null
+            : Math.Clamp(NextSingerPanelOpacity, 0, 100);
+        venue.Settings.NextSingerPanelBlur = NextSingerPanelBlur;
+        venue.Settings.NextSingerPanelEdge = NextSingerPanelEdge;
+        venue.Settings.NextSingerWordEdge = NextSingerWordEdge;
+        venue.Settings.NextSingerFullStrengthLines = NextSingerFullStrengthLines;
+        venue.Settings.NextSingerNameSize = NextSingerNameSize;
         venue.Settings.LyricProgress = LyricProgress;
         venue.Settings.QrCodeSafeZone = QrCodeSafeZone;
 

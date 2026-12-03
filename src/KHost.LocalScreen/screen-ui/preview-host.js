@@ -9,6 +9,8 @@
 //   {khostPreview:'messages', messages:[...]}  page messages, delivered in order
 //   {khostPreview:'moment', moment}            between | singing (anything else is between)
 //   {khostPreview:'editable', on}              components can be dragged and picked
+//   {khostPreview:'backdrop', backdrop}        dark | white | black | photo: what the stage shows behind
+//                                              everything, to judge contrast (anything else is dark)
 // Posted to the parent:
 //   {khostPreview:'moved', key, row, index, gapIndex}  a component dropped (index among the row's
 //                                                     components; gapIndex: how many sit on the
@@ -21,6 +23,8 @@ const PREVIEW_DRAG_THRESHOLD = 5;
 
 const PREVIEW_MOMENTS = ['between', 'singing'];
 
+const PREVIEW_BACKDROPS = ['dark', 'white', 'black', 'photo'];
+
 /// Only the preview's own look: no window to move, no video behind the words (a backdrop instead),
 /// and drop targets while something is dragged.
 const PREVIEW_STYLE = `
@@ -31,6 +35,13 @@ const PREVIEW_STYLE = `
     radial-gradient(30% 40% at 55% 20%, rgba(150, 40, 120, 0.22), transparent 70%),
     #05050a; }
 #placeholder { display: none !important; }
+:root[data-kh-backdrop="white"] #stage { background: #fff; }
+:root[data-kh-backdrop="black"] #stage { background: #000; }
+:root[data-kh-backdrop="photo"] #stage { background:
+    radial-gradient(ellipse 30% 45% at 22% 60%, #f4f4f4 0 60%, transparent 61%),
+    radial-gradient(ellipse 22% 30% at 70% 35%, #1a1a1a 0 55%, transparent 56%),
+    repeating-linear-gradient(115deg, #d8d8d8 0 3%, #9a9a9a 3% 5%, #efefef 5% 9%, #2b2b2b 9% 10%),
+    #888; }
 :root[data-kh-editable="true"] .kh-row > [data-component],
 :root[data-kh-editable="true"] .kh-bandstack > [data-component] { pointer-events: auto; cursor: grab; }
 :root[data-kh-editable="true"] .kh-row [data-component]:hover { outline: 1px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
@@ -300,6 +311,9 @@ function createPreviewHost({
                 if (!PREVIEW_MOMENTS.includes(data.moment)) return;
                 moment = data.moment;
                 showMoment();
+                break;
+            case 'backdrop':
+                doc.documentElement.dataset.khBackdrop = PREVIEW_BACKDROPS.includes(data.backdrop) ? data.backdrop : 'dark';
                 break;
             case 'editable':
                 editable = data.on === true;

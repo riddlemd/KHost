@@ -81,6 +81,14 @@ public class ScreenCommandSerializationTests
             BreakMusicCardBackground = "#0b0b0b",
             QrCodeFrame = "#0c0c0c",
             QrCodeCaption = "#0d0d0d",
+            NextSingerPanelEdgeColour = "#0e0e0e",
+            NextSingerWordEdgeColour = "#0f0f0f",
+            NextSingerPanelOpacity = 85,
+            NextSingerPanelBlur = "strong",
+            NextSingerPanelEdge = "thin",
+            NextSingerWordEdge = "glow",
+            NextSingerFullStrengthLines = true,
+            NextSingerNameSize = "large",
         },
         [nameof(ShowNextSingerCommand)] = new ShowNextSingerCommand
         {
