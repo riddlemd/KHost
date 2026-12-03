@@ -63,13 +63,19 @@ public class PluginPayloadReader : IPluginPayloadReader
 
         // The manifest came off the network and the loader hands EntryAssembly straight to
         // LoadFromAssemblyPath, so a traversing name would load an assembly from outside the folder.
-        var entryPath = Path.GetFullPath(Path.Combine(root, manifest.EntryAssembly));
+        // A plugin of content alone (themes) names none; its theme files are checked as it is found.
+        if (!string.IsNullOrWhiteSpace(manifest.EntryAssembly))
+        {
+            var entryPath = Path.GetFullPath(Path.Combine(root, manifest.EntryAssembly));
 
-        if (!entryPath.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            throw new InvalidOperationException($"Entry assembly '{manifest.EntryAssembly}' points outside the plugin folder.");
+            if (!entryPath.StartsWith(Path.GetFullPath(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new InvalidOperationException($"Entry assembly '{manifest.EntryAssembly}' points outside the plugin folder.");
 
-        if (!File.Exists(entryPath))
-            throw new InvalidOperationException($"Entry assembly '{manifest.EntryAssembly}' is missing from the download.");
+            if (!File.Exists(entryPath))
+                throw new InvalidOperationException($"Entry assembly '{manifest.EntryAssembly}' is missing from the download.");
+        }
+        else if (manifest.Themes.Count == 0)
+            throw new InvalidOperationException("The download has no entry assembly and nothing else to install.");
 
         // Read only once the entry is known to sit inside the folder, since its .deps.json sits beside it.
         var required = PluginRequirements.ReadFromFolder(root, manifest);

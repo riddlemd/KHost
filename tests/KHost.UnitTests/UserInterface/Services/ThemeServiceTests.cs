@@ -429,7 +429,7 @@ public class ThemeServiceTests : IDisposable
         await reader;
     }
 
-    private sealed class FakeCache : ICacheService
+    internal sealed class FakeCache : ICacheService
     {
         private readonly Dictionary<string, string> _store = [];
         private readonly TaskCompletionSource _themesSaveReached = new();

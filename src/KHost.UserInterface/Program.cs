@@ -115,6 +115,7 @@ internal static class Program
         app.MapVisualiserPresets();
         app.MapThemeStylesheets();
         app.MapPluginIcons();
+        app.MapPluginThemes();
         app.MapScreenPreview();
 
         app.RegisterLifetimeHooks();

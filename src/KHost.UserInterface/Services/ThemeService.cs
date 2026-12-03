@@ -2,6 +2,8 @@ using System.Security.Cryptography;
 using System.Text;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
+using KHost.Abstractions.Models.Plugins;
+using KHost.Domain.Services.Plugins;
 using KHost.UserInterface.Messaging;
 using KHost.UserInterface.Models;
 
@@ -17,9 +19,13 @@ public class ThemeService : IThemeService
     private readonly IWebHostEnvironment _env;
     private readonly ILogger<ThemeService> _logger;
     private readonly IMessageBroker _broker;
+    private readonly IPluginsService? _plugins;
     private readonly SemaphoreSlim _lock = new(1, 1);
 
     private List<string> _builtInIds = [];
+
+    // Themes from loaded plugins, read once at startup: plugins load once a run, so this never moves.
+    private List<(PluginThemeFile Theme, string PluginId, string PluginName)> _pluginThemes = [];
     private ThemeStore _store = new();
 
     public string CurrentTheme { get; private set; } = DefaultTheme;
@@ -53,7 +59,16 @@ public class ThemeService : IThemeService
                 Variables = t.Variables
             });
 
-            return [.. builtIns, .. custom];
+            var fromPlugins = _pluginThemes.Select(p => new ThemeDefinition
+            {
+                Id = p.Theme.Id,
+                Name = p.Theme.Name,
+                IsBuiltIn = true,
+                PluginName = p.PluginName,
+                IsEnabled = !disabled.Contains(p.Theme.Id)
+            });
+
+            return [.. builtIns, .. fromPlugins, .. custom];
         }
     }
 
@@ -65,19 +80,57 @@ public class ThemeService : IThemeService
 
             // A custom theme's URL never changes on its own, so without the content stamp an edit
             // would repaint nothing until the browser dropped the stylesheet from cache.
-            return custom is null
-                ? $"/css/themes/{CurrentTheme}.css"
-                : $"/css/themes/custom/{custom.Id}.css?v={Stamp(custom)}";
+            if (custom is not null)
+                return $"/css/themes/custom/{custom.Id}.css?v={Stamp(custom)}";
+
+            // A plugin's own file, served as written from the plugin's route (PluginThemeEndpoints).
+            if (_pluginThemes.FirstOrDefault(p => IdMatches(p.Theme.Id, CurrentTheme)) is { Theme: not null } fromPlugin)
+                return $"/plugins/{fromPlugin.PluginId}/themes/{fromPlugin.Theme.Id}.css";
+
+            return $"/css/themes/{CurrentTheme}.css";
         }
     }
 
     public ThemeService(ICacheService cacheService, IWebHostEnvironment env, ILogger<ThemeService> logger,
-        IMessageBroker broker)
+        IMessageBroker broker, IPluginsService? plugins = null)
     {
         _cacheService = cacheService;
         _env = env;
         _logger = logger;
         _broker = broker;
+        _plugins = plugins;
+    }
+
+    /// <summary>The stylesheet a loaded plugin ships as <paramref name="themeId"/>; null for anything it does
+    /// not declare, so a request can never name a path.</summary>
+    public string? PluginStylesheetPath(string pluginId, string themeId)
+        => _pluginThemes.FirstOrDefault(p => string.Equals(p.PluginId, pluginId, StringComparison.OrdinalIgnoreCase)
+                                             && string.Equals(p.Theme.Id, themeId, StringComparison.Ordinal))
+            is { Theme: not null } found ? found.Theme.Path : null;
+
+    /// <summary>Each loaded plugin's themes, less any whose id a built-in or an earlier plugin already has: a
+    /// plugin adds themes, it never replaces one.</summary>
+    private List<(PluginThemeFile, string, string)> ReadPluginThemes()
+    {
+        var found = new List<(PluginThemeFile, string, string)>();
+        var taken = new HashSet<string>(_builtInIds, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var plugin in _plugins?.Plugins.Where(p => p.Status == PluginStatus.Loaded) ?? [])
+        {
+            foreach (var theme in plugin.Themes)
+            {
+                if (!taken.Add(theme.Id))
+                {
+                    plugin.Warnings.Add($"Theme '{theme.Id}' is not offered: another theme already has that name.");
+                    _logger.LogWarning("Plugin {Plugin} theme {ThemeId} skipped: the id is taken", plugin.DisplayName, theme.Id);
+                    continue;
+                }
+
+                found.Add((theme, plugin.Id, plugin.DisplayName));
+            }
+        }
+
+        return found;
     }
 
     public async Task InitializeAsync()
@@ -96,6 +149,8 @@ public class ThemeService : IThemeService
                 .OfType<string>()
                 .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)];
         }
+
+        _pluginThemes = ReadPluginThemes();
 
         _store = await _cacheService.LoadAsync<ThemeStore>(StoreCacheKey) ?? new ThemeStore();
 
@@ -142,17 +197,21 @@ public class ThemeService : IThemeService
             return values;
         }
 
-        // Only a discovered built-in reaches the filesystem, so the id can never steer the path.
+        // Only a discovered built-in or a checked plugin file reaches the filesystem, so the id can never
+        // steer the path.
         var builtIn = _builtInIds.FirstOrDefault(t => IdMatches(t, id));
+        var fromPlugin = _pluginThemes.FirstOrDefault(p => IdMatches(p.Theme.Id, id)).Theme;
 
-        if (builtIn is null)
+        if (builtIn is null && fromPlugin is null)
             return values;
 
-        var path = Path.Combine(_env.WebRootPath, "css", "themes", builtIn + ".css");
+        var path = builtIn is not null
+            ? Path.Combine(_env.WebRootPath, "css", "themes", builtIn + ".css")
+            : fromPlugin!.Path;
 
         if (!File.Exists(path))
         {
-            _logger.LogWarning("Theme stylesheet missing for built-in {ThemeId}; seeding from defaults", builtIn);
+            _logger.LogWarning("Theme stylesheet missing for {ThemeId}; seeding from defaults", id);
             return values;
         }
 
