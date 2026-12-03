@@ -56,6 +56,11 @@ internal static class KHostTestDefaults
         context.Services.AddSingleton<IShowNightClock>(
             new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), TimeProvider.System));
 
+        // Every setting at its default; a fixture that needs one set registers its own after this.
+        var appSettings = Substitute.For<IAppSettingsService>();
+        appSettings.Current.Returns(new AppSettings());
+        context.Services.AddSingleton(appSettings);
+
         return services;
     }
 }

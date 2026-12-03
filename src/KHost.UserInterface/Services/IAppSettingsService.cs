@@ -77,6 +77,15 @@ public sealed record AppSettings
     /// <remarks>Both shapes drive the same underlying values.</remarks>
     public SongControlStyle SongControlStyle { get; set; } = SongControlStyle.Sliders;
 
+    /// <summary>How exactly the Singer Queue states each singer's estimated wait. Presentation
+    /// only: the estimate itself is unchanged, and its hover text keeps the exact figure.</summary>
+    public EstimatedWaitRounding EstimatedWaitRounding { get; set; } = EstimatedWaitRounding.Off;
+
+    /// <summary>Seconds added to a singer's estimated wait for each singer ahead of them: the
+    /// changeover (calling the name, the walk up, the song loading) that song lengths alone leave
+    /// out. Zero leaves the estimate as the songs alone. One of <see cref="EstimatedWaitGapChoices"/>.</summary>
+    public int EstimatedWaitGapSeconds { get; set; }
+
     /// <summary>Opens a screen at startup, for a host running the same room nightly.</summary>
     /// <remarks>Off by default: a machine with no second display puts the screen over the console.</remarks>
     public bool LaunchScreenOnStartup { get; set; }
@@ -158,6 +167,9 @@ public sealed record AppSettings
     public static readonly IReadOnlyList<double> StopFadeChoices = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
 
     /// <summary>Off, then each whole second up to <see cref="OutroStop.MaxSeconds"/>.</summary>
+    /// <summary>Off, then changeovers from half a minute to five.</summary>
+    public static readonly IReadOnlyList<int> EstimatedWaitGapChoices = [0, 30, 60, 90, 120, 180, 240, 300];
+
     public static readonly IReadOnlyList<int> OutroStopChoices = [.. Enumerable.Range(0, OutroStop.MaxSeconds + 1)];
 
     // Below one second is no segment at all; past ten, a seek or a key change waits a whole
