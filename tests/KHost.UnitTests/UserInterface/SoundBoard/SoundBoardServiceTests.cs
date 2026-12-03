@@ -36,9 +36,9 @@ public class SoundBoardServiceTests
             Assert.Null(pad.MediaId);
             Assert.Equal(BuiltInSounds.All.Single(s => s.File == pad.Clip).Volume, pad.Volume);
         });
-        Assert.Equal(BuiltInSounds.LevelledVolume, board.At(0)!.Volume);
-        Assert.Equal(1.0, board.At(10)!.Volume); // Rimshot, made up in the app
-        Assert.Equal(0.25, board.At(19)!.Volume); // Crickets, turned down by ear
+        // Every built-in starts half way: the files are loud enough that half is a live room's
+        // level, leaving the top half of each bar for a host to turn one up.
+        Assert.All(board.Pads, pad => Assert.Equal(0.5, pad.Volume));
         Assert.Equal("Airhorn", board.At(0)!.Name);
         Assert.Equal("Boathorn", board.At(8)!.Name);
         Assert.Equal("FAHH", board.At(16)!.Name);

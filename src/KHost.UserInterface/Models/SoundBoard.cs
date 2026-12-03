@@ -74,17 +74,19 @@ public sealed class SoundBoardPad
 
 /// <summary>A sound that ships with KHost, in <c>wwwroot/sounds/board</c>. Where each came from and
 /// its licence is in THIRD-PARTY-NOTICES.md.</summary>
-/// <remarks>The files are level-matched (their loudest moments, EBU R128 momentary, all at about
-/// -14.4 LUFS); <see cref="Volume"/> makes up what a file couldn't take without clipping.</remarks>
+/// <remarks>The files are level-matched (their loudest moments, EBU R128 momentary, at about
+/// -8.4 LUFS) and loud: half volume is what a room with music playing needs, so every built-in
+/// starts at <see cref="BuiltInSounds.LevelledVolume"/> with the top half left for the host.</remarks>
 public sealed record BuiltInSound(string File, string Name, int Slot, int Colour, double Volume = BuiltInSounds.LevelledVolume);
 
 public static class BuiltInSounds
 {
     public const string RoutePrefix = "/sounds/board/";
 
-    /// <summary>A built-in pad's starting volume: below a new pad's, so a clip a host adds at the
-    /// default sits a little above the levelled set rather than under it.</summary>
-    public const double LevelledVolume = 0.75;
+    /// <summary>A built-in pad's starting volume. Half: the files are mastered loud, so a host can
+    /// still turn one up. A host's own clip starts higher (<see cref="SoundBoardPad.DefaultVolume"/>),
+    /// since it isn't.</summary>
+    public const double LevelledVolume = 0.5;
 
     /// <summary>By row: cheers on top (green), neutral cues in the middle (blue), groans on the
     /// bottom (red).</summary>
@@ -99,12 +101,12 @@ public static class BuiltInSounds
         new("wolf-whistle.mp3", "Wolf whistle", 6, 2),
         new("boathorn.mp3", "Boathorn", 8, 4),
         new("record-scratch.mp3", "Record scratch", 9, 4),
-        new("rimshot.mp3", "Rimshot", 10, 4, Volume: 1.0), // one sharp hit: its peak limits the file's gain
+        new("rimshot.mp3", "Rimshot", 10, 4),
         new("gong.mp3", "Gong", 11, 4),
         new("fahh.mp3", "FAHH", 16, 0),
         new("boo.mp3", "Boo", 17, 0),
         new("sad-trombone.mp3", "Sad trombone", 18, 0),
-        new("crickets.mp3", "Crickets", 19, 0, Volume: 0.25), // a steady high chirp: sounds louder than it measures; set by ear
+        new("crickets.mp3", "Crickets", 19, 0),
         new("buzzer.mp3", "Wrong!", 20, 0),
     ];
 
