@@ -1,7 +1,11 @@
 // Square pads, 8 to a row, in the dialog's usual width.
 .kh-sound-board {
     &__board {
-        position: relative;
+        // The pads and the editor share one grid cell, so the board is as tall as the taller of the
+        // two: in a narrow window the pads shrink below the editor's height, and an editor laid over
+        // them (absolutely) ran out of the board into a small scroll the host could miss.
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
         // The editor is placed beside its pad in pad-sized steps, measured off the board's width.
         container-type: inline-size;
         --kh-gap: 8px;
@@ -9,6 +13,7 @@
     }
 
     &__grid {
+        grid-area: 1 / 1;
         display: grid;
         grid-template-columns: repeat(8, minmax(0, 1fr));
         gap: var(--kh-gap);
@@ -132,11 +137,12 @@
     }
 
     &__editor {
-        position: absolute;
+        grid-area: 1 / 1;
+        position: relative;
         z-index: 2;
         // Level with the board's top whatever the pad's row: lower down it would run past the
         // dialog's body and scroll it.
-        top: 0;
+        align-self: start;
         width: 260px;
         padding: 10px;
         border: 1px solid var(--kh-border-bright);
@@ -149,11 +155,13 @@
 
         // Opens on the side of its pad with room: right of the left half, left of the right half.
         &[data-side="right"] {
-            left: calc((var(--kh-col) + 1) * (var(--kh-cell) + var(--kh-gap)));
+            justify-self: start;
+            margin-left: calc((var(--kh-col) + 1) * (var(--kh-cell) + var(--kh-gap)));
         }
 
         &[data-side="left"] {
-            right: calc((7 - var(--kh-col) + 1) * (var(--kh-cell) + var(--kh-gap)));
+            justify-self: end;
+            margin-right: calc((7 - var(--kh-col) + 1) * (var(--kh-cell) + var(--kh-gap)));
         }
 
         .kh-note {
