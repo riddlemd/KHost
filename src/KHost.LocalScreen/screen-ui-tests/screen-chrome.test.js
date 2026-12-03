@@ -303,6 +303,55 @@ test('showStill_AfterASongEndedOnItsOwn_IsTheIdlePictureAgain', () => {
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
 });
 
+// A song ending under the card brings the venue's picture back: it is drawn behind the card, which
+// stays up (the host takes it down outright, or the next song does).
+test('showStill_WithTheCardUp_KeepsTheCard_AndDrawsThePictureBehindIt', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showNextSinger({ singer: 'Ana', background: 'over' });
+
+    chrome.showStill({ url: 'venue.png', scaling: 'fit' });
+
+    assert.equal(elements.nextSinger.hidden, false);
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
+});
+
+// Black or a visualisation replaces the venue's picture while the card is up; the picture that
+// arrives meanwhile waits behind it for the card to go.
+test('showStill_UnderABlackoutCard_StaysHiddenUntilTheCardGoes', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showNextSinger({ singer: 'Ana', background: 'blackout' });
+
+    chrome.showStill({ url: 'venue.png', scaling: 'fit' });
+    assert.deepEqual([elements.nextSinger.hidden, elements.still.hidden, elements.placeholder.hidden], [false, true, true]);
+
+    chrome.clearNextSinger();
+    assert.deepEqual([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden], [false, 'venue.png', true]);
+});
+
+test('hideStill_UnderABlackoutCard_LeavesTheScreenBlack', () => {
+    const { chrome, elements } = chromePage({ stillSrc: 'venue.png' });
+    chrome.showNextSinger({ singer: 'Ana', background: 'blackout' });
+
+    chrome.hideStill({});
+
+    assert.deepEqual([elements.nextSinger.hidden, elements.still.hidden, elements.placeholder.hidden], [false, true, true]);
+});
+
+// The next song loading takes the card down; the venue's picture stays until the song plays.
+test('clearNextSinger_AsTheNextSongLoads_LeavesThePictureUpUntilItPlays', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fit' });
+    chrome.showNextSinger({ singer: 'Ana', background: 'over' });
+
+    chrome.hideStill({ forSong: true });
+    chrome.songStarted();
+    chrome.clearNextSinger();
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
+
+    chrome.songDrawing();
+    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, true]);
+});
+
 test('showNextSinger_Visualisation_DrawsTheLookWithoutAVideoAndFallsBackWhenItCannot', async () => {
     const { chrome, elements, shown, calls } = chromePage({ visualiser: { showResult: false } });
 

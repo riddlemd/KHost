@@ -392,6 +392,12 @@ internal sealed class StreamMediaPlayer
     /// <summary>Puts who is up on the screen, in place of the venue's card.</summary>
     /// <remarks>Nothing takes it down: the next thing drawn replaces it, which is how it survives
     /// a host who announces and then waits.</remarks>
+    public void HideNextSinger()
+    {
+        _logger.LogInformation("Next singer card down");
+        Send(new { type = "hide-next-singer" });
+    }
+
     public void ShowNextSinger(ShowNextSingerCommand command)
     {
         _logger.LogInformation("Next singer card: {Singer}, over {Background}", command.Singer, command.Background);

@@ -21,7 +21,8 @@ public sealed class NextSingerCardService : BaseService, INextSingerCardService,
 
     private bool _isAnnounced;
 
-    // The screen drops the card when the picture is redrawn, which it is whenever the program moves.
+    // What was on when the card went up. The screen drops the card when a song (or video) loads or an
+    // ad still takes over; the venue's picture coming back between songs is drawn under it.
     private PlaybackProgram? _announcedOver;
 
     public NextSingerCardService(
@@ -35,13 +36,24 @@ public sealed class NextSingerCardService : BaseService, INextSingerCardService,
         _upNext = upNext;
         _playback = playback;
 
-        // A pause or a seek is PlaybackChanged too, and leaves the picture, and so the card, alone.
-        _subscriptions.Add(broker.Subscribe<PlaybackChanged>(
-            _ => ClearIf(announcedOver => !Equals(_playback.CurrentProgram, announcedOver))));
+        // A pause or a seek is PlaybackChanged too, and leaves the card alone. So does a song ending:
+        // the card names who is next between songs, and a host often announces in the outro.
+        _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => OnProgramMoved(_playback.CurrentProgram)));
+    }
 
-        // A venue change redraws the venue's picture only while nothing is on.
-        _subscriptions.Add(broker.Subscribe<SelectedVenueChanged>(
-            _ => ClearIf(_ => _playback.CurrentProgram is PlaybackProgram.Idle)));
+    private void OnProgramMoved(PlaybackProgram program)
+    {
+        lock (_gate)
+        {
+            // Now between songs: whatever starts next takes the screen, the same song again included.
+            if (_isAnnounced && program is PlaybackProgram.Idle)
+            {
+                _announcedOver = program;
+                return;
+            }
+        }
+
+        ClearIf(announcedOver => !Equals(program, announcedOver));
     }
 
     public bool IsAnnounced

@@ -105,15 +105,50 @@ public class NextSingerCardServiceToggleTests : IDisposable
         Assert.Equal(0, _withdrawn);
     }
 
+    /// <summary>The card names who is next between songs: a song ending under it (Stop, or its last
+    /// note) and the venue's picture coming back leave it up.</summary>
     [Fact]
-    public async Task AVenueChangeWhileIdle_ClearsIsAnnounced_AndSaysSo()
+    public async Task ASongEnding_KeepsTheCard_UntilTheNextSongStarts()
+    {
+        var song = new PlaybackProgram.Playing(new Media { Title = "Africa", FilePath = "/a.mp4" }, new Performance());
+        _playback.CurrentProgram.Returns(song);
+        await _service.AnnounceAsync();
+
+        _playback.CurrentProgram.Returns(new PlaybackProgram.Idle());
+        await _broker.PublishAsync(new PlaybackChanged());
+
+        Assert.True(_service.IsAnnounced);
+        Assert.Equal(0, _withdrawn);
+
+        _playback.CurrentProgram.Returns(song with { Media = new Media { Title = "Hello", FilePath = "/b.mp4" } });
+        await _broker.PublishAsync(new PlaybackChanged());
+
+        Assert.False(_service.IsAnnounced);
+        Assert.Equal(1, _withdrawn);
+    }
+
+    [Fact]
+    public async Task AnAdStillTakingTheScreen_ClearsIsAnnounced()
+    {
+        await _service.AnnounceAsync();
+
+        _playback.CurrentProgram.Returns(new PlaybackProgram.AdStill("http://host/media/1", ImageScaling.Fit));
+        await _broker.PublishAsync(new PlaybackChanged());
+
+        Assert.False(_service.IsAnnounced);
+        Assert.Equal(1, _withdrawn);
+    }
+
+    /// <summary>The venue's picture is redrawn under the card, not over it.</summary>
+    [Fact]
+    public async Task AVenueChangeWhileIdle_KeepsIsAnnounced()
     {
         await _service.AnnounceAsync();
 
         await _broker.PublishAsync(new SelectedVenueChanged());
 
-        Assert.False(_service.IsAnnounced);
-        Assert.Equal(1, _withdrawn);
+        Assert.True(_service.IsAnnounced);
+        Assert.Equal(0, _withdrawn);
     }
 
     /// <summary>Over an ad still the screen redraws only the venue's card, which is not what is up.</summary>
