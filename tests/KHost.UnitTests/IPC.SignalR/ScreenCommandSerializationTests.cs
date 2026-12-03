@@ -33,7 +33,7 @@ public class ScreenCommandSerializationTests
         [nameof(StopBackgroundCommand)] = new StopBackgroundCommand { FadeDuration = TimeSpan.FromSeconds(2) },
         [nameof(SetBackgroundVolumeCommand)] = new SetBackgroundVolumeCommand { Volume = 0.4f },
         [nameof(ShowImageCommand)] = new ShowImageCommand { Url = "http://host/media/image/abc", Scaling = ImageScaling.Fill },
-        [nameof(HideImageCommand)] = new HideImageCommand(),
+        [nameof(HideImageCommand)] = new HideImageCommand { ForSong = true },
         [nameof(SetTimedLyricsCommand)] = new SetTimedLyricsCommand
         {
             Lyrics = new TimedLyrics

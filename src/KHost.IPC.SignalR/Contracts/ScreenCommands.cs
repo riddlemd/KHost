@@ -142,7 +142,12 @@ public sealed class ShowImageCommand : ScreenCommandBase
 }
 
 /// <summary>Takes the still down.</summary>
-public sealed class HideImageCommand : ScreenCommandBase { }
+public sealed class HideImageCommand : ScreenCommandBase
+{
+    /// <summary>A song is taking the screen. The screen keeps the picture, hidden, and puts it back
+    /// itself when the song stops; false means the picture is gone (a venue with no card).</summary>
+    public bool ForSong { get; init; }
+}
 
 /// <summary>Names who is up, put on the screens by a host between songs.</summary>
 /// <remarks>Finished strings, not ids: the screen holds no queue to look a singer up in. It stands

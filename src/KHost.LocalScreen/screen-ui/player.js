@@ -140,7 +140,6 @@ const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyric
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
-const SCALING = { fit: 'contain', fill: 'cover', stretch: 'fill', original: 'none' };
 const placeholder = document.getElementById('placeholder');
 const hostLost = document.getElementById('hostlost');
 
@@ -576,7 +575,7 @@ async function fadeOutAndStop(fadeMs) {
     // Cleared before it is shown again, or the frame the fade hid comes back for a moment.
     overlay.clear();
     showWords();
-    screenChrome.showIdlePicture();
+    screenChrome.songEnded();
     send({ type: 'state', position: 0, duration: 0, playing: false });
 }
 
@@ -626,7 +625,9 @@ window.addEventListener('resize', () => {
 function onLoad(message) {
     playbackGeneration++;
     showWords();
-    placeholder.hidden = false;
+    // Whatever is up stays up until the song plays: the venue's picture, or the placeholder when
+    // the venue has none. Showing the placeholder here flashed "KHost" over the picture.
+    screenChrome.songStarted();
     // Where this stream sits in the song. A rebuild after a seek sends new values, and the
     // words are drawn against the song, so they have to move with it.
     songOffsetSeconds = message.songOffsetSeconds || 0;
@@ -718,7 +719,7 @@ function onScreenComponent(message) {
 function onPlay() {
     playbackGeneration++;
     showWords();
-    placeholder.hidden = true;
+    screenChrome.songDrawing();
     // A fade leaves these mid-ramp. Left alone during a handover: the incoming player is
     // deliberately silent and invisible until it has sound to give.
     if (!incoming) reveal(current.el);
@@ -781,23 +782,11 @@ function onVolume(message) {
 }
 
 function onShowImage(message) {
-    // The placeholder is the 'nothing here' card, so it goes while a still is up.
-    placeholder.hidden = true;
-    // A screen is rarely the same shape as the picture, so the host chooses: contain shows
-    // all of it, cover fills and crops, fill distorts, none is native pixels centred.
-    still.style.objectFit = SCALING[message.scaling] || 'contain';
-    still.src = message.url;
-    still.hidden = false;
+    screenChrome.showStill(message);
 }
 
-function onHideImage() {
-    still.hidden = true;
-    still.removeAttribute('src');
-    // The card is what an empty screen looks like, so it comes back as the still goes.
-    // Every other path that hides the still restores it; leaving it out here meant a venue
-    // clearing its picture got a black screen with nothing on it at all, since show-image
-    // had already hidden the card and nothing put it back.
-    placeholder.hidden = false;
+function onHideImage(message) {
+    screenChrome.hideStill(message);
 }
 
 function onWindowState(message) {

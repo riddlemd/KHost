@@ -169,8 +169,8 @@ internal sealed class ScreenIpcController : IAsyncDisposable
             case ShowImageCommand cmd:
                 _player.ShowImage(cmd.Url, cmd.Scaling);
                 break;
-            case HideImageCommand:
-                _player.HideImage();
+            case HideImageCommand cmd:
+                _player.HideImage(cmd.ForSong);
                 break;
             case SetScreenThemeCommand cmd:
                 _player.SetScreenTheme(cmd);

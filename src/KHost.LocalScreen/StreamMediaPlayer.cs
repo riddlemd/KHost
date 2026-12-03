@@ -221,9 +221,10 @@ internal sealed class StreamMediaPlayer
         Send(new { type = "show-image", url, scaling = scaling.ToString().ToLowerInvariant() });
     }
 
-    public void HideImage()
+    /// <summary>Takes the still down; for a song the page keeps it to put back when the song stops.</summary>
+    public void HideImage(bool forSong = false)
     {
-        Send(new { type = "hide-image" });
+        Send(new { type = "hide-image", forSong });
     }
 
     /// <summary>The whole band in one message.</summary>
