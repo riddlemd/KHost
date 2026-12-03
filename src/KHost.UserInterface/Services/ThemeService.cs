@@ -13,7 +13,7 @@ public class ThemeService : IThemeService
 {
     private const string CacheKey = "theme";
     private const string StoreCacheKey = "themes";
-    private const string DefaultTheme = "grape";
+    private const string DefaultTheme = "inkwell";
 
     private readonly ICacheService _cacheService;
     private readonly IWebHostEnvironment _env;
