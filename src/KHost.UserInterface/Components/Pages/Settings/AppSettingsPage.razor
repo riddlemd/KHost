@@ -33,6 +33,28 @@
 
                     <section class="kh-app-settings__panel kh-card">
                         <div class="kh-card__header">
+                            <Icon Name="arrow-clockwise" />
+                            <span class="kh-card__title">Updates</span>
+                        </div>
+                        <div class="kh-card__body">
+                            <SettingRow Label="Update automatically" Applies="takes effect when KHost next starts" IsCheckbox="true">
+                                <Note>
+                                    <span class="kh-note">
+                                        KHost looks for a new version only as it starts. On, it downloads it in the
+                                        background and installs it the next time KHost starts, never mid-show. Off, it
+                                        tells you one is available and downloads nothing.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <InputCheckbox id="automatic-updates" class="kh-form-check-input"
+                                                   @bind-Value="_model.AutomaticUpdates" />
+                                </ChildContent>
+                            </SettingRow>
+                        </div>
+                    </section>
+
+                    <section class="kh-app-settings__panel kh-card">
+                        <div class="kh-card__header">
                             <Icon Name="play-circle-fill" />
                             <span class="kh-card__title">Playback</span>
                         </div>

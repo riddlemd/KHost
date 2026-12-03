@@ -47,6 +47,7 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Venues:NewVenuePlaceholderImageId", "0f8fad5b-d9cb-469f-a165-70867728950e", nameof(AppSettings.NewVenuePlaceholderImageId), "0f8fad5b-d9cb-469f-a165-70867728950e" },
         { "Venues:NewVenuePlaceholderImageScaling", "Fill", nameof(AppSettings.NewVenuePlaceholderImageScaling), "Fill" },
         { "LocalScreen:LaunchOnStartup", "True", nameof(AppSettings.LaunchScreenOnStartup), "True" },
+        { "Updates:Automatic", "False", nameof(AppSettings.AutomaticUpdates), "False" },
         { "FFmpegPath", "/opt/ffmpeg", nameof(AppSettings.FFmpegPath), "/opt/ffmpeg" },
         { "Plugins:MediaDirectory", "/media/karaoke", nameof(AppSettings.MediaDirectory), "/media/karaoke" },
     };
@@ -192,6 +193,9 @@ public AppSettingsServiceRoundTripTests()
               },
               "LocalScreen": {
                 "LaunchOnStartup": false
+              },
+              "Updates": {
+                "Automatic": true
               },
               "FFmpegPath": null
             }

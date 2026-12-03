@@ -1,3 +1,4 @@
+using Velopack;
 using KHost.DataAccess;
 using KHost.Domain;
 using KHost.IPC.SignalR;
@@ -33,8 +34,11 @@ internal static class Program
     private static int Main(string[] args)
     {
         // Before anything else: Velopack's installer and updater start KHost.exe with hook arguments and expect it
-        // to run them and exit, without showing anything.
-        Riftway.AutoUpdater.HandleInstallerHooks();
+        // to run them and exit, without showing anything. It also installs an update downloaded last run, here at
+        // launch and only here, unless the host turned automatic updates off.
+        VelopackApp.Build()
+            .SetAutoApplyOnStartup(AppUpdateService.AutomaticAtStartup(Path.Combine(AppPaths.Cache, AppSettingsService.OverlayFileName)))
+            .Run();
 
         // First: the already-running path below writes to a console that, on Windows, exists only
         // once attached.

@@ -2,16 +2,16 @@
 
 @* Every notice, the update card included, renders here: the stack's look is this component's scoped
    SCSS, which reaches only markup this component writes itself. *@
-@if (Updates?.ReadyVersion is not null || Flash.Messages.Count > 0)
+@if (Updates?.AvailableVersion is not null || Flash.Messages.Count > 0)
 {
     <div class="kh-flash-stack">
-        @* Stays up until the operator acts: installing restarts KHost, so it is their call when. *@
-        @if (Updates?.ReadyVersion is { } ready)
+        @* Only with automatic updates off (an automatic one installs quietly as KHost next starts), and
+           it stays: nothing was downloaded, so there is nothing to restart for, only a setting to change. *@
+        @if (Updates?.AvailableVersion is { } available)
         {
             <div class="kh-flash kh-flash--success kh-flash--update" role="status" aria-live="polite">
                 <Icon Name="arrow-clockwise" />
-                <span class="kh-flash__text">KHost @ready is ready to install. Restarting clears the singer queue.</span>
-                <button class="kh-button" title="Restart KHost and install the update" @onclick="RestartToUpdate">Restart to update</button>
+                <span class="kh-flash__text">KHost @available is available. Turn on automatic updates in App Settings to install it the next time KHost starts.</span>
             </div>
         }
         @foreach (var message in Flash.Messages)

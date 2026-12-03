@@ -1,69 +1,125 @@
+using System.Text.Json.Nodes;
 using Velopack;
 
 namespace KHost.UserInterface.Services;
 
-/// <summary>Checks the update feed once a run and holds a downloaded update until the operator restarts for it.</summary>
-/// <remarks>Only in the window, and only for a Velopack install with a feed configured: a dev run, a loose publish and
-/// <c>--headless</c> never check. Installing restarts KHost, which clears the singer queue like any exit, so it waits
-/// for the operator's word rather than restarting mid-song.</remarks>
+/// <summary>Checks the update feed once, as KHost starts, and never again that run.</summary>
+/// <remarks>
+/// <para>Only in the window, and only for a Velopack install with a feed configured: a dev run, a loose publish and
+/// <c>--headless</c> never check.</para>
+/// <para>With automatic updates on (App Settings → Updates, the default) a newer release is downloaded in the
+/// background and installed by Velopack as KHost next starts (<see cref="AutomaticAtStartup"/>), so nothing ever
+/// restarts or asks to mid-show. With them off it is only announced (<see cref="AvailableVersion"/>): nothing is
+/// downloaded, and an update already downloaded waits.</para>
+/// </remarks>
 public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUpdateService> logger) : BackgroundService
 {
     /// <summary>The feed: a folder, an http(s) URL or a GitHub repository URL. Empty turns update checks off.</summary>
     public const string FeedUrlKey = "Updates:FeedUrl";
 
-    /// <summary>The version downloaded and ready to install, or null.</summary>
-    public string? ReadyVersion { get; private set; }
+    /// <summary>The App Setting: download and install updates by themselves. On when unset.</summary>
+    public const string AutomaticKey = "Updates:Automatic";
 
-    /// <summary>Raised when <see cref="ReadyVersion"/> changes.</summary>
+    /// <summary>A newer release the host has been told about, with automatic updates off; else null.</summary>
+    public string? AvailableVersion { get; private set; }
+
+    /// <summary>Raised when <see cref="AvailableVersion"/> changes.</summary>
     public event Action? Changed;
 
     /// <summary>Whether this run checks the feed.</summary>
     internal static bool ShouldCheck(string? feedUrl, bool isInstalled) => isInstalled && !string.IsNullOrWhiteSpace(feedUrl);
 
+    /// <summary>Whether Velopack may install a downloaded update as KHost starts: the App Setting, read straight
+    /// from the settings overlay because it is needed before the host (and its configuration) exists.</summary>
+    /// <remarks>On when the file or the value is missing or unreadable, as the setting itself is.</remarks>
+    internal static bool AutomaticAtStartup(string overlayPath)
+    {
+        try
+        {
+            if (!File.Exists(overlayPath)) return true;
+
+            var automatic = JsonNode.Parse(File.ReadAllText(overlayPath))?["Updates"]?["Automatic"];
+            return automatic is null || automatic.GetValue<bool>();
+        }
+        catch (Exception)
+        {
+            // A hand-edited file that does not parse must not stop KHost starting, nor stop it updating.
+            return true;
+        }
+    }
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var feedUrl = configuration[FeedUrlKey];
-        var isInstalled = !string.IsNullOrWhiteSpace(feedUrl) && new UpdateManager(feedUrl).IsInstalled;
-        if (!ShouldCheck(feedUrl, isInstalled))
+        var manager = string.IsNullOrWhiteSpace(feedUrl) ? null : new UpdateManager(feedUrl);
+        if (!ShouldCheck(feedUrl, manager?.IsInstalled == true))
         {
             logger.LogInformation("Update checks off: {Reason}",
                 string.IsNullOrWhiteSpace(feedUrl) ? $"no {FeedUrlKey}" : "not a Velopack install");
             return;
         }
 
-        var updater = Riftway.AutoUpdater.Default;
-        updater.SetFeedUrl(feedUrl!);
-        updater.UpdateDownloaded += (_, e) =>
-        {
-            logger.LogInformation("Update {Version} downloaded from {Feed}; waiting for a restart", e.ReleaseName, e.UpdateUrl);
-            MarkReady(e.ReleaseName);
-        };
-        updater.UpdateNotAvailable += (_, _) => logger.LogInformation("No update on {Feed}", feedUrl);
+        await CheckAsync(new VelopackFeed(manager!), configuration.GetValue<bool?>(AutomaticKey) ?? true);
+    }
 
+    /// <summary>The one check a run makes: download what is newer, or with <paramref name="automatic"/> off only
+    /// say it exists.</summary>
+    internal async Task CheckAsync(IUpdateFeed feed, bool automatic)
+    {
         try
         {
-            await updater.CheckForUpdatesAsync();
+            if (await feed.CheckAsync() is not { } version)
+            {
+                logger.LogInformation("No update available");
+                return;
+            }
+
+            if (!automatic)
+            {
+                logger.LogInformation("Update {Version} available; automatic updates are off, so it is not downloaded", version);
+                MarkAvailable(version);
+                return;
+            }
+
+            await feed.DownloadAsync();
+            logger.LogInformation("Update {Version} downloaded; it installs when KHost next starts", version);
         }
         catch (Exception ex)
         {
             // A feed that is down or a bad download must not take the host with it.
-            logger.LogWarning(ex, "Update check against {Feed} failed", feedUrl);
+            logger.LogWarning(ex, "Update check failed");
         }
     }
 
-    /// <summary>Records <paramref name="version"/> as downloaded and ready, and says so.</summary>
-    /// <remarks>Internal so a test can stand in for a real download.</remarks>
-    internal void MarkReady(string version)
+    /// <summary>Records <paramref name="version"/> as available, and says so.</summary>
+    /// <remarks>Internal so a test can stand in for a real check.</remarks>
+    internal void MarkAvailable(string version)
     {
-        ReadyVersion = version;
+        AvailableVersion = version;
         Changed?.Invoke();
     }
 
-    /// <summary>Quits KHost, installs the downloaded update and starts the new version.</summary>
-    public void RestartToUpdate()
+    /// <summary>The two feed operations the check needs, so tests can stand in for Velopack.</summary>
+    internal interface IUpdateFeed
     {
-        logger.LogInformation("Restarting to install update {Version}", ReadyVersion);
-        Riftway.AutoUpdater.Default.QuitAndInstall();
+        /// <summary>The newer release's version, or null when this is the latest.</summary>
+        Task<string?> CheckAsync();
+
+        /// <summary>Downloads the release the last check found.</summary>
+        Task DownloadAsync();
+    }
+
+    private sealed class VelopackFeed(UpdateManager manager) : IUpdateFeed
+    {
+        private UpdateInfo? _found;
+
+        public async Task<string?> CheckAsync()
+        {
+            _found = await manager.CheckForUpdatesAsync();
+            return _found?.TargetFullRelease.Version.ToString();
+        }
+
+        public Task DownloadAsync() => _found is null ? Task.CompletedTask : manager.DownloadUpdatesAsync(_found);
     }
 }
