@@ -1,4 +1,7 @@
+using KHost.UserInterface.Services;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
@@ -10,6 +13,22 @@ public abstract class EditDialogBase : DialogBase
 {
     /// <summary>The form's state; set by the dialog before its first render.</summary>
     protected EditContext EditContext { get; set; } = default!;
+
+    // Resolved only when Esc needs it, so a dialog rendered without a dialog service still renders.
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    /// <summary>Esc: closes when nothing was changed, else asks (save, discard, or stay). The header X
+    /// still closes outright; a key pressed by mistake must not cost the host their edit.</summary>
+    protected async Task EscapeAsync()
+    {
+        if (EditContext?.IsModified() != true || Services.GetService<IDialogService>() is not { } dialogs)
+        {
+            await CloseAsync();
+            return;
+        }
+
+        await dialogs.ShowUnsavedChangesAsync(onSave: SubmitAsync, onDiscard: CloseAsync);
+    }
 
     /// <summary>The Save button: saves when the form is valid, else
     /// <see cref="OnInvalidSubmit"/>.</summary>

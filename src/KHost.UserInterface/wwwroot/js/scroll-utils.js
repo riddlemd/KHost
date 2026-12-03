@@ -24,7 +24,9 @@ document.addEventListener('mouseover', function(event) {
 window.focusFirstInput = function(container) {
     const el = container.querySelector('[autofocus]')
         ?? container.querySelector('input:not([type=hidden]):not([readonly]), textarea, select');
-    if (el) el.focus();
+    // A dialog with nothing to type in takes focus itself: opened by a shortcut, focus would
+    // otherwise stay behind it (in the song search, say), where its keys read as typing there.
+    (el ?? container).focus({ preventScroll: true });
 };
 
 // A closed dialog leaves the DOM with focus inside it, which drops the keyboard on <body>: a host who

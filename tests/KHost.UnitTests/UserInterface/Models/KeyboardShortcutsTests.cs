@@ -39,6 +39,8 @@ public class KeyboardShortcutsTests
     [InlineData("ctrl", "4")]
     [InlineData("ctrl", "alt", "enter")]
     [InlineData("ctrl", "backspace")]
+    [InlineData("ctrl", "b")]
+    [InlineData("esc")]
     [InlineData("alt", "←")]
     [InlineData("alt", "→")]
     public void All_ListsTheChord(params string[] chord)

@@ -107,8 +107,9 @@ exists but adds a maintenance-fee EULA on top of the MIT source; KHost does not 
 The built-in Sound Board pads play these clips, bundled in
 `src/KHost.UserInterface/wwwroot/sounds/board/`. Each was trimmed where noted,
 level-matched with one plain gain (their loudest moments, EBU R128 momentary, at
-about -14.4 LUFS, short of clipping) and re-encoded once as MP3 from the source's
-preview file.
+about -14.4 LUFS, short of clipping) and encoded as MP3 from the source's preview
+file. They were then raised 6 dB, with a peak limiter at -1.3 dBFS where a clip had
+no room for it, and re-encoded once more.
 
 All but one are dedicated to the public domain under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) by their authors on

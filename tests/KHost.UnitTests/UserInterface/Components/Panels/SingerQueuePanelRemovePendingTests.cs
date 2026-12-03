@@ -81,7 +81,7 @@ public class SingerQueuePanelRemovePendingTests : BunitContext
         var panel = Render<SingerQueuePanel>();
 
         panel.Find(QueueSelector).KeyDown(new KeyboardEventArgs { Key = "Delete" });
-        host.WaitForElement(".kh-confirmation-dialog").KeyDown(new KeyboardEventArgs { Key = "Escape" });
+        host.WaitForElement(".kh-confirmation-dialog [data-kh-escape]").Click(); // Esc (shortcuts.js)
 
         host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
         _queue.DidNotReceive().RemoveUserAsync(Arg.Any<Guid>());
