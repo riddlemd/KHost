@@ -20,11 +20,12 @@ public class NowPlayingPanelTests : BunitContext
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly ITimedLyricsService _lyrics = Substitute.For<ITimedLyricsService>();
+    private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
     private AppSettings _settings = new();
 
     public NowPlayingPanelTests()
     {
-        this.AddKHostTestDefaults(broker: _broker);
+        this.AddKHostTestDefaults(broker: _broker, dialogs: _dialogs);
 
         _playback.State.Returns(PlaybackState.Playing);
         _playback.Position.Returns(TimeSpan.Zero);
@@ -187,12 +188,23 @@ public class NowPlayingPanelTests : BunitContext
     /// <summary>Just left of the key-and-tempo trigger, and there before any song is: it is a
     /// setting for the night, not for one song.</summary>
     [Fact]
-    public void Header_OffersTheColourBlindLyricsToggle_LeftOfTheSongControls_WithNoSongLoaded()
+    public void Header_OffersTheColourBlindToggle_ThenTheSoundBoard_LeftOfTheSongControls_WithNoSongLoaded()
     {
         var cut = Render<NowPlayingPanel>();
 
-        var controls = cut.Find(".kh-card__header button[aria-label='Colour-blind friendly lyrics'] + .kh-song-controls");
-        Assert.False(controls.PreviousElementSibling!.HasAttribute("disabled"));
+        var soundBoard = cut.Find(".kh-card__header button[aria-label='Colour-blind friendly lyrics'] + button[aria-label='Sound Board']");
+        Assert.False(soundBoard.PreviousElementSibling!.HasAttribute("disabled"));
+        Assert.Contains("kh-song-controls", soundBoard.NextElementSibling!.ClassName);
+    }
+
+    [Fact]
+    public void SoundBoardButton_OpensTheSoundBoard()
+    {
+        var cut = Render<NowPlayingPanel>();
+
+        cut.Find(".kh-card__header button[aria-label='Sound Board']").Click();
+
+        _dialogs.Received(1).ShowSoundBoardAsync();
     }
 
     /// <summary>A lane the song gave no colour must not carry an empty fill attribute, which would

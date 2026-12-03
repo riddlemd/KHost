@@ -95,6 +95,14 @@ public class DialogService : IDialogService
         return Task.CompletedTask;
     }
 
+    public Task ShowSoundBoardAsync(Action? onClose = null)
+    {
+        _logger.LogDebug("Dialog requested: {DialogType}", nameof(SoundBoardDialog));
+        Show(new SoundBoardDialog.DialogRequest(onClose), onClose);
+
+        return Task.CompletedTask;
+    }
+
     public Task ShowPluginTableAsync(ShowPluginTableRequest table, Action? onClose = null)
     {
         _logger.LogDebug("Dialog requested: {DialogType} title={Title}", nameof(PluginTableDialog), table.Title);

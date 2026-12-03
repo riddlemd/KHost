@@ -31,4 +31,10 @@
     &__icon {
         font-size: 0.9em;
     }
+
+    // A second toggle (the sound board after colour-blind) sits beside the first; its own auto
+    // margin would split the free space and strand the first mid-header.
+    & + & {
+        margin-left: 2px;
+    }
 }

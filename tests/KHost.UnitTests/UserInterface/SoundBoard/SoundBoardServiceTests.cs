@@ -1,0 +1,158 @@
+using KHost.Abstractions.Exceptions;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Services;
+using KHost.UserInterface.Models;
+using KHost.UserInterface.Services;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace KHost.UnitTests.UserInterface.SoundBoards;
+
+public class SoundBoardServiceTests
+{
+    private readonly ICacheService _cache = Substitute.For<ICacheService>();
+    private KHost.UserInterface.Models.SoundBoard? _saved;
+
+    public SoundBoardServiceTests()
+    {
+        _cache.LoadEntryAsync<KHost.UserInterface.Models.SoundBoard>(KHost.UserInterface.Models.SoundBoard.CacheKey)
+            .Returns(_ => _saved is null
+                ? new CacheEntry<KHost.UserInterface.Models.SoundBoard>(CacheEntryStatus.Missing, null)
+                : new CacheEntry<KHost.UserInterface.Models.SoundBoard>(CacheEntryStatus.Loaded, _saved));
+        _cache.SaveAsync(KHost.UserInterface.Models.SoundBoard.CacheKey, Arg.Any<KHost.UserInterface.Models.SoundBoard>())
+            .Returns(call => { _saved = call.Arg<KHost.UserInterface.Models.SoundBoard>(); return Task.CompletedTask; });
+    }
+
+    private SoundBoardService Service() => new(_cache, NullLogger<SoundBoardService>.Instance);
+
+    [Fact]
+    public async Task NothingSaved_IsTheStarterBoard_OfBuiltInSounds()
+    {
+        var board = await Service().LoadAsync();
+
+        Assert.Equal(BuiltInSounds.All.Count, board.Pads.Count);
+        Assert.All(board.Pads, pad =>
+        {
+            Assert.True(pad.HasSound);
+            Assert.Null(pad.MediaId);
+            Assert.Equal(BuiltInSounds.All.Single(s => s.File == pad.Clip).Volume, pad.Volume);
+        });
+        Assert.Equal(BuiltInSounds.LevelledVolume, board.At(0)!.Volume);
+        Assert.Equal(1.0, board.At(10)!.Volume); // Rimshot, made up in the app
+        Assert.Equal(0.25, board.At(19)!.Volume); // Crickets, turned down by ear
+        Assert.Equal("Airhorn", board.At(0)!.Name);
+        Assert.Equal("Boathorn", board.At(8)!.Name);
+        Assert.Equal("FAHH", board.At(16)!.Name);
+    }
+
+    [Fact]
+    public async Task TheFirstChange_KeepsTheRestOfTheStarterBoard()
+    {
+        await Service().SaveButtonAsync(new SoundBoardPad { Slot = 23, Name = "Mine", MediaId = Guid.NewGuid() });
+
+        Assert.Equal(BuiltInSounds.All.Count + 1, _saved!.Pads.Count);
+        Assert.Equal("airhorn.mp3", _saved.At(0)!.Clip);
+    }
+
+    [Fact]
+    public void EveryBuiltInSound_HasItsOwnSlot_AndItsFileShipsWithKHost()
+    {
+        Assert.Equal(BuiltInSounds.All.Count, BuiltInSounds.All.Select(s => s.Slot).Distinct().Count());
+        Assert.All(BuiltInSounds.All, sound =>
+        {
+            Assert.InRange(sound.Slot, 0, KHost.UserInterface.Models.SoundBoard.Slots - 1);
+            Assert.InRange(sound.Colour, 0, KHost.UserInterface.Models.SoundBoard.Colours.Count - 1);
+            Assert.True(File.Exists(Path.Combine(RepoRoot(), "src", "KHost.UserInterface", "wwwroot", "sounds", "board", sound.File)), sound.File);
+        });
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "KHost.slnx")))
+            dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("No KHost.slnx above the test run.");
+    }
+
+    [Fact]
+    public async Task SavingAPad_ReplacesWhatWasInItsSlot_AndKeepsTheOthers()
+    {
+        _saved = new KHost.UserInterface.Models.SoundBoard(); // a host's board, emptied
+        var service = Service();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+
+        await service.SaveButtonAsync(new SoundBoardPad { Slot = 3, Name = "Airhorn", MediaId = first });
+        await service.SaveButtonAsync(new SoundBoardPad { Slot = 0, Name = "Cheer", MediaId = second });
+        await service.SaveButtonAsync(new SoundBoardPad { Slot = 3, Name = "  Gong  ", MediaId = second });
+
+        var board = await service.LoadAsync();
+        Assert.Equal([0, 3], board.Pads.Select(p => p.Slot));
+        Assert.Equal("Gong", board.At(3)!.Name);
+        Assert.Equal(second, board.At(3)!.MediaId);
+    }
+
+    [Fact]
+    public async Task Clearing_EmptiesOnlyThatSlot()
+    {
+        _saved = new KHost.UserInterface.Models.SoundBoard(); // a host's board, emptied
+        var service = Service();
+        await service.SaveButtonAsync(new SoundBoardPad { Slot = 1, Name = "A", MediaId = Guid.NewGuid() });
+        await service.SaveButtonAsync(new SoundBoardPad { Slot = 2, Name = "B", MediaId = Guid.NewGuid() });
+
+        await service.ClearAsync(1);
+
+        Assert.Equal([2], (await service.LoadAsync()).Pads.Select(p => p.Slot));
+    }
+
+    [Theory]
+    [InlineData(1.7, 1)]
+    [InlineData(-0.2, 0)]
+    [InlineData(0.35, 0.35)]
+    public async Task EachPadsVolume_IsKeptBetweenSilentAndFull(double asked, double kept)
+    {
+        await Service().SaveButtonAsync(new SoundBoardPad { Slot = 4, Name = "A", MediaId = Guid.NewGuid(), Volume = asked });
+
+        Assert.Equal(kept, _saved!.At(4)!.Volume);
+        Assert.Equal(BuiltInSounds.LevelledVolume, _saved.At(0)!.Volume);
+    }
+
+    [Fact]
+    public async Task APadGivenALibraryClip_NoLongerPlaysItsBuiltInOne()
+    {
+        var id = Guid.NewGuid();
+        await Service().SaveButtonAsync(new SoundBoardPad { Slot = 0, Name = "Mine", MediaId = id, Clip = "airhorn.mp3" });
+
+        Assert.Equal(id, _saved!.At(0)!.MediaId);
+        Assert.Null(_saved.At(0)!.Clip);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(24)]
+    public async Task ASlotOffTheBoard_IsRefused(int slot)
+        => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => Service().SaveButtonAsync(new SoundBoardPad { Slot = slot, MediaId = Guid.NewGuid() }));
+
+    [Fact]
+    public async Task AnUnreadableSavedBoard_IsNeverWrittenOver()
+    {
+        _cache.LoadEntryAsync<KHost.UserInterface.Models.SoundBoard>(KHost.UserInterface.Models.SoundBoard.CacheKey)
+            .Returns(new CacheEntry<KHost.UserInterface.Models.SoundBoard>(CacheEntryStatus.Unreadable, null));
+
+        var error = await Assert.ThrowsAsync<KHostException>(
+            () => Service().SaveButtonAsync(new SoundBoardPad { Slot = 0, Name = "A", MediaId = Guid.NewGuid() }));
+
+        Assert.Equal("KH-SOUND-BOARD-UNREADABLE", error.ReferenceCode);
+        await _cache.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<KHost.UserInterface.Models.SoundBoard>());
+    }
+
+    [Theory]
+    [InlineData(0, "1")]
+    [InlineData(7, "8")]
+    [InlineData(8, "Q")]
+    [InlineData(15, "I")]
+    [InlineData(16, "A")]
+    [InlineData(23, "K")]
+    public void EachPad_IsPlayedByTheKeyInItsPlace(int slot, string key)
+        => Assert.Equal(key, KHost.UserInterface.Models.SoundBoard.KeyLabel(slot));
+}

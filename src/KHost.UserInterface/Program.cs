@@ -107,6 +107,7 @@ internal static class Program
         app.MapMediaImages();
         app.MapSongLevels();
         app.MapVideoBackdrops();
+        app.MapSoundBoard();
         app.MapVisualiserPresets();
         app.MapThemeStylesheets();
         app.MapPluginIcons();
