@@ -4,26 +4,63 @@
 
 </div>
 
-Karaoke hosting software built on **.NET 10**. KHost pairs a Blazor Server host console, where you
-run the night, with a local screen app that shows the song to the room. It runs on Windows, Linux
-and macOS.
+Karaoke hosting software built on **.NET 10**. KHost pairs a host console, where you run the night,
+with a local screen app that shows the song to the room. The console is a Blazor app in its own
+native window (on [Riftway](https://www.nuget.org/packages/Riftway)), or in a browser with
+`--headless`.
+
+## Install
+
+Download the latest release from the
+[Releases page](https://github.com/riddlemd/KHost/releases/latest):
+
+| | Installer | Portable |
+|---|---|---|
+| **Windows** (x64) | `KHost.App-win-Setup.exe`: installs for the current user, adds Start menu and desktop shortcuts, and uninstalls from Installed apps | `KHost.App-win-Portable.zip`: unzip anywhere and run `KHost.exe` |
+| **macOS** (Apple silicon) | `KHost.App-osx-Setup.pkg`: installs `KHost.app` into Applications | `KHost.App-osx-Portable.zip`: unzip and open `KHost.app` |
+
+Neither needs admin rights. The Mac builds are signed and notarized by Apple. The other files on a
+release (`.nupkg`, `RELEASES`, `releases.*.json`) are what the updater reads.
+
+**Updates.** KHost checks for a new version once, when it starts. With App Settings → **Update
+automatically** on (the default) it downloads the update in the background and installs it the next
+time KHost starts, never mid-show. With it off, KHost only says that a new version is available.
+
+Linux has no download yet; run it from source (below).
 
 ## A night with KHost
 
-- **Singer queue and rotation.** Singers join the queue and the rotation decides who is up next;
-  the screen's marquee names the singers coming up.
+- **Singer queue and rotation.** Singers join the queue and the rotation decides who is up next.
+  Each singer's wait is estimated, with optional rounding and a changeover gap per singer ahead.
+  Guests can sign up remotely, and one click closes or reopens remote sign-ups mid-show.
 - **Search and enqueue.** Search the library, or a plugin's media provider, and put a song on a
   singer's list. Songs a provider still has to download show their progress on the Downloads page.
 - **The screen.** One display shows the song: the local screen app, or a device a plugin supplies.
-  A venue can put a QR code on it, and the local screen can play a library video, or a
-  visualisation, under the words.
+  Each venue lays out its screen in Edit Venue → Screen layout: the marquee, QR codes, song and
+  singer badges, the lyric progress bar and more sit in a top and a bottom row around the words,
+  with per-edge margins for TVs that crop, and a live preview. The marquee takes template tags such
+  as `{singer}` and `{singers-count}`. The local screen can play a library video, or a visualisation,
+  under the words.
+- **The "Up next" card.** Announce the next singer on the screen between songs. The card stays up
+  through the end of a song and goes when the next one starts; a venue styles it (presets, panel,
+  edges, name size) with a live preview over light, dark and photo backgrounds.
+- **Performance.** Per song: key (±6 semitones), tempo (±50%) and, where the song has them, the
+  level of each lead voice. App Settings can stop a song a set time after its last sung word.
 - **Break music.** Between singers KHost fills the room from break music, and a venue can name the
   track that is playing in a corner of the screen.
 - **Ads.** A venue can choose an ad playlist; ads play in the gap after a performance, never over one.
-- **Tips.** Tips are recorded against the singer and the venue they were taken at.
+- **Sound Board.** Pads of short sounds (fanfares, rimshots, crickets…) to play over the room, with
+  a volume per pad. Ctrl+B (Cmd+B on a Mac) opens and closes it.
+- **Tips and history.** Tips are recorded against the singer and the venue they were taken at.
+  Performance history shows each singer's songs with tonight's and all-time totals. "Tonight" ends
+  at an App Settings time (4:00 am by default), not at midnight.
+- **Themes.** Eleven built-in console themes (Inkwell is the default), custom themes you edit
+  yourself, and themes that plugins ship.
 
-The library, singers, groups and venues live in SQLite; the queue and the selected venue id live in
-a JSON cache under `./cache/`.
+The library, singers, groups and venues live in SQLite; the queue, settings and other state live in
+JSON files beside it. Everything is in KHost's data folder: `~/Library/Application Support/KHost` on
+macOS, `%LocalAppData%\KHost` on Windows, and beside the executable on Linux. Set `KHOST_DATA_ROOT`
+to use another folder, for example to keep a test run's data apart.
 
 ## How a song reaches the room
 
@@ -57,7 +94,9 @@ A plugin runs in-process and can add:
   (`IMediaRenderer`) and hand over its timed lyrics (`ITimedLyricsProvider`), and can gate what may
   be queued or played from it (`IMediaPlaybackGate`);
 - **QR codes** it offers the screens, which the venue chooses whether to draw;
-- **buttons** on its row on the Plugins page, and tables and prompts reached from them.
+- **buttons** on its row on the Plugins page, and tables and prompts reached from them;
+- **themes**: console stylesheets listed in its `manifest.json`, shown read-only beside the built-in
+  ones. A plugin that ships only themes needs no code at all (contracts 1.2.0).
 
 Hosts install plugins from the **Available** tab on the Plugins page, which reads the published
 `plugins.json` in [riddlemd/KHost.Releases](https://github.com/riddlemd/KHost.Releases). The catalog
@@ -114,6 +153,11 @@ whether it keeps up when no hardware encoder is available.
 | Audio | Stereo line out, or a class-compliant USB interface | The same |
 | Network | Same subnet as any network display | Wired |
 
+Mac builds are for Apple silicon only; Intel Macs can run KHost from source.
+
+Known to work: an ASUS VivoBook 15 (Core i7-1065G7, 8 GB, Windows 11) ran a full night, visualisations
+included.
+
 A song that is streamed is encoded while it plays, so the encode has to run faster than real time.
 To check a machine, run ffmpeg against a real karaoke file and read the `speed=` figure at the end:
 
@@ -152,13 +196,18 @@ SCSS compiles inside `dotnet build`; there is no separate sass step. The unit te
 and never skip. The integration tests need ffmpeg and fail without it; set
 `KHOST_SKIP_ENVIRONMENT_TESTS=1` to accept skipping them.
 
-[CI](.github/workflows/ci.yml) builds and runs the unit tests on Ubuntu, Windows and macOS for
-every pull request.
+[CI](.github/workflows/ci.yml) builds and runs the unit tests on Ubuntu, Windows and macOS. It is run
+by hand for now; push and pull-request triggers come back once a manual run is green.
 
-A `v<x.y.z>` tag (or a run of [Release](.github/workflows/release.yml) by hand) builds the Windows installer
-with [Velopack](https://velopack.io) and publishes it as a GitHub release: `KHost.App-win-Setup.exe`, a
-portable zip and the update packages. The latest release is the update feed an installed KHost checks at
-startup (`Updates:FeedUrl`). `build/pack-windows.ps1 -Version <x.y.z>` builds the same files locally.
+A `v<x.y.z>` tag (or a run of [Release](.github/workflows/release.yml) by hand) builds the Windows
+installer with [Velopack](https://velopack.io) and publishes it as a GitHub release:
+`KHost.App-win-Setup.exe`, a portable zip and the update packages. `build/pack-windows.ps1 -Version
+<x.y.z>` builds the same files locally.
+
+The Mac copy is built on a Mac from the same tag and added to that release: signed with a Developer
+ID, notarized by Apple, and packed with Velopack into `KHost.App-osx-Setup.pkg`, a portable zip and
+the `osx` update packages. The latest release is the update feed an installed KHost checks at startup
+(`Updates:FeedUrl`); each platform reads its own files from it.
 
 ## Further reading
 
