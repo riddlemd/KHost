@@ -140,7 +140,8 @@ public class PlaybackServiceTests : IDisposable
         int defaultBackingVolume = AudioMix.DefaultBackingVolume,
         TimeSpan? retireGrace = null,
         TimeSpan? displayStartTimeout = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        int outroStopSeconds = 0)
     {
         PlaybackService? built = null;
 
@@ -176,6 +177,7 @@ public class PlaybackServiceTests : IDisposable
             StreamRetireGrace = retireGrace ?? TimeSpan.Zero,
             // Most tests tick with no display reporting; the wait for one has its own tests.
             DisplayStartTimeout = displayStartTimeout ?? TimeSpan.Zero,
+            OutroStopSeconds = outroStopSeconds,
         }),
         _audioTracks,
         _mediaGate,
@@ -5093,6 +5095,134 @@ public class PlaybackServiceTests : IDisposable
         }
 
         return false;
+    }
+
+
+    // --- Stop after the last lyric -------------------------------------------------------------
+
+    /// <summary>A minute-long song whose last sung word ends at 10s.</summary>
+    private (Performance, Media) SongWhoseWordsEndAtTen()
+    {
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromSeconds(60);
+        _timedLyrics.GetTimedLyricsAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns(new TimedLyrics
+        {
+            DurationSeconds = 60,
+            Bounds = new LyricBox(0, 0, 640, 360),
+            Pages =
+            [
+                new LyricPage
+                {
+                    ShowFromSeconds = 0,
+                    ShowUntilSeconds = 11,
+                    Lines = [new LyricLine { Syllables = [new(2, 6, "la"), new(6, 10, "la")] }],
+                },
+            ],
+        });
+        return (performance, media);
+    }
+
+    /// <param name="settle">Waits for the stop the tick may have started; false when that stop
+    /// fades, since its fade waits on this test's clock and would never finish.</param>
+    private async Task PlayToAsync(PlaybackService service, TimeSpan position, bool settle = true)
+    {
+        _clock.Advance(position - service.Position);
+        await service.TickAsync();
+        if (settle) await ConclusionsAsync();
+    }
+
+    [Fact]
+    public async Task OutroStop_StopsTheSong_TheSetSecondsAfterTheLastWord()
+    {
+        var service = MakeService(TimeSpan.Zero, outroStopSeconds: 3);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+        var ended = 0;
+        service.PerformanceEnded += (_, _) => ended++;
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(12.9));
+        Assert.Equal(PlaybackState.Playing, service.State);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(13));
+
+        // The ordinary stop: the turn ends as though the song had run out.
+        Assert.Equal(PlaybackState.Stopped, service.State);
+        Assert.Null(service.CurrentPerformance);
+        Assert.Equal(1, ended);
+    }
+
+    [Fact]
+    public async Task OutroStop_FadesOverTheStopFade()
+    {
+        var service = MakeService(TimeSpan.FromMilliseconds(400), outroStopSeconds: 2);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(12), settle: false);
+
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        Assert.Equal(TimeSpan.FromMilliseconds(400), service.StopFadeDuration);
+    }
+
+    [Fact]
+    public async Task OutroStop_Off_LetsTheOutroRunOn()
+    {
+        var service = MakeService(TimeSpan.Zero);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
+    [Fact]
+    public async Task OutroStop_ASongWithNoTimedWords_PlaysToTheEnd()
+    {
+        var service = MakeService(TimeSpan.Zero, outroStopSeconds: 1);
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromSeconds(60);
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
+    [Fact]
+    public async Task OutroStop_PlayDuringTheFade_KeepsTheSong_UntilASeekBackBeforeTheStopPoint()
+    {
+        var service = MakeService(TimeSpan.FromMilliseconds(400), outroStopSeconds: 2);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(12), settle: false);
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+
+        // The host wants the outro after all.
+        await service.PlayAsync();
+        await PlayToAsync(service, service.Position + TimeSpan.FromSeconds(5), settle: false);
+        Assert.Equal(PlaybackState.Playing, service.State);
+
+        // Back into the words, the outro earns its stop again.
+        await service.SeekAsync(TimeSpan.FromSeconds(8));
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(12), settle: false);
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+            await Task.Delay(10);
+
+        Assert.True(condition());
     }
 
     private static (Performance, Media) CreatePerformance()

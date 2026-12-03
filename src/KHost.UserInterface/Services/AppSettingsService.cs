@@ -60,6 +60,7 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly IReadOnlyList<AppSettingDescriptor> Settings =
     [
         Duration("Playback", "StopFadeDuration", s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
+        Int("Playback", "OutroStopSeconds", s => s.OutroStopSeconds, 0, OutroStopChoice),
         // Clamped on read as well as on save: a hand-edited value outside a fader's range would
         // otherwise reach ffmpeg as a volume multiplier nobody can undo from the console.
         Int("Playback", "DefaultBackingVolume", s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
@@ -216,6 +217,10 @@ internal sealed class AppSettingsService : IAppSettingsService
     // Read as well as save: a hand-edited value the select does not offer would show as none of them.
     private static double BreakMusicFadeChoice(double seconds) =>
         AppSettings.BreakMusicFadeChoices.MinBy(choice => Math.Abs(choice - seconds));
+
+    // Read as well as save: a hand-edited value outside the choices reads as the nearest one.
+    private static int OutroStopChoice(int seconds) =>
+        Math.Clamp(seconds, AppSettings.OutroStopChoices[0], AppSettings.OutroStopChoices[^1]);
 
     private static int SegmentClamp(int seconds) =>
         Math.Clamp(seconds, AppSettings.MinSegmentSeconds, AppSettings.MaxSegmentSeconds);

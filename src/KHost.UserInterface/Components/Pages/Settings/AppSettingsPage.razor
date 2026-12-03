@@ -42,6 +42,19 @@
                                               Value="_model.StopFadeSeconds" ValueChanged="v => _model.StopFadeSeconds = v"
                                               Label="StopFadeLabel" />
                             </SettingRow>
+                            <SettingRow Label="Stop after the last lyric" Applies="takes effect on save">
+                                <Note>
+                                    <span class="kh-note">
+                                        Ends a song this long after its last sung word, fading out over the stop fade above.
+                                        Songs without timed lyrics play to the end.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <ChoiceSelect TValue="int" Id="outro-stop" Choices="OutroStopChoices"
+                                                  Value="_model.OutroStopSeconds" ValueChanged="v => _model.OutroStopSeconds = v"
+                                                  Label="OutroStopLabel" />
+                                </ChildContent>
+                            </SettingRow>
                             <SettingRow Label="Default backing vocals volume" Applies="takes effect on save">
                                 <InputAffix Suffix="%">
                                     <InputNumber id="backing-vocal-volume" class="kh-form-control kh-app-settings__number"

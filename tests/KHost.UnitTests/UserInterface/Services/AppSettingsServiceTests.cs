@@ -172,6 +172,23 @@ public class AppSettingsServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null, 0)]
+    [InlineData("4", 4)]
+    [InlineData("25", 10)]
+    [InlineData("-3", 0)]
+    public async Task OutroStopSeconds_DefaultsToOff_ClampsToTheChoices_AndRoundTrips(string? typed, int expected)
+    {
+        var service = typed is null ? Service() : Service(new KeyValuePair<string, string?>("Playback:OutroStopSeconds", typed));
+
+        Assert.Equal(expected, service.Current.OutroStopSeconds);
+
+        await service.SaveAsync(new AppSettings { OutroStopSeconds = 7 });
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.Equal(7, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
+    }
+
+    [Theory]
     [InlineData(-3, 0)]
     [InlineData(45, 30)]
     [InlineData(2.4, 2)]
