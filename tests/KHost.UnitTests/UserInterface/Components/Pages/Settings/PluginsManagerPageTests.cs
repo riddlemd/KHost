@@ -454,6 +454,178 @@ public class PluginsManagerPageTests : BunitContext
         return cut;
     }
 
+    // ---- Search and filters -------------------------------------------------------------------
+
+    private const string FilterSearchSelector = ".kh-plugins-manager__search input";
+    private const string FilterTypeSelector = "select[aria-label='Type']";
+    private const string FilterStatusSelector = "select[aria-label='Status']";
+    private const string FilterShownSelector = ".kh-plugins-manager__shown";
+
+    [Fact]
+    public void InstalledSearch_NarrowsTheRowsByNameOrDescription_IgnoringCase()
+    {
+        ArrangeMany(
+            Named("KaraFun Integration", "Plays KaraFun songs.", "Media provider", PluginStatus.Loaded, enabled: true),
+            Named("Spotify Break Music", "Plays a playlist between singers.", "Break music", PluginStatus.Loaded, enabled: true),
+            Named("Neon Pack", "Theme pack.", "Themes", PluginStatus.Disabled, enabled: false));
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(FilterSearchSelector).Input("PLAYLIST");
+
+        Assert.Equal(["Spotify Break Music"], RowNames(cut));
+        Assert.Equal("1 of 3", ShownText(cut));
+    }
+
+    [Fact]
+    public void InstalledTypeDropdown_ListsEachTypeOnce_AndNarrowsToIt()
+    {
+        ArrangeMany(
+            Named("YouTube Search", "Finds videos.", "Media provider", PluginStatus.Loaded, enabled: true),
+            Named("KaraFun Integration", "Plays KaraFun songs.", "Media provider", PluginStatus.Loaded, enabled: true),
+            Named("Spotify Break Music", "Plays a playlist.", "Break music", PluginStatus.Loaded, enabled: true));
+
+        var cut = Render<PluginsManagerPage>();
+        var options = cut.FindAll($"{FilterTypeSelector} option").Select(o => o.TextContent.Trim()).ToList();
+        cut.Find(FilterTypeSelector).Change("Media provider");
+
+        Assert.Equal(["All types", "Break music", "Media provider"], options);
+        Assert.Equal(["YouTube Search", "KaraFun Integration"], RowNames(cut));
+    }
+
+    [Fact]
+    public void InstalledStatusDropdown_Off_ShowsOnlyPluginsThatAreOff()
+    {
+        ArrangeMany(
+            Named("Running One", "Runs.", "Themes", PluginStatus.Loaded, enabled: true),
+            Named("Off One", "Off.", "Themes", PluginStatus.Disabled, enabled: false),
+            Named("Waiting One", "Enabled since start.", "Themes", PluginStatus.Disabled, enabled: true));
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(FilterStatusSelector).Change(PluginListFilter.Off);
+
+        Assert.Equal(["Off One"], RowNames(cut));
+    }
+
+    [Fact]
+    public void InstalledFilters_MatchingNothing_SayWhyAndClearFiltersShowsEverythingAgain()
+    {
+        ArrangeMany(
+            Named("KaraFun Integration", "Plays KaraFun songs.", "Media provider", PluginStatus.Loaded, enabled: true),
+            Named("Neon Pack", "Theme pack.", "Themes", PluginStatus.Loaded, enabled: true));
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(FilterSearchSelector).Input("zzz");
+
+        Assert.Empty(RowNames(cut));
+        Assert.Contains("No installed plugins match.", cut.Markup);
+
+        cut.Find(".kh-panel--empty button").Click();
+
+        Assert.Equal(2, RowNames(cut).Count);
+        Assert.Empty(cut.FindAll(FilterShownSelector));
+        Assert.Equal("", cut.Find(FilterSearchSelector).GetAttribute("value") ?? "");
+    }
+
+    [Fact]
+    public void InstalledFilters_Unused_ShowNoCountNote()
+    {
+        ArrangeMany(Named("Neon Pack", "Theme pack.", "Themes", PluginStatus.Loaded, enabled: true));
+
+        var cut = Render<PluginsManagerPage>();
+
+        Assert.Empty(cut.FindAll(FilterShownSelector));
+    }
+
+    [Fact]
+    public void AvailableSearch_MatchesTheAuthorToo_AndKeepsTheListSortedByName()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        var mine = CatalogEntry(Guid.NewGuid(), "Zebra Themes", CatalogRelease("1.0.0"));
+        mine.Author = "riddlemd";
+        var also = CatalogEntry(Guid.NewGuid(), "Alpha Search", CatalogRelease("1.0.0"));
+        also.Author = "riddlemd";
+        var theirs = CatalogEntry(Guid.NewGuid(), "Other", CatalogRelease("1.0.0"));
+        theirs.Author = "someone else";
+
+        var cut = RenderAvailable(mine, also, theirs);
+        cut.Find(FilterSearchSelector).Input("riddle");
+
+        Assert.Equal(["Alpha Search", "Zebra Themes"], AvailableNames(cut));
+        Assert.Equal("2 of 3", ShownText(cut));
+    }
+
+    [Fact]
+    public void AvailableStatusDropdown_UpdateAvailable_ShowsOnlyNewerReleasesOfInstalledPlugins()
+    {
+        // The installed Test Plugin is 1.0.0; its catalog entry offers 1.1.0.
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+
+        var cut = RenderAvailable(
+            CatalogEntry(PluginId, "Test Plugin", CatalogRelease("1.1.0")),
+            CatalogEntry(Guid.NewGuid(), "Fresh", CatalogRelease("1.0.0")));
+        cut.Find(FilterStatusSelector).Change(PluginListFilter.UpdateAvailable);
+
+        Assert.Equal(["Test Plugin"], AvailableNames(cut));
+    }
+
+    [Fact]
+    public void SwitchingTabs_KeepsTheSearchText_ButClearsTheDropdowns()
+    {
+        var plugin = Named("Neon Pack", "Theme pack.", "Themes", PluginStatus.Loaded, enabled: true);
+        ArrangeMany(plugin);
+        _catalog.Current.Returns(new PluginCatalogSnapshot
+        {
+            Catalog = new PluginCatalog { SchemaVersion = 1, Plugins = [CatalogEntry(Guid.NewGuid(), "Neon Extras", CatalogRelease("1.0.0"))] },
+            FetchedUtc = new DateTime(2026, 8, 25, 12, 0, 0, DateTimeKind.Utc),
+        });
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(FilterSearchSelector).Input("neon");
+        cut.Find(FilterTypeSelector).Change("Themes");
+
+        cut.Find(AvailableTabSelector).Click();
+        Assert.Equal("neon", cut.Find(FilterSearchSelector).GetAttribute("value"));
+        Assert.Equal(["Neon Extras"], AvailableNames(cut));
+
+        cut.Find(".kh-plugins-manager__tab:first-child").Click();
+        Assert.Equal("neon", cut.Find(FilterSearchSelector).GetAttribute("value"));
+        Assert.Equal("", cut.Find($"{FilterTypeSelector} option[selected]").GetAttribute("value"));
+    }
+
+    private void ArrangeMany(params (DiscoveredPlugin Plugin, bool Enabled)[] plugins)
+    {
+        _pluginsService.Plugins.Returns(plugins.Select(p => p.Plugin).ToList());
+        _pluginsService.ReadEnabledIdsAsync().Returns(plugins.Where(p => p.Enabled).Select(p => p.Plugin.Id).ToHashSet());
+    }
+
+    private static (DiscoveredPlugin, bool) Named(string name, string description, string capability, PluginStatus status, bool enabled)
+    {
+        var plugin = new DiscoveredPlugin
+        {
+            Directory = Path.Combine("plugins", name.Replace(' ', '-').ToLowerInvariant()),
+            Status = status,
+            Manifest = new PluginManifest
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                Version = "1.0.0",
+                Description = description,
+                EntryAssembly = "Test.dll",
+            },
+        };
+        plugin.Capabilities.Add(capability);
+        return (plugin, enabled);
+    }
+
+    private static List<string> RowNames(IRenderedComponent<PluginsManagerPage> cut)
+        => cut.FindAll($"{RowSelector} .kh-plugins-manager__name").Select(n => n.TextContent.Trim()).ToList();
+
+    private static List<string> AvailableNames(IRenderedComponent<PluginsManagerPage> cut)
+        => cut.FindAll($"{AvailableRowSelector} .kh-plugins-manager__name").Select(n => n.TextContent.Trim()).ToList();
+
+    private static string ShownText(IRenderedComponent<PluginsManagerPage> cut)
+        => cut.Find(FilterShownSelector).FirstChild!.TextContent.Trim();
+
     private static PluginCatalogEntry CatalogEntry(Guid id, string name, params PluginCatalogRelease[] releases)
         => new() { Id = id, Name = name, Releases = [.. releases] };
 

@@ -3,6 +3,15 @@
 
 @{
     var snapshot = Catalog.Current;
+    var shown = FilteredEntries;
+}
+
+@if (CatalogEntries.Count > 0)
+{
+    <PluginFilterBar Query="@Query" QueryChanged="QueryChanged" @bind-Type="_type" @bind-Status="_status"
+                     Types="PluginListFilter.TypesOf(CatalogEntries.Select(e => e.Capabilities))"
+                     Statuses="PluginListFilter.AvailableStatuses"
+                     Placeholder="Search the catalog…" Shown="shown.Count" Total="CatalogEntries.Count" />
 }
 
 <div class="kh-plugins-manager__catalog-bar">
@@ -42,9 +51,17 @@
         <span>No plugins to show yet. Check again, or drop a plugin folder into <span class="kh-emphasis">@PluginsDirectory</span>.</span>
     </div>
 }
+else if (shown.Count == 0)
+{
+    <div class="kh-panel--empty kh-panel--empty-lg">
+        <Icon Name="search" />
+        <span>No plugins in the catalog match.</span>
+        <button type="button" class="kh-button kh-button--secondary" @onclick="ClearFiltersAsync">Clear filters</button>
+    </div>
+}
 else
 {
-    @foreach (var entry in CatalogEntries.OrderBy(e => e.Name, StringComparer.CurrentCultureIgnoreCase))
+    @foreach (var entry in shown)
     {
         var state = GetAvailableState(entry);
         var release = entry.LatestCompatibleRelease();
