@@ -219,6 +219,17 @@
                                                   Label="BreakMusicFadeLabel" />
                                 </ChildContent>
                             </SettingRow>
+                            <SettingRow Label="New track after each singer" Applies="takes effect on save" IsCheckbox="true">
+                                <Note>
+                                    <span class="kh-note">
+                                        On, break music comes back after a song on the next track. Off, it carries on
+                                        with the track the singer interrupted. This host's own playlists always move on.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <InputCheckbox id="break-music-skip-after-song" class="kh-form-check-input" @bind-Value="_model.BreakMusicSkipAfterSong" />
+                                </ChildContent>
+                            </SettingRow>
                         </div>
                     </section>
 
