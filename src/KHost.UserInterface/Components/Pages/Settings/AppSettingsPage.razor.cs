@@ -23,6 +23,10 @@ public partial class AppSettingsPage : IDisposable
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private IBreakMusicService BreakMusic { get; set; } = default!;
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    // Optional: only the windowed host registers it.
+    private AppUpdateService? Updates { get; set; }
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -52,6 +56,10 @@ public partial class AppSettingsPage : IDisposable
         _defaultMediaDirectory = AppSettings.DefaultMediaDirectory;
         _ffmpegStatus = FFmpeg.Status;
 
+        Updates = Services.GetService<AppUpdateService>();
+        if (Updates is not null)
+            Updates.Changed += OnUpdateChanged;
+
         _subscriptions.Add(Broker.Subscribe<FFmpegChanged>(changed =>
         {
             _ffmpegStatus = FFmpeg.Status;
@@ -62,6 +70,26 @@ public partial class AppSettingsPage : IDisposable
         // page has painted, and an unguarded one loses the edits without a word.
         _navigationGuard = Navigation.RegisterLocationChangingHandler(OnLocationChangingAsync);
     }
+
+    private void OnUpdateChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private bool UpdateBusy => Updates?.Status is AppUpdateService.UpdateStatus.Checking or AppUpdateService.UpdateStatus.Downloading;
+
+    private Task CheckForUpdatesAsync() => Updates?.CheckNowAsync() ?? Task.CompletedTask;
+
+    /// <summary>What the button's last press found, in words; null before it is pressed.</summary>
+    private string? UpdateStatusText => Updates is not { } updates ? null : updates.Status switch
+    {
+        AppUpdateService.UpdateStatus.Unavailable => "Only an installed copy of KHost can update itself.",
+        AppUpdateService.UpdateStatus.Checking => "Checking for a new version…",
+        AppUpdateService.UpdateStatus.UpToDate => "KHost is up to date.",
+        AppUpdateService.UpdateStatus.Downloading => $"Downloading KHost {updates.StatusVersion}: {updates.Progress}%",
+        AppUpdateService.UpdateStatus.Ready => updates.InstallsOnClose
+            ? $"KHost {updates.StatusVersion} is downloaded. It installs when you close KHost."
+            : $"KHost {updates.StatusVersion} is downloaded. It installs the next time KHost starts.",
+        AppUpdateService.UpdateStatus.Failed => $"Couldn't update: {updates.StatusMessage}",
+        _ => null,
+    };
 
     /// <summary>Compares to what is stored, so a field edited and put back reads as not dirty.</summary>
     private bool HasUnsavedChanges => _model != AppSettings.Current;
@@ -101,6 +129,8 @@ public partial class AppSettingsPage : IDisposable
     public void Dispose()
     {
         _navigationGuard?.Dispose();
+        if (Updates is not null)
+            Updates.Changed -= OnUpdateChanged;
         _subscriptions.Dispose();
     }
 

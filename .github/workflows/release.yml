@@ -87,3 +87,16 @@ jobs:
           gh release edit $tag --repo '${{ github.repository }}' --notes-file notes.md
           if ($LASTEXITCODE -ne 0) { throw 'setting release notes failed' }
           gh release view $tag --repo '${{ github.repository }}' --json assets --jq '.assets[].name'
+
+      # vpk's feed lists only this release's delta, so a copy two or more versions behind would have to download
+      # the whole package; keep the earlier deltas in the feed so it can step through them instead.
+      - name: Keep the update chain
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = 'v${{ steps.version.outputs.version }}'
+          $previous = gh release list --repo '${{ github.repository }}' --exclude-drafts --exclude-pre-releases --json tagName --jq "[.[] | select(.tagName != `"$tag`")][0].tagName"
+          if (-not $previous) { Write-Host '::notice::No previous release; nothing to chain'; exit 0 }
+          python build/keep-delta-chain.py --repo '${{ github.repository }}' --tag $tag --previous $previous
+          if ($LASTEXITCODE -ne 0) { throw "keeping the update chain failed ($LASTEXITCODE)" }

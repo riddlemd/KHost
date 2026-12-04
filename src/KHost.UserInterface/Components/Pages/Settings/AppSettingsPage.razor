@@ -46,10 +46,24 @@
                                     </span>
                                 </Note>
                                 <ChildContent>
+                                    @* Before the box, so the box stays in the same column as every other checkbox. *@
+                                    @if (Updates is not null)
+                                    {
+                                        <button id="check-for-updates" type="button"
+                                                class="kh-button kh-button--secondary kh-app-settings__check-updates"
+                                                disabled="@UpdateBusy" @onclick="CheckForUpdatesAsync"
+                                                title="Look for a new version now and download it, showing how far along it is">
+                                            Check for updates
+                                        </button>
+                                    }
                                     <InputCheckbox id="automatic-updates" class="kh-form-check-input"
                                                    @bind-Value="_model.AutomaticUpdates" />
                                 </ChildContent>
                             </SettingRow>
+                            @if (UpdateStatusText is { } updateStatus)
+                            {
+                                <p id="update-status" class="kh-note kh-app-settings__update-status" role="status">@updateStatus</p>
+                            }
                         </div>
                     </section>
 

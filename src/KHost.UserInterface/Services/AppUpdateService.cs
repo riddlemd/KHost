@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Velopack;
+using Velopack.Sources;
 
 namespace KHost.UserInterface.Services;
 
@@ -23,8 +24,55 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
     /// <summary>A newer release the host has been told about, with automatic updates off; else null.</summary>
     public string? AvailableVersion { get; private set; }
 
-    /// <summary>Raised when <see cref="AvailableVersion"/> changes.</summary>
+    /// <summary>Raised when <see cref="AvailableVersion"/> or the manual check's state changes.</summary>
     public event Action? Changed;
+
+    /// <summary>Where the manual "Check for updates" stands, for the App Settings page.</summary>
+    public enum UpdateStatus
+    {
+        /// <summary>Not asked yet this run.</summary>
+        Idle,
+
+        /// <summary>Not an installed copy (a dev run or a loose publish), so there is no feed to ask.</summary>
+        Unavailable,
+
+        /// <summary>Asking the feed.</summary>
+        Checking,
+
+        /// <summary>This is the latest release.</summary>
+        UpToDate,
+
+        /// <summary>Downloading <see cref="StatusVersion"/>; <see cref="Progress"/> says how far.</summary>
+        Downloading,
+
+        /// <summary><see cref="StatusVersion"/> is downloaded and installs when KHost next closes or starts.</summary>
+        Ready,
+
+        /// <summary>The check or the download failed; <see cref="StatusMessage"/> says why.</summary>
+        Failed,
+    }
+
+    /// <summary>The manual check's state.</summary>
+    public UpdateStatus Status { get; private set; }
+
+    /// <summary>Percent downloaded, while <see cref="Status"/> is <see cref="UpdateStatus.Downloading"/>.</summary>
+    public int Progress { get; private set; }
+
+    /// <summary>The release being downloaded or ready.</summary>
+    public string? StatusVersion { get; private set; }
+
+    /// <summary>Why the last check failed.</summary>
+    public string? StatusMessage { get; private set; }
+
+    /// <summary>True when the ready update installs as KHost closes (automatic updates off), false when it
+    /// installs as KHost next starts.</summary>
+    public bool InstallsOnClose { get; private set; }
+
+    /// <summary>The installed copy's feed, once the launch check has found one. Internal so tests can stand one in.</summary>
+    internal IUpdateFeed? Feed { get; set; }
+
+    private readonly Lock _gate = new();
+    private Task? _manual;
 
     /// <summary>Whether this run checks the feed.</summary>
     internal static bool ShouldCheck(string? feedUrl, bool isInstalled) => isInstalled && !string.IsNullOrWhiteSpace(feedUrl);
@@ -52,7 +100,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var feedUrl = configuration[FeedUrlKey];
-        var manager = string.IsNullOrWhiteSpace(feedUrl) ? null : new UpdateManager(feedUrl);
+        var manager = string.IsNullOrWhiteSpace(feedUrl) ? null : new UpdateManager(CreateSource(feedUrl));
         if (!ShouldCheck(feedUrl, manager?.IsInstalled == true))
         {
             logger.LogInformation("Update checks off: {Reason}",
@@ -60,7 +108,115 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             return;
         }
 
-        await CheckAsync(new VelopackFeed(manager!), configuration.GetValue<bool?>(AutomaticKey) ?? true);
+        Feed = new VelopackFeed(manager!);
+        await CheckAsync(Feed, AutomaticSetting);
+    }
+
+    /// <summary>Where updates are read from. A GitHub feed is read release by release (the newest ten), so a copy
+    /// several versions behind finds every small update in between, each from the release it is attached to, and
+    /// steps through them instead of downloading the whole package. Any other URL is one web feed, anything else a
+    /// folder.</summary>
+    /// <remarks>Both the repository's own URL and its <c>releases/latest/download</c> folder, which older settings
+    /// name, read as the repository.</remarks>
+    internal static IUpdateSource CreateSource(string feedUrl)
+    {
+        if (!Uri.TryCreate(feedUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return new SimpleFileSource(new DirectoryInfo(feedUrl));
+
+        var host = uri.Host.ToLowerInvariant();
+        var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (host is "github.com" or "www.github.com" && parts.Length >= 2)
+        {
+            var repo = parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[1][..^4] : parts[1];
+            if (repo.Length > 0)
+                return new GithubSource($"https://github.com/{parts[0]}/{repo}", accessToken: null, prerelease: false);
+        }
+
+        return new SimpleWebSource(uri);
+    }
+
+    private bool AutomaticSetting => configuration.GetValue<bool?>(AutomaticKey) ?? true;
+
+    /// <summary>The App Settings button: checks the feed now and downloads anything newer, showing progress.</summary>
+    /// <remarks>Pressed again while one is running, it joins that one rather than starting a second download. With
+    /// automatic updates off nothing installs at start, so a download the host asked for is set to install as KHost
+    /// closes; with them on, the next start installs it as it always does. Never restarts KHost.</remarks>
+    public Task CheckNowAsync(bool? automatic = null)
+    {
+        lock (_gate)
+        {
+            if (_manual is { IsCompleted: false })
+                return _manual;
+            return _manual = RunManualAsync(automatic ?? AutomaticSetting);
+        }
+    }
+
+    private async Task RunManualAsync(bool automatic)
+    {
+        if (Feed is not { } feed)
+        {
+            SetStatus(UpdateStatus.Unavailable);
+            return;
+        }
+
+        try
+        {
+            SetStatus(UpdateStatus.Checking);
+            if (await feed.CheckAsync() is not { } version)
+            {
+                SetStatus(UpdateStatus.UpToDate);
+                return;
+            }
+
+            StatusVersion = version;
+            SetStatus(UpdateStatus.Downloading, 0);
+            await feed.DownloadAsync(percent => SetStatus(UpdateStatus.Downloading, percent));
+            // Held until KHost closes (StopAsync): Velopack's installer waits only a minute for KHost to exit, then
+            // replaces it anyway, so starting it now would swap the app out from under a running show.
+            InstallsOnClose = !automatic;
+
+            logger.LogInformation("Update {Version} downloaded on request", version);
+            SetStatus(UpdateStatus.Ready, 100);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Manual update check failed");
+            StatusMessage = ex.Message;
+            SetStatus(UpdateStatus.Failed);
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>KHost is closing: with automatic updates off, a download the host asked for is installed now, by
+    /// Velopack's installer once this process has exited. With them on, the next start installs it.</remarks>
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+
+        if (Status != UpdateStatus.Ready || !InstallsOnClose || Feed is not { } feed)
+            return;
+
+        try
+        {
+            logger.LogInformation("Installing update {Version} as KHost closes", StatusVersion);
+            feed.InstallOnExit();
+        }
+        catch (Exception ex)
+        {
+            // Closing must never fail over an update; the download stays for the next try.
+            logger.LogWarning(ex, "Could not start installing update {Version}", StatusVersion);
+        }
+    }
+
+    private void SetStatus(UpdateStatus status, int progress = 0)
+    {
+        // Velopack reports every few percent; only a change is worth a redraw.
+        if (Status == status && Progress == progress)
+            return;
+
+        Status = status;
+        Progress = progress;
+        Changed?.Invoke();
     }
 
     /// <summary>The one check a run makes: download what is newer, or with <paramref name="automatic"/> off only
@@ -106,8 +262,12 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         /// <summary>The newer release's version, or null when this is the latest.</summary>
         Task<string?> CheckAsync();
 
-        /// <summary>Downloads the release the last check found.</summary>
-        Task DownloadAsync();
+        /// <summary>Downloads the release the last check found, reporting percent done.</summary>
+        Task DownloadAsync(Action<int>? progress = null);
+
+        /// <summary>Starts Velopack's installer for the downloaded release, which waits for KHost to exit (a minute at
+        /// most) and does not start it again. Call only as KHost closes.</summary>
+        void InstallOnExit();
     }
 
     private sealed class VelopackFeed(UpdateManager manager) : IUpdateFeed
@@ -120,6 +280,13 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             return _found?.TargetFullRelease.Version.ToString();
         }
 
-        public Task DownloadAsync() => _found is null ? Task.CompletedTask : manager.DownloadUpdatesAsync(_found);
+        public Task DownloadAsync(Action<int>? progress = null)
+            => _found is null ? Task.CompletedTask : manager.DownloadUpdatesAsync(_found, progress);
+
+        public void InstallOnExit()
+        {
+            if (_found is not null)
+                manager.WaitExitThenApplyUpdates(_found.TargetFullRelease, silent: true, restart: false);
+        }
     }
 }
