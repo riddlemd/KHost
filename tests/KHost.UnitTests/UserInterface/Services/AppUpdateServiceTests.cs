@@ -71,6 +71,30 @@ public sealed class AppUpdateServiceTests : IDisposable
         Assert.Null(_service.AvailableVersion);
     }
 
+    // --- where updates come from ---
+
+    /// <summary>A GitHub feed is read release by release, so a copy several versions behind finds every small
+    /// update in between, wherever each one is attached, rather than only the newest release's list.</summary>
+    [Theory]
+    [InlineData("https://github.com/riddlemd/KHost/releases/latest/download")]
+    [InlineData("https://github.com/riddlemd/KHost")]
+    [InlineData("https://GitHub.com/riddlemd/KHost.git/")]
+    public void CreateSource_AGitHubFeed_WalksEveryRelease(string feedUrl)
+    {
+        var source = Assert.IsType<Velopack.Sources.GithubSource>(AppUpdateService.CreateSource(feedUrl));
+
+        Assert.Equal("https://github.com/riddlemd/KHost", source.RepoUri.ToString().TrimEnd('/'));
+        Assert.False(source.Prerelease);
+    }
+
+    [Fact]
+    public void CreateSource_AnotherWebFeed_IsReadAsIs()
+        => Assert.IsType<Velopack.Sources.SimpleWebSource>(AppUpdateService.CreateSource("https://updates.example.com/khost"));
+
+    [Fact]
+    public void CreateSource_AFolder_IsReadFromDisk()
+        => Assert.IsType<Velopack.Sources.SimpleFileSource>(AppUpdateService.CreateSource(Path.Combine(_directory, "feed")));
+
     [Fact]
     public void AutomaticAtStartup_NoSettingsFile_IsOn()
         => Assert.True(AppUpdateService.AutomaticAtStartup(Path.Combine(_directory, "settings.json")));

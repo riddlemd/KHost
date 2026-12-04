@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Velopack;
+using Velopack.Sources;
 
 namespace KHost.UserInterface.Services;
 
@@ -52,7 +53,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var feedUrl = configuration[FeedUrlKey];
-        var manager = string.IsNullOrWhiteSpace(feedUrl) ? null : new UpdateManager(feedUrl);
+        var manager = string.IsNullOrWhiteSpace(feedUrl) ? null : new UpdateManager(CreateSource(feedUrl));
         if (!ShouldCheck(feedUrl, manager?.IsInstalled == true))
         {
             logger.LogInformation("Update checks off: {Reason}",
@@ -61,6 +62,29 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         }
 
         await CheckAsync(new VelopackFeed(manager!), configuration.GetValue<bool?>(AutomaticKey) ?? true);
+    }
+
+    /// <summary>Where updates are read from. A GitHub feed is read release by release (the newest ten), so a copy
+    /// several versions behind finds every small update in between, each from the release it is attached to, and
+    /// steps through them instead of downloading the whole package. Any other URL is one web feed, anything else a
+    /// folder.</summary>
+    /// <remarks>Both the repository's own URL and its <c>releases/latest/download</c> folder, which older settings
+    /// name, read as the repository.</remarks>
+    internal static IUpdateSource CreateSource(string feedUrl)
+    {
+        if (!Uri.TryCreate(feedUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
+            return new SimpleFileSource(new DirectoryInfo(feedUrl));
+
+        var host = uri.Host.ToLowerInvariant();
+        var parts = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (host is "github.com" or "www.github.com" && parts.Length >= 2)
+        {
+            var repo = parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[1][..^4] : parts[1];
+            if (repo.Length > 0)
+                return new GithubSource($"https://github.com/{parts[0]}/{repo}", accessToken: null, prerelease: false);
+        }
+
+        return new SimpleWebSource(uri);
     }
 
     /// <summary>The one check a run makes: download what is newer, or with <paramref name="automatic"/> off only
