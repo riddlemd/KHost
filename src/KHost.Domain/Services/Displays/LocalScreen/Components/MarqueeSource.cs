@@ -17,21 +17,21 @@ internal sealed class MarqueeSource : IScreenComponentSource
 {
     public ScreenItem Item => ScreenItem.Marquee;
 
-    /// <summary>Who is next, however the queue, the turns or the mic moved it; and the queue itself,
-    /// since the message's <c>{singers-count}</c> counts it and a singer joining at the back moves no one who is next.</summary>
+    /// <summary>Who is next, however the queue, the turns or the mic moved it; and the queue and its
+    /// songs themselves, since the message's <c>{singers-count}</c> and <c>{songs-count}</c> count them,
+    /// and a singer joining at the back or a song added behind someone's next moves no one who is next.</summary>
     public IDisposable Watch(IMessageBroker broker, Action changed)
-    {
-        var upNext = broker.Subscribe<UpNextChanged>(_ => changed());
-        var queue = broker.Subscribe<SingerQueueChanged>(_ => changed());
-        return new Both(upNext, queue);
-    }
+        => new All(
+            broker.Subscribe<UpNextChanged>(_ => changed()),
+            broker.Subscribe<SingerQueueChanged>(_ => changed()),
+            broker.Subscribe<PerformancesChanged>(_ => changed()));
 
-    private sealed class Both(IDisposable first, IDisposable second) : IDisposable
+    private sealed class All(params IDisposable[] subscriptions) : IDisposable
     {
         public void Dispose()
         {
-            first.Dispose();
-            second.Dispose();
+            foreach (var subscription in subscriptions)
+                subscription.Dispose();
         }
     }
 
@@ -43,7 +43,10 @@ internal sealed class MarqueeSource : IScreenComponentSource
 
         var upcoming = await upNext.ReadAsync(settings.MarqueeSingerCount, cancellationToken);
         // The Singer Queue's own count, as its header badge shows it.
-        var singers = context.Services?.GetService<ISingerQueueService>()?.Users.Count ?? 0;
+        var queued = context.Services?.GetService<ISingerQueueService>()?.Users ?? [];
+        var songs = settings.MarqueeMessage?.Contains(MarqueeText.SongsTag, StringComparison.OrdinalIgnoreCase) == true
+            ? await CountSongsAsync(context.Services, queued)
+            : 0;
         var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
         var colours = settings.ResolveScreenColours();
 
@@ -60,7 +63,7 @@ internal sealed class MarqueeSource : IScreenComponentSource
         return new MarqueeContent
         {
             Entries = segments,
-            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, singers),
+            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, queued.Count, songs),
 
             BackgroundColor = colours.MarqueeBackground,
             TextColor = colours.MarqueeText,
@@ -73,5 +76,16 @@ internal sealed class MarqueeSource : IScreenComponentSource
             ScrollSpeed = settings.MarqueeScrollSpeed,
             PinLabel = settings.MarqueePinLabel,
         };
+    }
+
+    /// <summary>The songs the queue's singers have waiting: the Singer Queue's ♫ figures added up.
+    /// Songs of anyone not in the queue aren't counted. Read only when the message asks for it.</summary>
+    private static async Task<int> CountSongsAsync(IServiceProvider? services, IReadOnlyList<KHostUser> queued)
+    {
+        if (queued.Count == 0 || services?.GetService<IPerformanceService>() is not { } performances)
+            return 0;
+
+        var singers = queued.Select(u => u.Id).ToHashSet();
+        return (await performances.ReadQueuedAsync()).Count(p => singers.Contains(p.SingerId));
     }
 }

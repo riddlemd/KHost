@@ -137,6 +137,18 @@ public class ScreenPreviewMessagesTests
         Assert.Contains(entries, e => e.Item1 == "separator");
     }
 
+    /// <summary>The preview's counts come from its made-up queue: three singers, one song each.</summary>
+    [Fact]
+    public void TheMarquee_CountsTheMadeUpQueue()
+    {
+        var model = Model();
+        model.MarqueeMessage = "{singers-count} singers, {songs-count} songs";
+
+        var marquee = Contents(ScreenPreviewMessages.Build(model))["marquee"]!;
+
+        Assert.Equal("3 singers, 3 songs", (string?)marquee["message"]);
+    }
+
     /// <summary>With no wording of its own a venue's band reads "song - singer", on the screen and here.</summary>
     [Fact]
     public void TheMarquee_WithNoEntryFormat_ReadsAsTheScreensDefault()

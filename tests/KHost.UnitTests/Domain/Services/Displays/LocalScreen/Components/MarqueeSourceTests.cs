@@ -29,7 +29,7 @@ public class MarqueeSourceTests
         var upNext = new UpNextService(
             NullLogger<UpNextService>.Instance, Substitute.For<IMessageBroker>(), _venues, _queue, _performances, _media,
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), TimeProvider.System);
-        var services = new ServiceCollection().AddSingleton<IUpNextService>(upNext).AddSingleton(_queue).BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton<IUpNextService>(upNext).AddSingleton(_queue).AddSingleton(_performances).BuildServiceProvider();
 
         var context = new ScreenComponentContext(
             venue, ScreenLayouts.Resolve(venue?.Settings), services, _playback.CurrentPerformance is not null);
@@ -446,9 +446,35 @@ public class MarqueeSourceTests
         Assert.Equal("Ada (of {singers-count})", string.Concat(band.Entries.Select(e => e.Text)));
     }
 
-    /// <summary>A singer joining at the back moves nobody who is next, but changes the count.</summary>
+    /// <summary>{songs-count} adds up the songs queued by the singers in the queue (the Singer
+    /// Queue's ♫ figures), leaving out songs of anyone who isn't in it.</summary>
     [Fact]
-    public void Watch_HearsTheQueueChange_NotOnlyWhoIsNext()
+    public async Task Songs_AreTheQueuedSingersSongs_InTheMessageOnly()
+    {
+        var ada = Singer("Ada");
+        var bo = Singer("Bo");
+        Arrange(new Venue.VenueSettings
+        {
+            MarqueeEnabled = true,
+            MarqueeSingerCount = 1,
+            MarqueeMessage = "{Songs-Count} songs to go",
+            MarqueeEntryFormat = "{singer} ({songs-count})",
+        }, ada, bo);
+        Queued(ada, "Africa");
+        Queued(ada, "Hello");
+        Queued(bo, "Jolene");
+        Queued(Singer("Out of the queue"), "Toxic");
+
+        var band = await BuildAsync();
+
+        Assert.Equal("3 songs to go", band.Message);
+        Assert.Equal("Ada ({songs-count})", string.Concat(band.Entries.Select(e => e.Text)));
+    }
+
+    /// <summary>A singer joining at the back, or a song added behind someone's next, moves nobody
+    /// who is next but changes a count.</summary>
+    [Fact]
+    public void Watch_HearsTheQueueAndSongChanges_NotOnlyWhoIsNext()
     {
         var broker = new KHost.Domain.Services.Messaging.MessageBroker(NullLogger<KHost.Domain.Services.Messaging.MessageBroker>.Instance);
         var heard = 0;
@@ -456,8 +482,9 @@ public class MarqueeSourceTests
 
         broker.Announce(new KHost.Abstractions.Messaging.Messages.SingerQueueChanged());
         broker.Announce(new KHost.Abstractions.Messaging.Messages.UpNextChanged());
+        broker.Announce(new KHost.Abstractions.Messaging.Messages.PerformancesChanged());
 
-        Assert.Equal(2, heard);
+        Assert.Equal(3, heard);
     }
 
     private void Arrange(Venue.VenueSettings settings, params KHostUser[] queued)
