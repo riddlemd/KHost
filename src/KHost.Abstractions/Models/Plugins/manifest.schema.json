@@ -16,6 +16,10 @@
     "version": { "type": "string", "description": "Plugin version; should match the entry assembly's version." },
     "author": { "type": "string" },
     "description": { "type": "string" },
+    "homepage": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "The plugin's website, linked from the Plugins page. Needs KHost contracts 1.3.0 to show; older hosts ignore it." },
+    "repository": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "Where the plugin's source lives, linked from the Plugins page." },
+    "license": { "type": "string", "description": "The plugin's licence: an SPDX identifier such as MIT or GPL-3.0-only, or a short name." },
+    "support": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "Where to get help or report a problem, linked from the Plugins page." },
     "icon": {
       "type": "string",
       "description": "A Bootstrap Icons glyph name, or \"image\" to use the plugin.icon.png shipped beside this manifest (PNG, at most 128x128). Omit for the generic glyph."

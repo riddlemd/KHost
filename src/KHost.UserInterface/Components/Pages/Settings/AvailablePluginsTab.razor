@@ -89,11 +89,8 @@ else
                     </span>
                     <span class="kh-plugins-manager__sub">
                         @(string.IsNullOrWhiteSpace(entry.Description) ? "No description." : entry.Description)
-                        @if (!string.IsNullOrWhiteSpace(entry.Author))
-                        {
-                            @($" (by {entry.Author})")
-                        }
                     </span>
+                    <PluginMetaLine Items="PluginMeta.ForAvailable(entry, release ?? entry.Releases.FirstOrDefault())" />
                 </span>
                 <div class="kh-plugins-manager__aside">
                     @if (!string.IsNullOrWhiteSpace(entry.Repository))

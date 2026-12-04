@@ -1,0 +1,21 @@
+@if (Items.Count > 0)
+{
+    <div class="kh-plugins-manager__meta">
+        @foreach (var item in Items)
+        {
+            if (item.Url is { } url)
+            {
+                <button type="button" class="kh-plugins-manager__meta-item kh-plugins-manager__meta-link"
+                        title="@item.Title" @onclick="() => ExternalLinks.Open(url)">
+                    <Icon Name="@item.Icon" /><span>@item.Text</span>
+                </button>
+            }
+            else
+            {
+                <span class="kh-plugins-manager__meta-item" title="@item.Title">
+                    <Icon Name="@item.Icon" /><span>@item.Text</span>
+                </span>
+            }
+        }
+    </div>
+}

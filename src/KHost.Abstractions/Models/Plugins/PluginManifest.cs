@@ -21,6 +21,25 @@ public class PluginManifest
     /// none.</summary>
     public string? Description { get; set; }
 
+    /// <summary>The plugin's website, an absolute http(s) URL, linked from the Plugins page. Null when
+    /// the publisher gave none.</summary>
+    /// <remarks>Added in contracts 1.3.0; an older host ignores it.</remarks>
+    public string? Homepage { get; set; }
+
+    /// <summary>Where the plugin's source lives, an absolute http(s) URL, linked from the Plugins page.</summary>
+    /// <remarks>Added in contracts 1.3.0; an older host ignores it.</remarks>
+    public string? Repository { get; set; }
+
+    /// <summary>The plugin's licence as an SPDX identifier (<c>MIT</c>, <c>GPL-3.0-only</c>) or a short
+    /// name, shown on the Plugins page.</summary>
+    /// <remarks>Added in contracts 1.3.0; an older host ignores it.</remarks>
+    public string? License { get; set; }
+
+    /// <summary>Where to get help or report a problem, an absolute http(s) URL, linked from the
+    /// Plugins page.</summary>
+    /// <remarks>Added in contracts 1.3.0; an older host ignores it.</remarks>
+    public string? Support { get; set; }
+
     /// <summary>Path to the plugin's entry point assembly, relative to this manifest's own folder.</summary>
     /// <remarks>Null or blank for a plugin that only ships content, such as <see cref="Themes"/>: it has no
     /// code to load, and needs contracts 1.2.0.</remarks>

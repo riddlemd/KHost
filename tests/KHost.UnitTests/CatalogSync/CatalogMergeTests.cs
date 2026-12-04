@@ -243,6 +243,43 @@ public class CatalogMergeTests
     private static string Snapshot(PluginCatalog catalog)
         => System.Text.Json.JsonSerializer.Serialize(catalog, System.Text.Json.JsonSerializerOptions.Web);
 
+    [Fact]
+    public void Apply_NewEntry_CopiesTheHomepageAndLicence()
+    {
+        var catalog = new PluginCatalog { SchemaVersion = 1 };
+
+        CatalogMerge.Apply(catalog, Facts("1.0.0") with { Homepage = "https://example.test", License = "MIT" });
+
+        Assert.Equal("https://example.test", catalog.Plugins[0].Homepage);
+        Assert.Equal("MIT", catalog.Plugins[0].License);
+    }
+
+    [Fact]
+    public void Apply_KeepsALicenceSomeoneAlreadyWrote()
+    {
+        var catalog = new PluginCatalog { SchemaVersion = 1 };
+        CatalogMerge.Apply(catalog, Facts("1.0.0"));
+        catalog.Plugins[0].License = "Apache-2.0";
+
+        CatalogMerge.Apply(catalog, Facts("1.1.0") with { License = "MIT" });
+
+        Assert.Equal("Apache-2.0", catalog.Plugins[0].License);
+    }
+
+    [Fact]
+    public void Apply_KeepsTheReleaseDate_AndTheFileRoundTripsIt()
+    {
+        var catalog = new PluginCatalog { SchemaVersion = 1 };
+        var facts = Facts("1.0.0");
+        facts.Release.Released = new DateTimeOffset(2026, 11, 21, 18, 0, 0, TimeSpan.Zero);
+
+        CatalogMerge.Apply(catalog, facts);
+        var reread = System.Text.Json.JsonSerializer.Deserialize<PluginCatalog>(CatalogFile.Serialize(catalog),
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
+
+        Assert.Equal(facts.Release.Released, reread.Plugins[0].Releases[0].Released);
+    }
+
     private static SyncFacts Facts(string version, string sha256 = "abc123", string? rid = null) => new()
     {
         Id = PluginId,

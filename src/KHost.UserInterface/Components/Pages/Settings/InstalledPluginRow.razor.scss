@@ -258,3 +258,17 @@
         display: none;
     }
 }
+
+// The meta line sits under the disclosure button, indented like the name above it: same padding and
+// gaps as .kh-plugins-manager__disclosure, with invisible copies of its chevron and glyph.
+.kh-plugins-manager__meta-row {
+    display: flex;
+    gap: 12px;
+    margin-top: -6px;
+    padding: 0 12px 10px 12px;
+}
+
+.kh-plugins-manager__spacer {
+    visibility: hidden;
+    height: 0;
+}

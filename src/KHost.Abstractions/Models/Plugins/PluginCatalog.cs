@@ -36,6 +36,12 @@ public sealed class PluginCatalogEntry
     /// <summary>Where the source lives, so a host can look before installing unsandboxed code.</summary>
     public string? Repository { get; set; }
 
+    /// <summary>The plugin's website, copied from its manifest. Null when the publisher gave none.</summary>
+    public string? Homepage { get; set; }
+
+    /// <summary>The plugin's licence, copied from its manifest. Null when the publisher gave none.</summary>
+    public string? License { get; set; }
+
     /// <summary>What the plugin claims to provide, for the browse list. The loaded row reports what
     /// it actually registered; these are the publisher's word, not the host's.</summary>
     public List<string> Capabilities { get; set; } = [];
@@ -72,6 +78,10 @@ public sealed class PluginCatalogRelease
 
     /// <summary>Download size in bytes, for the install progress bar. Null when unknown.</summary>
     public long? SizeBytes { get; set; }
+
+    /// <summary>When the release was published, from the GitHub release. Null in rows written before
+    /// it was recorded.</summary>
+    public DateTimeOffset? Released { get; set; }
 
     /// <summary>Platform this build targets, e.g. "win-x64"; blank means it runs anywhere.</summary>
     public string? Rid { get; set; }

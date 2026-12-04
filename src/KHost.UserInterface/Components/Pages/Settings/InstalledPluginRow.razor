@@ -63,6 +63,20 @@
         </div>
     </div>
 
+    @{
+        var meta = PluginMeta.ForInstalled(manifest);
+    }
+    @if (meta.Count > 0)
+    {
+        @* Below the disclosure button, not inside it: its links can't live inside another button.
+           The two hidden spacers repeat the chevron and glyph so the line starts under the name. *@
+        <div class="kh-plugins-manager__meta-row">
+            <span class="kh-plugins-manager__chevron kh-plugins-manager__spacer" aria-hidden="true"><Icon Name="chevron-right" /></span>
+            <span class="kh-plugins-manager__glyph kh-plugins-manager__spacer" aria-hidden="true"></span>
+            <PluginMetaLine Items="meta" />
+        </div>
+    }
+
     @if (Open)
     {
         <form class="kh-plugins-manager__panel"
