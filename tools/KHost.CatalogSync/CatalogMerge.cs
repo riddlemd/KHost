@@ -16,6 +16,10 @@ public sealed record SyncFacts
 
     public required string Repository { get; init; }
 
+    public string? Homepage { get; init; }
+
+    public string? License { get; init; }
+
     public IReadOnlyList<string> Capabilities { get; init; } = [];
 
     public required PluginCatalogRelease Release { get; init; }
@@ -57,6 +61,8 @@ public static class CatalogMerge
         if (string.IsNullOrWhiteSpace(entry.Author)) entry.Author = facts.Author;
         if (string.IsNullOrWhiteSpace(entry.Description)) entry.Description = facts.Description;
         if (string.IsNullOrWhiteSpace(entry.Repository)) entry.Repository = facts.Repository;
+        if (string.IsNullOrWhiteSpace(entry.Homepage)) entry.Homepage = facts.Homepage;
+        if (string.IsNullOrWhiteSpace(entry.License)) entry.License = facts.License;
         if (entry.Capabilities.Count == 0 && facts.Capabilities.Count > 0)
             entry.Capabilities = [.. facts.Capabilities];
 

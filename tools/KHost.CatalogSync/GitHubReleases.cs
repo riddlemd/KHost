@@ -12,6 +12,9 @@ public sealed class GitHubRelease
 
     public bool Prerelease { get; set; }
 
+    /// <summary>When the release was published; null for a draft.</summary>
+    [JsonPropertyName("published_at")] public DateTimeOffset? PublishedAt { get; set; }
+
     public List<GitHubAsset> Assets { get; set; } = [];
 }
 

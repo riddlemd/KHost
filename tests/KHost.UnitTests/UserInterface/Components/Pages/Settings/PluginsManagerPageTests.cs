@@ -592,6 +592,81 @@ public class PluginsManagerPageTests : BunitContext
         Assert.Equal("", cut.Find($"{FilterTypeSelector} option[selected]").GetAttribute("value"));
     }
 
+    // ---- Meta line --------------------------------------------------------------------------------
+
+    private const string MetaItemSelector = ".kh-plugins-manager__meta-item";
+
+    [Fact]
+    public void InstalledRow_ShowsTheAuthorLicenceAndLinksTheManifestDeclares()
+    {
+        var plugin = Plugin(PluginStatus.Loaded);
+        plugin.Manifest!.Author = "Jane Doe";
+        plugin.Manifest.License = "MIT";
+        plugin.Manifest.Homepage = "https://janedoe.dev";
+        plugin.Manifest.Repository = "https://github.com/janedoe/plugin";
+        Arrange(plugin, enabled: true);
+
+        var cut = Render<PluginsManagerPage>();
+
+        Assert.Equal(["by Jane Doe", "MIT", "janedoe.dev", "Source"],
+            cut.FindAll(MetaItemSelector).Select(i => i.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void InstalledRow_ClickingALink_OpensItInTheBrowser_WithoutOpeningTheRow()
+    {
+        var plugin = Plugin(PluginStatus.Loaded, Setting("maxResults", PluginSettingType.Int, "Max Results"));
+        plugin.Manifest!.Repository = "https://github.com/janedoe/plugin";
+        Arrange(plugin, enabled: true);
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(".kh-plugins-manager__meta-link").Click();
+
+        _externalLinks.Received(1).Open("https://github.com/janedoe/plugin");
+        Assert.Empty(cut.FindAll(SettingInputSelector));
+    }
+
+    [Fact]
+    public void InstalledRow_WithNothingToShow_HasNoMetaLine()
+    {
+        var plugin = Plugin(PluginStatus.Loaded);
+        plugin.Manifest!.Author = null;
+        Arrange(plugin, enabled: true);
+
+        var cut = Render<PluginsManagerPage>();
+
+        Assert.Empty(cut.FindAll(".kh-plugins-manager__meta-row"));
+    }
+
+    [Fact]
+    public void InstalledSearch_MatchesTheAuthor()
+    {
+        var (first, _) = Named("KaraFun Integration", "Plays KaraFun songs.", "Media provider", PluginStatus.Loaded, enabled: true);
+        first.Manifest!.Author = "KHost";
+        var (second, _) = Named("Twitch Requests", "Chat requests.", "Media provider", PluginStatus.Loaded, enabled: true);
+        second.Manifest!.Author = "Jane Doe";
+        ArrangeMany((first, true), (second, true));
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(FilterSearchSelector).Input("jane");
+
+        Assert.Equal(["Twitch Requests"], RowNames(cut));
+    }
+
+    [Fact]
+    public void AvailableRow_PutsTheAuthorOnTheMetaLine_NotInTheDescription()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        var entry = CatalogEntry(Guid.NewGuid(), "Fresh", CatalogRelease("1.0.0"));
+        entry.Author = "Jane Doe";
+        entry.Releases[0].SizeBytes = 36_864;
+
+        var cut = RenderAvailable(entry);
+
+        Assert.DoesNotContain("Jane Doe", cut.Find($"{AvailableRowSelector} .kh-plugins-manager__sub").TextContent);
+        Assert.Equal(["by Jane Doe", "36 KB"], cut.FindAll($"{AvailableRowSelector} {MetaItemSelector}").Select(i => i.TextContent.Trim()));
+    }
+
     private void ArrangeMany(params (DiscoveredPlugin Plugin, bool Enabled)[] plugins)
     {
         _pluginsService.Plugins.Returns(plugins.Select(p => p.Plugin).ToList());

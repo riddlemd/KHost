@@ -207,7 +207,7 @@ public partial class PluginsManagerPage : IDisposable
 
     /// <summary>The Installed rows the search box and dropdowns let through, in their usual order.</summary>
     private List<DiscoveredPlugin> FilteredPlugins => Plugins
-        .Where(p => PluginListFilter.MatchesQuery(_query, p.DisplayName, p.Manifest?.Description, p.Error))
+        .Where(p => PluginListFilter.MatchesQuery(_query, p.DisplayName, p.Manifest?.Description, p.Manifest?.Author, p.Error))
         .Where(p => PluginListFilter.MatchesType(_installedType, p.Capabilities))
         .Where(p => PluginListFilter.MatchesStatus(_installedStatus,
             PluginListFilter.InstalledStatusOf(GetRowState(p), IsPendingRemoval(p))))

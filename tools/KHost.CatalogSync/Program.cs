@@ -113,6 +113,7 @@ internal static class Program
         row.Sha256 = sha256;
         row.SizeBytes = asset.Size;
         row.Rid = options.Rid;
+        row.Released = release.PublishedAt;
 
         CatalogMerge.Apply(catalog, new SyncFacts
         {
@@ -121,6 +122,8 @@ internal static class Program
             Author = manifest.Author,
             Description = manifest.Description,
             Repository = $"https://github.com/{options.Repository}",
+            Homepage = manifest.Homepage,
+            License = manifest.License,
             Capabilities = options.Capabilities,
             Release = row,
         });
