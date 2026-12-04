@@ -285,6 +285,9 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         if (State != BreakMusicState.Suspended)
             return;
 
+        if (_options.CurrentValue.SkipAfterSong && await SkipToNextTrackAsync(cancellationToken))
+            return;
+
         // Started rather than resumed: the suspend stopped the provider outright, because a bed
         // held open across a whole song is an encode running for nobody. Awaited to completion
         // (and its own lock released) before this locks again, or the two would deadlock each other.
@@ -298,6 +301,43 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         }, cancellationToken);
 
         _broker.Announce(new BreakMusicChanged());
+    }
+
+    /// <summary>Brings a suspended bed back on the next track rather than the one it left.</summary>
+    /// <returns>False when it is not plainly playing afterwards, so the caller starts it as usual: a
+    /// bed left silent while the console shows Playing would be worse than hearing the old track.</returns>
+    private async Task<bool> SkipToNextTrackAsync(CancellationToken cancellationToken)
+    {
+        if (_activeProvider is not { } provider)
+            return false;
+
+        var skipped = await RunLockedAsync(async () =>
+        {
+            try
+            {
+                await provider.SkipAsync(cancellationToken);
+
+                // Null is a provider that cannot tell, which the skip contract says is playing.
+                if (await provider.ReadPlaybackAsync(cancellationToken) is BreakMusicPlayback.Stopped or BreakMusicPlayback.Paused)
+                    return false;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Logger.LogWarning(ex, "{Provider} could not skip to a new track after the song; starting it instead", provider.SourceName);
+                return false;
+            }
+
+            State = BreakMusicState.Playing;
+            return true;
+        }, cancellationToken);
+
+        if (!skipped)
+            return false;
+
+        Logger.LogInformation("Break music back on a new track after the song");
+
+        _broker.Announce(new BreakMusicChanged());
+        return true;
     }
 
     public void Dispose()
@@ -364,6 +404,10 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         public TimeSpan FadeDuration { get; set; } = DefaultFadeDuration;
 
         public static readonly TimeSpan DefaultFadeDuration = TimeSpan.FromSeconds(1.5);
+
+        /// <summary>Brings the bed back after a song or an ad on the next track, rather than the one
+        /// it left. The library provider moves on either way.</summary>
+        public bool SkipAfterSong { get; set; }
 
         // A hand-edited negative reaches providers as zero: the contract promises never negative.
         internal TimeSpan Fade => FadeDuration < TimeSpan.Zero ? TimeSpan.Zero : FadeDuration;

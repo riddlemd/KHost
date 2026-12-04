@@ -43,6 +43,7 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Show:NightEndsAt", "06:00", nameof(AppSettings.NightEndsAt), new TimeOnly(6, 0).ToString() },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
+        { "BreakMusic:SkipAfterSong", "True", nameof(AppSettings.BreakMusicSkipAfterSong), "True" },
         { "Venues:NewVenueBackgrounds", "Advanced", nameof(AppSettings.NewVenueBackgrounds), "Advanced" },
         { "Venues:NewVenuePlaceholderImageId", "0f8fad5b-d9cb-469f-a165-70867728950e", nameof(AppSettings.NewVenuePlaceholderImageId), "0f8fad5b-d9cb-469f-a165-70867728950e" },
         { "Venues:NewVenuePlaceholderImageScaling", "Fill", nameof(AppSettings.NewVenuePlaceholderImageScaling), "Fill" },
@@ -184,7 +185,8 @@ public AppSettingsServiceRoundTripTests()
               },
               "BreakMusic": {
                 "Provider": null,
-                "FadeDuration": "00:00:01.5000000"
+                "FadeDuration": "00:00:01.5000000",
+                "SkipAfterSong": false
               },
               "Venues": {
                 "NewVenueBackgrounds": "Basic",

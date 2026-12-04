@@ -545,6 +545,82 @@ public class BreakMusicServiceTests : IDisposable
         Assert.Equal(BreakMusicState.Stopped, _service.State);
     }
 
+    // --- a new track after each song (App Settings: BreakMusic:SkipAfterSong) ---
+
+    [Fact]
+    public async Task RestoreAsync_SettingOff_CarriesOnWithTheSameTrack()
+    {
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().SkipAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RestoreAsync_SettingOn_ComesBackOnTheNextTrack()
+    {
+        _appSettings.SkipAfterSong = true;
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).SkipAsync(Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, _service.State);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_SettingOn_AfterTheHostPausedIt_SkipsNothing()
+    {
+        _appSettings.SkipAfterSong = true;
+        await PlayingAsync();
+        await _service.PauseAsync();
+        await _service.SuspendAsync();
+
+        await _service.RestoreAsync();
+
+        await _provider.DidNotReceive().SkipAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Paused, _service.State);
+    }
+
+    // A provider whose skip does nothing from a stop must not leave the bed silent while the console says Playing.
+    [Fact]
+    public async Task RestoreAsync_SettingOn_SkipLeavesItSilent_StartsItInstead()
+    {
+        _appSettings.SkipAfterSong = true;
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.ReadPlaybackAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<BreakMusicPlayback?>(BreakMusicPlayback.Paused));
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).SkipAsync(Arg.Any<CancellationToken>());
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, _service.State);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_SettingOn_SkipThrows_StartsItInstead()
+    {
+        _appSettings.SkipAfterSong = true;
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.SkipAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(new InvalidOperationException("no next track")));
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, _service.State);
+    }
+
     [Fact]
     public async Task StopAsync_ThenRestore_DoesNotBringItBack()
     {

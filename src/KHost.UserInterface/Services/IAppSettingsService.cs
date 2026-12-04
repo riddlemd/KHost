@@ -116,6 +116,9 @@ public sealed record AppSettings
     /// <remarks>One of <see cref="BreakMusicFadeChoices"/>.</remarks>
     public double BreakMusicFadeSeconds { get; set; } = BreakMusicService.ServiceOptions.DefaultFadeDuration.TotalSeconds;
 
+    /// <summary>Break music comes back on the next track after a song, not where it left off.</summary>
+    public bool BreakMusicSkipAfterSong { get; set; }
+
     /// <summary>The shipped visualisation playlist a venue starts on when it is added.</summary>
     /// <remarks>A venue already made keeps the playlist it names.</remarks>
     public VenueBackgrounds NewVenueBackgrounds { get; set; } = VenueBackgrounds.Basic;
