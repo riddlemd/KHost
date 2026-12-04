@@ -94,6 +94,7 @@ public class EditVenueDialogSectionsTests : BunitContext
             [
                 "Edit Singer Queue Rotation Strategy",
                 "Songs a singer may have queued", "Refuse a song another singer already has queued",
+                "Remove singers with no songs after",
                 "Warn when queueing a song already queued or recently sung", "Consider a song recently sung within",
                 "Show estimated wait time in the singer queue", "Allow Singer Aliases",
                 "Clear queue when closing",

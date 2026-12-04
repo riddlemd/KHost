@@ -84,6 +84,26 @@ public class EditVenueQueueBehaviourTests : BunitContext
             name => Assert.False(Read(name)));
     }
 
+    /// <summary>The idle-singer wait is one dropdown: Off, then the venue's minutes, each worded.</summary>
+    [Fact]
+    public void IdleSingerWait_OffersOffAndTheMinutes_AndSetsTheChoice()
+    {
+        var model = new EditVenueModel();
+        var cut = Render<EditVenueQueueBehaviour>(parameters => parameters
+            .Add(p => p.Model, model)
+            .AddCascadingValue(new Microsoft.AspNetCore.Components.Forms.EditContext(model)));
+
+        var select = cut.Find("#venue-remove-idle-singers");
+        Assert.Equal(
+            ["Off", "1 minute", "5 minutes", "10 minutes", "15 minutes", "20 minutes", "25 minutes", "30 minutes"],
+            select.QuerySelectorAll("option").Select(o => o.TextContent.Trim()));
+        Assert.Equal("0", select.GetAttribute("value"));
+
+        select.Change("10");
+
+        Assert.Equal(10, model.RemoveIdleSingersAfterMinutes);
+    }
+
     [Fact]
     public void RotationButton_Clicked_OpensTheRotationDialog()
     {

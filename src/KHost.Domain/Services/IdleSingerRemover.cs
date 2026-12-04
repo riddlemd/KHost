@@ -1,0 +1,133 @@
+using KHost.Abstractions.Messaging;
+using KHost.Abstractions.Messaging.Messages;
+using KHost.Abstractions.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+namespace KHost.Domain.Services;
+
+/// <summary>Takes singers out of the queue once they have sat there with no songs for as long as the
+/// venue allows (<see cref="KHost.Abstractions.Models.Venue.VenueSettings.RemoveIdleSingersAfterMinutes"/>).</summary>
+/// <remarks>The wait starts the first time a singer is seen with nothing queued and is forgotten the
+/// moment they have a song again, so it always counts from when they last ran out. A change to the
+/// queue or the songs is looked at straight away, so the wait starts on time; a clock checks the rest.
+/// The singer on the mic is never removed, even while their last song plays, nor the one the console
+/// has selected, whom the host may be working with.</remarks>
+public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
+{
+    /// <summary>How often the waits are checked: removal lands within this of the venue's minutes.</summary>
+    internal static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(10);
+
+    private readonly ILogger<IdleSingerRemover> _logger;
+    private readonly IVenuesService _venues;
+    private readonly ISingerQueueService _queue;
+    private readonly IPerformanceService _performances;
+    private readonly TimeProvider _time;
+    private readonly ITimer _clock;
+    private readonly SubscriptionSet _subscriptions = new();
+    private readonly SemaphoreSlim _sweeping = new(1, 1);
+    private readonly Dictionary<Guid, DateTimeOffset> _emptySince = [];
+
+    // Resolved on use: playback is built from the display providers, which reach the queue.
+    private readonly IServiceProvider _services;
+    private IPlaybackService? Playback => _services.GetService<IPlaybackService>();
+
+    public IdleSingerRemover(
+        ILogger<IdleSingerRemover> logger,
+        IMessageBroker broker,
+        IVenuesService venues,
+        ISingerQueueService queue,
+        IPerformanceService performances,
+        IServiceProvider services,
+        TimeProvider time)
+    {
+        _logger = logger;
+        _venues = venues;
+        _queue = queue;
+        _performances = performances;
+        _services = services;
+        _time = time;
+
+        _subscriptions.Add(broker.Subscribe<SingerQueueChanged>(_ => Sweep()));
+        _subscriptions.Add(broker.Subscribe<PerformancesChanged>(_ => Sweep()));
+        _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => Sweep()));
+        _clock = time.CreateTimer(_ => Sweep(), null, CheckEvery, CheckEvery);
+    }
+
+    private void Sweep() => _ = SweepSafelyAsync();
+
+    private async Task SweepSafelyAsync()
+    {
+        try
+        {
+            await SweepAsync();
+        }
+        catch (Exception ex)
+        {
+            // A failed check is retried on the next tick; it must never take the host down.
+            _logger.LogWarning(ex, "Checking for singers with no songs failed");
+        }
+    }
+
+    /// <summary>One look at the queue: starts the wait for anyone newly without songs, forgets anyone
+    /// who has one again, and removes those whose wait is up.</summary>
+    internal async Task SweepAsync()
+    {
+        await _sweeping.WaitAsync();
+        try
+        {
+            var minutes = (await _venues.ReadSelectedVenueAsync())?.Settings?.RemoveIdleSingersAfterMinutes ?? 0;
+            var waiting = _queue.Users;
+            if (minutes <= 0 || waiting.Count == 0)
+            {
+                _emptySince.Clear();
+                return;
+            }
+
+            var withSongs = (await _performances.ReadQueuedAsync()).Select(p => p.SingerId).ToHashSet();
+            var onTheMic = Playback?.CurrentPerformance?.SingerId;
+
+            // The host may be picking their song right now. Treated like having one, so the wait
+            // starts from zero once the host moves on.
+            var selected = _queue.SelectedUserId;
+            var limit = TimeSpan.FromMinutes(minutes);
+            var now = _time.GetUtcNow();
+            var idle = new HashSet<Guid>();
+
+            foreach (var singer in waiting)
+            {
+                if (withSongs.Contains(singer.Id) || singer.Id == onTheMic || singer.Id == selected)
+                    continue;
+
+                idle.Add(singer.Id);
+                if (!_emptySince.TryGetValue(singer.Id, out var since))
+                {
+                    _emptySince[singer.Id] = now;
+                    continue;
+                }
+
+                if (now - since < limit)
+                    continue;
+
+                _logger.LogInformation("Removing {Singer} from the queue: no songs for {Minutes} minutes", singer.Name, minutes);
+                _emptySince.Remove(singer.Id);
+                idle.Remove(singer.Id);
+                await _queue.RemoveUserAsync(singer.Id);
+            }
+
+            // Anyone who left the queue, or has a song again, starts from zero next time.
+            foreach (var id in _emptySince.Keys.Where(id => !idle.Contains(id)).ToList())
+                _emptySince.Remove(id);
+        }
+        finally
+        {
+            _sweeping.Release();
+        }
+    }
+
+    public void Dispose()
+    {
+        _clock.Dispose();
+        _subscriptions.Dispose();
+    }
+}

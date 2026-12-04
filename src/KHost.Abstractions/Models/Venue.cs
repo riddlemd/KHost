@@ -73,6 +73,13 @@ public class Venue : RepositoryModel
         /// remote sign-ups: the host can always add one more.</remarks>
         public int RemoteSongLimit { get; set; }
 
+        /// <summary>Minutes a singer may sit in the queue with no songs queued before they are taken
+        /// out of it. Zero, the default, is off.</summary>
+        /// <remarks>The wait starts when they run out (or join with none) and starts again if they
+        /// add a song. The singer on the mic and the one the console has selected are never removed. Only the queue is left: the singer and
+        /// their history stay.</remarks>
+        public int RemoveIdleSingersAfterMinutes { get; set; }
+
         /// <summary>Asks for confirmation before a singer is removed from the queue.</summary>
         public bool PromptBeforeRemovingSinger { get; set; } = true;
 
