@@ -164,6 +164,48 @@ test('marquee_ColourOnlyResend_KeepsTheSameNodesSoTheScrollRunsOn', () => {
     assert.notEqual(track.children[0], first);
 });
 
+/// A track whose scroll the test can place: how far through its lap the running animation is.
+function scrollingTrack(element) {
+    const track = element.querySelector('.kh-marquee__track');
+    track.lapProgress = null;
+    track.getAnimations = () => (track.lapProgress === null
+        ? []
+        : [{ effect: { getComputedTiming: () => ({ progress: track.lapProgress }) } }]);
+    return track;
+}
+
+test('marquee_NewWords_KeepTheBandWhereItWas_InsteadOfJumpingBack', () => {
+    const { element, draw } = component('marquee');
+    const track = scrollingTrack(element);
+    track.scrollWidth = 1800; // two 900px copies: a 10s lap at the default speed
+
+    draw({ message: '3 singers tonight' });
+    assert.equal(track.style.animationDelay || '0s', '0s', 'a band just shown starts from its beginning');
+
+    track.lapProgress = 0.5; // 450px along
+    draw({ message: '4 singers tonight' });
+    assert.equal(track.style.animationDelay, '-5s', 'same 450px along the new words');
+
+    // Shorter words: 225px along the old 900px copy is half way along the new 450px one (a 5s lap).
+    track.scrollWidth = 900;
+    track.lapProgress = 0.25;
+    draw({ message: '5 singers' });
+    assert.equal(track.style.animationDelay, '-2.5s');
+});
+
+test('marquee_ANewSpeed_KeepsTheBandWhereItWas', () => {
+    const { element, draw } = component('marquee');
+    const track = scrollingTrack(element);
+    track.scrollWidth = 1800;
+
+    draw({ message: 'Hi', scrollSpeed: 90 });
+    track.lapProgress = 0.5;
+    draw({ message: 'Hi', scrollSpeed: 180 });
+
+    assert.equal(element.style.getPropertyValue('--marquee-duration'), '5s');
+    assert.equal(track.style.animationDelay, '-2.5s', 'half way through the same copy, at the new pace');
+});
+
 test('marquee_WideBand_TilesEnoughCopiesToCoverIt', () => {
     const { element, draw } = component('marquee');
     const track = element.querySelector('.kh-marquee__track');

@@ -63,18 +63,33 @@ function measureMarquee(parts) {
     // One copy's width: the distance a lap actually travels, which is what the venue's speed is in
     // pixels a second of.
     const distance = track.scrollWidth / copies;
-    const duration = `${Math.max(MARQUEE_LAP_MIN_SECONDS, distance / parts.speed)}s`;
+    const seconds = Math.max(MARQUEE_LAP_MIN_SECONDS, distance / parts.speed);
+    const duration = `${seconds}s`;
     const durationChanged = duration !== band.style.getPropertyValue('--marquee-duration');
     band.style.setProperty('--marquee-duration', duration);
 
-    // Otherwise new or differently-timed text inherits however far the old lap had already run. The
-    // animation lives in the stylesheet; clearing it and forcing a reflow restarts its clock.
+    // New words or a new pace re-time the lap. The animation lives in the stylesheet; clearing it
+    // and forcing a reflow restarts its clock, and a negative delay starts the new lap as many
+    // pixels along as the old one had got, so a count ticking over or a singer joining doesn't
+    // send the band back to its start.
     if (parts.restart || durationChanged) {
+        const along = marqueePixelsAlong(parts);
         parts.restart = false;
         track.style.animation = 'none';
         void track.offsetWidth;
         track.style.animation = '';
+        const lead = distance > 0 ? ((along % distance) / distance) * seconds : 0;
+        track.style.animationDelay = lead > 0 ? `-${Number(lead.toFixed(3))}s` : '0s';
     }
+    parts.distance = distance;
+}
+
+/// How many pixels into its current lap the band's scroll is: zero when nothing is running (a band
+/// just shown, or reduced motion holding it still).
+function marqueePixelsAlong(parts) {
+    const running = typeof parts.track.getAnimations === 'function' ? parts.track.getAnimations()[0] : null;
+    const progress = running?.effect?.getComputedTiming?.().progress;
+    return Number.isFinite(progress) && parts.distance > 0 ? progress * parts.distance : 0;
 }
 
 registerComponent('marquee', {
