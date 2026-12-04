@@ -41,13 +41,22 @@ public class MarqueeTextTests
 
     [Fact]
     public void ComposeMessage_ReadsSingers_OnOneLine()
-        => Assert.Equal("12 singers tonight! Add your name", MarqueeText.ComposeMessage("12 singers tonight!\n Add your name".Replace("12", "{singers-count}"), 12));
+        => Assert.Equal("12 singers tonight! Add your name", MarqueeText.ComposeMessage("12 singers tonight!\n Add your name".Replace("12", "{singers-count}"), 12, 0));
+
+    [Fact]
+    public void ComposeMessage_ReadsSongs_BesideSingers()
+        => Assert.Equal("3 singers, 7 songs to go", MarqueeText.ComposeMessage("{singers-count} singers, {SONGS-count} songs to go", 3, 7));
+
+    /// <summary>Like the singers' count, the songs' is the message's alone.</summary>
+    [Fact]
+    public void ComposeEntry_LeavesTheSongsCountTagAlone()
+        => Assert.Equal("Ada {songs-count}", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), "{singer} {songs-count}"));
 
     [Theory]
     [InlineData(null)]
     [InlineData("  ")]
     public void ComposeMessage_Blank_IsNoMessage(string? blank)
-        => Assert.Null(MarqueeText.ComposeMessage(blank, 4));
+        => Assert.Null(MarqueeText.ComposeMessage(blank, 4, 9));
 
     [Fact]
     public void CollapseToOneLine_KeepsTheWordsAndLosesTheShape()

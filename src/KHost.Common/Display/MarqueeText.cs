@@ -15,6 +15,10 @@ public static class MarqueeText
     /// for every upcoming singer, so a count there would repeat with it.</summary>
     public const string SingersTag = "{singers-count}";
 
+    /// <summary>The tag for how many songs the queue's singers have waiting. The message's only, like
+    /// <see cref="SingersTag"/>.</summary>
+    public const string SongsTag = "{songs-count}";
+
     /// <summary>One upcoming turn as the band reads it, from the venue's
     /// <see cref="Venue.VenueSettings.MarqueeEntryFormat"/>.</summary>
     /// <param name="entry">The turn to name.</param>
@@ -38,10 +42,13 @@ public static class MarqueeText
     }
 
     /// <summary>The venue's <see cref="Venue.VenueSettings.MarqueeMessage"/> as the band says it:
-    /// one line, with <c>{singers-count}</c> read as how many singers are in the queue.</summary>
+    /// one line, with <c>{singers-count}</c> read as how many singers are in the queue and
+    /// <c>{songs-count}</c> as how many songs those singers have queued.</summary>
     /// <returns>Null for a null or blank message, which means the band carries no message.</returns>
-    public static string? ComposeMessage(string? message, int singersInQueue)
-        => CollapseToOneLine(message)?.Replace(SingersTag, singersInQueue.ToString(), StringComparison.OrdinalIgnoreCase);
+    public static string? ComposeMessage(string? message, int singersInQueue, int songsQueued)
+        => CollapseToOneLine(message)?
+            .Replace(SingersTag, singersInQueue.ToString(), StringComparison.OrdinalIgnoreCase)
+            .Replace(SongsTag, songsQueued.ToString(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The venue's <see cref="Venue.VenueSettings.MarqueeMessage"/> as one line.</summary>
     /// <returns>Every run of whitespace, line breaks included, as one space, trimmed; null for a
