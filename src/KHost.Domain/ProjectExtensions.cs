@@ -169,6 +169,9 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IQrCodeOfferService>(sp => sp.GetRequiredService<IQrCodeService>());
             serviceCollection.AddSingleton<IUpNextService, UpNextService>();
 
+            // Built at startup so its clock runs whether or not anything else asks for it.
+            serviceCollection.AddSingleton<IStartsWithTheHost, IdleSingerRemover>();
+
             // It subscribes in its constructor, so it must exist before anything announces.
             serviceCollection.AddSingleton<IStartsWithTheHost>(
                 sp => (IStartsWithTheHost)sp.GetRequiredService<IUpNextService>());

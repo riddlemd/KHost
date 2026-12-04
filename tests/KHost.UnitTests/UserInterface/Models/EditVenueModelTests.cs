@@ -46,6 +46,20 @@ public class EditVenueModelTests
         Assert.True(source.Settings.ScreenLayout!.SameMarginsAs(target.Settings.ScreenLayout!), "the edge margins did not round-trip");
     }
 
+    /// <summary>A saved wait that isn't one of the dropdown's choices opens as Off, never as a blank
+    /// dropdown that would save a number the host never picked.</summary>
+    [Theory]
+    [InlineData(7)]
+    [InlineData(-1)]
+    public void From_AnIdleSingerWaitThatIsNoChoice_OpensAsOff(int saved)
+    {
+        var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { RemoveIdleSingersAfterMinutes = saved } };
+
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+
+        Assert.Equal(0, model.RemoveIdleSingersAfterMinutes);
+    }
+
     /// <summary>The settings a venue placed things with before the layout. The layout owns them now:
     /// the model writes each from it on save.</summary>
     private static readonly string[] LegacyPlacement =
@@ -281,6 +295,7 @@ public class EditVenueModelTests
         // Opposite to the queue setting, so a mapping that copied one into the other shows.
         ClearQueuedSongsOnClose = true,
         RemoveUnsungSingersOnClose = true,
+        RemoveIdleSingersAfterMinutes = 15,
         QueueRotation = new QueueRotationConfig { StrategyId = "weighted-fair" },
         BrandingImageMediaId = Guid.NewGuid(),
         AdPoolId = Guid.NewGuid(),

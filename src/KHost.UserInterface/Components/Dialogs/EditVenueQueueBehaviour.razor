@@ -33,6 +33,20 @@
             </span>
             <InputCheckbox id="venue-refuse-song-queued-for-another-singer" class="kh-form-check-input" @bind-Value="Model.RefuseSongQueuedForAnotherSinger" />
         </label>
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-remove-idle-singers" class="kh-form-label">Remove singers with no songs after</label>
+                <span class="kh-note">
+                    Counted from when they run out. Adding a song starts it again. The singer on the mic and the one you have selected stay.
+                </span>
+            </span>
+            <InputSelect id="venue-remove-idle-singers" class="kh-form-select" @bind-Value="Model.RemoveIdleSingersAfterMinutes">
+                @foreach (var minutes in EditVenueModel.IdleSingerMinutesOptions)
+                {
+                    <option value="@minutes">@(minutes == 0 ? "Off" : minutes == 1 ? "1 minute" : $"{minutes} minutes")</option>
+                }
+            </InputSelect>
+        </div>
     </VenueSettingsGroup>
 
     <VenueSettingsGroup Title="Duplicate songs">

@@ -733,6 +733,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("RemoteSongLimit");
 
+                            b1.Property<int>("RemoveIdleSingersAfterMinutes");
+
                             b1.Property<bool>("RemoveUnsungSingersOnClose");
 
                             b1.Property<string>("ScreenBackgroundColor");

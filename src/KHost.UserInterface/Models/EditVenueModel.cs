@@ -9,6 +9,9 @@ public class EditVenueModel
 {
     public static readonly int[] DuplicateWindowOptions = [1, 2, 4, 8, 12];
 
+    /// <summary>The idle-singer waits a host picks from, in minutes; 0 is Off.</summary>
+    public static readonly int[] IdleSingerMinutesOptions = [0, 1, 5, 10, 15, 20, 25, 30];
+
     // The screen's own default look: today's opacity, and the singer/song colour with nothing
     // chosen, which is the same one colour as the band's own text.
     private const int DefaultMarqueeBackgroundOpacity = 82;
@@ -52,6 +55,7 @@ public class EditVenueModel
     public bool ClearQueueOnClose { get; set; } = true;
     public bool ClearQueuedSongsOnClose { get; set; } = true;
     public bool RemoveUnsungSingersOnClose { get; set; }
+    public int RemoveIdleSingersAfterMinutes { get; set; }
 
     /// <summary>Off for a venue never asked, which is why the setting needed no backfill.</summary>
     public bool AllowAliases { get; set; }
@@ -183,6 +187,9 @@ public class EditVenueModel
                 : 4,
             RefuseSongQueuedForAnotherSinger = settings.RefuseSongQueuedForAnotherSinger,
             RemoteSongLimit = settings.RemoteSongLimit,
+            RemoveIdleSingersAfterMinutes = IdleSingerMinutesOptions.Contains(settings.RemoveIdleSingersAfterMinutes)
+                ? settings.RemoveIdleSingersAfterMinutes
+                : 0,
             PromptBeforeRemovingSinger = settings.PromptBeforeRemovingSinger,
             PromptBeforeRemovingPerformance = settings.PromptBeforeRemovingPerformance,
             ClearQueueOnClose = settings.ClearQueueOnClose,
@@ -277,6 +284,7 @@ public class EditVenueModel
         venue.Settings.DuplicateSongWindowHours = DuplicateSongWindowHours;
         venue.Settings.RefuseSongQueuedForAnotherSinger = RefuseSongQueuedForAnotherSinger;
         venue.Settings.RemoteSongLimit = RemoteSongLimit;
+        venue.Settings.RemoveIdleSingersAfterMinutes = RemoveIdleSingersAfterMinutes;
         venue.Settings.PromptBeforeRemovingSinger = PromptBeforeRemovingSinger;
         venue.Settings.PromptBeforeRemovingPerformance = PromptBeforeRemovingPerformance;
         venue.Settings.ClearQueueOnClose = ClearQueueOnClose;
