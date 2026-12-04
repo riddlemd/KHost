@@ -95,6 +95,96 @@ public sealed class AppUpdateServiceTests : IDisposable
     public void CreateSource_AFolder_IsReadFromDisk()
         => Assert.IsType<Velopack.Sources.SimpleFileSource>(AppUpdateService.CreateSource(Path.Combine(_directory, "feed")));
 
+    // --- the manual "Check for updates" button ---
+
+    /// <summary>A dev run or a loose copy has no feed to ask: the button says so instead of pretending.</summary>
+    [Fact]
+    public async Task CheckNow_NotAnInstall_SaysUpdatesAreUnavailable()
+    {
+        await _service.CheckNowAsync();
+
+        Assert.Equal(AppUpdateService.UpdateStatus.Unavailable, _service.Status);
+    }
+
+    [Fact]
+    public async Task CheckNow_NothingNewer_SaysUpToDate()
+    {
+        _service.Feed = _feed;
+
+        await _service.CheckNowAsync();
+
+        Assert.Equal(AppUpdateService.UpdateStatus.UpToDate, _service.Status);
+        Assert.Equal(0, _feed.Downloads);
+    }
+
+    /// <summary>A slow connection shows how far along it is, then that it is ready.</summary>
+    [Fact]
+    public async Task CheckNow_ANewerRelease_DownloadsShowingProgress_ThenIsReady()
+    {
+        _service.Feed = _feed;
+        _feed.Newer = "9.9.9";
+        _feed.ProgressSteps = [10, 55, 100];
+        var seen = new List<(AppUpdateService.UpdateStatus, int)>();
+        _service.Changed += () => seen.Add((_service.Status, _service.Progress));
+
+        await _service.CheckNowAsync(automatic: true);
+
+        Assert.Contains((AppUpdateService.UpdateStatus.Downloading, 55), seen);
+        Assert.Equal(AppUpdateService.UpdateStatus.Ready, _service.Status);
+        Assert.Equal("9.9.9", _service.StatusVersion);
+        Assert.Equal(1, _feed.Downloads);
+    }
+
+    /// <summary>With automatic updates off nothing installs at start, so a download the host asked for installs as
+    /// KHost closes; with them on, the next start installs it as always. Velopack's installer waits only a minute
+    /// for KHost to exit before replacing it anyway, so it must not be started until KHost is actually closing:
+    /// started at download time, it swapped the app out from under a running KHost.</summary>
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public async Task CheckNow_Downloaded_InstallsOnlyOnceKHostIsClosing(bool automatic, int installsOnClose)
+    {
+        _service.Feed = _feed;
+        _feed.Newer = "9.9.9";
+
+        await _service.CheckNowAsync(automatic);
+        Assert.Equal(0, _feed.InstallsOnExit);
+
+        await _service.StopAsync(CancellationToken.None);
+        Assert.Equal(installsOnClose, _feed.InstallsOnExit);
+    }
+
+    [Fact]
+    public async Task CheckNow_AFailingFeed_SaysItFailed_AndCanBeTriedAgain()
+    {
+        _service.Feed = _feed;
+        _feed.Fail = true;
+
+        await _service.CheckNowAsync();
+        Assert.Equal(AppUpdateService.UpdateStatus.Failed, _service.Status);
+        Assert.Contains("feed down", _service.StatusMessage);
+
+        _feed.Fail = false;
+        await _service.CheckNowAsync();
+        Assert.Equal(AppUpdateService.UpdateStatus.UpToDate, _service.Status);
+    }
+
+    /// <summary>Pressed while the launch check is still downloading: one download, not two side by side.</summary>
+    [Fact]
+    public async Task CheckNow_WhileADownloadIsRunning_JoinsIt()
+    {
+        _service.Feed = _feed;
+        _feed.Newer = "9.9.9";
+        _feed.Hold = new TaskCompletionSource();
+
+        var first = _service.CheckNowAsync();
+        var second = _service.CheckNowAsync();
+        _feed.Hold.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(1, _feed.Downloads);
+    }
+
     [Fact]
     public void AutomaticAtStartup_NoSettingsFile_IsOn()
         => Assert.True(AppUpdateService.AutomaticAtStartup(Path.Combine(_directory, "settings.json")));
@@ -124,13 +214,21 @@ public sealed class AppUpdateServiceTests : IDisposable
         public string? Newer { get; set; }
         public bool Fail { get; set; }
         public int Downloads { get; private set; }
+        public int InstallsOnExit { get; private set; }
+        public int[] ProgressSteps { get; set; } = [];
+        public TaskCompletionSource? Hold { get; set; }
 
         public Task<string?> CheckAsync() => Fail ? throw new HttpRequestException("feed down") : Task.FromResult(Newer);
 
-        public Task DownloadAsync()
+        public async Task DownloadAsync(Action<int>? progress = null)
         {
             Downloads++;
-            return Task.CompletedTask;
+            foreach (var step in ProgressSteps)
+                progress?.Invoke(step);
+            if (Hold is not null)
+                await Hold.Task;
         }
+
+        public void InstallOnExit() => InstallsOnExit++;
     }
 }

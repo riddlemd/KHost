@@ -68,6 +68,21 @@
             }
         }
 
+        // Check for updates sits just left of the Update automatically box; the box keeps its column.
+        ::deep .kh-app-settings__check-updates {
+            flex: 0 0 auto;
+            white-space: nowrap;
+
+            + .kh-form-check-input {
+                margin-left: 0;
+            }
+        }
+
+        ::deep .kh-app-settings__update-status {
+            margin: 0;
+            padding: 0 0 8px;
+        }
+
         ::deep .kh-app-settings__number {
             text-align: right;
         }
