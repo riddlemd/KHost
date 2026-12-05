@@ -102,6 +102,23 @@
           }
         }
       }
+    },
+    "sounds": {
+      "type": "array",
+      "description": "Sound Board clips this plugin ships, offered in the pad editor and played from the plugin's folder while the plugin is loaded. Needs KHost contracts 1.4.0 or later.",
+      "items": {
+        "type": "object",
+        "required": ["file"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "What the pad editor calls it; omitted falls back to the file name." },
+          "file": {
+            "type": "string",
+            "pattern": "^([^/\\\\]+/)*[a-z0-9]+(-[a-z0-9]+)*\\.(mp3|m4a|aac|ogg|opus|wav|flac)$",
+            "description": "An audio file inside the plugin's folder, relative to this manifest, under 5 MB: mp3, m4a, aac, ogg, opus, wav or flac. Its file name (lowercase letters, digits and dashes) is the sound's id. Level it like KHost's built-in clips (about -8.4 LUFS at its loudest moment)."
+          }
+        }
+      }
     }
   }
 }

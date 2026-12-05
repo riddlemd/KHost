@@ -41,8 +41,8 @@ public class PluginManifest
     public string? Support { get; set; }
 
     /// <summary>Path to the plugin's entry point assembly, relative to this manifest's own folder.</summary>
-    /// <remarks>Null or blank for a plugin that only ships content, such as <see cref="Themes"/>: it has no
-    /// code to load, and needs contracts 1.2.0.</remarks>
+    /// <remarks>Null or blank for a plugin that only ships content, such as <see cref="Themes"/> (contracts
+    /// 1.2.0) or <see cref="Sounds"/> (contracts 1.4.0): it has no code to load.</remarks>
     public string? EntryAssembly { get; set; }
 
     /// <summary>The legacy plugin API number, read only from a manifest built before contracts 1.0
@@ -69,4 +69,9 @@ public class PluginManifest
     /// <summary>Console themes this plugin ships: stylesheets the host offers beside its built-ins and
     /// serves as written, while the plugin is loaded.</summary>
     public List<PluginThemeDefinition> Themes { get; set; } = [];
+
+    /// <summary>Sound Board clips this plugin ships: audio files the host offers in the pad editor and
+    /// serves from the plugin's folder, while the plugin is loaded.</summary>
+    /// <remarks>Added in contracts 1.4.0; a plugin that ships only sounds needs it.</remarks>
+    public List<PluginSoundDefinition> Sounds { get; set; } = [];
 }

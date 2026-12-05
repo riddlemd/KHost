@@ -96,6 +96,47 @@
         &:focus-within .kh-sound-board__edit {
             opacity: 1;
         }
+
+        // Its sound is out of reach (pack off or gone, file missing): the pad keeps its place, a dark tint
+        // of its colour and its name, and plays nothing until the sound is back.
+        &--off {
+            background: color-mix(in srgb, var(--kh-pad) 22%, var(--kh-bg-card));
+            box-shadow: none;
+            cursor: default;
+
+            &:active {
+                transform: none;
+            }
+
+            .kh-sound-board__name {
+                color: var(--kh-text-muted);
+                text-shadow: none;
+            }
+
+            // The Icon is a child component, so its <i> carries no scope attribute: reach it with ::deep.
+            ::deep .kh-sound-board__badge {
+                position: absolute;
+                left: 9px;
+                bottom: 9px;
+                font-size: 0.85rem;
+                color: var(--kh-text-secondary);
+            }
+        }
+    }
+
+    // Under the editor's Sound list when the pad can't play: why, and how it comes back.
+    &__unavailable {
+        display: flex;
+        gap: 6px;
+        align-items: flex-start;
+        margin: 0;
+        padding: 6px 8px;
+        font-size: 0.76rem;
+        line-height: 1.4;
+        color: var(--kh-warning);
+        background: var(--kh-warning-subtle);
+        border: 1px solid var(--kh-warning-border-subtle);
+        border-radius: 6px;
     }
 
     // Brand-free text on any pad colour: white with a shadow reads on all eight.

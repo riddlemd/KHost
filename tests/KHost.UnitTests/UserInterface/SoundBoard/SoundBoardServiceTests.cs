@@ -300,4 +300,56 @@ public class SoundBoardServiceTests
     public async Task ASongSlotOffTheRow_IsRefused(int slot)
         => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
             () => Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = slot, Name = "x", Clip = "gong.mp3" }));
+
+    // --- sound packs ---
+
+    [Fact]
+    public async Task APackPad_IsSavedWithItsLink_AndKeepsItAcrossALoad()
+    {
+        await Service().SaveButtonAsync(new SoundBoardPad { Slot = 12, Name = "Bell", PluginId = "p1", PluginSound = "bell", PluginName = "Pub Pack" });
+
+        var pad = (await Service().LoadAsync()).At(12)!;
+
+        Assert.True(pad.HasSound);
+        Assert.Equal(("p1", "bell", "Pub Pack"), (pad.PluginId, pad.PluginSound, pad.PluginName));
+    }
+
+    /// <summary>A pad plays one sound: a library clip wins, then a built-in, then a pack's.</summary>
+    [Fact]
+    public async Task APadGivenAnotherSound_NoLongerLinksToThePack()
+    {
+        await Service().SaveButtonAsync(new SoundBoardPad { Slot = 12, Name = "Gong", Clip = "gong.mp3", PluginId = "p1", PluginSound = "bell", PluginName = "Pub Pack" });
+
+        var pad = (await Service().LoadAsync()).At(12)!;
+
+        Assert.Equal("gong.mp3", pad.Clip);
+        Assert.Null(pad.PluginId);
+        Assert.Null(pad.PluginSound);
+        Assert.Null(pad.PluginName);
+    }
+
+    [Fact]
+    public async Task CopyingAPackPadToTheSong_KeepsItsLink()
+    {
+        var song = Guid.NewGuid();
+        await Service().SaveButtonAsync(new SoundBoardPad { Slot = 12, Name = "Bell", PluginId = "p1", PluginSound = "bell", PluginName = "Pub Pack" });
+
+        await Service().CopyToSongAsync(12, song, 0);
+
+        var copy = (await Service().LoadAsync()).SongPadAt(song, 0)!;
+        Assert.Equal(("p1", "bell"), (copy.PluginId, copy.PluginSound));
+    }
+
+    /// <summary>A board saved before sound packs has none of their fields; it loads as it was.</summary>
+    [Fact]
+    public void ABoardSavedBeforeSoundPacks_ReadsAsItWas()
+    {
+        var board = System.Text.Json.JsonSerializer.Deserialize<KHost.UserInterface.Models.SoundBoard>(
+            """{ "pads": [{ "slot": 0, "name": "Airhorn", "clip": "airhorn.mp3", "colour": "#22a06b", "volume": 0.5 }] }""",
+            System.Text.Json.JsonSerializerOptions.Web)!;
+
+        var pad = Assert.Single(board.Pads);
+        Assert.True(pad.HasSound);
+        Assert.Null(pad.PluginId);
+    }
 }

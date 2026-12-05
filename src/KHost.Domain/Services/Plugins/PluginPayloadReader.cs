@@ -63,7 +63,7 @@ public class PluginPayloadReader : IPluginPayloadReader
 
         // The manifest came off the network and the loader hands EntryAssembly straight to
         // LoadFromAssemblyPath, so a traversing name would load an assembly from outside the folder.
-        // A plugin of content alone (themes) names none; its theme files are checked as it is found.
+        // A plugin of content alone (themes, sounds) names none; its files are checked as it is found.
         if (!string.IsNullOrWhiteSpace(manifest.EntryAssembly))
         {
             var entryPath = Path.GetFullPath(Path.Combine(root, manifest.EntryAssembly));
@@ -74,7 +74,7 @@ public class PluginPayloadReader : IPluginPayloadReader
             if (!File.Exists(entryPath))
                 throw new InvalidOperationException($"Entry assembly '{manifest.EntryAssembly}' is missing from the download.");
         }
-        else if (manifest.Themes.Count == 0)
+        else if (manifest.Themes.Count == 0 && manifest.Sounds.Count == 0)
             throw new InvalidOperationException("The download has no entry assembly and nothing else to install.");
 
         // Read only once the entry is known to sit inside the folder, since its .deps.json sits beside it.

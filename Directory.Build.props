@@ -11,7 +11,7 @@
     enum value. A minor is an addition; a patch a fix in KHost.Common with no change of shape.
   -->
   <PropertyGroup>
-    <ContractsVersion>1.3.0</ContractsVersion>
+    <ContractsVersion>1.4.0</ContractsVersion>
     <!--
       The assembly version is pinned and the package version is not, because they answer to
       different people. A plugin's compiled reference binds to this number, so moving it makes

@@ -1,7 +1,9 @@
 using Bunit;
 using KHost.Abstractions.Models;
+using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
+using KHost.Domain.Services.Plugins;
 using KHost.UserInterface.Components.Dialogs;
 using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
@@ -16,7 +18,17 @@ public class SoundBoardDialogTests : BunitContext
 {
     private readonly ISoundBoardService _boards = Substitute.For<ISoundBoardService>();
     private readonly IMediaService _media;
-    private readonly Media _clip = new() { Id = Guid.NewGuid(), FilePath = "/sounds/airhorn.mp3", Title = "Airhorn", Type = MediaType.Audio };
+    private static readonly string ClipFile = WriteClip();
+    private readonly Media _clip = new() { Id = Guid.NewGuid(), FilePath = ClipFile, Title = "Airhorn", Type = MediaType.Audio };
+    private readonly IPluginsService _plugins = Substitute.For<IPluginsService>();
+    private readonly List<DiscoveredPlugin> _discovered = [];
+
+    private static string WriteClip()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"khost-sound-board-{Guid.NewGuid():N}.mp3");
+        File.WriteAllBytes(path, [0x49, 0x44, 0x33]);
+        return path;
+    }
     private Board _board = new();
 
     public SoundBoardDialogTests()
@@ -29,6 +41,8 @@ public class SoundBoardDialogTests : BunitContext
         var uploader = Substitute.For<IMediaUploader>();
         uploader.ExtensionsFor(Arg.Any<IEnumerable<MediaType>>()).Returns([".mp3"]);
 
+        _plugins.Plugins.Returns(_discovered);
+        Services.AddSingleton(_plugins);
         Services.AddSingleton(_boards);
         Services.AddSingleton(uploader);
         Services.AddSingleton<ISoundBoardSong>(_song);
@@ -407,5 +421,186 @@ public class SoundBoardDialogTests : BunitContext
 
         dialog.Find(".kh-dialog__close-btn").Click();
         Assert.True(closed);
+    }
+
+    // --- sound packs: clips a plugin ships ---
+
+    private const string PackId = "50000000-0000-4000-8000-0000000005b1";
+
+    /// <summary>Pub Pack, with its clips, loaded or not.</summary>
+    private DiscoveredPlugin AddPack(PluginStatus status, params string[] soundIds)
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "khost-pub-pack");
+        var pack = new DiscoveredPlugin
+        {
+            Directory = folder,
+            Manifest = new PluginManifest { Id = Guid.Parse(PackId), Name = "Pub Pack", Version = "1.0.0" },
+            Status = status,
+        };
+        foreach (var id in soundIds)
+            pack.Sounds.Add(new PluginSoundFile(id, string.Join(' ', id.Split('-')).ToUpperInvariant()[0] + string.Join(' ', id.Split('-'))[1..], Path.Combine(folder, id + ".mp3")));
+        _discovered.Add(pack);
+        return pack;
+    }
+
+    private static SoundBoardPad PackPad(int slot, string sound, string name)
+        => new() { Slot = slot, Name = name, PluginId = PackId, PluginSound = sound, PluginName = "Pub Pack", Colour = "#c78a1c" };
+
+    [Fact]
+    public void APackPad_PlaysFromThePacksSoundRoute_WhileThePackIsLoaded()
+    {
+        AddPack(PluginStatus.Loaded, "last-orders");
+        _board = new Board { Pads = [PackPad(12, "last-orders", "Last orders bell")] };
+
+        var pad = Open().Find("[data-slot='12']");
+
+        Assert.Equal($"/plugins/{PackId}/sounds/last-orders", pad.GetAttribute("data-url"));
+        Assert.DoesNotContain("kh-sound-board__pad--off", pad.ClassList);
+    }
+
+    /// <summary>The pack is switched off: the pad keeps its place, name and colour, plays nothing and says why.</summary>
+    [Fact]
+    public void APackPad_WhileThePackIsOff_IsDisabled_KeepingItsLook_AndSaysWhy()
+    {
+        AddPack(PluginStatus.Disabled, "last-orders");
+        _board = new Board { Pads = [PackPad(12, "last-orders", "Last orders bell")] };
+
+        var pad = Open().Find("[data-slot='12']");
+
+        Assert.Null(pad.GetAttribute("data-url"));
+        Assert.Contains("kh-sound-board__pad--off", pad.ClassList);
+        Assert.Equal("true", pad.GetAttribute("aria-disabled"));
+        Assert.Contains("Last orders bell", pad.TextContent);
+        Assert.Contains("--kh-pad: #c78a1c", pad.GetAttribute("style"));
+        Assert.Contains("Pub Pack is off or not installed", pad.GetAttribute("title"));
+        Assert.Empty(pad.QuerySelectorAll(".bi-question-circle"));
+    }
+
+    /// <summary>Removed altogether, the pack can't be asked its name; the pad kept it.</summary>
+    [Fact]
+    public void APackPad_ForAPackNoLongerInstalled_NamesThePackItCameFrom()
+    {
+        _board = new Board { Pads = [PackPad(12, "last-orders", "Last orders bell")] };
+
+        var pad = Open().Find("[data-slot='12']");
+
+        Assert.Null(pad.GetAttribute("data-url"));
+        Assert.Contains("Pub Pack is off or not installed", pad.GetAttribute("title"));
+    }
+
+    /// <summary>The pack is on, but its update dropped this clip: a different reason, and a question mark.</summary>
+    [Fact]
+    public void APackPad_WhoseClipAnUpdateDropped_SaysSo_WithAQuestionMark()
+    {
+        AddPack(PluginStatus.Loaded, "glass-clink");
+        _board = new Board { Pads = [PackPad(12, "pint-pour", "Pint pour")] };
+
+        var pad = Open().Find("[data-slot='12']");
+
+        Assert.Null(pad.GetAttribute("data-url"));
+        Assert.Contains("kh-sound-board__pad--off", pad.ClassList);
+        Assert.Contains("Pint pour is no longer in Pub Pack", pad.GetAttribute("title"));
+        Assert.NotEmpty(pad.QuerySelectorAll(".bi-question-circle"));
+    }
+
+    [Fact]
+    public void ALibraryPad_WhoseFileIsGone_IsDisabled_NotCleared()
+    {
+        var gone = new Media { Id = Guid.NewGuid(), FilePath = Path.Combine(Path.GetTempPath(), $"gone-{Guid.NewGuid():N}.mp3"), Title = "Gone", Type = MediaType.Audio };
+        _media.ReadAsync(gone.Id).Returns(gone);
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 3, Name = "Gone", MediaId = gone.Id }] };
+
+        var pad = Open().Find("[data-slot='3']");
+
+        Assert.Null(pad.GetAttribute("data-url"));
+        Assert.Contains("kh-sound-board__pad--off", pad.ClassList);
+        Assert.Contains("Gone", pad.TextContent);
+        Assert.Contains("missing", pad.GetAttribute("title"));
+    }
+
+    [Fact]
+    public void ASongPad_FromAPackThatIsOff_IsDisabledToo()
+    {
+        AddPack(PluginStatus.Disabled, "pint-pour");
+        _song.Is(WarPigs);
+        _board = new Board { Songs = [new SongPads { MediaId = WarPigs.MediaId, Pads = [PackPad(1, "pint-pour", "Pint pour")] }] };
+
+        var pad = Open().Find("[data-song-slot='1']");
+
+        Assert.Null(pad.GetAttribute("data-url"));
+        Assert.Contains("kh-sound-board__pad--off", pad.ClassList);
+    }
+
+    /// <summary>A disabled pad can still be edited: the editor says why, can't try the sound, and Done keeps
+    /// the link so the pad wakes up with the pack.</summary>
+    [Fact]
+    public async Task ADisabledPad_StillOpensTheEditor_ThatSaysWhy_AndDoneKeepsTheLink()
+    {
+        AddPack(PluginStatus.Disabled, "last-orders");
+        _board = new Board { Pads = [PackPad(12, "last-orders", "Last orders bell")] };
+        var dialog = Open();
+
+        dialog.Find("[data-slot='12']").ContextMenu();
+
+        Assert.Contains("Pub Pack is off or not installed", dialog.Find(".kh-sound-board__unavailable").TextContent);
+        Assert.True(dialog.Find(".kh-sound-board__try").HasAttribute("disabled"));
+        Assert.False(dialog.FindAll(".kh-sound-board__editor-actions button").Last().HasAttribute("disabled"));
+
+        dialog.FindAll(".kh-sound-board__editor-actions button").Last().Click();
+
+        await _boards.Received(1).SaveButtonAsync(Arg.Is<SoundBoardPad>(p =>
+            p.Slot == 12 && p.PluginId == PackId && p.PluginSound == "last-orders" && p.Clip == null && p.MediaId == null));
+    }
+
+    [Fact]
+    public void TheEditor_ListsEachPacksSounds_InAGroupNamedAfterThePack_MarkingPacksThatAreOff()
+    {
+        AddPack(PluginStatus.Loaded, "last-orders", "glass-clink");
+        var off = AddPack(PluginStatus.Disabled, "kazoo");
+        off.Manifest!.Name = "Party Horns";
+        off.Manifest.Id = Guid.NewGuid();
+        var dialog = Open();
+        dialog.Find("[data-slot='12']").Click();
+
+        var groups = dialog.FindAll(".kh-sound-board__source optgroup").Select(g => g.GetAttribute("label")).ToList();
+
+        Assert.Equal(["Built-in", "Party Horns (off)", "Pub Pack"], groups);
+        var pub = dialog.Find(".kh-sound-board__source optgroup[label='Pub Pack']");
+        Assert.Equal(["Glass clink", "Last orders"], pub.QuerySelectorAll("option").Select(o => o.TextContent.Trim()).Order());
+        Assert.Contains("pack is off", dialog.Find(".kh-sound-board__source optgroup[label='Party Horns (off)'] option").TextContent);
+    }
+
+    [Fact]
+    public async Task PickingAPackSound_LinksThePadToIt_NamesIt_AndHidesTheLibraryPicker()
+    {
+        AddPack(PluginStatus.Loaded, "last-orders");
+        var dialog = Open();
+        dialog.Find("[data-slot='12']").Click();
+
+        dialog.Find(".kh-sound-board__source").Change($"plugin:{PackId}/last-orders");
+
+        Assert.Equal("Last orders", dialog.Find(".kh-sound-board__editor input.kh-form-control").GetAttribute("value"));
+        Assert.Empty(dialog.FindComponents<KHost.UserInterface.Components.MediaPicker>());
+        Assert.False(dialog.Find(".kh-sound-board__try").HasAttribute("disabled"));
+        dialog.FindAll(".kh-sound-board__editor-actions button").Last().Click();
+
+        await _boards.Received(1).SaveButtonAsync(Arg.Is<SoundBoardPad>(p =>
+            p.Slot == 12 && p.PluginId == PackId && p.PluginSound == "last-orders" && p.PluginName == "Pub Pack"
+            && p.Clip == null && p.MediaId == null));
+    }
+
+    [Fact]
+    public async Task PickingABuiltInSound_OverAPackSound_DropsTheLink()
+    {
+        AddPack(PluginStatus.Loaded, "last-orders");
+        _board = new Board { Pads = [PackPad(12, "last-orders", "Last orders")] };
+        var dialog = Open();
+        dialog.Find("[data-slot='12']").ContextMenu();
+
+        dialog.Find(".kh-sound-board__source").Change("gong.mp3");
+        dialog.FindAll(".kh-sound-board__editor-actions button").Last().Click();
+
+        await _boards.Received(1).SaveButtonAsync(Arg.Is<SoundBoardPad>(p =>
+            p.Clip == "gong.mp3" && p.Name == "Gong" && p.PluginId == null && p.PluginSound == null));
     }
 }

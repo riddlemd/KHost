@@ -85,8 +85,19 @@ public sealed class SoundBoardPad
     public Guid? MediaId { get; set; }
 
     /// <summary>One of KHost's built-in sounds (<see cref="BuiltInSounds"/>), by file name, or null.
-    /// A pad plays one or the other.</summary>
+    /// A pad plays one sound: a library clip, a built-in or a sound pack's.</summary>
     public string? Clip { get; set; }
+
+    /// <summary>The sound pack (a plugin's id) whose clip <see cref="PluginSound"/> names, or null. A pad
+    /// keeps it while the pack is off or gone, so it plays again when the pack is back.</summary>
+    public string? PluginId { get; set; }
+
+    /// <summary>The pack's sound, by its id (the file's name less its extension), or null.</summary>
+    public string? PluginSound { get; set; }
+
+    /// <summary>The pack's name when the sound was picked: what the pad says it waits for once the pack
+    /// itself can no longer be asked.</summary>
+    public string? PluginName { get; set; }
 
     public string Colour { get; set; } = SoundBoard.Colours[0];
 
@@ -95,9 +106,17 @@ public sealed class SoundBoardPad
 
     public const double DefaultVolume = 0.8;
 
-    public bool HasSound => MediaId is not null || BuiltInSounds.Find(Clip) is not null;
+    /// <summary>Whether a sound is picked, playable now or not: a pack's clip counts while the pack is
+    /// off, since the pad waits for it.</summary>
+    public bool HasSound => MediaId is not null || BuiltInSounds.Find(Clip) is not null || IsFromPack;
 
-    public SoundBoardPad Copy() => new() { Slot = Slot, Name = Name, MediaId = MediaId, Clip = Clip, Colour = Colour, Volume = Volume };
+    public bool IsFromPack => !string.IsNullOrWhiteSpace(PluginId) && !string.IsNullOrWhiteSpace(PluginSound);
+
+    public SoundBoardPad Copy() => new()
+    {
+        Slot = Slot, Name = Name, MediaId = MediaId, Clip = Clip, Colour = Colour, Volume = Volume,
+        PluginId = PluginId, PluginSound = PluginSound, PluginName = PluginName,
+    };
 }
 
 /// <summary>A sound that ships with KHost, in <c>wwwroot/sounds/board</c>. Where each came from and
