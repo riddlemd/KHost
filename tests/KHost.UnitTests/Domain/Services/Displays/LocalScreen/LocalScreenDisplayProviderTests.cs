@@ -1084,7 +1084,7 @@ public class LocalScreenDisplayProviderTests
     }
 
     [Fact]
-    public async Task TheVenueNeverSetAnInset_TakesTheHostsOwnEdgeMargin()
+    public async Task TheVenueNeverSetAnInset_IsFlush()
     {
         ArrangeBreakMusic(offset: 0);
         using var provider = DrawingProvider();
@@ -1092,7 +1092,7 @@ public class LocalScreenDisplayProviderTests
         _realBroker.Announce(new SelectedVenueChanged());
 
         Assert.True(await WaitForSentAsync<SetScreenLayoutCommand>(layout =>
-            new[] { layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight }.All(m => Math.Abs(m - 0.2) < 0.001)));
+            new[] { layout.MarginTop, layout.MarginBottom, layout.MarginLeft, layout.MarginRight }.All(m => m == 0)));
     }
 
     /// <summary>ExtraLarge is the step appended after Large, and must reach the screen unmapped to

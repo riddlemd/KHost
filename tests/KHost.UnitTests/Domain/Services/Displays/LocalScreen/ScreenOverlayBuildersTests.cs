@@ -84,20 +84,20 @@ public class ScreenOverlayBuildersTests
     [Theory]
     [InlineData(0.0)]
     [InlineData(-1.0)]
-    public void BuildScreenLayout_NoMarginSet_TakesTheScreensDefault(double offset)
+    public void BuildScreenLayout_NoMarginSet_IsFlush(double offset)
     {
         var layout = Layout();
         layout.MarginBottom = 3;
 
         var command = ScreenOverlayBuilders.BuildScreenLayout(new Venue.VenueSettings { QrCodeOffset = offset }, layout);
 
-        Assert.Equal((0.2, 3.0, 0.2, 0.2), Margins(command));
+        Assert.Equal((0.0, 3.0, 0.0, 0.0), Margins(command));
     }
 
     [Fact]
-    public void BuildScreenLayout_NoVenue_TakesTheScreensDefault()
+    public void BuildScreenLayout_NoVenue_IsFlush()
     {
-        Assert.Equal((0.2, 0.2, 0.2, 0.2), Margins(ScreenOverlayBuilders.BuildScreenLayout(null, Layout())));
+        Assert.Equal((0.0, 0.0, 0.0, 0.0), Margins(ScreenOverlayBuilders.BuildScreenLayout(null, Layout())));
     }
 
     [Fact]

@@ -10,9 +10,6 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// sends nothing. Each component's own content is its source's (<c>Components/</c>).</summary>
 internal static class ScreenOverlayBuilders
 {
-    /// <summary>Almost flush, as a percent of the shorter side: overscan crops a flush edge.</summary>
-    internal const double DefaultEdgeMargin = 0.2;
-
     /// <summary>The venue's colours for everything drawn besides the marquee; every one null, the
     /// screen's own, with no venue selected.</summary>
     internal static SetScreenThemeCommand BuildScreenTheme(Venue.VenueSettings? settings)
@@ -78,12 +75,12 @@ internal static class ScreenOverlayBuilders
         };
     }
 
-    // An edge the layout never set takes the venue's single older margin; nothing set at all, the
-    // screen's own.
+    // An edge the layout never set takes the venue's single older margin. Nothing set, or 0, is
+    // flush with the edge: a venue whose TV crops its edges sets a margin.
     private static double EdgeMargin(double? own, Venue.VenueSettings? settings)
     {
         var margin = own ?? settings?.QrCodeOffset ?? 0;
-        return margin > 0 ? margin : DefaultEdgeMargin;
+        return margin > 0 ? margin : 0;
     }
 
     /// <summary>What the screen needs, beside its own song clock, to tell the moments apart.</summary>
