@@ -48,6 +48,20 @@
                 else
                 {
                     var shown = FilteredPlugins;
+                    var updates = PendingUpdates;
+
+                    @if (updates.Count > 0)
+                    {
+                        <div class="kh-plugins-manager__updates">
+                            <Icon Name="arrow-up-circle" />
+                            <span class="kh-plugins-manager__updates-text">
+                                @(updates.Count == 1 ? "1 update" : $"{updates.Count} updates"): @string.Join(", ", updates.Select(u => u.PluginName))
+                            </span>
+                            <button type="button" class="kh-button" @onclick="() => ConfirmUpdateAsync(updates)">
+                                <Icon Name="arrow-up-circle" /> @(updates.Count == 1 ? "Update" : "Update all")
+                            </button>
+                        </div>
+                    }
 
                     <PluginFilterBar @bind-Query="_query" @bind-Type="_installedType" @bind-Status="_installedStatus"
                                      Types="PluginListFilter.TypesOf(Plugins.Select(p => p.Capabilities))"
@@ -72,7 +86,10 @@
                                              OnToggleOpen="() => ToggleOpen(plugin)" OnChanged="StateHasChanged"
                                              SetEnabledAsync="SetEnabledAsync" SaveSettingsAsync="SaveSettingsAsync"
                                              Revert="Revert" RunButtonAsync="RunButtonAsync"
-                                             ConfirmUninstallAsync="ConfirmUninstallAsync" ClearRemovalAsync="ClearRemovalAsync" />
+                                             ConfirmUninstallAsync="ConfirmUninstallAsync" ClearRemovalAsync="ClearRemovalAsync"
+                                             Update="UpdateFor(plugin)"
+                                             OnUpdate="() => UpdateFor(plugin) is { } update ? ConfirmUpdateAsync([update]) : Task.CompletedTask"
+                                             OnClearUpdate="() => ClearUpdate(plugin)" />
                     }
                 }
             </div>

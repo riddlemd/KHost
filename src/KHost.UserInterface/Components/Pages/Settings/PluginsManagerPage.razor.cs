@@ -57,6 +57,10 @@ public partial class PluginsManagerPage : IDisposable
 
         _staging = Installer.Staged();
 
+        // Not awaited: the rows draw from what is installed, and update buttons join them when the
+        // catalog arrives (PluginCatalogChanged redraws the page).
+        _ = CheckCatalogAsync();
+
         _enabledIds = (await PluginsService.ReadEnabledIdsAsync()).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var plugin in Plugins.Where(p => p.Manifest?.Settings.Count > 0))
@@ -263,6 +267,73 @@ public partial class PluginsManagerPage : IDisposable
             },
             title: $"Remove {plugin.DisplayName}",
             confirmText: "Remove");
+    }
+
+    /// <summary>The Installed tab shows updates, so the catalog is checked when the page opens. The
+    /// service keeps a copy for its cache lifetime, so this is one small download at most; a fetch
+    /// that fails only leaves the rows without update buttons.</summary>
+    private async Task CheckCatalogAsync()
+    {
+        try
+        {
+            await Catalog.GetAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Checking the plugin catalog for updates failed");
+        }
+    }
+
+    private PluginUpdate? UpdateFor(DiscoveredPlugin plugin)
+        => PluginUpdates.For(plugin, CatalogEntries, _staging, Installer.Snapshot(), IsPendingRemoval(plugin));
+
+    /// <summary>The updates waiting to be started, one per plugin id (a second copy of a plugin
+    /// under another folder would otherwise list it twice).</summary>
+    private List<PluginUpdate> PendingUpdates => Plugins
+        .Select(UpdateFor)
+        .OfType<PluginUpdate>()
+        .Where(u => u.State == PluginUpdateState.Available)
+        .DistinctBy(u => u.Entry.Id)
+        .ToList();
+
+    /// <summary>One confirmation for one update or several, then each is staged; they install on
+    /// the next start. The enabled switch is left as the host set it: an update replaces the
+    /// files, not the choice to run them.</summary>
+    private async Task ConfirmUpdateAsync(IReadOnlyList<PluginUpdate> updates)
+    {
+        var ready = updates.Where(u => u.Release is not null).ToList();
+        if (ready.Count == 0) return;
+
+        static string Line(PluginUpdate u) => $"{WebUtility.HtmlEncode(u.PluginName)} {WebUtility.HtmlEncode(u.Release!.Version)}"
+            + $" is published by {WebUtility.HtmlEncode(u.Entry.Author ?? "an unnamed publisher")}.";
+
+        var message = ready.Count == 1
+            ? $"<p>{Line(ready[0])}</p>"
+            : $"<ul>{string.Concat(ready.Select(u => $"<li>{Line(u)}</li>"))}</ul>";
+
+        await Dialogs.ShowConfirmationAsync(
+            message
+            + "<p>A plugin runs inside KHost with the same access to this machine as KHost itself. "
+            + "Update only from publishers you trust. Updates install the next time KHost starts.</p>",
+            onConfirm: () =>
+            {
+                // Not awaited: the dialog closes when this returns, and a download would hold it
+                // open. Each install announces its progress, which redraws the rows.
+                foreach (var update in ready)
+                    _ = Installer.InstallAsync(update.Entry, update.Release!);
+
+                return Task.CompletedTask;
+            },
+            title: ready.Count == 1 ? $"Update {ready[0].PluginName}" : $"Update {ready.Count} plugins",
+            confirmText: ready.Count == 1 ? "Update" : "Update all");
+    }
+
+    /// <summary>Drops a staged or failed update. The installed copy keeps running as it was, so the
+    /// enabled switch is not touched.</summary>
+    private void ClearUpdate(DiscoveredPlugin plugin)
+    {
+        if (plugin.Manifest is { } manifest)
+            Installer.ClearStaged(manifest.Id);
     }
 
     private enum Tab
