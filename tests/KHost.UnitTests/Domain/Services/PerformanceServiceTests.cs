@@ -1180,4 +1180,130 @@ public class PerformanceServiceTests
         Assert.Null(enqueued.SungAs);
     }
 
+    // --- moving a queued song to another singer ---
+
+    private async Task<(KHostUser From, KHostUser To, Performance Song)> AlexHandsASongToDanaAsync(Guid? mediaId = null)
+    {
+        var alex = new KHostUser { Id = Guid.NewGuid(), Name = "Alex" };
+        var dana = new KHostUser { Id = Guid.NewGuid(), Name = "Dana" };
+        _usersService.ReadAsync(alex.Id).Returns(alex);
+        _usersService.ReadAsync(dana.Id).Returns(dana);
+
+        var song = Assert.IsType<Performance>(await _service.CreateAndEnqueueAsync(
+            new Performance { SingerId = alex.Id, MediaId = mediaId ?? Guid.NewGuid(), SungAs = "Lexi", Pitch = 2 }));
+
+        return (alex, dana, song);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_PutsTheSongAtTheEndOfTheirList_AsThemselves()
+    {
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync();
+        await EnqueueMediaAsync(dana.Id, Guid.NewGuid());
+
+        var result = await _service.MoveToSingerAsync(song.Id, dana.Id);
+
+        Assert.Equal(EnqueueResultType.Queued, result?.Type);
+        var moved = (await _service.ReadBySingerIdAsync(dana.Id, filter: PerformanceFilter.Queued)).Items;
+        Assert.Equal(2, moved.Count);
+        Assert.Equal(song.Id, moved[^1].Id);
+        // The alias was Alex's, so it goes; how the song is sung stays.
+        Assert.Equal("Dana", moved[^1].SungAs);
+        Assert.Equal(2, moved[^1].Pitch);
+        Assert.Empty((await _service.ReadBySingerIdAsync(alex.Id, filter: PerformanceFilter.Queued)).Items);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_AnnouncesTheChange()
+    {
+        var (_, dana, song) = await AlexHandsASongToDanaAsync();
+        var heard = 0;
+        using var _ = _broker.Subscribe<PerformancesChanged>(_ => heard++);
+
+        await _service.MoveToSingerAsync(song.Id, dana.Id);
+
+        Assert.True(heard > 0);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_TheyAlreadyHaveIt_IsRefused()
+    {
+        var mediaId = Guid.NewGuid();
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync(mediaId);
+        await EnqueueMediaAsync(dana.Id, mediaId);
+
+        var result = await _service.MoveToSingerAsync(song.Id, dana.Id);
+
+        Assert.Equal(EnqueueResultType.AlreadyQueued, result?.Type);
+        Assert.Equal(alex.Id, (await _repository.ReadAsync(song.Id))!.SingerId);
+    }
+
+    /// <summary>The song being moved never counts against itself: the venue refusing a song another
+    /// singer has would otherwise refuse every move.</summary>
+    [Fact]
+    public async Task MoveToSinger_TheVenueRefusesAnotherSingersSong_OnlyAThirdSingerStopsIt()
+    {
+        _venue.Settings.RefuseSongQueuedForAnotherSinger = true;
+        var mediaId = Guid.NewGuid();
+        var (_, dana, song) = await AlexHandsASongToDanaAsync(mediaId);
+
+        Assert.Equal(EnqueueResultType.Queued, (await _service.MoveToSingerAsync(song.Id, dana.Id))?.Type);
+
+        // Queued for Priya before the rule was switched on.
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = mediaId, QueuePosition = 1 });
+
+        Assert.Equal(EnqueueResultType.QueuedForAnotherSinger, (await _service.MoveToSingerAsync(song.Id, Guid.NewGuid()))?.Type);
+        Assert.Equal(dana.Id, (await _repository.ReadAsync(song.Id))!.SingerId);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_TheDuplicateWarning_IsAskedWithoutCountingTheSongItself()
+    {
+        _venue.Settings.WarnOnDuplicateSong = true;
+        var (_, dana, song) = await AlexHandsASongToDanaAsync();
+
+        await _service.MoveToSingerAsync(song.Id, dana.Id);
+
+        await _interactions.DidNotReceive().RequestAsync(Arg.Any<ConfirmDuplicateSongRequest>());
+    }
+
+    [Fact]
+    public async Task MoveToSinger_DeclinedAtTheWarning_StaysWhereItWas()
+    {
+        var mediaId = Guid.NewGuid();
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync(mediaId);
+        await EnqueueMediaAsync(Guid.NewGuid(), mediaId);
+        _venue.Settings.WarnOnDuplicateSong = true;
+        _interactions.RequestAsync(Arg.Any<ConfirmDuplicateSongRequest>()).Returns(false);
+
+        var result = await _service.MoveToSingerAsync(song.Id, dana.Id);
+
+        Assert.Equal(EnqueueResultType.DeclinedAtWarning, result?.Type);
+        await _interactions.Received(1).RequestAsync(Arg.Is<ConfirmDuplicateSongRequest>(r => r.TimesAlreadyQueued == 1));
+        Assert.Equal(alex.Id, (await _repository.ReadAsync(song.Id))!.SingerId);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_TheSongOnScreen_StaysPut()
+    {
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync();
+        var playback = Substitute.For<IPlaybackService>();
+        playback.CurrentPerformance.Returns(song);
+        _services.GetService(typeof(IPlaybackService)).Returns(playback);
+
+        Assert.Null(await _service.MoveToSingerAsync(song.Id, dana.Id));
+        Assert.Equal(alex.Id, (await _repository.ReadAsync(song.Id))!.SingerId);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_ToItsOwnSinger_OrASungSong_DoesNothing()
+    {
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync();
+
+        Assert.Null(await _service.MoveToSingerAsync(song.Id, alex.Id));
+
+        await _service.DequeueAsync(alex.Id, song.Id);
+        Assert.Null(await _service.MoveToSingerAsync(song.Id, dana.Id));
+        Assert.Equal(alex.Id, (await _repository.ReadAsync(song.Id))!.SingerId);
+    }
 }

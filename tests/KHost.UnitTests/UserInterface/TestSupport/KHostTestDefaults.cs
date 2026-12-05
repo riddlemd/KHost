@@ -61,6 +61,9 @@ internal static class KHostTestDefaults
         appSettings.Current.Returns(new AppSettings());
         context.Services.AddSingleton(appSettings);
 
+        // Moving a queued song to another singer: a fixture testing it registers its own.
+        context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.IQueuedSongMover>());
+
         // Remote sign-ups open, as at every launch.
         context.Services.AddSingleton<KHost.Domain.Services.IRemoteSignups>(
             new KHost.Domain.Services.RemoteSignups(services.Broker, NullLogger<KHost.Domain.Services.RemoteSignups>.Instance));

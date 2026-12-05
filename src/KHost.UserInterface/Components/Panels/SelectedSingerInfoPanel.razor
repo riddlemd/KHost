@@ -205,6 +205,12 @@
                                                 title="@EditPerformanceTooltip(performance)">
                                             <Icon Name="pencil-square" /> Edit Performance
                                         </button>
+                                        <button class="kh-selected-singer-info-panel__move-singer-btn kh-button kh-button--primary"
+                                                disabled="@(isCurrent || !HasAnotherSinger(selected))"
+                                                @onclick="() => OpenMoveToSingerAsync(performance, rowMedia, selected)"
+                                                title="@MoveToSingerTooltip(isCurrent, selected)">
+                                            <Icon Name="arrow-left-right" /> Move to singer…
+                                        </button>
                                     </Buttons>
                                 </SplitButton>
                                 <button class="kh-selected-singer-info-panel__move-up-btn kh-button--icon-minimal" title="Move up (Shift+Up)"
