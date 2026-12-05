@@ -42,6 +42,21 @@ public class AppSettingsPageBetaTests : BunitContext
     }
 
     [Fact]
+    public void ShortMode_IsOffUntilTurnedOn()
+        => Assert.False(Render<AppSettingsPage>().Find("input#beta-short-mode").HasAttribute("checked"));
+
+    [Fact]
+    public async Task ShortMode_TurnedOn_IsWhatSaveWrites()
+    {
+        var page = Render<AppSettingsPage>();
+
+        page.Find("input#beta-short-mode").Change(true);
+        await page.Find(".kh-app-settings__actions button").ClickAsync(new());
+
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.ShortMode));
+    }
+
+    [Fact]
     public void BetaPanel_SaysItsFeaturesAreStillBeingTried()
     {
         var panel = Render<AppSettingsPage>().FindAll(".kh-app-settings__panel")

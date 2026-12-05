@@ -392,6 +392,31 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         return performance;
     }
 
+    public async Task<Performance?> UpdateShortAsync(Guid performanceId, bool shortVersion)
+    {
+        var performance = await Repository.ReadAsync(performanceId);
+        if (performance is null)
+            return null;
+
+        // A sung turn is history: how it would have played means nothing now.
+        if (performance.QueuePosition is null)
+        {
+            Logger.LogWarning("Performance {PerformanceId} is not queued; short version left unsaved", performanceId);
+            return null;
+        }
+
+        performance.Short = shortVersion;
+
+        await Repository.UpdateAsync(performance);
+
+        Logger.LogInformation("Short version {State} on performance {PerformanceId}",
+            shortVersion ? "on" : "off", performanceId);
+
+        AnnounceChange();
+
+        return performance;
+    }
+
     public async Task DeleteAllQueuedAsync()
     {
         await Repository.DeleteAllQueuedAsync();

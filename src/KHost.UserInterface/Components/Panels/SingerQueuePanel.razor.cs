@@ -30,6 +30,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private ILogger<SingerQueuePanel> Logger { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private ITipMoves TipMoves { get; set; } = default!;
+    [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
 
     /// <summary>Fired when the add-singer target is queued, not a click on an existing singer.</summary>
     [Parameter] public EventCallback OnSingerAdded { get; set; }
@@ -73,6 +74,8 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
         _subscriptions.Add(Broker.Subscribe<SingerQueueChanged>(_ => Request(Stale.Queue)));
         _subscriptions.Add(Broker.Subscribe<PerformancesChanged>(_ => Request(Stale.Queue)));
+        // A Short turn's wait moves when its short version is worked out or a cut is switched.
+        _subscriptions.Add(Broker.Subscribe<KHost.Domain.Services.ShortMode.ShortPlansChanged>(_ => Request(Stale.Queue)));
         _subscriptions.Add(Broker.Subscribe<VenuesChanged>(_ => Request(Stale.Venue)));
         _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => Request(Stale.Venue)));
         // Rows read who is singing off the service as they draw; nothing loaded here goes stale.
@@ -354,7 +357,10 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
         _nextSongLengths = nextTurns
             .Where(p => media.GetValueOrDefault(p.MediaId)?.Duration is not null)
-            .ToDictionary(p => p.SingerId, p => media[p.MediaId]!.Duration!.Value);
+            .ToDictionary(p => p.SingerId, p => ShortPlans.TimelineFor(p) is { } timeline
+                // A turn marked Short holds the room for its short length (Beta: short mode).
+                ? TimeSpan.FromSeconds(timeline.Length)
+                : media[p.MediaId]!.Duration!.Value);
     }
 
     public async ValueTask DisposeAsync()

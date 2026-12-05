@@ -118,6 +118,28 @@ public class SingerQueuePanelEwtTests : BunitContext
             Assert.Equal("10 min", panel.FindAll(InfoSelector)[1].QuerySelector(".kh-singer-queue-panel__stat--wait")?.TextContent.Trim()));
     }
 
+    /// <summary>A turn marked Short holds the room for its short length (Beta: short mode).</summary>
+    [Fact]
+    public void AShortTurn_CountsItsShortLength()
+    {
+        var annFirst = Turn(_ann, TimeSpan.FromSeconds(100));
+        annFirst.Short = true;
+        _performances.ReadQueuedAsync().Returns([annFirst]);
+
+        var plans = Substitute.For<KHost.Domain.Services.ShortMode.IShortModePlans>();
+        plans.TimelineFor(annFirst).Returns(new KHost.Domain.Services.ShortMode.ShortPlan
+        {
+            RulesVersion = 1, AudioHash = "x", DurationSeconds = 100,
+            Cuts = [new KHost.Domain.Services.ShortMode.ShortCut(30, 70, 0.9, 0)],
+        }.Timeline());
+        Services.AddSingleton(plans);
+
+        var panel = Render<SingerQueuePanel>();
+
+        panel.WaitForAssertion(() => Assert.Equal("Estimated wait: 01:00",
+            panel.FindAll(InfoSelector)[1].QuerySelector(".kh-singer-queue-panel__stat--wait")?.GetAttribute("title")));
+    }
+
     private Performance Turn(KHostUser singer, TimeSpan length)
     {
         var media = new Media { Id = Guid.NewGuid(), Title = "Song", FilePath = "/media/song.mp4", Duration = length };

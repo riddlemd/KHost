@@ -9,7 +9,7 @@
                              Value="@control.Value" Min="@control.Min" Max="@control.Max"
                              Step="@control.Step" Format="@control.Format"
                              ValueInput="@control.OnInput" ValueCommitted="@control.OnCommit"
-                             Disabled="@Disabled" />
+                             Disabled="@(Disabled || control.Locked)" />
         }
         else
         {
@@ -17,7 +17,7 @@
                                Value="@control.Value" Min="@control.Min" Max="@control.Max"
                                Step="@control.Step" Format="@control.Format"
                                ValueInput="@control.OnInput" ValueCommitted="@control.OnCommit"
-                             Disabled="@Disabled" />
+                             Disabled="@(Disabled || control.Locked)" />
         }
     }
 </div>

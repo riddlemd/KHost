@@ -16,7 +16,10 @@ internal static class ScreenLyricProgressBuilder
     /// library's, else the timing's own. <paramref name="layout"/> is the one on screen (a draft
     /// included); null reads the venue's own. Where the bar goes and how big is the layout's, sent
     /// apart in <c>SetScreenLayoutCommand</c>.</remarks>
-    internal static ScreenLyricProgress? Build(Venue.VenueSettings? settings, TimedLyrics? lyrics, Media media, ScreenLayout? layout = null)
+    /// <param name="playedSeconds">How long the song plays when that is not its own length: a short
+    /// version's, whose words are already on its short clock (Beta: short mode).</param>
+    internal static ScreenLyricProgress? Build(Venue.VenueSettings? settings, TimedLyrics? lyrics, Media media, ScreenLayout? layout = null,
+        double? playedSeconds = null)
     {
         if (settings is not { LyricProgress: LyricProgress.Outro or LyricProgress.Bars } || lyrics is null)
             return null;
@@ -28,7 +31,7 @@ internal static class ScreenLyricProgressBuilder
         if (LyricLanes.SungSpansAsOneLane(lyrics) is not { } sung)
             return null;
 
-        var duration = DurationOf(media, lyrics);
+        var duration = playedSeconds is > 0 ? playedSeconds : DurationOf(media, lyrics);
         if (settings.LyricProgress == LyricProgress.Bars && duration is null)
             return null;
 

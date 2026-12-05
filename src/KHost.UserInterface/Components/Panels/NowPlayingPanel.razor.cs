@@ -8,6 +8,7 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Common.Lyrics;
 using KHost.Common.Media;
 using KHost.UserInterface.Services;
+using KHost.Common.Chronography;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -25,6 +26,8 @@ public partial class NowPlayingPanel : IAsyncDisposable
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ITimedLyricsService LyricsService { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
+    [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
+    [Inject] private KHost.Domain.Services.ShortMode.IShortPlayback ShortPlayback { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
     private readonly CoalescedRefresh<Stale> _playNextRefresh;
@@ -101,6 +104,10 @@ public partial class NowPlayingPanel : IAsyncDisposable
             InvokeAsync(RefreshLanesAsync).LogFailures(Logger);
             OnStateChanged(null, EventArgs.Empty);
         }));
+
+        // A short version's length and marks move when it is set or a cut is switched; its lanes too.
+        _subscriptions.Add(Broker.Subscribe<KHost.Domain.Services.ShortMode.ShortPlaybackChanged>(_ =>
+            InvokeAsync(() => RefreshLanesAsync(reread: true)).LogFailures(Logger)));
 
         // The lanes take the words' own colours, which the adjustments can move mid-song.
         _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() => RefreshLanesAsync(reread: true)).LogFailures(Logger)));
@@ -200,7 +207,8 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     private async Task SeekToClickAsync(MouseEventArgs e)
     {
-        if (PlaybackService.CurrentMedia?.Duration is not { } duration || JustStarted())
+        // The start lock holds the bar too; a short version seeks within the length it plays.
+        if (PlaybackService.CurrentMedia is not { } media || PlayedDuration(media) is not { } duration || JustStarted())
             return;
 
         _seekBar ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/seek-bar.js");
@@ -247,12 +255,62 @@ public partial class NowPlayingPanel : IAsyncDisposable
             return;
         }
 
+        // A short version's words, on the short clock the bar runs to.
+        if (ShortTimelineOf(media) is { } timeline) lyrics = timeline.Remap(lyrics);
+
         _lanes = LyricLanes.SungSpansByVoice(lyrics);
         _oneLane = LyricLanes.SungSpansAsOneLane(lyrics);
         StateHasChanged();
     }
 
     private void OnStateChanged(object? sender, EventArgs e) => InvokeAsync(StateHasChanged);
+
+    // --- the short version (Beta: short mode) ---
+
+    private KHost.Domain.Services.ShortMode.ShortTimeline? ShortTimelineOf(Media media)
+        => ShortPlayback.Current is { } timeline && ShortPlayback.MediaId == media.Id ? timeline : null;
+
+    private bool IsShort(Media media) => ShortTimelineOf(media) is not null;
+
+    /// <summary>How long the song plays: its short version's length when it has one.</summary>
+    private TimeSpan? PlayedDuration(Media media)
+        => ShortTimelineOf(media) is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : media.Duration;
+
+    /// <summary>A jump on the bar. Ahead: solid, click to keep that part. Kept: dotted, click to cut
+    /// it again. Passed: faint, nothing left to change.</summary>
+    private sealed record CutMark(int Index, double Percent, string Kind, string Title, bool On);
+
+    private IEnumerable<CutMark> CutMarks(Media media, double lengthSeconds)
+    {
+        if (ShortTimelineOf(media) is not { } timeline || ShortPlans.Read(media.Id) is not { } plan || lengthSeconds <= 0)
+            yield break;
+
+        var songNow = timeline.ToSong(PlaybackService.Position.TotalSeconds);
+
+        for (var i = 0; i < plan.Cuts.Count; i++)
+        {
+            var cut = plan.Cuts[i];
+            var at = timeline.ToShort(cut.From);
+            var span = $"{TimeText(cut.From)} → {TimeText(cut.To)}";
+
+            var (kind, title) = songNow >= cut.From
+                ? ("passed", cut.On ? $"Jumped {span}" : $"Played {span} in full")
+                : cut.On
+                    ? ("ahead", $"Jumps {span}, saving {TimeText(cut.Saves)}. Click to keep this part.")
+                    : ("kept", $"Keeps {span}. Click to cut it again.");
+
+            yield return new CutMark(i, Math.Clamp(at / lengthSeconds * 100, 0, 100), kind, title, cut.On);
+        }
+    }
+
+    private async Task ToggleCutAsync(Media media, CutMark mark)
+    {
+        if (mark.Kind == "passed") return;
+
+        await ShortPlans.SetCutAsync(media.Id, mark.Index, !mark.On);
+    }
+
+    private static string TimeText(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds)).ToShortMinutesAndSeconds();
 
     public async ValueTask DisposeAsync()
     {

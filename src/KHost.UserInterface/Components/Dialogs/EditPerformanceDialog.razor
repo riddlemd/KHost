@@ -61,7 +61,12 @@
         }
 
         <SongControlList Style="@AppSettings.Current.SongControlStyle" Tracks="@_tracks" Values="@_values"
-                         Disabled="@_loaded" />
+                         Disabled="@_loaded" LockKeyAndTempo="@_short" />
+
+        @if (Performance?.QueuePosition is not null)
+        {
+            <ShortVersionEditor Media="Media" Short="@_short" ShortChanged="ChooseShort" Disabled="@_loaded" />
+        }
 
         @if (_offersBackground)
         {

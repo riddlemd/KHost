@@ -54,6 +54,16 @@ public class LyricsOffsetTests
         Assert.Equal(4.5, shifted.CountIns[0].StartSeconds);
     }
 
+    /// <summary>Bars belong to the music, not the words: an offset that moves the words against the
+    /// music leaves them where the music has them.</summary>
+    [Fact]
+    public void Shift_LeavesTheBarsWithTheMusic()
+    {
+        var shifted = LyricsOffset.Shift(Song() with { Bars = [1.5, 3.5, 5.5] }, 0.25);
+
+        Assert.Equal([1.5, 3.5, 5.5], shifted.Bars);
+    }
+
     /// <summary>The length is the timing's own statement of the song, not a moment in it.</summary>
     [Fact]
     public void Shift_LeavesTheLengthAndTheWordsAlone()

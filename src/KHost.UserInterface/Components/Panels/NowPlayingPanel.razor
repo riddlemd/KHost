@@ -76,9 +76,10 @@
             var media = PlaybackService.CurrentMedia;
             var isPlaying  = PlaybackService.State == PlaybackState.Playing;
             var isStopping = PlaybackService.State == PlaybackState.Stopping;
-            var hasDur     = media.Duration is { TotalSeconds: > 0 };
+            var played     = PlayedDuration(media);
+            var hasDur     = played is { TotalSeconds: > 0 };
             var pct       = hasDur
-                ? Math.Clamp(PlaybackService.Position.TotalSeconds / media.Duration!.Value.TotalSeconds * 100, 0, 100)
+                ? Math.Clamp(PlaybackService.Position.TotalSeconds / played!.Value.TotalSeconds * 100, 0, 100)
                 : 0;
 
             <div class="kh-now-playing__top-row @(isStopping ? "kh-now-playing__top-row--stopping" : "")">
@@ -134,7 +135,7 @@
             <div class="kh-now-playing__progress-section">
                 @if (hasDur)
                 {
-                    var durationSeconds = media.Duration!.Value.TotalSeconds;
+                    var durationSeconds = played!.Value.TotalSeconds;
                     var hasLanes = _lanes.Count > 0 && _lanesMediaId == media.Id;
                     var trackModifier = !hasLanes ? ""
                         : _lanes.Count > 1 ? "kh-now-playing__progress-track--lanes kh-now-playing__progress-track--many-lanes"
@@ -152,6 +153,15 @@
                                 <rect class="kh-now-playing__played" x="0" y="0" height="100%"
                                       width="@LyricLaneTrack.PercentOf(PlaybackService.Position.TotalSeconds, durationSeconds)" />
                             </svg>
+                        }
+                        @foreach (var mark in CutMarks(media, durationSeconds))
+                        {
+                            <button type="button" class="kh-now-playing__cut kh-now-playing__cut--@mark.Kind"
+                                    style="--kh-cut-at: @(mark.Percent.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%"
+                                    title="@mark.Title" disabled="@(mark.Kind == "passed")"
+                                    @onclick="() => ToggleCutAsync(media, mark)" @onclick:stopPropagation="true">
+                                <Icon Name="scissors" />
+                            </button>
                         }
                         <div class="kh-now-playing__progress-fill @(isPlaying ? "kh-now-playing__progress-fill--playing" : "") @(isStopping ? "kh-now-playing__progress-fill--stopping" : "") @(hasLanes ? "kh-now-playing__progress-fill--over-lanes" : "")"
                              style="--kh-fill: @(pct.ToString("F1", System.Globalization.CultureInfo.InvariantCulture))%">
@@ -171,7 +181,7 @@
                 <div class="kh-now-playing__times">
                     <span class="kh-now-playing__time">@PlaybackService.Position.ToShortMinutesAndSeconds()</span>
                     <span class="kh-now-playing__time-separator">/</span>
-                    <span class="kh-now-playing__time">@(hasDur ? media.Duration!.Value.ToShortMinutesAndSeconds() : "--:--")</span>
+                    <span class="kh-now-playing__time" title="@(IsShort(media) ? $"Short version: {media.Duration?.ToShortMinutesAndSeconds()} in full" : null)">@(hasDur ? played!.Value.ToShortMinutesAndSeconds() : "--:--")</span>
                 </div>
             </div>
         }

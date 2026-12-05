@@ -46,6 +46,21 @@ public class ScreenLyricProgressBuilderTests
         Assert.Equal(150, progress.LastWordSeconds);
     }
 
+    /// <summary>A short version runs on its own clock (Beta: short mode): the bar is as long as what
+    /// plays, not the song in full, or it never reaches its end.</summary>
+    [Fact]
+    public void Build_AShortVersion_IsAsLongAsWhatPlays()
+    {
+        var layout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.LyricProgress, Slot = ScreenSlot.Bottom, Size = ScreenItemSize.Small, Moments = ScreenMoments.Singing }],
+        };
+
+        var progress = ScreenLyricProgressBuilder.Build(Settings(LyricProgress.Bars), Duet(), ASong, layout, playedSeconds: 170);
+
+        Assert.Equal(170, progress!.DurationSeconds);
+    }
+
     /// <summary>A bar ticked at no moment of a song has nothing to draw, so nothing rides the words.</summary>
     [Fact]
     public void Build_LayoutShowsItAtNoSongMoment_SendsNothing()

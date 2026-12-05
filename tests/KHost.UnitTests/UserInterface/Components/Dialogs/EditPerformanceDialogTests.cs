@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
+using KHost.Domain.Services.ShortMode;
 using KHost.UserInterface.Components.Dialogs;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -600,6 +601,61 @@ public class EditPerformanceDialogTests : BunitContext
 
         Assert.True(host.Find(Background).HasAttribute("disabled"));
         Assert.True(host.Find("fieldset.kh-visualisation-look").HasAttribute("disabled"));
+    }
+
+    // --- the short version (Beta: short mode) ---
+
+    private IShortModePlans OfferShort()
+    {
+        var plans = Substitute.For<IShortModePlans>();
+        plans.Enabled.Returns(true);
+        plans.IsOfferedAsync(_media, Arg.Any<CancellationToken>()).Returns(true);
+        plans.StatusOf(_media.Id).Returns(ShortPlanStatus.Working);
+        Services.AddSingleton(plans);
+        _performance.QueuePosition = 2;
+        return plans;
+    }
+
+    [Fact]
+    public async Task Short_TickedAndSaved_IsSavedWithTheTurn()
+    {
+        OfferShort();
+        var host = await OpenAsync();
+
+        host.Find("#edit-performance-short").Change(true);
+        host.Find(Save).Click();
+
+        host.WaitForAssertion(() => Assert.NotNull(_saved));
+        Assert.True(_saved!.ShortChanged);
+        Assert.True(_saved.Short);
+    }
+
+    [Fact]
+    public async Task Short_LeftAlone_SavesNoChangeToIt()
+    {
+        OfferShort();
+        var host = await OpenAsync();
+
+        host.Find(Save).Click();
+
+        host.WaitForAssertion(() => Assert.NotNull(_saved));
+        Assert.False(_saved!.ShortChanged);
+    }
+
+    /// <summary>The page jumps only at the written key and tempo, so ticking Short puts them back and holds them there.</summary>
+    [Fact]
+    public async Task Short_Ticked_PutsKeyAndTempoBackAsWrittenAndLocksThem()
+    {
+        OfferShort();
+        GiveADuet();
+        var host = await OpenAsync();
+
+        host.Find("#edit-performance-short").Change(true);
+
+        var sliders = host.FindAll(".kh-song-control--slider");
+        Assert.All(sliders.Take(2), slider => Assert.True(slider.QuerySelector("input")!.HasAttribute("disabled")));
+        Assert.False(sliders[2].QuerySelector("input")!.HasAttribute("disabled"), "the voices still move");
+        Assert.Equal(["0", "0%"], host.FindAll(Values).Take(2).Select(v => v.TextContent.Trim()));
     }
 
     private async Task<IRenderedComponent<DialogHost>> OpenAsync()

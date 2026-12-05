@@ -99,6 +99,10 @@ public sealed record AppSettings
     /// <remarks>Off by default. Off hides the Now Playing button and measures nothing.</remarks>
     public bool MixerHelp { get; set; }
 
+    /// <summary>Beta: lets a host mark a queued KaraFun song to play its short version.</summary>
+    /// <remarks>Off by default. Off hides every short-version control and works out no plans.</remarks>
+    public bool ShortMode { get; set; }
+
     /// <summary>The local time of day one show night ends and the next begins: tips, songs sung
     /// tonight and the first-time boost count from it.</summary>
     /// <remarks>4:00 am by default, so a show running past midnight stays one night.</remarks>

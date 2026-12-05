@@ -47,6 +47,11 @@ public class Performance : RepositoryModel
     /// <remarks>Held to the same ranges as a playlist entry on save. Fixed once the song is loaded.</remarks>
     public PerformanceBackground? Background { get; set; }
 
+    /// <summary>Plays the song's short version: its long no-singing stretches skipped (Beta: short mode).</summary>
+    /// <remarks>Honoured only while App Settings → Beta → Short mode is on, for a song that has a
+    /// short-version plan, on a display that plays the stems itself. Anything else plays the song in full.</remarks>
+    public bool Short { get; set; }
+
     /// <summary>When this turn was created, UTC.</summary>
     public DateTime CreatedDate { get; set; }
 }

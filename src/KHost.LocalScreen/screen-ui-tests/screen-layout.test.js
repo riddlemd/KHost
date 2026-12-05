@@ -461,6 +461,8 @@ test('createScreenLayout_Theme_RedrawsTheLyricBarInTheVenuesSungColour', () => {
     const screen = loadScreen();
     const { layout, setClock } = layoutOn(screen);
     const bar = layout.element('lyric-progress');
+    // Placed in a real row it has a width; the fake page gives none, and a bar with no room draws nothing.
+    bar.clientWidth = 1280;
     const lanes = [{ color: null, spans: [{ start: 10, end: 20 }] }];
 
     layout.setLayout({ items: [item('lyric-progress', 'bottom', 0)] });

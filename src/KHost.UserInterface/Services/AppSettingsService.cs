@@ -116,6 +116,7 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         // Off unless turned on: a feature still being tried out.
         Flag("Beta", "MixerHelp", s => s.MixerHelp),
+        Flag("Beta", "ShortMode", s => s.ShortMode),
 
         // Written even when blank: clearing it must reach the overlay.
         Text(null, FFmpegService.ConfigurationKey, s => s.FFmpegPath, Blank),

@@ -111,6 +111,11 @@ public interface IPerformanceService : IRepositoryService<Performance>
     /// when it loads.</remarks>
     Task<Performance?> UpdateBackgroundAsync(Guid performanceId, PerformanceBackground? background);
 
+    /// <summary>Saves whether a waiting turn plays its short version.</summary>
+    /// <returns>The saved performance, or null when there is no such performance or it is no longer
+    /// queued, in which case nothing is saved.</returns>
+    Task<Performance?> UpdateShortAsync(Guid performanceId, bool shortVersion);
+
     /// <summary>Deletes every queued performance, for every singer. History is kept.</summary>
     Task DeleteAllQueuedAsync();
 }

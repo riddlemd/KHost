@@ -527,6 +527,19 @@
                                                    @bind-Value="_model.MixerHelp" />
                                 </ChildContent>
                             </SettingRow>
+                            <SettingRow Label="Short mode" Applies="takes effect on save" IsCheckbox="true">
+                                <Note>
+                                    <span class="kh-note">
+                                        Lets you mark a queued KaraFun song to play a short version: the long
+                                        stretches where nobody sings are skipped, and the intro starts closer to the
+                                        first word. On KHost's own screen only.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <InputCheckbox id="beta-short-mode" class="kh-form-check-input"
+                                                   @bind-Value="_model.ShortMode" />
+                                </ChildContent>
+                            </SettingRow>
                         </div>
                     </section>
                 </div>

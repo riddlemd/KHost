@@ -170,7 +170,17 @@
                             </td>
                             <td class="kh-table__cell--fill" title="@(rowMedia?.Artist ?? "")">@(rowMedia?.Artist ?? "")</td>
                             <td class="kh-selected-singer-info-panel__duration">
+                                @if (ShortPlays(performance) is { } shortLength && rowMedia?.Duration is { } fullLength)
+                                {
+                                    <span class="kh-selected-singer-info-panel__duration-short"
+                                          title="Short version: @fullLength.ToTotalMinutesAndSeconds() in full">
+                                        @shortLength.ToTotalMinutesAndSeconds() <Icon Name="scissors" />
+                                    </span>
+                                }
+                                else
+                                {
                                     @rowMedia?.Duration?.ToTotalMinutesAndSeconds()
+                                }
                             </td>
                             <td class="kh-selected-singer-info-panel__status">
                                 @if (rowMedia is not null)

@@ -51,6 +51,10 @@ internal static class KHostTestDefaults
         context.Services.AddSingleton(services.Users);
         context.Services.AddSingleton(services.Media);
 
+        // Beta: short mode, off as a new install has it. A fixture testing it registers its own.
+        context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.ShortMode.IShortModePlans>());
+        context.Services.AddSingleton<KHost.Domain.Services.ShortMode.IShortPlayback>(new KHost.Domain.Services.ShortMode.ShortPlayback(services.Broker));
+
         // The real clock at its default cut-off: a panel counting tonight's tips needs one, and a
         // fixture testing that registers its own over a fake time.
         context.Services.AddSingleton<IShowNightClock>(
