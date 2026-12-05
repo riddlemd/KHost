@@ -279,6 +279,8 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
     public async Task MoveUserUpAsync(Guid userId)
     {
+        var places = 0;
+
         await _lock.WaitAsync();
         try
         {
@@ -289,6 +291,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             if (idx > 0 && !(idx == 1 && IsTopSlotLocked))
             {
                 (_userIds[idx], _userIds[idx - 1]) = (_userIds[idx - 1], _userIds[idx]);
+                places = 1;
 
                 _logger.LogDebug("User {UserId} moved up from position {OldIndex} to {NewIndex}", userId, idx, idx - 1);
             }
@@ -300,6 +303,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             _lock.Release();
         }
 
+        await AnnounceMovedUpAsync(userId, places);
         PublishChanged();
     }
 
@@ -333,6 +337,8 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
     public async Task MoveUserToStartAsync(Guid userId)
     {
+        var places = 0;
+
         await _lock.WaitAsync();
         try
         {
@@ -343,6 +349,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             _userIds.RemoveAt(idx);
 
             _userIds.Insert(0, userId);
+            places = idx;
 
             _logger.LogDebug("User {UserId} moved to start of queue", userId);
 
@@ -353,8 +360,13 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             _lock.Release();
         }
 
+        await AnnounceMovedUpAsync(userId, places);
         PublishChanged();
     }
+
+    /// <summary>Only the host's own moves up: the "moved up for a tip" mark pairs them with tips.</summary>
+    private Task AnnounceMovedUpAsync(Guid userId, int places)
+        => places > 0 ? _broker.PublishAsync(new SingerMovedUpByHost(userId, places)) : Task.CompletedTask;
 
     public void LockTopSlot() => IsTopSlotLocked = true;
 
@@ -362,6 +374,8 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
     public async Task MoveUserToIndexAsync(Guid userId, int newIndex)
     {
+        var places = 0;
+
         await _lock.WaitAsync();
         try
         {
@@ -378,6 +392,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             _userIds.RemoveAt(idx);
 
             _userIds.Insert(clampedIndex, userId);
+            places = idx - clampedIndex;
 
             _logger.LogDebug("User {UserId} moved to index {NewIndex}", userId, clampedIndex);
 
@@ -388,6 +403,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             _lock.Release();
         }
 
+        await AnnounceMovedUpAsync(userId, places);
         PublishChanged();
     }
 

@@ -1146,6 +1146,71 @@ public class SingerQueueServiceTests : IDisposable
         throw new TimeoutException("The queue never settled.");
     }
 
+    // The "moved up for a tip" mark hears only the host's own moves up, with how far they went.
+    private List<SingerMovedUpByHost> HeardMovesUp()
+    {
+        var heard = new List<SingerMovedUpByHost>();
+        _broker.Subscribe<SingerMovedUpByHost>(m => heard.Add(m));
+        return heard;
+    }
+
+    [Fact]
+    public async Task MoveUserUpAsync_SaysOnePlaceUp()
+    {
+        await EnqueueAsync("A");
+        var b = await EnqueueAsync("B");
+        var heard = HeardMovesUp();
+
+        await _service.MoveUserUpAsync(b.Id);
+
+        Assert.Equal([new SingerMovedUpByHost(b.Id, 1)], heard);
+    }
+
+    [Fact]
+    public async Task MoveUserToStartAsync_SaysHowManyPlacesUp()
+    {
+        await EnqueueAsync("A");
+        await EnqueueAsync("B");
+        var c = await EnqueueAsync("C");
+        var heard = HeardMovesUp();
+
+        await _service.MoveUserToStartAsync(c.Id);
+
+        Assert.Equal([new SingerMovedUpByHost(c.Id, 2)], heard);
+    }
+
+    [Fact]
+    public async Task MoveUserToIndexAsync_Up_SaysHowManyPlacesUp()
+    {
+        await EnqueueAsync("A");
+        await EnqueueAsync("B");
+        await EnqueueAsync("C");
+        var d = await EnqueueAsync("D");
+        var heard = HeardMovesUp();
+
+        await _service.MoveUserToIndexAsync(d.Id, 1);
+
+        Assert.Equal([new SingerMovedUpByHost(d.Id, 2)], heard);
+    }
+
+    [Fact]
+    public async Task MovesThatAreNotUp_SayNothing()
+    {
+        var a = await EnqueueAsync("A");
+        var b = await EnqueueAsync("B");
+        await EnqueueAsync("C");
+        var heard = HeardMovesUp();
+
+        await _service.MoveUserDownAsync(a.Id);
+        await _service.MoveUserToIndexAsync(b.Id, 2);
+        await _service.MoveUserUpAsync(_service.Users[0].Id);
+        await _service.MoveUserToIndexAsync(_service.Users[1].Id, 1);
+        await _service.RotateQueueAsync(_service.Users[0].Id);
+        await EnqueueAsync("D");
+
+        Assert.Empty(heard);
+    }
+
     private async Task<KHostUser> EnqueueUserOnAsync(SingerQueueService service, string name)
     {
         var user = new KHostUser { Name = name };

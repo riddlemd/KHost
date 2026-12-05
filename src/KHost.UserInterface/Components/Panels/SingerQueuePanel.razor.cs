@@ -7,6 +7,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Common.Monetary;
 using KHost.Domain.Services;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -28,6 +29,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ILogger<SingerQueuePanel> Logger { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
+    [Inject] private ITipMoves TipMoves { get; set; } = default!;
 
     /// <summary>Fired when the add-singer target is queued, not a click on an existing singer.</summary>
     [Parameter] public EventCallback OnSingerAdded { get; set; }
@@ -75,6 +77,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => Request(Stale.Venue)));
         // Rows read who is singing off the service as they draw; nothing loaded here goes stale.
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
+        _subscriptions.Add(Broker.Subscribe<TipMovesChanged>(_ => InvokeAsync(StateHasChanged)));
     }
 
     protected override Task OnParametersSetAsync() => _refresh.RequestAsync(Stale.All);
@@ -309,6 +312,11 @@ public partial class SingerQueuePanel : IAsyncDisposable
         var venues = await VenuesService.ReadAllAsync(pageSize: 0);
         _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
     }
+
+    /// <summary>The coin's hover text: the row shows no amount, so the details live here.</summary>
+    private static string TipMoveText(TipMove move)
+        => $"Moved up {move.Places} place{(move.Places == 1 ? "" : "s")} · "
+         + $"{move.AmountInCents.CentsToCurrencyString()} tip at {move.TipAt.ToLocalTime():t} · click to clear";
 
     private string GetSingerRowClasses(Guid userId, bool isFirst)
     {
