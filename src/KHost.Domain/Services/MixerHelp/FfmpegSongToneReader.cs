@@ -10,13 +10,15 @@ namespace KHost.Domain.Services.MixerHelp;
 /// <inheritdoc />
 /// <remarks>What the room hears: a file the host opens is read as it is; a song in a provider's own
 /// container (KaraFun) is asked for its stems at their default levels, so a lead vocal that is off
-/// stays out. Read before any key or tempo change, which hardly moves the figures.</remarks>
+/// stays out. A container with no timed words (a CD+G community rip) is skipped. Read before any key
+/// or tempo change, which hardly moves the figures.</remarks>
 public sealed class FfmpegSongToneReader(
     ILogger<FfmpegSongToneReader> logger,
     IFFmpegService ffmpeg,
     IMediaRendererService renderers,
     IStemStreamService stems,
-    IMediaStreamService streams) : ISongToneReader
+    IMediaStreamService streams,
+    ITimedLyricsService timedLyrics) : ISongToneReader
 {
     public async Task<SongTone?> MeasureAsync(Media media, CancellationToken cancellationToken = default)
     {
@@ -28,6 +30,15 @@ public sealed class FfmpegSongToneReader(
 
         if (SongLevels.InputsFor(media.FilePath, new DisplayLoad(), _ => null) is { } inputs)
             return await RunAsync(ffmpegPath, inputs, media, cancellationToken);
+
+        // A provider's container with no timed words carries them in its picture: a CD+G rip (a
+        // KaraFun community upload). It has no stems, so rendering it would only start a second
+        // encode of the song to find nothing to measure.
+        if (await timedLyrics.GetTimedLyricsAsync(media.FilePath, cancellationToken) is null)
+        {
+            logger.LogInformation("Mixer help skips '{Title}': a CD+G song with no separate music track", media.Title);
+            return null;
+        }
 
         var rendition = await renderers.RenderAsync(new MediaRenderRequest
         {
