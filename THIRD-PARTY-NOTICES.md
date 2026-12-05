@@ -152,7 +152,8 @@ distributed as part of KHost. It is obtained by the end user:
   Install FFmpeg, or the setup wizard) into the host's `bin/` folder; KHost does not host or
   redistribute the binary. The publishers and exact files are pinned, with checksums, in
   `src/KHost.Domain/Services/FFmpeg/ffmpeg-builds.json`: gyan.dev (Windows x64, GPL-3.0),
-  OSXExperts.NET (macOS Apple silicon, GPL-2.0+) and evermeet.cx (macOS Intel, GPL-3.0).
+  Martin Riedl's build server, ffmpeg.martin-riedl.de (macOS Apple silicon, GPL-3.0) and
+  evermeet.cx (macOS Intel, GPL-3.0).
 
 FFmpeg is licensed under the **LGPL-2.1+** or, for many prebuilt distributions,
 the **GPL-2.0+/GPL-3.0+**, depending on how the binary was compiled. Because KHost
