@@ -1,0 +1,75 @@
+@using KHost.Common.Chronography
+@using KHost.Domain.Services.ShortMode
+
+@if (_offered)
+{
+    <div class="kh-short-version">
+        <label class="kh-form-check kh-short-version__switch">
+            <input id="edit-performance-short" type="checkbox" class="kh-form-check-input"
+                   checked="@Short" disabled="@Disabled" @onchange="ToggleAsync" />
+            <span class="kh-form-check-label"><Icon Name="scissors" /> Play the short version</span>
+        </label>
+
+        @if (Short)
+        {
+            var status = Plans.StatusOf(Media!.Id);
+
+            @if (_plan is { HasEdits: true } plan)
+            {
+                <ul class="kh-short-version__edits">
+                    @if (plan.Intro is { } intro)
+                    {
+                        <li class="kh-short-version__edit">
+                            <label class="kh-form-check">
+                                <input type="checkbox" class="kh-form-check-input" checked="@intro.On" disabled="@Disabled"
+                                       @onchange="e => SetIntroAsync(e)" />
+                                <span class="kh-form-check-label">Start at @Clock(intro.StartAt)
+                                    <span class="kh-note">skips @Clock(intro.StartAt) of intro</span></span>
+                            </label>
+                        </li>
+                    }
+                    @for (var i = 0; i < plan.Cuts.Count; i++)
+                    {
+                        var index = i;
+                        var cut = plan.Cuts[i];
+                        <li class="kh-short-version__edit">
+                            <label class="kh-form-check">
+                                <input type="checkbox" class="kh-form-check-input" checked="@cut.On" disabled="@Disabled"
+                                       @onchange="e => SetCutAsync(index, e)" />
+                                <span class="kh-form-check-label">Jump @Clock(cut.From) → @Clock(cut.To)
+                                    <span class="kh-note">saves @Clock(cut.Saves)</span></span>
+                            </label>
+                        </li>
+                    }
+                </ul>
+
+                var length = plan.Timeline().Length;
+                <p class="kh-short-version__total">@Clock(plan.DurationSeconds) → @Clock(length) · saves @Clock(plan.DurationSeconds - length)</p>
+
+                @if (!AllOn(plan) && !Disabled)
+                {
+                    <button type="button" class="kh-button kh-button--link kh-short-version__reset" @onclick="ResetAsync">
+                        <Icon Name="arrow-counterclockwise" /> Turn all back on
+                    </button>
+                }
+
+                <p class="kh-note">
+                    The edits are saved with the song: everyone who sings it gets them. The outro is left
+                    to "Stop after the last lyric". Key and tempo stay as written.
+                </p>
+            }
+            else if (_plan is not null)
+            {
+                <p class="kh-note">Nothing long enough to cut: it plays in full.</p>
+            }
+            else if (status == ShortPlanStatus.Failed)
+            {
+                <p class="kh-note">KHost couldn't work out a short version, so it plays in full.</p>
+            }
+            else
+            {
+                <p class="kh-note kh-short-version__working"><Icon Name="hourglass-split" /> Working out the short version…</p>
+            }
+        }
+    </div>
+}

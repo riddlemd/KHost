@@ -9,6 +9,7 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Domain.Services;
 using KHost.UserInterface.Services;
+using KHost.Common.Chronography;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -26,6 +27,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private IShowNightClock ShowNight { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
     [Inject] private ILogger<SelectedSingerInfoPanel> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
@@ -69,6 +71,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<TipsChanged>(_ => Request(Stale.Tips)));
         // Rows read the playing state off the service as they draw; nothing loaded here goes stale.
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
+        // A short version worked out, or a cut switched, moves a Short turn's length.
+        _subscriptions.Add(Broker.Subscribe<KHost.Domain.Services.ShortMode.ShortPlansChanged>(_ => InvokeAsync(StateHasChanged)));
 
         await _refresh.RequestAsync(Stale.All);
     }
@@ -354,4 +358,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         Tips = 8,
         All = Venue | Queue | Media | Tips,
     }
+
+    /// <summary>How long a turn marked Short plays; null for one that plays in full (Beta: short mode).</summary>
+    private TimeSpan? ShortPlays(Performance performance)
+        => ShortPlans.TimelineFor(performance) is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : null;
 }

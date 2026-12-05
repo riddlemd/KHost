@@ -49,6 +49,9 @@ public partial class EditPerformanceDialog
     /// and a song the screen draws a background under at all.</summary>
     private bool _offersBackground;
 
+    /// <summary>Whether the turn plays its short version (Beta: short mode).</summary>
+    private bool _short;
+
     private BackgroundChoice _backgroundChoice;
 
     /// <summary>The look "Custom" draws, kept while another choice is shown so switching back
@@ -88,6 +91,7 @@ public partial class EditPerformanceDialog
         _offersBackground = performance.QueuePosition is not null && await DrawsBackgroundAsync(Media);
         if (_offersBackground) OpenBackground(performance.Background);
         _alias = new AliasModel { SungAs = performance.SungAs };
+        _short = performance.Short;
         EditContext = new EditContext(_alias);
 
         // What LoadAsync would start the song at, so the editor opens on what the room would hear.
@@ -131,6 +135,9 @@ public partial class EditPerformanceDialog
         }
 
         var edit = new PerformanceEdit { Settings = ChangedSettings(performance) };
+
+        if (_short != performance.Short)
+            edit = edit with { ShortChanged = true, Short = _short };
 
         if (_offersBackground && ChosenBackground() is var background && !SameBackground(background, performance.Background))
             edit = edit with { BackgroundChanged = true, Background = background };
@@ -199,6 +206,16 @@ public partial class EditPerformanceDialog
         // Starts on the first preset, as a new playlist entry does.
         else if (_presets.FirstOrDefault() is { } preset)
             (_look.PresetSource, _look.PresetName) = (preset.Source, preset.Name);
+    }
+
+    /// <summary>A short version plays at the written key and tempo, so ticking it puts them back.</summary>
+    private void ChooseShort(bool on)
+    {
+        _short = on;
+        if (!on) return;
+
+        _values.Pitch = 0;
+        _values.Tempo = 0;
     }
 
     private void ChooseBackground(ChangeEventArgs e)

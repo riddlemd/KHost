@@ -34,6 +34,10 @@ public partial class SongControlList
     /// <summary>Every control shown at its value and none movable.</summary>
     [Parameter] public bool Disabled { get; set; }
 
+    /// <summary>Holds key and tempo where they are while the voices still move: a short version plays
+    /// at the written ones (Beta: short mode).</summary>
+    [Parameter] public bool LockKeyAndTempo { get; set; }
+
     /// <summary>The panel as data: one list rendered twice, not copies that could drift apart.</summary>
     private IEnumerable<SongControl> Controls()
     {
@@ -71,6 +75,7 @@ public partial class SongControlList
         string label, string ariaLabel, int value, int min, int max, int step,
         Func<int, string> format, SongControlSetting setting, string? voice = null)
         => new(this, label, ariaLabel, value, min, max, step, format,
+            LockKeyAndTempo && setting is SongControlSetting.Pitch or SongControlSetting.Tempo,
             v => MoveAsync(Input, new SongControlChange(setting, v, voice)),
             v => MoveAsync(Committed, new SongControlChange(setting, v, voice)));
 
@@ -92,6 +97,7 @@ public partial class SongControlList
         int Max,
         int Step,
         Func<int, string> Format,
+        bool Locked,
         Func<int, Task> Track,
         Func<int, Task> Commit)
     {
