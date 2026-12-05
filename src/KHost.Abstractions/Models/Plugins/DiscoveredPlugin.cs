@@ -26,6 +26,10 @@ public class DiscoveredPlugin
     /// loaded.</summary>
     public List<PluginThemeFile> Themes { get; } = [];
 
+    /// <summary>The Sound Board clips the manifest declares that passed the host's checks; listed whether
+    /// or not the plugin is loaded (a pad names the pack it waits for), played only while it is.</summary>
+    public List<PluginSoundFile> Sounds { get; } = [];
+
     /// <summary>What the plugin registered on load; empty until loaded, unscanned when disabled.</summary>
     public List<string> Capabilities { get; } = [];
 

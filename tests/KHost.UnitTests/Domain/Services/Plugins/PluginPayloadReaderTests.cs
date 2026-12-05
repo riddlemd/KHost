@@ -108,6 +108,26 @@ public class PluginPayloadReaderTests : IDisposable
         Assert.Equal("neon.css", Assert.Single(unpacked.Manifest.Themes).File);
     }
 
+    /// <summary>A sound pack has no code either; it needs the contracts that introduced sounds.</summary>
+    [Fact]
+    public void Unpack_ASoundOnlyPlugin_ReturnsTheManifest()
+    {
+        var path = Path.Combine(_root.FullName, $"{Guid.NewGuid():N}.zip");
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            Write(archive, PluginLoader.ManifestFileName, """
+                { "id": "50000000-0000-4000-8000-0000000005a2", "name": "Pub Pack", "version": "1.0.0",
+                  "sounds": [{ "name": "Bell", "file": "bell.mp3" }] }
+                """);
+            Write(archive, "bell.mp3", "ID3");
+        }
+
+        var unpacked = _reader.Unpack(path, Destination());
+
+        Assert.Null(unpacked.Manifest.EntryAssembly);
+        Assert.Equal("bell.mp3", Assert.Single(unpacked.Manifest.Sounds).File);
+    }
+
     private string Destination() => Path.Combine(_root.FullName, Guid.NewGuid().ToString("N"));
 
     private string BuildZip(string? contracts, int? apiVersion = null, bool includeEntryAssembly = true)

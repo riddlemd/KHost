@@ -53,6 +53,10 @@ public static class PluginRequirements
     /// only content (themes), so an older host refuses it as needing a newer KHost.</summary>
     public static ContractsVersion ContentOnly { get; } = ContractsVersion.Parse("1.2.0");
 
+    /// <summary>What a plugin with no entry assembly that ships Sound Board clips needs: the contracts that
+    /// introduced them. An older host would find nothing it knows in such a plugin.</summary>
+    public static ContractsVersion SoundPacks { get; } = ContractsVersion.Parse("1.4.0");
+
     /// <summary>Where the plugin in <paramref name="folder"/> keeps its <c>.deps.json</c>: beside its
     /// entry assembly, under the same name.</summary>
     public static string DepsJsonPath(string folder, PluginManifest manifest)
@@ -63,9 +67,9 @@ public static class PluginRequirements
     /// Null when neither says.</summary>
     public static ContractsVersion? ReadFromFolder(string folder, PluginManifest manifest)
     {
-        // No code, so no .deps.json: what it needs is the contracts that first allowed a plugin without any.
+        // No code, so no .deps.json: what it needs is the contracts that first allowed what it carries.
         if (string.IsNullOrWhiteSpace(manifest.EntryAssembly))
-            return ContentOnly;
+            return manifest.Sounds.Count > 0 ? SoundPacks : ContentOnly;
 
         var path = DepsJsonPath(folder, manifest);
         ContractsVersion? fromDeps = null;

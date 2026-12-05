@@ -91,12 +91,15 @@ public static partial class PluginLoader
         {
             try
             {
-                // A plugin of content alone has no code to load; its themes are offered all the same.
+                // A plugin of content alone has no code to load; its themes and sounds are offered all the same.
                 if (!string.IsNullOrWhiteSpace(plugin.Manifest!.EntryAssembly))
                     LoadOne(services, plugin, settings, configuration);
 
                 if (plugin.Themes.Count > 0)
                     plugin.Capabilities.Add("Themes");
+
+                if (plugin.Sounds.Count > 0)
+                    plugin.Capabilities.Add("Sounds");
 
                 plugin.Status = PluginStatus.Loaded;
             }
@@ -144,8 +147,8 @@ public static partial class PluginLoader
             return Errored(directory, manifest, $"Entry assembly '{manifest.EntryAssembly}' not found.");
 
         // Nothing to run and nothing to offer is a broken plugin, not an empty one.
-        if (!hasCode && manifest.Themes.Count == 0)
-            return Errored(directory, manifest, "No entry assembly, and no themes or other content to load.");
+        if (!hasCode && manifest.Themes.Count == 0 && manifest.Sounds.Count == 0)
+            return Errored(directory, manifest, "No entry assembly, and no themes, sounds or other content to load.");
 
         var plugin = new DiscoveredPlugin
         {
@@ -158,6 +161,7 @@ public static partial class PluginLoader
 
         ApplyIcon(plugin, directory, manifest);
         ApplyThemes(plugin, directory, manifest);
+        ApplySounds(plugin, directory, manifest);
 
         return plugin;
     }
@@ -216,6 +220,64 @@ public static partial class PluginLoader
 
             var name = string.IsNullOrWhiteSpace(declared.Name) ? TitleCase(id) : declared.Name.Trim();
             plugin.Themes.Add(new PluginThemeFile(id, name, path));
+        }
+    }
+
+    /// <summary>Keeps each declared sound that is an audio file the console can play, inside the plugin's
+    /// folder, under the size cap, with a usable id; each one refused is told to the author in Warnings.</summary>
+    /// <remarks>Read whether or not the plugin is enabled: a pad pointing at a pack that is off names it.</remarks>
+    private static void ApplySounds(DiscoveredPlugin plugin, string directory, PluginManifest manifest)
+    {
+        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
+
+        foreach (var declared in manifest.Sounds)
+        {
+            var file = declared.File ?? "";
+            var path = Path.GetFullPath(Path.Combine(directory, file));
+
+            // The host serves this path, so a name that steps out of the folder would serve any file.
+            if (Path.IsPathRooted(file) || !path.StartsWith(root, StringComparison.Ordinal))
+            {
+                plugin.Warnings.Add($"Sound '{file}' points outside the plugin folder.");
+                continue;
+            }
+
+            if (!PluginSoundFile.ContentTypes.ContainsKey(Path.GetExtension(path)))
+            {
+                plugin.Warnings.Add($"Sound '{file}' is not an audio file the Sound Board can play ({string.Join(", ", PluginSoundFile.ContentTypes.Keys)}).");
+                continue;
+            }
+
+            var id = Path.GetFileNameWithoutExtension(path);
+
+            if (!ThemeIdPattern().IsMatch(id))
+            {
+                plugin.Warnings.Add($"Sound '{file}': a sound's file name may hold only lowercase letters, digits and dashes.");
+                continue;
+            }
+
+            var info = new FileInfo(path);
+
+            if (!info.Exists)
+            {
+                plugin.Warnings.Add($"Sound '{file}' is missing.");
+                continue;
+            }
+
+            if (info.Length > PluginSoundFile.MaxBytes)
+            {
+                plugin.Warnings.Add($"Sound '{file}' is larger than {PluginSoundFile.MaxBytes / (1024 * 1024)} MB.");
+                continue;
+            }
+
+            if (plugin.Sounds.Any(t => t.Id == id))
+            {
+                plugin.Warnings.Add($"Sound '{id}' is declared twice; the first is kept.");
+                continue;
+            }
+
+            var name = string.IsNullOrWhiteSpace(declared.Name) ? TitleCase(id) : declared.Name.Trim();
+            plugin.Sounds.Add(new PluginSoundFile(id, name, path));
         }
     }
 

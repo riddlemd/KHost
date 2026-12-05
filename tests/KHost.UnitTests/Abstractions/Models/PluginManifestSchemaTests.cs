@@ -41,4 +41,13 @@ public class PluginManifestSchemaTests
         Assert.Equal(["file"], item["required"]!.AsArray().Select(r => r!.GetValue<string>()));
         Assert.Equal(["file", "name"], item["properties"]!.AsObject().Select(p => p.Key).Order());
     }
+
+    [Fact]
+    public void Sounds_DescribeANameAndAnAudioFile()
+    {
+        var item = Schema()["properties"]!["sounds"]!["items"]!;
+
+        Assert.Equal(["file"], item["required"]!.AsArray().Select(r => r!.GetValue<string>()));
+        Assert.Equal(["file", "name"], item["properties"]!.AsObject().Select(p => p.Key).Order());
+    }
 }
