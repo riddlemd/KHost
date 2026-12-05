@@ -108,7 +108,7 @@
                        the stop (shortcuts.js), so each keeps the button's own guards. *@
                     @if (isPlaying)
                     {
-                        <button class="kh-now-playing__btn--play" @onclick="PlaybackService.PauseAsync" title="Pause (Ctrl+Alt+Enter)"
+                        <button class="kh-now-playing__btn--play" @onclick="PauseAsync" title="Pause (Ctrl+Alt+Enter)"
                                 data-kh-shortcut="pause-resume">
                             <Icon Name="pause-fill" />
                         </button>
@@ -121,7 +121,7 @@
                             <Icon Name="play-fill" Class="kh-now-playing__icon-nudge" />
                         </button>
                     }
-                    <button class="kh-now-playing__btn--stop" @onclick="PlaybackService.StopAsync"
+                    <button class="kh-now-playing__btn--stop" @onclick="StopAsync"
                             title="@(isStopping ? "Fading out…" : "Stop (Ctrl+Backspace)")"
                             data-kh-shortcut="stop"
                             disabled="@(PlaybackService.State is PlaybackState.Stopped or PlaybackState.Stopping)">

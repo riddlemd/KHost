@@ -1,0 +1,217 @@
+using Bunit;
+using KHost.Abstractions.Messaging.Messages;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Services;
+using KHost.Domain.Services.Messaging;
+using KHost.UserInterface.Components.Panels;
+using KHost.UserInterface.Services;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace KHost.UnitTests.UserInterface.Components.Panels;
+
+/// <summary>A double click on Play next (or a queue ▶) lands its second click on whatever the
+/// panel draws there once the song loads: Pause or Stop. For two seconds after a song starts,
+/// Pause/Play, Stop and the progress bar ignore clicks; the buttons look as usual. The shortcuts
+/// click these same buttons (<c>shortcuts.js</c>), so they are held off too.</summary>
+public class NowPlayingPanelStartLockTests : BunitContext
+{
+    private const string PauseResumeSelector = "[data-kh-shortcut='pause-resume']";
+    private const string StopSelector = "[data-kh-shortcut='stop']";
+    private const string SeekSelector = ".kh-now-playing__progress-track--seekable";
+
+    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
+    private readonly FakeTimeProvider _clock = new(DateTimeOffset.Parse("2026-12-05T20:00:00Z"));
+
+    public NowPlayingPanelStartLockTests()
+    {
+        this.AddKHostTestDefaults(broker: _broker);
+        Services.AddSingleton<TimeProvider>(_clock);
+
+        _playback.Position.Returns(TimeSpan.Zero);
+        _playback.State.Returns(PlaybackState.Stopped);
+        _playback.HasConnectedScreenAsync().Returns(true);
+
+        var appSettings = Substitute.For<IAppSettingsService>();
+        appSettings.Current.Returns(new AppSettings());
+        var venues = Substitute.For<IVenuesService>();
+        venues.ReadSelectedVenueAsync().Returns((Venue?)null);
+
+        Services.AddSingleton(venues);
+        Services.AddSingleton(_playback);
+        Services.AddSingleton(appSettings);
+        Services.AddSingleton(Substitute.For<INextSingerCardService>());
+        Services.AddSingleton(Substitute.For<ISingerQueueService>());
+        Services.AddSingleton(Substitute.For<IPerformanceService>());
+        Services.AddSingleton(Substitute.For<ITimedLyricsService>());
+        Services.AddSingleton(Substitute.For<IBreakMusicService>());
+        Services.AddSingleton(Substitute.For<IAdService>());
+
+        JSInterop.SetupModule("/js/seek-bar.js").Setup<double>("fractionFromClick", _ => true).SetResult(0.5);
+    }
+
+    [Fact]
+    public void JustStarted_PauseDoesNothing()
+    {
+        var cut = RenderThenStart();
+
+        cut.Find(PauseResumeSelector).Click();
+
+        _playback.DidNotReceive().PauseAsync();
+    }
+
+    [Fact]
+    public void JustStarted_StopDoesNothing()
+    {
+        var cut = RenderThenStart();
+
+        cut.Find(StopSelector).Click();
+
+        _playback.DidNotReceive().StopAsync();
+    }
+
+    [Fact]
+    public async Task JustStarted_ClickingTheProgressBarDoesNotJump()
+    {
+        var cut = RenderThenStart();
+
+        await cut.Find(SeekSelector).ClickAsync(new MouseEventArgs { ClientX = 10 });
+
+        await _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+    }
+
+    /// <summary>The look stays as it always is: the user chose normal-looking buttons.</summary>
+    [Fact]
+    public void JustStarted_TheButtonsLookAsUsual()
+    {
+        var cut = RenderThenStart();
+
+        Assert.False(cut.Find(PauseResumeSelector).HasAttribute("disabled"));
+        Assert.False(cut.Find(StopSelector).HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public async Task TwoSecondsLater_PauseStopAndJumpWork()
+    {
+        var cut = RenderThenStart();
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+
+        cut.Find(PauseResumeSelector).Click();
+        await cut.Find(SeekSelector).ClickAsync(new MouseEventArgs { ClientX = 10 });
+        cut.Find(StopSelector).Click();
+
+        await _playback.Received(1).PauseAsync();
+        await _playback.Received(1).SeekAsync(TimeSpan.FromMinutes(1.5));
+        await _playback.Received(1).StopAsync();
+    }
+
+    [Fact]
+    public void JustUnderTwoSeconds_StillLocked()
+    {
+        var cut = RenderThenStart();
+
+        _clock.Advance(TimeSpan.FromSeconds(1.9));
+        cut.Find(StopSelector).Click();
+
+        _playback.DidNotReceive().StopAsync();
+    }
+
+    /// <summary>The lock counts from when the song actually plays, not from the load before it.</summary>
+    [Fact]
+    public void LoadedThenPlayedLater_TheLockCountsFromThePlay()
+    {
+        var cut = Render<NowPlayingPanel>();
+        Load(PlaybackState.Paused);
+
+        _clock.Advance(TimeSpan.FromSeconds(3));
+        Play();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        cut.Find(StopSelector).Click();
+
+        _playback.DidNotReceive().StopAsync();
+    }
+
+    /// <summary>A song that loads but never plays (the play failed) mustn't leave Stop dead.</summary>
+    [Fact]
+    public void LoadedButNeverPlayed_UnlocksTwoSecondsAfterTheLoad()
+    {
+        var cut = Render<NowPlayingPanel>();
+        Load(PlaybackState.Paused);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        cut.Find(StopSelector).Click();
+
+        _playback.Received(1).StopAsync();
+    }
+
+    /// <summary>Opening the console (or reloading it) mid-song is not a song starting.</summary>
+    [Fact]
+    public void OpenedMidSong_NothingIsLocked()
+    {
+        _playback.CurrentPerformance.Returns(new Performance { Id = Guid.NewGuid() });
+        _playback.CurrentMedia.Returns(Song());
+        _playback.State.Returns(PlaybackState.Playing);
+
+        var cut = Render<NowPlayingPanel>();
+        cut.Find(StopSelector).Click();
+
+        _playback.Received(1).StopAsync();
+    }
+
+    /// <summary>Resuming after a pause is not a start: a host pausing and resuming isn't held off.</summary>
+    [Fact]
+    public void ResumedAfterAPause_NothingIsLocked()
+    {
+        var cut = RenderThenStart();
+        _clock.Advance(TimeSpan.FromSeconds(5));
+
+        _playback.State.Returns(PlaybackState.Paused);
+        _broker.Announce(new PlaybackChanged());
+        Play();
+
+        cut.Find(PauseResumeSelector).Click();
+
+        _playback.Received(1).PauseAsync();
+    }
+
+    [Fact]
+    public void TheNextSong_LocksAgain()
+    {
+        var cut = RenderThenStart();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+
+        Load(PlaybackState.Playing);
+        cut.Find(StopSelector).Click();
+
+        _playback.DidNotReceive().StopAsync();
+    }
+
+    private IRenderedComponent<NowPlayingPanel> RenderThenStart()
+    {
+        var cut = Render<NowPlayingPanel>();
+        Load(PlaybackState.Paused);
+        Play();
+        return cut;
+    }
+
+    /// <summary>What the service does on a load: a new performance, then the announcement.</summary>
+    private void Load(PlaybackState state)
+    {
+        _playback.CurrentPerformance.Returns(new Performance { Id = Guid.NewGuid() });
+        _playback.CurrentMedia.Returns(Song());
+        _playback.State.Returns(state);
+        _broker.Announce(new PlaybackChanged());
+    }
+
+    private void Play()
+    {
+        _playback.State.Returns(PlaybackState.Playing);
+        _broker.Announce(new PlaybackChanged());
+    }
+
+    private static Media Song() => new() { Title = "Africa", FilePath = "/media/africa.mp4", Duration = TimeSpan.FromMinutes(3) };
+}
