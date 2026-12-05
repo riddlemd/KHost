@@ -48,6 +48,7 @@ public class AppSettingsPageBetaTests : BunitContext
             .Single(p => p.QuerySelector(".kh-card__title")!.TextContent.Trim() == "Beta");
 
         Assert.NotNull(panel.QuerySelector(".bi-cone-striped"));
-        Assert.Contains("may change", panel.TextContent);
+        // Spaced like every panel's opening line (Lyrics), not jammed against the header.
+        Assert.Contains("may change", panel.QuerySelector(".kh-card__body > p.kh-app-settings__intro")!.TextContent);
     }
 }
