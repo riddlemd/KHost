@@ -642,7 +642,7 @@ function onLoad(message) {
     // could not mix would have played instead.
     if (message.stems && message.stems.length > 0) {
         teardown();
-        stemMixer = createStemMixer(message.stems, songOffsetSeconds, reportError, currentVolume);
+        stemMixer = createStemMixer(message.stems, songOffsetSeconds, reportError, currentVolume, null, message.pieces || null);
         retapVisualiser();
         return;
     }
@@ -677,6 +677,12 @@ function onStemVolume(message) {
 
     const moved = stemMixer.setStemVolume(message.role, message.voice ?? null, message.volume || 0);
     if (moved === 0) reportError(`stem-volume for ${message.role} ${message.voice ?? ''}, which this song has none of`);
+}
+
+/// A cut the host switched mid-song (Beta: short mode): the mix keeps what is sounding and
+/// reschedules the rest. The words that go with the new pieces follow as their own message.
+function onShortPieces(message) {
+    if (!stemMixer || !stemMixer.retime(message.pieces)) reportError('short-pieces with no short version playing');
 }
 
 function onTimedLyrics(message) {
@@ -821,6 +827,7 @@ const commandHandlers = {
     'load': onLoad,
     'visualiser': onVisualiser,
     'stem-volume': onStemVolume,
+    'short-pieces': onShortPieces,
     'timed-lyrics': onTimedLyrics,
     'play': onPlay,
     'pause': onPause,
@@ -896,7 +903,7 @@ background.addEventListener('error', () => {
 /// the visualiser's tap on it is rebuilt (rebuildElementTapAfterWake).
 async function rebuildStemsAfterWake() {
     const old = stemMixer;
-    const create = (stems, buffers) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume, buffers);
+    const create = (stems, buffers, pieces) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume, buffers, pieces);
 
     try {
         const rebuilt = await rebuildStemMixer(old, create, () => stemMixer === old);

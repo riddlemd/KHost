@@ -9,6 +9,7 @@ using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.QrCodes;
+using KHost.Domain.Services.ShortMode;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -1447,6 +1448,140 @@ public class LocalScreenDisplayProviderTests
         var words = new TimedLyrics { DurationSeconds = 90, Bounds = new LyricBox(0, 0, 640, 360) };
         _timedLyrics.GetTimedLyricsAsync(song.Media.FilePath, Arg.Any<CancellationToken>()).Returns(words);
         return words;
+    }
+
+    // --- the short version (Beta: short mode) ---
+
+    private static readonly ShortPlan TenToForty_SixtyOn = new()
+    {
+        RulesVersion = 1,
+        AudioHash = "x",
+        DurationSeconds = 100,
+        Intro = new ShortIntro(10),
+        Cuts = [new ShortCut(40, 60, 0.9, 0)],
+    };
+
+    private (LocalScreenDisplayProvider Provider, ShortPlayback Short, PlaybackProgram.Playing Song) ShortSong()
+    {
+        var song = Song();
+        var words = new TimedLyrics
+        {
+            DurationSeconds = 100,
+            Bounds = new LyricBox(0, 0, 640, 360),
+            Pages = [new LyricPage { ShowFromSeconds = 62, ShowUntilSeconds = 70, Lines = [new LyricLine { Syllables = [new LyricSyllable(64, 65, "la")] }] }],
+        };
+        _timedLyrics.GetTimedLyricsAsync(song.Media.FilePath, Arg.Any<CancellationToken>()).Returns(words);
+        _playback.CurrentProgram.Returns(song);
+
+        var shortPlayback = new ShortPlayback(_realBroker);
+        var provider = DrawingProvider(new ServiceCollection()
+            .AddSingleton(_upNext).AddSingleton(_qrCodes).AddSingleton(_breakMusic).AddSingleton(_playback)
+            .AddSingleton(_library).AddSingleton(_streams).AddSingleton(_timedLyrics)
+            .AddSingleton<IShortPlayback>(shortPlayback)
+            .BuildServiceProvider());
+
+        return (provider, shortPlayback, song);
+    }
+
+    [Fact]
+    public async Task LoadAsync_AShortSong_SendsItsPiecesWithTheLoad()
+    {
+        var (provider, shortPlayback, song) = ShortSong();
+        using var _ = provider;
+        shortPlayback.Set(song.Media.Id, TenToForty_SixtyOn.Timeline());
+
+        await provider.LoadAsync(new DisplayLoad { Stems = [new StemSource(1, AudioTrackRole.Music, "http://host/ins.ogg", 100)] });
+
+        Assert.Equal([new ShortPiece(10, 40), new ShortPiece(60, 100)], Assert.Single(Sent<LoadMediaCommand>()).ShortPieces);
+    }
+
+    [Fact]
+    public async Task LoadAsync_AShortSong_SendsItsWordsOnShortTime()
+    {
+        var (provider, shortPlayback, song) = ShortSong();
+        using var _ = provider;
+        shortPlayback.Set(song.Media.Id, TenToForty_SixtyOn.Timeline());
+
+        await provider.LoadAsync(ALoad);
+
+        var words = Assert.Single(Sent<SetTimedLyricsCommand>()).Lyrics!;
+        Assert.Equal(70, words.DurationSeconds);
+        Assert.Equal(34, words.Pages[0].Lines[0].Syllables[0].StartSeconds, 6);   // song 64 → short 34
+    }
+
+    /// <summary>The lyric bar runs on the short clock too, so it reaches its end with the song.</summary>
+    [Fact]
+    public async Task LoadAsync_AShortSong_SendsALyricBarAsLongAsWhatPlays()
+    {
+        _settings.LyricProgress = LyricProgress.Bars;
+        _settings.ScreenLayout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.LyricProgress, Slot = ScreenSlot.Bottom, Size = ScreenItemSize.Small, Moments = ScreenMoments.Singing }],
+        };
+        var (provider, shortPlayback, song) = ShortSong();
+        using var _ = provider;
+        song.Media.Duration = TimeSpan.FromSeconds(100);
+        shortPlayback.Set(song.Media.Id, TenToForty_SixtyOn.Timeline());
+
+        await provider.LoadAsync(ALoad);
+
+        Assert.Equal(70, Assert.Single(Sent<SetTimedLyricsCommand>()).Progress!.DurationSeconds);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ASongInFull_SendsNoPiecesAndTheWordsAsWritten()
+    {
+        var (provider, _, _) = ShortSong();
+        using var __ = provider;
+
+        await provider.LoadAsync(ALoad);
+
+        Assert.Null(Assert.Single(Sent<LoadMediaCommand>()).ShortPieces);
+        Assert.Equal(64, Assert.Single(Sent<SetTimedLyricsCommand>()).Lyrics!.Pages[0].Lines[0].Syllables[0].StartSeconds);
+    }
+
+    /// <summary>Short timing belongs to its own song: another song's never moves these words.</summary>
+    [Fact]
+    public async Task LoadAsync_AnotherSongsTimeline_IsNotUsed()
+    {
+        var (provider, shortPlayback, _) = ShortSong();
+        using var _ = provider;
+        shortPlayback.Set(Guid.NewGuid(), TenToForty_SixtyOn.Timeline());
+
+        await provider.LoadAsync(ALoad);
+
+        Assert.Null(Assert.Single(Sent<LoadMediaCommand>()).ShortPieces);
+    }
+
+    /// <summary>A cut switched mid-song: the page retimes and the words move with it.</summary>
+    [Fact]
+    public async Task ShortPlaybackChanged_MidSong_RetimesThePageAndResendsTheWords()
+    {
+        var (provider, shortPlayback, song) = ShortSong();
+        using var _ = provider;
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+        shortPlayback.Set(song.Media.Id, TenToForty_SixtyOn.Timeline());
+        await provider.LoadAsync(ALoad);
+        _screenServer.ClearReceivedCalls();
+
+        shortPlayback.Set(song.Media.Id, (TenToForty_SixtyOn with { Cuts = [new ShortCut(40, 60, 0.9, 0, On: false)] }).Timeline());
+
+        Assert.True(await WaitForSentAsync<SetTimedLyricsCommand>(c => c.Replacing));
+        Assert.Equal([new ShortPiece(10, 100)], Assert.Single(Sent<SetShortPiecesCommand>()).Pieces);
+        Assert.Equal(54, Sent<SetTimedLyricsCommand>().Last().Lyrics!.Pages[0].Lines[0].Syllables[0].StartSeconds, 6);
+    }
+
+    /// <summary>Set at load, before this song's words went anywhere: the load itself carries them.</summary>
+    [Fact]
+    public async Task ShortPlaybackChanged_BeforeTheLoad_SendsNothing()
+    {
+        var (provider, shortPlayback, song) = ShortSong();
+        using var _ = provider;
+
+        shortPlayback.Set(song.Media.Id, TenToForty_SixtyOn.Timeline());
+        await Task.Delay(Settle);
+
+        Assert.Empty(Sent<SetShortPiecesCommand>());
     }
 
     /// <summary>After the load and before play: given mid-song, every syllable already sung lights at once.</summary>

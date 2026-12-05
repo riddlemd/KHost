@@ -10,6 +10,7 @@ using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services.ShortMode;
 
 namespace KHost.UnitTests.Domain.Services;
 
@@ -29,6 +30,8 @@ public class PlaybackServiceTests : IDisposable
     private readonly IMediaGateService _mediaGate = Substitute.For<IMediaGateService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
     private readonly ITimedLyricsService _timedLyrics = Substitute.For<ITimedLyricsService>();
+    private readonly IShortModePlans _shortPlans = Substitute.For<IShortModePlans>();
+    private readonly ShortPlayback _shortPlayback;
 
     private readonly StubRenderer _renderer = new();
     // Every service the fixture builds reads this clock, so a test moves time by advancing it.
@@ -39,6 +42,8 @@ public class PlaybackServiceTests : IDisposable
 
     public PlaybackServiceTests()
     {
+        _shortPlayback = new ShortPlayback(_broker);
+
         // NSubstitute returns string.Empty for unstubbed strings, so "no receiver" must be said.
         _display.ConnectedDeviceId.Returns((string?)null);
 
@@ -150,6 +155,7 @@ public class PlaybackServiceTests : IDisposable
         services.GetService(typeof(IMediaService)).Returns(_mediaService);
         services.GetService(typeof(IMediaStreamService)).Returns(_mediaStreams);
         services.GetService(typeof(ITimedLyricsService)).Returns(_timedLyrics);
+        services.GetService(typeof(IShortPlayback)).Returns(_shortPlayback);
 
         built = new(
         _logger,
@@ -184,7 +190,9 @@ public class PlaybackServiceTests : IDisposable
         _flash,
         _timedLyrics,
         _broker,
-        time ?? _clock);
+        time ?? _clock,
+        _shortPlans,
+        _shortPlayback);
 
         // Kept rather than detached, so a test awaits the conclusion instead of sleeping for it.
         built.DeferConclusion = work =>
@@ -5824,5 +5832,162 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.Same(work, await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(5))));
         await work;
+    }
+
+    // --- the short version (Beta: short mode) ---
+
+    /// <summary>A 100 s song starting at 10 s and jumping 40 → 60: 70 s long.</summary>
+    private static readonly ShortPlan ShortPlanFor100 = new()
+    {
+        RulesVersion = 1,
+        AudioHash = "x",
+        DurationSeconds = 100,
+        Intro = new ShortIntro(10),
+        Cuts = [new ShortCut(40, 60, 0.9, 0)],
+    };
+
+    /// <summary>Stems at the written key, as KaraFun answers; a stream once transposed.</summary>
+    private (Performance Performance, Media Media) ShortTurn(bool marked = true, ShortPlan? plan = null, int pitch = 0)
+    {
+        _renderer.Answer = request => request.Pitch == 0 && request.Tempo == 0
+            ? new MediaRendition { Stems = [new StemSource(0, AudioTrackRole.Music, "http://host/media/stems/stem0.ogg", AudioMix.MaxVolume)], SeekableInPlace = true }
+            : new MediaRendition { Url = "http://host/media/cut/stream.m3u8", StartOffset = request.StartOffset };
+
+        var (performance, media) = CreatePerformance();
+        performance.Short = marked;
+        performance.Pitch = pitch;
+        media.Duration = TimeSpan.FromSeconds(100);
+
+        _shortPlans.Enabled.Returns(true);
+        _shortPlans.Read(media.Id).Returns(plan ?? ShortPlanFor100);
+        return (performance, media);
+    }
+
+    [Fact]
+    public async Task Load_AShortTurn_SendsTheScreenItsPieces()
+    {
+        var (performance, media) = ShortTurn();
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load =>
+            load.ShortPieces is [{ From: 10, To: 40 }, { From: 60, To: 100 }]));
+        Assert.Equal(70, _shortPlayback.Current!.Length, 6);
+        Assert.Equal(media.Id, _shortPlayback.MediaId);
+    }
+
+    [Fact]
+    public async Task Load_ATurnNotMarkedShort_PlaysInFull()
+    {
+        var (performance, media) = ShortTurn(marked: false);
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load => load.ShortPieces is null));
+        Assert.Null(_shortPlayback.Current);
+    }
+
+    [Fact]
+    public async Task Load_ShortModeOff_PlaysInFull()
+    {
+        var (performance, media) = ShortTurn();
+        _shortPlans.Enabled.Returns(false);
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Null(_shortPlayback.Current);
+    }
+
+    /// <summary>Not worked out yet: the song plays in full, the host is told, and it is worked out
+    /// for the next time.</summary>
+    [Fact]
+    public async Task Load_AShortTurnWithNoPlanYet_PlaysInFullAndSaysSo()
+    {
+        var (performance, media) = ShortTurn();
+        _shortPlans.Read(media.Id).Returns((ShortPlan?)null);
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Null(_shortPlayback.Current);
+        _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
+        _shortPlans.Received(1).Request(media);
+    }
+
+    /// <summary>The page plays stems only at the written key; anything else is a stream it cannot jump in.</summary>
+    [Fact]
+    public async Task Load_AShortTurnInAnotherKey_PlaysInFullAndSaysSo()
+    {
+        var (performance, media) = ShortTurn(pitch: 2);
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Null(_shortPlayback.Current);
+        _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
+    }
+
+    [Fact]
+    public async Task Seek_AShortSong_StopsAtTheEndOfTheShortVersion()
+    {
+        var (performance, media) = ShortTurn();
+        await _service.LoadAsync(performance, media);
+
+        await _service.SeekAsync(TimeSpan.FromSeconds(90));
+
+        Assert.True(await WaitForBroadcastAsync<SeekCommand>(seek => seek.Position == TimeSpan.FromSeconds(70)));
+    }
+
+    /// <summary>Key and tempo would hand the song to a stream with no cuts in it.</summary>
+    [Fact]
+    public async Task SetPitch_OnAShortSong_IsRefused()
+    {
+        var (performance, media) = ShortTurn();
+        await _service.LoadAsync(performance, media);
+        _screenServer.ClearReceivedCalls();
+
+        await _service.SetPitchAsync(1);
+        await Task.Delay(50);
+
+        Assert.Equal(0, _service.Pitch);
+        Assert.Null(LastBroadcast<LoadMediaCommand>());
+        _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("short version")), FlashType.Warning);
+    }
+
+    /// <summary>A cut switched mid-song: the same moment of the song, at its new short time.</summary>
+    [Fact]
+    public async Task ShortPlansChanged_ForTheSongPlaying_MovesThePlayheadWithTheTimeline()
+    {
+        var (performance, media) = ShortTurn();
+        await _service.LoadAsync(performance, media);
+        await _service.SeekAsync(TimeSpan.FromSeconds(5));          // song 15
+
+        _shortPlans.Read(media.Id).Returns(ShortPlanFor100 with { Intro = new ShortIntro(10, On: false) });
+        _broker.Announce(new ShortPlansChanged(media.Id));
+
+        Assert.Equal(15, _service.Position.TotalSeconds, 3);
+        Assert.Equal(80, _shortPlayback.Current!.Length, 6);
+    }
+
+    [Fact]
+    public async Task ShortPlansChanged_ForAnotherSong_ChangesNothing()
+    {
+        var (performance, media) = ShortTurn();
+        await _service.LoadAsync(performance, media);
+        var timeline = _shortPlayback.Current;
+
+        _broker.Announce(new ShortPlansChanged(Guid.NewGuid()));
+
+        Assert.Same(timeline, _shortPlayback.Current);
+    }
+
+    [Fact]
+    public async Task Stop_AShortSong_ClearsItsTimeline()
+    {
+        var (performance, media) = ShortTurn();
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+
+        await _service.StopAsync();
+
+        Assert.Null(_shortPlayback.Current);
     }
 }

@@ -108,7 +108,8 @@ internal sealed class StreamMediaPlayer
         TimeSpan streamStartOffset,
         int tempo = 0,
         IReadOnlyList<StemSource>? stems = null,
-        bool pixelated = false)
+        bool pixelated = false,
+        IReadOnlyList<ShortPiece>? pieces = null)
     {
         var rate = StreamRate.FromTempo(tempo);
 
@@ -136,6 +137,7 @@ internal sealed class StreamMediaPlayer
             songOffsetSeconds = streamStartOffset.TotalSeconds,
             rate,
             pixelated,
+            pieces = pieces?.Select(p => new { from = p.From, to = p.To }).ToArray(),
             stems = (stems ?? []).Select(s => new
             {
                 role = s.Role.ToString(),
@@ -144,6 +146,13 @@ internal sealed class StreamMediaPlayer
                 volume = s.Volume,
             }).ToArray(),
         });
+    }
+
+    /// <summary>Swaps the short version's pieces mid-song (Beta: short mode).</summary>
+    public void SetShortPieces(IReadOnlyList<ShortPiece> pieces)
+    {
+        _logger.LogInformation("Short version retimed to {Pieces} piece(s)", pieces.Count);
+        Send(new { type = "short-pieces", pieces = pieces.Select(p => new { from = p.From, to = p.To }).ToArray() });
     }
 
     /// <summary>Moves one voice where the page is mixing; nothing is re-encoded.</summary>

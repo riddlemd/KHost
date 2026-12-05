@@ -10,6 +10,7 @@ namespace KHost.IPC.SignalR.Contracts;
 [JsonDerivedType(typeof(PauseCommand), "pause")]
 [JsonDerivedType(typeof(StopCommand), "stop")]
 [JsonDerivedType(typeof(SeekCommand), "seek")]
+[JsonDerivedType(typeof(SetShortPiecesCommand), "setShortPieces")]
 [JsonDerivedType(typeof(SetVolumeCommand), "setVolume")]
 [JsonDerivedType(typeof(SetStemVolumeCommand), "setStemVolume")]
 [JsonDerivedType(typeof(LoadBackgroundCommand), "loadBackground")]
@@ -53,6 +54,23 @@ public sealed class LoadMediaCommand : ScreenCommandBase
     /// <summary>The stream is block graphics with no photographic picture (a CD+G), so the screen
     /// scales it without smoothing and keeps the block edges hard.</summary>
     public bool IsGraphicsOnly { get; init; }
+
+    /// <summary>A short version's pieces in song seconds, played back to back (Beta: short mode);
+    /// null plays the song as it is.</summary>
+    /// <remarks>Only with <see cref="Stems"/>: the page mixes them and jumps between pieces on its
+    /// own audio clock. Position, length and seeks are then short time, as are the words the host
+    /// sends.</remarks>
+    public IReadOnlyList<ShortPiece>? ShortPieces { get; init; }
+}
+
+/// <summary>Part of a song a short version keeps, in song seconds.</summary>
+public sealed record ShortPiece(double From, double To);
+
+/// <summary>Swaps the playing short version's pieces mid-song, for a cut the host switched before it
+/// was reached. The page keeps what is sounding and reschedules the rest (Beta: short mode).</summary>
+public sealed class SetShortPiecesCommand : ScreenCommandBase
+{
+    public required IReadOnlyList<ShortPiece> Pieces { get; init; }
 }
 
 /// <summary>Moves one voice against the music on a display doing its own mixing.</summary>

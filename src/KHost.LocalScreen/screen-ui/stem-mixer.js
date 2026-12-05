@@ -21,6 +21,17 @@ const EDGE_FADE_SECONDS = 0.015;
 /// How long a level change takes to land. A step in a playing mix clicks the same way a start does.
 const LEVEL_RAMP_SECONDS = 0.015;
 
+/// Short version (Beta: short mode): the equal-power crossfade at each seam, and the fade-in of a
+/// trimmed intro. The host's ShortModeRules holds the same numbers; the rules were approved by ear
+/// with them.
+const SHORT_CROSSFADE_SECONDS = 0.12;
+const SHORT_INTRO_FADE_SECONDS = 0.5;
+
+/// Equal-power: the two halves of a seam always sum to the same loudness, so it never dips.
+const SHORT_CROSSFADE_POINTS = 32;
+const SHORT_CROSSFADE_IN = Float32Array.from({ length: SHORT_CROSSFADE_POINTS }, (_, i) => Math.sin((i / (SHORT_CROSSFADE_POINTS - 1)) * Math.PI / 2));
+const SHORT_CROSSFADE_OUT = Float32Array.from({ length: SHORT_CROSSFADE_POINTS }, (_, i) => Math.cos((i / (SHORT_CROSSFADE_POINTS - 1)) * Math.PI / 2));
+
 // One output for the screen's whole life. Opening an AudioContext opens an output stream, and on
 // Windows that wakes the audio endpoint, which many laptop codecs answer with an audible pop — so
 // a context per song popped at the top of every song.
@@ -75,7 +86,12 @@ function clampLevel(value) {
 ///
 /// `buffers`, one per stem where given, are stems a mix before this one already decoded (a wake's
 /// rebuild): those are played as they are rather than downloaded and decoded again.
-function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null) {
+///
+/// `pieces`, when given, is a short version (Beta: short mode): the parts of the song to play, in
+/// song seconds, back to back with a crossfade at each seam. Everything this exposes is then short
+/// time — the position, the length, a seek — because the host sends the words already moved onto
+/// it. `retime` swaps the pieces mid-song when the host switches a cut not yet reached.
+function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null, pieces = null) {
     const ctx = stemAudioContext();
 
     // The room's level and the stop fade. What the visualiser taps, so it hears what the room does.
@@ -105,6 +121,12 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
     let startedAt = null;
     let decoded = false;
 
+    // The short version's pieces and where each starts in short time; null plays the song as it is.
+    // In that mode `position` is short time, and `groups` are the sources of each scheduled piece.
+    let shortStarts = null;
+    let groups = [];
+    pieces = takePieces(pieces);
+
     // Aborted by destroy(): a song taken down mid-download stops fetching and decoding PCM it
     // will never play, just as the next song starts its own.
     const abandoned = new AbortController();
@@ -116,6 +138,99 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
 
     // Awaited only by play(): a mix taken down unplayed must not leave its failure unhandled.
     ready.catch(() => {});
+
+    function takePieces(next) {
+        if (!Array.isArray(next) || next.length === 0) { shortStarts = null; return null; }
+
+        const taken = next.map((piece) => ({ from: Number(piece.from), to: Number(piece.to) }));
+        shortStarts = [0];
+        for (let i = 1; i < taken.length; i++) shortStarts.push(shortStarts[i - 1] + (taken[i - 1].to - taken[i - 1].from));
+        return taken;
+    }
+
+    /// How long the short version runs: never past the end of the audio itself.
+    function shortLength() {
+        const last = pieces.length - 1;
+        const end = decoded ? Math.min(pieces[last].to, longest()) : pieces[last].to;
+        return shortStarts[last] + Math.max(0, end - pieces[last].from);
+    }
+
+    /// The piece playing at short time `at`: the last one starting at or before it.
+    function pieceAt(at) {
+        let i = pieces.length - 1;
+        while (i > 0 && shortStarts[i] > at) i--;
+        return i;
+    }
+
+    function toSong(at) {
+        const i = pieceAt(Math.max(0, at));
+        return pieces[i].from + (Math.max(0, at) - shortStarts[i]);
+    }
+
+    /// Inside a cut, or before a trimmed intro, is the seam it became.
+    function toShort(song) {
+        for (let i = 0; i < pieces.length; i++) {
+            if (song < pieces[i].from) return shortStarts[i];
+            if (song <= pieces[i].to || i === pieces.length - 1) return shortStarts[i] + (song - pieces[i].from);
+        }
+        return song;
+    }
+
+    /// Plays piece `index` from song second `from` starting at context time `begin`, fading in when
+    /// it lands on a seam and out at its own end unless it is the last.
+    function startGroup(index, from, begin, fadeIn) {
+        const last = index === pieces.length - 1;
+        const seamAt = begin + (pieces[index].to - from);
+        const group = { index, begin, members: [] };
+
+        for (const part of parts) {
+            if (!part.buffer || from >= part.buffer.duration) continue;
+
+            const gain = ctx.createGain();
+            gain.connect(part.gain);
+
+            const source = ctx.createBufferSource();
+            source.buffer = part.buffer;
+            source.connect(gain);
+
+            if (fadeIn) {
+                gain.gain.setValueAtTime(0, begin);
+                gain.gain.setValueCurveAtTime(SHORT_CROSSFADE_IN, begin, SHORT_CROSSFADE_SECONDS);
+            }
+
+            source.start(begin, from);
+
+            if (!last) {
+                gain.gain.setValueCurveAtTime(SHORT_CROSSFADE_OUT, seamAt, SHORT_CROSSFADE_SECONDS);
+                source.stop(seamAt + SHORT_CROSSFADE_SECONDS);
+            }
+
+            group.members.push({ source, gain });
+        }
+
+        return group;
+    }
+
+    /// Every piece from `index` on, the first from song second `from`, the first sounding at `begin`.
+    function schedulePieces(index, from, begin, fadeInFirst) {
+        const shortFrom = shortStarts[index] + (from - pieces[index].from);
+
+        for (let k = index; k < pieces.length; k++) {
+            groups.push(k === index
+                ? startGroup(k, from, begin, fadeInFirst)
+                : startGroup(k, pieces[k].from, begin + (shortStarts[k] - shortFrom), true));
+        }
+    }
+
+    function releaseGroup(group, at) {
+        for (const { source, gain } of group.members) {
+            source.onended = () => {
+                try { source.disconnect(); } catch { /* already gone */ }
+                try { gain.disconnect(); } catch { /* already gone */ }
+            };
+            try { source.stop(at); } catch { try { source.disconnect(); } catch { /* already gone */ } }
+        }
+    }
 
     /// The music is the reference and carries no level of its own; the voices ride against it.
     function levelOf(stem) {
@@ -172,6 +287,21 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
     function startSources(from) {
         const when = ctx.currentTime + START_LEAD_SECONDS;
 
+        if (pieces) {
+            const index = pieceAt(from);
+            schedulePieces(index, pieces[index].from + (from - shortStarts[index]), when, false);
+
+            // A trimmed intro comes up gently from the top; anywhere else is the click-guard edge.
+            const rise = from <= 0 && pieces[0].from > 0 ? SHORT_INTRO_FADE_SECONDS : EDGE_FADE_SECONDS;
+            edge.gain.cancelScheduledValues(when);
+            edge.gain.setValueAtTime(0, when);
+            edge.gain.linearRampToValueAtTime(1, when + rise);
+
+            position = from;
+            startedAt = when;
+            return;
+        }
+
         for (const part of parts) {
             if (!part.buffer) continue;
 
@@ -204,6 +334,9 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
         edge.gain.setValueAtTime(edge.gain.value, now);
         edge.gain.linearRampToValueAtTime(0, silentAt);
 
+        for (const group of groups) releaseGroup(group, silentAt);
+        groups = [];
+
         for (const part of parts) {
             if (!part.source) continue;
 
@@ -227,13 +360,13 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
 
         /// The decoded length, which is exact — unlike a media element's, which this engine
         /// estimates from a nominal bitrate and reads minutes long on a variable-rate stem.
-        get duration() { return Math.max(0, longest() - startOffsetSeconds); },
+        get duration() { return Math.max(0, (pieces ? shortLength() : longest()) - startOffsetSeconds); },
 
         get paused() { return !sounding(); },
 
         /// Started and run past its longest stem. The context clock runs on past the last sample,
         /// so without this a finished mix reads as playing forever.
-        get ended() { return startedAt !== null && songTime() >= longest(); },
+        get ended() { return startedAt !== null && songTime() >= (pieces ? shortLength() : longest()); },
 
         /// What the room hears, after the level and any fade, for a visualiser to listen to.
         /// A tap fans out from it; the route to the speakers is left as it is.
@@ -294,7 +427,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
             const at = songTime();
             stopSources();
             startedAt = null;
-            position = Math.min(at, longest());
+            position = Math.min(at, pieces ? shortLength() : longest());
         },
 
         /// Moves one voice without re-encoding anything, which is the point of mixing here.
@@ -313,6 +446,62 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
             return moved;
         },
 
+        /// Swaps the short version's pieces mid-song, for a cut switched before it is reached. The
+        /// song carries on from the same moment: what is sounding keeps sounding and only what has
+        /// not started yet is scheduled again, so nobody hears the change until the seam. Returns
+        /// false for a mix that is not playing a short version, which has no pieces to swap.
+        retime(next) {
+            if (!pieces) return false;
+
+            const taken = Array.isArray(next) && next.length > 0 ? next : null;
+            if (!taken) return false;
+
+            const song = toSong(songTime());
+            pieces = takePieces(taken);
+            const now = ctx.currentTime;
+            const at = toShort(song);
+
+            if (startedAt === null) { position = at; return true; }
+
+            // Still in the start lead: nothing has sounded, so the plain way costs nothing.
+            if (now < startedAt) {
+                stopSources();
+                startSources(at);
+                return true;
+            }
+
+            // The clock carries on: this instant now reads as the new short time.
+            position = at - (now - startedAt);
+
+            const playing = groups.filter((group) => group.begin <= now).at(-1);
+            for (const group of groups) if (group !== playing && group.begin > now) releaseGroup(group, now);
+            groups = playing ? [playing] : [];
+
+            const index = pieceAt(at);
+            const last = index === pieces.length - 1;
+            const seamAt = now + (pieces[index].to - song);
+
+            if (playing) {
+                for (const { source, gain } of playing.members) {
+                    // A later stop replaces an earlier one that has not happened yet.
+                    gain.gain.cancelScheduledValues(now);
+                    gain.gain.setValueAtTime(1, now);
+
+                    if (last) {
+                        source.stop(now + Math.max(0, source.buffer.duration - song) + 1);
+                    } else {
+                        gain.gain.setValueCurveAtTime(SHORT_CROSSFADE_OUT, seamAt, SHORT_CROSSFADE_SECONDS);
+                        source.stop(seamAt + SHORT_CROSSFADE_SECONDS);
+                    }
+                }
+            }
+
+            for (let k = index + 1; k < pieces.length; k++)
+                groups.push(startGroup(k, pieces[k].from, now + (shortStarts[k] - at), true));
+
+            return true;
+        },
+
         /// Everything a fresh mixer needs to carry on from here: the stems at their current levels,
         /// those already decoded, the position, and whether the host has it playing — started, not
         /// sounding, since a context a wake left behind may report either.
@@ -322,6 +511,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
                 buffers: parts.map((part) => part.buffer),
                 currentTime: songTime() - startOffsetSeconds,
                 playing: startedAt !== null,
+                pieces: pieces ? pieces.map((piece) => ({ ...piece })) : null,
             };
         },
 
@@ -370,7 +560,7 @@ async function rebuildStemMixer(mixer, create, stillWanted) {
 
     if (!stillWanted()) return null;
 
-    const next = create(state.stems, state.buffers);
+    const next = create(state.stems, state.buffers, state.pieces);
     next.currentTime = state.currentTime;
 
     return { mixer: next, playing: state.playing, position: state.currentTime };

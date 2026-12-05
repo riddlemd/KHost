@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using KHost.Common.Media;
 using KHost.Domain.Services.Playback;
+using KHost.Domain.Services.ShortMode;
 
 namespace KHost.Domain.Services;
 
@@ -103,6 +104,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // Where the loaded song's last sung word ends, for OutroStopSeconds; null with nothing sung.
     private TimeSpan? _lastWordEnd;
 
+    /// <summary>Where the last word ends on the clock the song plays to: short time for a short version.</summary>
+    private TimeSpan? LastWordEndPlayed => _lastWordEnd is { } end && ShortTimeline is { } timeline
+        ? TimeSpan.FromSeconds(timeline.ToShort(end.TotalSeconds))
+        : _lastWordEnd;
+
     // Set once the outro stop has been asked for, so a host who presses Play during its fade keeps
     // the song; a seek back before the stop point clears it.
     private bool _outroStopTaken;
@@ -137,6 +143,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private readonly IMediaGateService _mediaGate;
     private readonly IFlashService _flash;
     private readonly ITimedLyricsService _timedLyrics;
+
+    // Beta: short mode. Optional, so a host (or a test) without it plays every song in full.
+    private readonly IShortModePlans? _shortPlans;
+    private readonly IShortPlayback? _shortPlayback;
+    private IDisposable? _shortPlansSubscription;
     private readonly TimeProvider _time;
 
     // Read per use rather than captured: the App Settings page writes the overlay live, and a
@@ -196,9 +207,13 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         IFlashService flash,
         ITimedLyricsService timedLyrics,
         IMessageBroker broker,
-        TimeProvider time)
+        TimeProvider time,
+        IShortModePlans? shortPlans = null,
+        IShortPlayback? shortPlayback = null)
         : base(logger)
     {
+        _shortPlans = shortPlans;
+        _shortPlayback = shortPlayback;
         _time = time;
         _broker = broker;
         _singerQueueService = singerQueueService;
@@ -240,6 +255,72 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // Words burned into the stream change only with a new encode; a display drawing them
         // itself hears the same message and re-reads them.
         _lyricSettingsSubscription = _broker.Subscribe<TimedLyricsSettingsChanged>((_, _) => AfterLyricSettingsChangeAsync());
+
+        // A cut switched on the song playing takes effect at once, the playhead staying on the same moment.
+        _shortPlansSubscription = _broker.Subscribe<ShortPlansChanged>(changed => RetimeShortVersion(changed.MediaId));
+    }
+
+    /// <summary>The loaded song's short timeline; null when it plays in full.</summary>
+    private ShortTimeline? ShortTimeline => _shortPlayback?.Current is { } timeline && _shortPlayback.MediaId == CurrentMedia?.Id ? timeline : null;
+
+    /// <summary>How long the loaded song plays: its short version's length when it has one.</summary>
+    private TimeSpan? PlayedDuration(Media media)
+        => ShortTimeline is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : media.Duration;
+
+    /// <summary>Decides at load whether the song plays its short version, and tells the host when a
+    /// turn marked Short cannot (Beta: short mode).</summary>
+    /// <remarks>Only where the page mixes the stems itself — the written key and tempo on KHost's
+    /// own screen — since that is where the jumps are made. A plan with every switch off still
+    /// loads as pieces, so a cut switched back on mid-song can still be honoured.</remarks>
+    private void TakeShortVersion(Media media, DisplayLoad load)
+    {
+        if (_shortPlayback is null) return;
+
+        ShortTimeline? timeline = null;
+
+        if (_shortPlans is { Enabled: true } plans && CurrentPerformance is { Short: true })
+        {
+            var pageMixes = load.StreamUrl is null && load.Stems.Count > 0;
+            var plan = plans.Read(media.Id);
+
+            if (plan is null)
+            {
+                plans.Request(media);
+                _flash.Show($"The short version of “{media.Title}” isn't ready yet, so it plays in full.", FlashType.Warning);
+            }
+            else if (!pageMixes)
+            {
+                _flash.Show($"“{media.Title}” plays in full: a short version needs the written key and tempo on KHost's own screen.", FlashType.Warning);
+            }
+            else if (plan.HasEdits)
+            {
+                timeline = plan.Timeline();
+                Logger.LogInformation("Playing the short version of '{Title}': {Length:0.#} s of {Full:0.#} s",
+                    media.Title, timeline.Length, plan.DurationSeconds);
+            }
+        }
+
+        _shortPlayback.Set(timeline is null ? null : media.Id, timeline);
+    }
+
+    /// <summary>The playing song's switches changed: the same moment of the song, at its new short time.</summary>
+    private void RetimeShortVersion(Guid mediaId)
+    {
+        if (_shortPlayback is null || _shortPlans is null || ShortTimeline is not { } before
+            || CurrentMedia?.Id != mediaId || _shortPlans.Read(mediaId) is not { } plan)
+            return;
+
+        var after = plan.Timeline();
+        var song = before.ToSong(Position.TotalSeconds);
+
+        var wasRunning = State == PlaybackState.Playing;
+        _clock.Stop();
+        Position = TimeSpan.FromSeconds(after.ToShort(song));
+        _clock.MarkTransportMoved();
+        if (wasRunning) _clock.Start(restart: false);
+
+        _shortPlayback.Set(mediaId, after);
+        _broker.Announce(new PlaybackChanged());
     }
 
     /// <summary>The name to show, resolved once at load: a venue edit mid-song never renames it.</summary>
@@ -534,7 +615,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (CurrentMedia is not { } media)
             return;
 
-        var target = Clamp(position, media.Duration);
+        var target = Clamp(position, PlayedDuration(media));
 
         // A stream opened part-way through a song holds nothing before its own zero (a rate or mix change
         // rebuilds it at the playhead). Seeking back past that point clamps there, not to the true target.
@@ -553,7 +634,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         Position = target;
 
         // Back before the stop point, the outro is the room's again and earns its stop again.
-        if (OutroStop.StopAt(_lastWordEnd, Options.OutroStopSeconds) is { } stopAt && target < stopAt)
+        if (OutroStop.StopAt(LastWordEndPlayed, Options.OutroStopSeconds) is { } stopAt && target < stopAt)
             _outroStopTaken = false;
 
         _clock.ReleaseHold();
@@ -569,9 +650,19 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _broker.Announce(new PlaybackChanged());
     }
 
-    public Task SetPitchAsync(int semitones) => _sound.SetPitchAsync(semitones);
+    public Task SetPitchAsync(int semitones) => RefusedWhileShort() ? Task.CompletedTask : _sound.SetPitchAsync(semitones);
 
-    public Task SetTempoAsync(int tempo) => _sound.SetTempoAsync(tempo);
+    public Task SetTempoAsync(int tempo) => RefusedWhileShort() ? Task.CompletedTask : _sound.SetTempoAsync(tempo);
+
+    /// <summary>Key and tempo hand the song to a stream with no cuts in it, so a short version keeps
+    /// the written ones (Beta: short mode).</summary>
+    private bool RefusedWhileShort()
+    {
+        if (ShortTimeline is null) return false;
+
+        _flash.Show("Key and tempo stay as written while the short version plays.", FlashType.Warning);
+        return true;
+    }
 
     public Task SetLeadVolumeAsync(int volume) => _sound.SetLeadVolumeAsync(volume);
 
@@ -727,6 +818,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             _displaySubscription = null;
             _lyricSettingsSubscription?.Dispose();
             _lyricSettingsSubscription = null;
+            _shortPlansSubscription?.Dispose();
+            _shortPlansSubscription = null;
 
             // _reloadLock is deliberately not disposed: a detached sync may still be holding
             // it at shutdown, and its Release would then throw.
@@ -844,6 +937,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         _lastWordEnd = null;
         _outroStopTaken = false;
+        _shortPlayback?.Set(null, null);
 
         _sound.CancelPendingRebuild();
 
@@ -925,7 +1019,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         {
             var changes = _sound.Changes;
 
-            await LoadOntoDisplayAsync(await BuildLoadAsync(media, TimeSpan.Zero));
+            var load = await BuildLoadAsync(media, TimeSpan.Zero);
+            TakeShortVersion(media, load);
+            await LoadOntoDisplayAsync(load);
 
             // A key, tempo or mix change made while the song was opening found no stream to
             // rebuild, and the one just opened was built from the sound before it.
@@ -1270,7 +1366,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             && CurrentPerformance is not null
             && !IsPlayingAd
             && !_outroStopTaken
-            && OutroStop.StopAt(_lastWordEnd, Options.OutroStopSeconds) is { } stopAt
+            && OutroStop.StopAt(LastWordEndPlayed, Options.OutroStopSeconds) is { } stopAt
             && Position >= stopAt;
 
     private bool HasPlaybackEnded()

@@ -21,6 +21,7 @@ public class ScreenCommandSerializationTests
         [nameof(PauseCommand)] = new PauseCommand(),
         [nameof(StopCommand)] = new StopCommand { FadeDuration = TimeSpan.FromSeconds(2) },
         [nameof(SeekCommand)] = new SeekCommand { Position = TimeSpan.FromSeconds(42) },
+        [nameof(SetShortPiecesCommand)] = new SetShortPiecesCommand { Pieces = [new ShortPiece(0, 100)] },
         [nameof(SetVolumeCommand)] = new SetVolumeCommand { Volume = 0.75f },
         [nameof(SetStemVolumeCommand)] = new SetStemVolumeCommand
         {
@@ -591,5 +592,17 @@ public class ScreenCommandSerializationTests
 
         var background = Assert.IsType<ScreenBackgroundState>(back);
         Assert.True(background.HasEnded);
+    }
+
+    /// <summary>A short version's pieces survive the wire with the load (Beta: short mode).</summary>
+    [Fact]
+    public void LoadMedia_ShortPieces_RoundTrip()
+    {
+        var load = new LoadMediaCommand { ShortPieces = [new ShortPiece(10, 40), new ShortPiece(60, 100)] };
+
+        var loaded = Assert.IsType<LoadMediaCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
+            JsonSerializer.Serialize(load, typeof(ScreenCommandBase), Options), Options));
+
+        Assert.Equal([new ShortPiece(10, 40), new ShortPiece(60, 100)], loaded.ShortPieces);
     }
 }

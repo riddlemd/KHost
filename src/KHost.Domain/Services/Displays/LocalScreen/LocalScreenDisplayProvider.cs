@@ -5,6 +5,7 @@ using KHost.Abstractions.Services;
 using KHost.Common.Display;
 using KHost.Common.Media;
 using KHost.Domain.Services.Displays.LocalScreen.Components;
+using KHost.Domain.Services.ShortMode;
 using KHost.IPC.SignalR.Contracts;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
@@ -184,6 +185,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
         // How the words are adjusted moved, so the song on screen gets them again, mid-song.
         _subscriptions.Add(broker.Subscribe<TimedLyricsSettingsChanged>((_, _) => ReplaceTimedLyricsAsync()));
+        _subscriptions.Add(broker.Subscribe<ShortPlaybackChanged>((_, _) => RetimeShortVersionAsync()));
         _subscriptions.Add(broker.Subscribe<NextSingerAnnounced>((announced, _) => ShowNextSingerAsync(announced.Card)));
         // Awaited, so the host's button settles once the card is down.
         _subscriptions.Add(broker.Subscribe<NextSingerWithdrawn>(async (_, _) =>
@@ -373,7 +375,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // Ahead of the load, so the venue's card is down before the song's first frame.
         await DrawPictureAsync(PictureCause.ProgramMoved, venue);
         _loadedStreamUrl = load.StreamUrl ?? string.Empty;
-        await SendAsync(ToCommand(load, IsGraphicsOnly(_services?.GetService<IPlaybackService>()?.CurrentProgram)));
+        var program = _services?.GetService<IPlaybackService>()?.CurrentProgram;
+        await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program)));
 
         // After the load and before play, which every caller sends after this returns: a screen
         // holds the words until the next load, and one given them mid-song would light every
@@ -415,14 +418,41 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     // --- plumbing ---
 
-    internal static LoadMediaCommand ToCommand(DisplayLoad load, bool isGraphicsOnly = false) => new()
+    internal static LoadMediaCommand ToCommand(DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null) => new()
     {
         StreamUrl = load.StreamUrl,
         StreamStartOffset = load.StartOffset,
         Tempo = load.Tempo,
         Stems = load.Stems,
         IsGraphicsOnly = isGraphicsOnly,
+        // Only with stems: the page jumps between pieces in its own mix, and has nothing to jump in a stream.
+        ShortPieces = load.Stems.Count > 0 ? shortPieces : null,
     };
+
+    /// <summary>The loaded song's short timeline, when it plays one (Beta: short mode); never another song's.</summary>
+    private ShortTimeline? ShortTimelineFor(Media media)
+        => _services?.GetService<IShortPlayback>() is { Current: { } timeline } shortPlayback && shortPlayback.MediaId == media.Id
+            ? timeline
+            : null;
+
+    private IReadOnlyList<ShortPiece>? ShortPiecesFor(PlaybackProgram? program)
+        => program is PlaybackProgram.Playing { Media: { } media } && ShortTimelineFor(media) is { } timeline
+            ? [.. timeline.Pieces.Select(piece => new ShortPiece(piece.From, piece.To))]
+            : null;
+
+    /// <summary>A cut switched mid-song: the page swaps its pieces and the words move with them.</summary>
+    /// <remarks>Only once this song's words are on the screen. Set at load, before then, the load
+    /// itself carries both.</remarks>
+    private async Task RetimeShortVersionAsync()
+    {
+        if (_services?.GetService<IPlaybackService>()?.CurrentProgram is not PlaybackProgram.Playing { Performance: not null } song
+            || !ReferenceEquals(song, _lyricsFor) || _lyricsSentOn is null
+            || ShortPiecesFor(song) is not { } pieces)
+            return;
+
+        await SendAsync(new SetShortPiecesCommand { Pieces = pieces });
+        await ReplaceTimedLyricsAsync();
+    }
 
     /// <summary>Whether the program loading is CD+G, loose or zipped, whose picture the screen scales unsmoothed.</summary>
     /// <remarks>Read off the program because the load carries only URLs; the program is set before
@@ -646,7 +676,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         try
         {
             var venue = new VenueRead(ReadSelectedVenueAsync);
-            return ScreenLyricProgressBuilder.Build(await venue.SettingsAsync(), lyrics, media, await ReadLayoutAsync(venue));
+            return ScreenLyricProgressBuilder.Build(await venue.SettingsAsync(), lyrics, media, await ReadLayoutAsync(venue),
+                ShortTimelineFor(media)?.Length);
         }
         catch (Exception ex)
         {
@@ -663,7 +694,13 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     {
         if (_services?.GetService<ITimedLyricsService>() is not { } lyrics) return null;
 
-        try { return await lyrics.GetTimedLyricsAsync(media.FilePath); }
+        try
+        {
+            var read = await lyrics.GetTimedLyricsAsync(media.FilePath);
+
+            // A short version's words are drawn against the short clock the page runs.
+            return read is not null && ShortTimelineFor(media) is { } timeline ? timeline.Remap(read) : read;
+        }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not read the lyric timing for '{Title}'", media.Title);
