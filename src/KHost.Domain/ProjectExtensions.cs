@@ -11,6 +11,9 @@ using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.FFmpeg;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.QrCodes;
+using KHost.Domain.Services.ShortMode;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using KHost.Domain.Services.Visualisations;
 using KHost.Domain.Services.MediaPools;
 using KHost.Domain.Services.MediaProviders;
@@ -55,6 +58,10 @@ namespace KHost.Domain
 
             serviceCollection.AddOptions<BreakMusicService.ServiceOptions>()
                 .BindConfiguration(BreakMusicService.ServiceOptions.SectionName);
+
+            // Beta: short mode, switched in App Settings → Beta.
+            serviceCollection.AddOptions<ShortModePlans.ServiceOptions>()
+                .BindConfiguration(ShortModePlans.ServiceOptions.SectionName);
 
             serviceCollection.AddOptions<HlsMediaStreamService.ServiceOptions>()
                 .BindConfiguration(HlsMediaStreamService.ServiceOptions.SectionName)
@@ -149,6 +156,17 @@ namespace KHost.Domain
             // must never bind it, and it must not appear on the Plugins page.
             serviceCollection.AddSingleton<ISourcePictureProbe, MediaSourcePictureProbe>();
             serviceCollection.AddSingleton<ISongLevelsService, FfmpegSongLevelsService>();
+            serviceCollection.AddSingleton<IBackingTrackDecoder, FfmpegBackingTrackDecoder>();
+            serviceCollection.AddSingleton<IShortModePlans>(services => new ShortModePlans(
+                services.GetRequiredService<ILogger<ShortModePlans>>(),
+                services.GetRequiredService<IOptionsMonitor<ShortModePlans.ServiceOptions>>(),
+                services.GetRequiredService<ITimedLyricsService>(),
+                services.GetRequiredService<IMediaRendererService>(),
+                services.GetRequiredService<IStemStreamService>(),
+                services.GetRequiredService<IMediaStreamService>(),
+                services.GetRequiredService<IBackingTrackDecoder>(),
+                services.GetRequiredService<KHost.Abstractions.Messaging.IMessageBroker>()));
+            serviceCollection.AddSingleton<IShortPlayback, ShortPlayback>();
             serviceCollection.AddSingleton<IVideoBackdropProbe, FfprobeVideoBackdropProbe>();
             serviceCollection.AddSingleton<IVideoBackdropEncoder, FfmpegVideoBackdropEncoder>();
             serviceCollection.AddSingleton<IVideoBackdropService, VideoBackdropService>();
