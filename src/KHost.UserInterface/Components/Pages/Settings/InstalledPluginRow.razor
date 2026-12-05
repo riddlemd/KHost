@@ -48,9 +48,32 @@
             {
                 <span class="kh-badge kh-badge--warning">Restart to remove</span>
             }
+            else if (Update is { State: PluginUpdateState.Staged } staged)
+            {
+                <span class="kh-badge kh-badge--warning" title="@($"Update to {staged.Describe()}")">Restart to update</span>
+                <button type="button" class="kh-button kh-button--secondary" @onclick="OnClearUpdate">Undo</button>
+            }
             else
             {
                 <span class="kh-badge @GetStateBadgeClass(State)">@GetStateLabel(State)</span>
+                @switch (Update)
+                {
+                    case { State: PluginUpdateState.Available } update:
+                        <button type="button" class="kh-button kh-plugins-manager__update"
+                                title="@($"Update to {update.Describe()}")" @onclick="OnUpdate">
+                            <Icon Name="arrow-up-circle" /> Update
+                        </button>
+                        break;
+                    case { State: PluginUpdateState.Downloading }:
+                        <button type="button" class="kh-button kh-plugins-manager__update" disabled>
+                            <Loader Type="Loader.LoaderType.Spinner" /> Updating&hellip;
+                        </button>
+                        break;
+                    case { State: PluginUpdateState.Failed } failed:
+                        <span class="kh-badge kh-badge--danger" title="@failed.Error">Update failed</span>
+                        <button type="button" class="kh-button kh-button--secondary" @onclick="OnClearUpdate">Dismiss</button>
+                        break;
+                }
             }
             <label class="kh-plugins-manager__enable kh-form-check">
                 <span class="kh-form-check-label">Enabled</span>

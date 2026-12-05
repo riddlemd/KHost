@@ -1054,6 +1054,198 @@ public class PluginsManagerPageTests : BunitContext
     private static PluginButtonDefinition Button(string key, string label, string? icon = null)
         => new() { Key = key, Label = label, Icon = icon };
 
+    // ---- Updates on the Installed tab ----------------------------------------------------------
+
+    private const string RowUpdateSelector = ".kh-plugins-manager__aside .kh-plugins-manager__update";
+    private const string UpdatesLineSelector = ".kh-plugins-manager__updates";
+
+    /// <summary>Renders the page on the Installed tab with this catalog already downloaded.</summary>
+    private IRenderedComponent<PluginsManagerPage> RenderInstalled(params PluginCatalogEntry[] entries)
+    {
+        _catalog.Current.Returns(new PluginCatalogSnapshot
+        {
+            Catalog = new PluginCatalog { SchemaVersion = 1, Plugins = [.. entries] },
+            FetchedUtc = new DateTime(2026, 8, 25, 12, 0, 0, DateTimeKind.Utc),
+        });
+
+        return Render<PluginsManagerPage>();
+    }
+
+    [Fact]
+    public void Opening_ThePage_ChecksTheCatalog_SoTheInstalledTabCanShowUpdates()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+
+        Render<PluginsManagerPage>();
+
+        _catalog.Received(1).GetAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public void InstalledRow_ANewerReleaseThisHostCanRun_OffersUpdate_NamingTheVersion()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+
+        var cut = RenderInstalled(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("1.0.1")));
+
+        var button = cut.Find(RowUpdateSelector);
+        Assert.Contains("Update", button.TextContent);
+        Assert.Contains("v1.0.1", button.GetAttribute("title"));
+    }
+
+    [Fact]
+    public void InstalledRow_TheSameVersion_OffersNoUpdate()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+
+        var cut = RenderInstalled(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("1.0.0")));
+
+        Assert.Empty(cut.FindAll(RowUpdateSelector));
+        Assert.Empty(cut.FindAll(UpdatesLineSelector));
+    }
+
+    [Fact]
+    public void InstalledRow_ANewerReleaseThatNeedsOtherContracts_OffersNoUpdate()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+
+        var cut = RenderInstalled(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("2.0.0", contractsVersion: "99.0.0")));
+
+        Assert.Empty(cut.FindAll(RowUpdateSelector));
+    }
+
+    [Fact]
+    public void InstalledRow_MarkedForRemoval_OffersNoUpdate()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        _installer.Staged().Returns(new PluginStagingState { Removals = new HashSet<string> { "test-plugin" } });
+
+        var cut = RenderInstalled(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("1.0.1")));
+
+        Assert.Empty(cut.FindAll(RowUpdateSelector));
+        Assert.Empty(cut.FindAll(UpdatesLineSelector));
+    }
+
+    [Fact]
+    public void InstalledRow_Update_Confirmed_StagesThatRelease_AndLeavesTheEnabledSwitchAlone()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: false);
+        ConfirmDialogs();
+        var release = CatalogRelease("1.0.1");
+        var entry = CatalogEntry(PluginId, "Test Plugin", release);
+        _installer.InstallAsync(entry, release).Returns(new PluginInstallInfo { PluginId = PluginId, Name = "Test Plugin", Version = "1.0.1", StartedUtc = DateTime.UtcNow, State = PluginInstallState.Staged });
+
+        var cut = RenderInstalled(entry);
+        cut.Find(RowUpdateSelector).Click();
+
+        _installer.Received(1).InstallAsync(entry, release);
+        _pluginsService.DidNotReceive().SetEnabledAsync(Arg.Any<string>(), Arg.Any<bool>());
+    }
+
+    [Fact]
+    public void InstalledRow_AStagedUpdate_ReadsRestartToUpdate_AndUndoDropsItWithoutSwitchingItOff()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        _installer.Staged().Returns(new PluginStagingState { Installs = new HashSet<Guid> { PluginId } });
+
+        var cut = RenderInstalled(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("1.0.1")));
+
+        Assert.Equal("Restart to update", cut.Find(StateBadgeSelector).TextContent.Trim());
+        Assert.Empty(cut.FindAll(RowUpdateSelector));
+
+        cut.Find(".kh-plugins-manager__aside .kh-button--secondary").Click();
+
+        _installer.Received(1).ClearStaged(PluginId);
+        _pluginsService.DidNotReceive().SetEnabledAsync(PluginId.ToString(), false);
+    }
+
+    [Fact]
+    public void InstalledRow_AnUpdateThatFailedToStage_SaysSo_AndDismissClearsIt()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        _installer.Staged().Returns(new PluginStagingState { Failures = new Dictionary<Guid, string> { [PluginId] = "Checksum mismatch." } });
+
+        var cut = RenderInstalled(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("1.0.1")));
+
+        var badge = cut.Find(".kh-plugins-manager__aside .kh-badge--danger");
+        Assert.Equal("Update failed", badge.TextContent.Trim());
+        Assert.Equal("Checksum mismatch.", badge.GetAttribute("title"));
+
+        cut.Find(".kh-plugins-manager__aside .kh-button--secondary").Click();
+
+        _installer.Received(1).ClearStaged(PluginId);
+    }
+
+    [Fact]
+    public void InstalledRow_WhileTheUpdateDownloads_TheButtonIsBusy()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        _installer.Snapshot().Returns([new PluginInstallInfo { PluginId = PluginId, Name = "Test Plugin", Version = "1.0.1", StartedUtc = DateTime.UtcNow, State = PluginInstallState.Downloading }]);
+
+        var cut = RenderInstalled(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("1.0.1")));
+
+        var button = cut.Find(RowUpdateSelector);
+        Assert.True(button.HasAttribute("disabled"));
+        Assert.Contains("Updating", button.TextContent);
+    }
+
+    [Fact]
+    public void UpdatesLine_NamesEveryPluginWithAnUpdate_AndUpdateAllStagesEachOne()
+    {
+        var (kara, _) = Named("KaraFun Integration", "Songs.", "Media provider", PluginStatus.Loaded, enabled: true);
+        var (tube, _) = Named("YouTube Search", "Videos.", "Media provider", PluginStatus.Loaded, enabled: true);
+        var (spot, _) = Named("Spotify", "Breaks.", "Break music", PluginStatus.Loaded, enabled: true);
+        ArrangeMany((kara, true), (tube, true), (spot, true));
+        ConfirmDialogs();
+        var karaEntry = CatalogEntry(kara.Manifest!.Id, "KaraFun Integration", CatalogRelease("1.0.1"));
+        var tubeEntry = CatalogEntry(tube.Manifest!.Id, "YouTube Search", CatalogRelease("1.0.1"));
+        var spotEntry = CatalogEntry(spot.Manifest!.Id, "Spotify", CatalogRelease("1.0.0"));
+        _installer.InstallAsync(Arg.Any<PluginCatalogEntry>(), Arg.Any<PluginCatalogRelease>())
+            .Returns(call => new PluginInstallInfo { PluginId = call.Arg<PluginCatalogEntry>().Id, Name = "Test Plugin", Version = "1.0.1", StartedUtc = DateTime.UtcNow, State = PluginInstallState.Staged });
+
+        var cut = RenderInstalled(karaEntry, tubeEntry, spotEntry);
+
+        var line = cut.Find(UpdatesLineSelector);
+        Assert.Contains("2 updates", line.TextContent);
+        Assert.Contains("KaraFun Integration", line.TextContent);
+        Assert.Contains("YouTube Search", line.TextContent);
+        Assert.DoesNotContain("Spotify", line.TextContent);
+
+        cut.Find($"{UpdatesLineSelector} .kh-button").Click();
+
+        _installer.Received(1).InstallAsync(karaEntry, karaEntry.Releases[0]);
+        _installer.Received(1).InstallAsync(tubeEntry, tubeEntry.Releases[0]);
+        _installer.DidNotReceive().InstallAsync(spotEntry, Arg.Any<PluginCatalogRelease>());
+    }
+
+    [Fact]
+    public void UpdatesLine_LeavesOutUpdatesAlreadyStaged()
+    {
+        var (kara, _) = Named("KaraFun Integration", "Songs.", "Media provider", PluginStatus.Loaded, enabled: true);
+        var (tube, _) = Named("YouTube Search", "Videos.", "Media provider", PluginStatus.Loaded, enabled: true);
+        ArrangeMany((kara, true), (tube, true));
+        _installer.Staged().Returns(new PluginStagingState { Installs = new HashSet<Guid> { kara.Manifest!.Id } });
+
+        var cut = RenderInstalled(
+            CatalogEntry(kara.Manifest!.Id, "KaraFun Integration", CatalogRelease("1.0.1")),
+            CatalogEntry(tube.Manifest!.Id, "YouTube Search", CatalogRelease("1.0.1")));
+
+        var line = cut.Find(UpdatesLineSelector);
+        Assert.Contains("1 update", line.TextContent);
+        Assert.DoesNotContain("KaraFun", line.TextContent);
+    }
+
+    [Fact]
+    public void UpdatesLine_NoCatalogYet_IsNotShown()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+
+        var cut = Render<PluginsManagerPage>();
+
+        Assert.Empty(cut.FindAll(UpdatesLineSelector));
+        Assert.Empty(cut.FindAll(RowUpdateSelector));
+    }
+
     private void Arrange(DiscoveredPlugin plugin, bool enabled, Dictionary<string, JsonElement>? stored = null)
     {
         _pluginsService.Plugins.Returns([plugin]);

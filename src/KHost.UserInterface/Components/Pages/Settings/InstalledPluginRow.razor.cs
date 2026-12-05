@@ -34,6 +34,12 @@ public partial class InstalledPluginRow
     [Parameter, EditorRequired] public Func<string, string, Task> RunButtonAsync { get; set; } = default!;
     [Parameter, EditorRequired] public Func<DiscoveredPlugin, Task> ConfirmUninstallAsync { get; set; } = default!;
     [Parameter, EditorRequired] public Func<DiscoveredPlugin, Task> ClearRemovalAsync { get; set; } = default!;
+    /// <summary>A newer catalog release this host can run, or one already under way; null for none.</summary>
+    [Parameter] public PluginUpdate? Update { get; set; }
+    /// <summary>Asks to update (the page confirms and stages it).</summary>
+    [Parameter] public EventCallback OnUpdate { get; set; }
+    /// <summary>Drops a staged or failed update.</summary>
+    [Parameter] public EventCallback OnClearUpdate { get; set; }
 
     private bool CanEnable => Plugin.Status is not (PluginStatus.Errored or PluginStatus.Incompatible) || Enabled;
 

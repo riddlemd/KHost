@@ -47,3 +47,27 @@
         color: var(--kh-text-secondary);
     }
 }
+
+// The line above the Installed list naming the plugins with an update, with Update all.
+.kh-plugins-manager__updates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5em 0.75em;
+    padding: 0.6em 12px;
+    background: var(--kh-warning-subtle);
+    border-bottom: 1px solid var(--kh-border);
+    font-size: 0.85rem;
+    color: var(--kh-text-secondary);
+
+    // Icon is a child component, so its <i> carries no scope attribute: reach it with ::deep.
+    ::deep > .bi {
+        color: var(--kh-warning);
+    }
+}
+
+.kh-plugins-manager__updates-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+

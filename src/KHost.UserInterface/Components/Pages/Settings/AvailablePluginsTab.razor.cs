@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Components;
 namespace KHost.UserInterface.Components.Pages.Settings;
 
 /// <summary>The Available tab: the catalog list, install/update/undo actions and their in-flight
-/// progress. Loads itself on first render rather than the page orchestrating it, since it exists
-/// only while that tab is selected — the same "fetched on open, not at startup" rule as before.</summary>
+/// progress. The page checks the catalog when it opens (the Installed tab shows updates too); this
+/// tab asks again only if that has not landed yet, and owns the "Check now" button.</summary>
 public partial class AvailablePluginsTab
 {
     [Inject] private IPluginCatalogService Catalog { get; set; } = default!;
@@ -39,8 +39,8 @@ public partial class AvailablePluginsTab
 
     protected override async Task OnInitializedAsync()
     {
-        // Fetched on open rather than at startup: a console runs on whatever wifi the room has,
-        // and nothing on the installed list needs the network.
+        // Fetched when the Plugins Manager opens rather than at startup: a console runs on
+        // whatever wifi the room has. The service shares one fetch between the page and this tab.
         if (Catalog.Current is null)
             await LoadCatalogAsync(force: false);
     }
