@@ -17,13 +17,14 @@ public class VenuesServiceTests : IDisposable
     private readonly ICacheService _cacheService = Substitute.For<ICacheService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly VenuesService _service;
+    private readonly RemoteSignups _signups = new(new MessageBroker(NullLogger<MessageBroker>.Instance), NullLogger<RemoteSignups>.Instance);
     private readonly List<Venue> _venueStore = new();
 
     public VenuesServiceTests()
     {
         _repository = Substitute.For<IVenuesRepository>();
         SetupRepositoryDefaults();
-        _service = new VenuesService(_logger, _repository, _cacheService, _broker);
+        _service = new VenuesService(_logger, _repository, _cacheService, _broker, _signups);
     }
 
     private void SetupRepositoryDefaults()
@@ -444,7 +445,7 @@ public class VenuesServiceTests : IDisposable
         Assert.Equal(first.Id, _service.SelectedVenueId);
     }
 
-    private VenuesService MakeService() => new(_logger, _repository, _cacheService, _broker);
+    private VenuesService MakeService() => new(_logger, _repository, _cacheService, _broker, _signups);
 
     private void CacheReturns(Guid id) =>
         _cacheService.LoadAsync<Guid?>("selected-venue").Returns(id);
@@ -494,7 +495,7 @@ public class VenuesServiceTests : IDisposable
     public async Task InitializeAsync_NoVenueExists_LogsPlainlyAndSelectsNothing()
     {
         var logger = new CapturingLogger();
-        var service = new VenuesService(logger, _repository, _cacheService, _broker);
+        var service = new VenuesService(logger, _repository, _cacheService, _broker, _signups);
 
         await service.InitializeAsync();
 
@@ -510,7 +511,7 @@ public class VenuesServiceTests : IDisposable
     {
         CacheReturns(Guid.NewGuid());
         var logger = new CapturingLogger();
-        var service = new VenuesService(logger, _repository, _cacheService, _broker);
+        var service = new VenuesService(logger, _repository, _cacheService, _broker, _signups);
 
         await service.InitializeAsync();
 
@@ -529,5 +530,20 @@ public class VenuesServiceTests : IDisposable
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+    // --- remote sign-ups: the console's lock, reported on the selected venue for plugins built
+    // before it moved out of the venue (the KaraFun remote reads Settings.AllowGuestRemote) ---
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheSelectedVenue_ReportsTheQueuesLock(bool open)
+    {
+        var venue = await _service.CreateAsync(new Venue { Name = "The Lounge" });
+        await _service.SelectVenueAsync(venue.Id);
+
+        await _signups.SetOpenAsync(open);
+
+        Assert.Equal(open, (await _service.ReadSelectedVenueAsync())!.Settings.AllowGuestRemote);
     }
 }

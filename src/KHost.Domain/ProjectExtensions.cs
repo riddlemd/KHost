@@ -182,6 +182,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IStartsWithTheHost>(
                 sp => (IStartsWithTheHost)sp.GetRequiredService<IPlaybackService>());
             serviceCollection.AddSingleton<IMediaSearchService, MediaSearchService>();
+            serviceCollection.AddSingleton<IRemoteSignups, RemoteSignups>();
             serviceCollection.AddSingleton<IVenuesService, VenuesService>();
             serviceCollection.AddSingleton<IUsersService, UsersService>();
             serviceCollection.AddSingleton<IPerformanceService, PerformanceService>();

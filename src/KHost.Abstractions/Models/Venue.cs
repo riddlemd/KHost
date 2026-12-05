@@ -118,21 +118,21 @@ public class Venue : RepositoryModel
         /// <summary>Whether a queued alias is shown. Off when unset, so it needs no backfill.</summary>
         public bool AllowAliases { get; set; }
 
-        // Both default on, so both were backfilled: EF reads a key missing from a stored row as
-        // default and ignores these initializers, which would switch the feature off for every
-        // venue that predates it with nothing on screen to say why.
+        // Showing the queue defaults on, so it was backfilled: EF reads a key missing from a stored
+        // row as default and ignores the initializer, which would switch it off for every venue
+        // that predates it with nothing on screen to say why.
 
-        /// <summary>Whether guests may sign up for songs from their phones.</summary>
-        /// <remarks>Separate from <see cref="QrCodeSource"/>, which only decides whose code the
-        /// screen draws: a guest who kept the link from last night does not need the code again,
-        /// so taking the code down is not the same as closing the room.</remarks>
+        /// <summary>Whether guests may sign up for songs from their phones right now.</summary>
+        /// <remarks>Not stored: it is the console's lock in the singer queue (open at every launch),
+        /// reported here on the selected venue as read through <c>IVenuesService.ReadSelectedVenueAsync</c>
+        /// for plugins that read it from the venue. Setting it on a venue changes nothing.</remarks>
         public bool AllowGuestRemote { get; set; } = true;
 
         /// <summary>Whether a guest who has joined sees the queue, or only their own picks going
         /// in.</summary>
         /// <remarks>Read only wherever it is shown; a guest can never reorder from it. Independent of
-        /// <see cref="AllowGuestRemote"/>: a QR code offering <see cref="QrCodeFeatures.QueueView"/>
-        /// stays up while sign-ups are closed.</remarks>
+        /// sign-ups (<see cref="AllowGuestRemote"/>): a QR code offering <see cref="QrCodeFeatures.QueueView"/>
+        /// stays up while they are closed.</remarks>
         public bool ShowQueueToGuests { get; set; } = true;
 
         // Every marquee setting reads "off" when its key is missing, so it needs no backfill.

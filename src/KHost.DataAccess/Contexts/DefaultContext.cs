@@ -196,6 +196,8 @@ internal class DefaultContext : DbContext
             entity.OwnsOne(e => e.Settings, settings =>
             {
                 settings.ToJson();
+                // The queue's lock, open at every launch: reported on the venue, never kept there.
+                settings.Ignore(s => s.AllowGuestRemote);
                 settings.OwnsOne(s => s.QueueRotation);
                 settings.OwnsOne(s => s.ScreenLayout, layout => layout.OwnsMany(l => l.Items));
             });

@@ -1,8 +1,7 @@
 using Bunit;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
-using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,109 +9,57 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>The header's shortcut to the selected venue's remote sign-ups: it shows what the venue
-/// says and saves what it shows.</summary>
+/// <summary>The singer queue's lock on remote sign-ups: the console's own state, open at every
+/// launch, never saved on the venue.</summary>
 public class RemoteSignupsToggleTests : BunitContext
 {
     private const string Toggle = "button[aria-label='Remote sign-ups']";
 
-    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
-    private readonly IFlashService _flash = Substitute.For<IFlashService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
-    private Venue? _saved = new() { Name = "The Lounge" };
+    private readonly RemoteSignups _signups;
 
     public RemoteSignupsToggleTests()
     {
-        // A fresh copy per read, as the repository builds one, so a click cannot edit the saved venue.
-        _venues.ReadSelectedVenueAsync().Returns(_ => _saved is null ? null : Copy(_saved));
+        _signups = new RemoteSignups(_broker, NullLogger<RemoteSignups>.Instance);
 
-        Services.AddSingleton(_venues);
-        Services.AddSingleton(_flash);
         Services.AddSingleton<IMessageBroker>(_broker);
+        Services.AddSingleton<IRemoteSignups>(_signups);
     }
 
-    [Theory]
-    [InlineData(true, "true", "bi-unlock", "open — click to close")]
-    [InlineData(false, "false", "bi-lock-fill", "closed — click to open")]
-    public void Render_ShowsTheVenuesSetting(bool open, string pressed, string icon, string says)
+    [Fact]
+    public void AtLaunch_ItIsUnlocked()
     {
-        _saved!.Settings.AllowGuestRemote = open;
-
         var button = Render<RemoteSignupsToggle>().Find(Toggle);
 
-        Assert.Equal(pressed, button.GetAttribute("aria-pressed"));
-        Assert.Equal(open, button.ClassList.Contains("kh-header-toggle--on"));
-        Assert.Contains(icon, button.QuerySelector("i")!.ClassList);
-        Assert.EndsWith(says, button.GetAttribute("title"));
-    }
-
-    /// <summary>With no venue selected there is nothing to open or close.</summary>
-    [Fact]
-    public void Render_NoVenueSelected_ShowsNoButton()
-    {
-        _saved = null;
-
-        Assert.Empty(Render<RemoteSignupsToggle>().FindAll(Toggle));
+        Assert.Equal("true", button.GetAttribute("aria-pressed"));
+        Assert.Contains("bi-unlock", button.QuerySelector("i")!.ClassList);
+        Assert.EndsWith("open — click to close", button.GetAttribute("title"));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Click_SavesTheFlippedSettingOnTheVenue_AndShowsIt(bool open)
+    public async Task Click_FlipsTheLock_AndShowsIt(bool open)
     {
-        _saved!.Settings.AllowGuestRemote = open;
-        _saved.Settings.AllowAliases = true;
+        await _signups.SetOpenAsync(open);
         var cut = Render<RemoteSignupsToggle>();
 
         await cut.Find(Toggle).ClickAsync(new());
 
-        // The rest of the venue goes back as it was read: this moves one setting, not a form.
-        await _venues.Received(1).UpdateAsync(Arg.Is<Venue>(v =>
-            v.Id == _saved.Id && v.Settings.AllowGuestRemote == !open && v.Settings.AllowAliases));
-        Assert.Equal((!open).ToString().ToLowerInvariant(), cut.Find(Toggle).GetAttribute("aria-pressed"));
+        Assert.Equal(!open, _signups.IsOpen);
+        var button = cut.Find(Toggle);
+        Assert.Equal((!open).ToString().ToLowerInvariant(), button.GetAttribute("aria-pressed"));
+        Assert.Contains(open ? "bi-lock-fill" : "bi-unlock", button.QuerySelector("i")!.ClassList);
     }
 
-    /// <summary>The Edit Venue dialog may have saved other settings since this last read the venue;
-    /// the click must not put the old ones back.</summary>
+    /// <summary>Another console window locking it: this one follows.</summary>
     [Fact]
-    public async Task Click_AfterAnotherEdit_SavesOnTheVenueAsItIsNow()
-    {
-        var cut = Render<RemoteSignupsToggle>();
-        _saved!.Settings.AllowAliases = true;
-
-        await cut.Find(Toggle).ClickAsync(new());
-
-        await _venues.Received(1).UpdateAsync(Arg.Is<Venue>(v => v.Settings.AllowAliases));
-    }
-
-    [Fact]
-    public async Task Click_TheSaveFails_StaysAsSaved_AndSaysSo()
-    {
-        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(_ => throw new InvalidOperationException("disk full"));
-        var cut = Render<RemoteSignupsToggle>();
-
-        await cut.Find(Toggle).ClickAsync(new());
-
-        Assert.Equal("true", cut.Find(Toggle).GetAttribute("aria-pressed"));
-        _flash.Received(1).Show(Arg.Any<string>(), FlashType.Warning);
-    }
-
-    /// <summary>Another console, the Edit Venue dialog, or a different venue selected: this follows.</summary>
-    [Fact]
-    public void TheSelectedVenueChanges_ReadsItAgain()
+    public async Task LockedElsewhere_ShowsIt()
     {
         var cut = Render<RemoteSignupsToggle>();
 
-        _saved = new Venue { Name = "The Annex", Settings = { AllowGuestRemote = false } };
-        _broker.Announce(new SelectedVenueChanged());
+        await _signups.SetOpenAsync(false);
 
         cut.WaitForAssertion(() => Assert.Equal("false", cut.Find(Toggle).GetAttribute("aria-pressed")));
     }
-
-    private static Venue Copy(Venue venue) => new()
-    {
-        Id = venue.Id,
-        Name = venue.Name,
-        Settings = venue.Settings.Clone(),
-    };
 }

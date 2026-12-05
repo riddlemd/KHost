@@ -301,7 +301,6 @@ public class EditVenueModelTests
         AdPoolId = Guid.NewGuid(),
         BreakMusicPoolId = Guid.NewGuid(),
         AllowAliases = true,
-        AllowGuestRemote = false,
         ShowQueueToGuests = false,
         MarqueeEnabled = true,
         MarqueeSingerCount = 7,

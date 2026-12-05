@@ -16,11 +16,14 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
 
     public Guid? SelectedVenueId { get; private set; }
 
-    public VenuesService(ILogger<VenuesService> logger, IVenuesRepository repository, ICacheService cacheService, IMessageBroker broker)
+    private readonly IRemoteSignups _signups;
+
+    public VenuesService(ILogger<VenuesService> logger, IVenuesRepository repository, ICacheService cacheService, IMessageBroker broker, IRemoteSignups signups)
         : base(logger, repository, broker, new VenuesChanged())
     {
         _broker = broker;
         _cacheService = cacheService;
+        _signups = signups;
     }
 
     public async Task InitializeAsync()
@@ -47,12 +50,19 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         _broker.Announce(new SelectedVenueChanged());
     }
 
+    /// <remarks>Its <see cref="Venue.VenueSettings.AllowGuestRemote"/> reports the queue's lock
+    /// (<see cref="IRemoteSignups"/>), which the venue no longer stores: plugins built before the move
+    /// read sign-ups there.</remarks>
     public async Task<Venue?> ReadSelectedVenueAsync()
     {
         if (SelectedVenueId is not { } id)
             return null;
 
-        return await ReadAsync(id);
+        var venue = await ReadAsync(id);
+        if (venue is not null)
+            venue.Settings.AllowGuestRemote = _signups.IsOpen;
+
+        return venue;
     }
 
     public async Task SelectVenueAsync(Guid? venueId)

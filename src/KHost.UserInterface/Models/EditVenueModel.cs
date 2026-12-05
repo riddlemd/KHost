@@ -60,8 +60,6 @@ public class EditVenueModel
     /// <summary>Off for a venue never asked, which is why the setting needed no backfill.</summary>
     public bool AllowAliases { get; set; }
 
-    public bool AllowGuestRemote { get; set; } = true;
-
     public bool ShowQueueToGuests { get; set; } = true;
 
     public QueueRotationConfig QueueRotation { get; set; } = new();
@@ -197,7 +195,6 @@ public class EditVenueModel
             ClearQueuedSongsOnClose = settings.ClearQueuedSongsOnClose ?? settings.ClearQueueOnClose,
             RemoveUnsungSingersOnClose = settings.RemoveUnsungSingersOnClose,
             AllowAliases = settings.AllowAliases,
-            AllowGuestRemote = settings.AllowGuestRemote,
             ShowQueueToGuests = settings.ShowQueueToGuests,
             // Clone so Cancel discards rotation edits along with the rest of the model.
             QueueRotation = settings.QueueRotation?.Clone() ?? new(),
@@ -291,7 +288,6 @@ public class EditVenueModel
         venue.Settings.ClearQueuedSongsOnClose = ClearQueuedSongsOnClose;
         venue.Settings.RemoveUnsungSingersOnClose = RemoveUnsungSingersOnClose;
         venue.Settings.AllowAliases = AllowAliases;
-        venue.Settings.AllowGuestRemote = AllowGuestRemote;
         venue.Settings.ShowQueueToGuests = ShowQueueToGuests;
         venue.Settings.QueueRotation = QueueRotation;
         venue.Settings.BreakMusicPoolId = BreakMusicPoolId;
