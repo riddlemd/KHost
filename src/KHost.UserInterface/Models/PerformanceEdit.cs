@@ -22,7 +22,13 @@ public sealed record PerformanceEdit
     /// <summary>The new background; null draws the venue's visualisation playlist.</summary>
     public PerformanceBackground? Background { get; init; }
 
-    public bool IsEmpty => !SungAsChanged && Settings is null && !BackgroundChanged;
+    /// <summary>Set when the short-version switch was flipped.</summary>
+    public bool ShortChanged { get; init; }
+
+    /// <summary>Whether the turn plays its short version.</summary>
+    public bool Short { get; init; }
+
+    public bool IsEmpty => !SungAsChanged && Settings is null && !BackgroundChanged && !ShortChanged;
 
     /// <summary>Writes each changed part through the service that owns it, one announcement each.</summary>
     public async Task SaveAsync(IPerformanceService performances, Guid performanceId)
@@ -40,5 +46,8 @@ public sealed record PerformanceEdit
 
         if (BackgroundChanged)
             await performances.UpdateBackgroundAsync(performanceId, Background);
+
+        if (ShortChanged)
+            await performances.UpdateShortAsync(performanceId, Short);
     }
 }

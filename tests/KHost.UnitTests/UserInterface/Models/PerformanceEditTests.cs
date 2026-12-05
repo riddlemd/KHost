@@ -162,6 +162,24 @@ public class PerformanceEditTests : IDisposable
     }
 
     [Fact]
+    public async Task SaveAsync_ShortAlone_SavesItAndLeavesTheRestAsStored()
+    {
+        var row = await StoredAsync();
+        var raised = Count();
+
+        await new PerformanceEdit { ShortChanged = true, Short = true }.SaveAsync(_service, row.Id);
+
+        var read = (await _repository.ReadAsync(row.Id))!;
+        Assert.True(read.Short);
+        Assert.Equal(("flo", -2), (read.SungAs, read.Pitch));
+        Assert.Equal(1, raised());
+    }
+
+    [Fact]
+    public void IsEmpty_ShortChanged_IsNotEmpty()
+        => Assert.False(new PerformanceEdit { ShortChanged = true, Short = false }.IsEmpty);
+
+    [Fact]
     public async Task SaveAsync_BackgroundAlone_SavesItAndLeavesTheRestAsStored()
     {
         var row = await StoredAsync();

@@ -356,6 +356,9 @@ namespace KHost.DataAccess.Migrations
                     b.Property<int?>("QueuePosition")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("Short")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid>("SingerId")
                         .HasColumnType("TEXT");
 

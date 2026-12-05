@@ -506,6 +506,29 @@
                             </SettingRow>
                         </div>
                     </section>
+
+                    <section class="kh-app-settings__panel kh-card">
+                        <div class="kh-card__header">
+                            <Icon Name="cone-striped" />
+                            <span class="kh-card__title">Beta</span>
+                        </div>
+                        <div class="kh-card__body">
+                            <p class="kh-note">Features still being tried out. They may change or go away.</p>
+                            <SettingRow Label="Short mode" Applies="takes effect on save" IsCheckbox="true">
+                                <Note>
+                                    <span class="kh-note">
+                                        Lets you mark a queued KaraFun song to play a short version: the long
+                                        stretches where nobody sings are skipped, and the intro starts closer to the
+                                        first word. On KHost's own screen only.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <InputCheckbox id="beta-short-mode" class="kh-form-check-input"
+                                                   @bind-Value="_model.ShortMode" />
+                                </ChildContent>
+                            </SettingRow>
+                        </div>
+                    </section>
                 </div>
 
                 <div class="kh-app-settings__actions">

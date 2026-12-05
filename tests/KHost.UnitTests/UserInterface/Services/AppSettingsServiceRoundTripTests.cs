@@ -44,6 +44,7 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
         { "BreakMusic:SkipAfterSong", "True", nameof(AppSettings.BreakMusicSkipAfterSong), "True" },
+        { "Beta:ShortMode", "True", nameof(AppSettings.ShortMode), "True" },
         { "Venues:NewVenueBackgrounds", "Advanced", nameof(AppSettings.NewVenueBackgrounds), "Advanced" },
         { "Venues:NewVenuePlaceholderImageId", "0f8fad5b-d9cb-469f-a165-70867728950e", nameof(AppSettings.NewVenuePlaceholderImageId), "0f8fad5b-d9cb-469f-a165-70867728950e" },
         { "Venues:NewVenuePlaceholderImageScaling", "Fill", nameof(AppSettings.NewVenuePlaceholderImageScaling), "Fill" },
@@ -198,6 +199,9 @@ public AppSettingsServiceRoundTripTests()
               },
               "Updates": {
                 "Automatic": true
+              },
+              "Beta": {
+                "ShortMode": false
               },
               "FFmpegPath": null
             }
