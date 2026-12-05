@@ -293,6 +293,12 @@ function createLyricProgress(layer, clock, {
 
         const pixelW = Math.round(trackW * ratio);
         const pixelH = Math.round(trackH * ratio);
+
+        // A row not yet placed has no width. A song the page mixes itself has a clock before it
+        // plays, so this runs then; drawing would throw (a canvas with no pixels can't be stamped)
+        // and take the words' handler down with it. The next frame draws once the row has room.
+        if (pixelW <= 0 || pixelH <= 0) return;
+
         if (canvas.width !== pixelW) canvas.width = pixelW;
         if (canvas.height !== pixelH) canvas.height = pixelH;
 

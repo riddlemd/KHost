@@ -34,6 +34,10 @@ function fakeDoc() {
                         if (key in target) return target[key];
                         if (key === 'measureText') return (text) => ({ width: String(text).length * 10 });
                         if (key === 'fill') return () => fills.push(target.fillStyle);
+                        // As the browser does: stamping a canvas with no pixels throws.
+                        if (key === 'drawImage') return (image) => {
+                            if (!image.width || !image.height) throw new Error("Failed to execute 'drawImage': a canvas element with a width or height of 0");
+                        };
                         return () => {};
                     },
                     set(target, key, value) { target[key] = value; return true; },
@@ -136,6 +140,27 @@ test('createLyricProgress_Bars_DrawsEveryLaneAndNoOutroBox', () => {
     assert.equal(box.dataset.on, 'false');
     assert.ok(fills().includes('#0080ff'), 'the first singer in their colour');
     assert.ok(fills().includes('#8558fa'), "a singer with no colour takes the screen's own");
+});
+
+/// The words can arrive while the bar's row is still put away with no width (a song the page mixes
+/// itself has a clock before it plays). Drawing then must not throw: a throw ends the words'
+/// handler too, and the bar never comes up for that song.
+test('createLyricProgress_Bars_InARowWithNoWidthYet_DrawsNothingAndThrowsNothing', () => {
+    const screen = loadScreen();
+    const doc = fakeDoc();
+    const parked = doc.createElement('div');
+    parked.clientWidth = 0;
+    const frames = [];
+    const progress = screen.createLyricProgress(parked, () => 0, {
+        doc, requestFrame: (f) => { frames.push(f); return frames.length; }, now: () => 0, pixelRatio: () => 1,
+    });
+
+    assert.doesNotThrow(() => progress.set(duet));
+
+    // Placed: the row now has its width, and the next frame draws the lanes.
+    parked.clientWidth = 1280;
+    for (const frame of frames.splice(0)) frame(100);
+    assert.ok(doc.made.flatMap((made) => made.fills).includes('#0080ff'), 'the lanes draw once the row has room');
 });
 
 test('createLyricProgress_Bars_DrawTheLanesOnceAndOnlyThePlayheadEachTick', () => {
