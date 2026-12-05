@@ -29,6 +29,10 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IDisplaySwitcher, DisplaySwitcher>();
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<ISoundBoardService, SoundBoardService>();
+        // Starts with the host, so it hears the first song even if the board is never opened.
+        services.AddSingleton<SoundBoardSong>();
+        services.AddSingleton<ISoundBoardSong>(sp => sp.GetRequiredService<SoundBoardSong>());
+        services.AddSingleton<KHost.Domain.Services.IStartsWithTheHost>(sp => sp.GetRequiredService<SoundBoardSong>());
         services.AddSingleton<IStartupRedirectProvider, SetupRedirectProvider>();
         services.AddSingleton<IStartupRedirectProvider, CliStartupRedirectProvider>();
     }

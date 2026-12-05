@@ -18,6 +18,16 @@ public sealed class SoundBoard
         "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK",
     ];
 
+    /// <summary>The song row's keys, by slot: the keyboard's fourth row, under the board's three.</summary>
+    public static readonly IReadOnlyList<string> SongKeyCodes =
+        ["KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM", "Comma"];
+
+    /// <summary>Pads in the song row.</summary>
+    public const int SongSlots = Columns;
+
+    /// <summary>What a song-row slot's key reads as on a pad.</summary>
+    public static string SongKeyLabel(int slot) => SongKeyCodes[slot] == "Comma" ? "," : SongKeyCodes[slot]["Key".Length..];
+
     /// <summary>What each slot's key reads as on a pad.</summary>
     public static string KeyLabel(int slot) => KeyCodes[slot] is var code && code.StartsWith("Digit")
         ? code["Digit".Length..]
@@ -43,7 +53,25 @@ public sealed class SoundBoard
         })],
     };
 
+    /// <summary>Each song's own row of pads, shown while that song is the last one a singer sang.</summary>
+    public List<SongPads> Songs { get; set; } = [];
+
     public SoundBoardPad? At(int slot) => Pads.FirstOrDefault(b => b.Slot == slot);
+
+    /// <summary>The song row's pads for <paramref name="song"/> (a media id), by slot; none for a song
+    /// the host never gave any.</summary>
+    public IReadOnlyList<SoundBoardPad> PadsFor(Guid song) => Songs.FirstOrDefault(s => s.MediaId == song)?.Pads ?? [];
+
+    public SoundBoardPad? SongPadAt(Guid song, int slot) => PadsFor(song).FirstOrDefault(p => p.Slot == slot);
+}
+
+/// <summary>One song's row of pads, kept by its media id: everyone who sings it gets the same row.</summary>
+public sealed class SongPads
+{
+    public Guid MediaId { get; set; }
+
+    /// <summary>Slots 0 to <see cref="SoundBoard.SongSlots"/> - 1, keyed Z to comma.</summary>
+    public List<SoundBoardPad> Pads { get; set; } = [];
 }
 
 /// <summary>One pad: a name, a colour and an audio row of the library.</summary>

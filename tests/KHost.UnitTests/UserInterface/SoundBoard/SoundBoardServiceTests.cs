@@ -211,4 +211,93 @@ public class SoundBoardServiceTests
     [InlineData(0, 24)]
     public async Task Move_OffTheBoard_Throws(int from, int to)
         => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Service().MoveAsync(from, to));
+    // --- the song row: pads kept per song, shown while that song is the last one sung ---
+
+    private static readonly Guid WarPigs = Guid.NewGuid();
+    private static readonly Guid Caroline = Guid.NewGuid();
+
+    [Fact]
+    public async Task ASongPad_IsKeptForThatSong_AndLeavesTheBoardAlone()
+    {
+        await Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = 2, Name = " Siren ", Clip = "gong.mp3", Volume = 3 });
+
+        var board = await Service().LoadAsync();
+        var pad = Assert.Single(board.PadsFor(WarPigs));
+        Assert.Equal((2, "Siren", "gong.mp3", 1.0), (pad.Slot, pad.Name, pad.Clip, pad.Volume));
+        Assert.Empty(board.PadsFor(Caroline));
+        Assert.Equal(BuiltInSounds.All.Count, board.Pads.Count);
+    }
+
+    [Fact]
+    public async Task SavingASongPad_ReplacesWhatWasInThatSongsSlot()
+    {
+        await Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = 0, Name = "Siren", Clip = "gong.mp3" });
+        await Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = 0, Name = "Boom", Clip = "boo.mp3" });
+        await Service().SaveSongPadAsync(Caroline, new SoundBoardPad { Slot = 0, Name = "Bah bah bah", Clip = "cheer.mp3" });
+
+        var board = await Service().LoadAsync();
+        Assert.Equal("Boom", Assert.Single(board.PadsFor(WarPigs)).Name);
+        Assert.Equal("Bah bah bah", Assert.Single(board.PadsFor(Caroline)).Name);
+    }
+
+    [Fact]
+    public async Task ClearingASongsLastPad_ForgetsTheSong()
+    {
+        await Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = 1, Name = "Siren", Clip = "gong.mp3" });
+
+        await Service().ClearSongPadAsync(WarPigs, 1);
+
+        Assert.Empty((await Service().LoadAsync()).Songs);
+    }
+
+    [Fact]
+    public async Task MovingASongPad_SwapsWithinThatSongsRow()
+    {
+        await Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = 0, Name = "Siren", Clip = "gong.mp3" });
+        await Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = 5, Name = "Boom", Clip = "boo.mp3" });
+
+        await Service().MoveSongPadAsync(WarPigs, 0, 5);
+
+        var pads = (await Service().LoadAsync()).PadsFor(WarPigs);
+        Assert.Equal(["Boom", "Siren"], pads.Select(p => p.Name));
+        Assert.Equal([0, 5], pads.Select(p => p.Slot));
+    }
+
+    [Fact]
+    public async Task CopyingABoardPadToTheSong_KeepsItOnTheBoardToo()
+    {
+        _saved = new KHost.UserInterface.Models.SoundBoard
+        {
+            Pads = [new SoundBoardPad { Slot = 9, Name = "Scratch", Clip = "record-scratch.mp3", Colour = "#1d9bc4", Volume = 0.3 }],
+        };
+
+        await Service().CopyToSongAsync(9, WarPigs, 4);
+
+        var board = await Service().LoadAsync();
+        var copy = Assert.Single(board.PadsFor(WarPigs));
+        Assert.Equal((4, "Scratch", "record-scratch.mp3", "#1d9bc4", 0.3), (copy.Slot, copy.Name, copy.Clip, copy.Colour, copy.Volume));
+        Assert.Equal(9, Assert.Single(board.Pads).Slot);
+    }
+
+    /// <summary>A copy never writes over a pad the host already gave the song.</summary>
+    [Fact]
+    public async Task CopyingOntoATakenSongSlot_ChangesNothing()
+    {
+        _saved = new KHost.UserInterface.Models.SoundBoard
+        {
+            Pads = [new SoundBoardPad { Slot = 9, Name = "Scratch", Clip = "record-scratch.mp3" }],
+            Songs = [new SongPads { MediaId = WarPigs, Pads = [new SoundBoardPad { Slot = 4, Name = "Siren", Clip = "gong.mp3" }] }],
+        };
+
+        await Service().CopyToSongAsync(9, WarPigs, 4);
+
+        Assert.Equal("Siren", Assert.Single((await Service().LoadAsync()).PadsFor(WarPigs)).Name);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(8)]
+    public async Task ASongSlotOffTheRow_IsRefused(int slot)
+        => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => Service().SaveSongPadAsync(WarPigs, new SoundBoardPad { Slot = slot, Name = "x", Clip = "gong.mp3" }));
 }

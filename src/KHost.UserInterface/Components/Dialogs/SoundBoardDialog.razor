@@ -10,6 +10,7 @@
     </Header>
     <Body>
         <div class="@(_rootClassName)__board" @ref="_boardRef" data-editing="@(_editing is null ? "false" : "true")">
+            <div class="@(_rootClassName)__stack">
             <div class="@(_rootClassName)__grid">
                 @for (var slot = 0; slot < SoundBoard.Slots; slot++)
                 {
@@ -19,15 +20,15 @@
 
                     if (pad is not null && UrlOf(pad) is { } url)
                     {
-                        <div class="@(_rootClassName)__pad @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
+                        <div class="@(_rootClassName)__pad @(IsEditing(at, song: false) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
                              style="--kh-pad: @pad.Colour"
                              role="button" tabindex="0"
                              draggable="@(_editing is null ? "true" : "false")"
-                             @ondragstart="() => DragStart(at)" @ondragend="DragEnd"
-                             @ondragenter="() => DragEnter(at)" @ondragover:preventDefault
-                             @ondrop="() => DropAsync(at)" @ondrop:preventDefault
+                             @ondragstart="() => DragStart(at, song: false)" @ondragend="DragEnd"
+                             @ondragenter="() => DragEnter(at, song: false)" @ondragover:preventDefault
+                             @ondrop="() => DropAsync(at, song: false)" @ondrop:preventDefault
                              title="@($"{pad.Name} ({key}). Drag to move, right-click to edit.")"
-                             data-slot="@at" data-key="@SoundBoard.KeyCodes[at]" data-url="@url" data-volume="@VolumeText(pad.Volume)"
+                             data-part="board" data-slot="@at" data-key="@SoundBoard.KeyCodes[at]" data-url="@url" data-volume="@VolumeText(pad.Volume)"
                              @oncontextmenu="() => Edit(at)" @oncontextmenu:preventDefault>
                             <span class="@(_rootClassName)__name">@pad.Name</span>
                             <span class="@(_rootClassName)__key">@key</span>
@@ -40,10 +41,10 @@
                     }
                     else
                     {
-                        <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
-                                title="@($"Add a sound ({key})")" data-slot="@at"
-                                @ondragenter="() => DragEnter(at)" @ondragover:preventDefault
-                                @ondrop="() => DropAsync(at)" @ondrop:preventDefault
+                        <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(IsEditing(at, song: false) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
+                                title="@($"Add a sound ({key})")" data-part="board" data-slot="@at"
+                                @ondragenter="() => DragEnter(at, song: false)" @ondragover:preventDefault
+                                @ondrop="() => DropAsync(at, song: false)" @ondrop:preventDefault
                                 @onclick="() => Edit(at)">
                             <Icon Name="plus-lg" />
                             <span class="@(_rootClassName)__key">@key</span>
@@ -52,10 +53,76 @@
                 }
             </div>
 
+            @{ var song = Song.Current; }
+            <div class="@(_rootClassName)__song">
+                <div class="@(_rootClassName)__song-head">
+                    <Icon Name="music-note-beamed" Class="kh-sound-board__song-icon" />
+                    @if (song is null)
+                    {
+                        <span class="@(_rootClassName)__song-title @(_rootClassName)__song-title--none">No song yet</span>
+                        <span class="@(_rootClassName)__song-state">Pads for the singer's song</span>
+                    }
+                    else
+                    {
+                        <span class="@(_rootClassName)__song-title" title="@($"{song.Title} · {song.Artist}")">
+                            @song.Title@if (!string.IsNullOrWhiteSpace(song.Artist))
+                            {
+                                <span class="@(_rootClassName)__song-artist"> · @song.Artist</span>
+                            }
+                        </span>
+                        <span class="@(_rootClassName)__song-state">@SongState(song)</span>
+                    }
+                </div>
+                <div class="@(_rootClassName)__grid">
+                    @for (var slot = 0; slot < SoundBoard.SongSlots; slot++)
+                    {
+                        var at = slot;
+                        var pad = song is null ? null : _board.SongPadAt(song.MediaId, at);
+                        var key = SoundBoard.SongKeyLabel(at);
+
+                        if (song is not null && pad is not null && UrlOf(pad) is { } url)
+                        {
+                            <div class="@(_rootClassName)__pad @(IsEditing(at, song: true) ? $"{_rootClassName}__pad--editing" : null) @SongDragClass(at)"
+                                 style="--kh-pad: @pad.Colour"
+                                 role="button" tabindex="0"
+                                 draggable="@(_editing is null ? "true" : "false")"
+                                 @ondragstart="() => DragStart(at, song: true)" @ondragend="DragEnd"
+                                 @ondragenter="() => DragEnter(at, song: true)" @ondragover:preventDefault
+                                 @ondrop="() => DropAsync(at, song: true)" @ondrop:preventDefault
+                                 title="@($"{pad.Name} ({key}). For {song.Title} only. Drag to move, right-click to edit.")"
+                                 data-part="song" data-song-slot="@at" data-key="@SoundBoard.SongKeyCodes[at]" data-url="@url" data-volume="@VolumeText(pad.Volume)"
+                                 @oncontextmenu="() => EditSong(at)" @oncontextmenu:preventDefault>
+                                <span class="@(_rootClassName)__name">@pad.Name</span>
+                                <span class="@(_rootClassName)__key">@key</span>
+                                <button type="button" class="@(_rootClassName)__edit" data-edit title="Edit" aria-label="@($"Edit {pad.Name}")"
+                                        @onclick="() => EditSong(at)" @onclick:stopPropagation>
+                                    <Icon Name="pencil" />
+                                </button>
+                                <span class="@(_rootClassName)__progress"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(IsEditing(at, song: true) ? $"{_rootClassName}__pad--editing" : null) @SongDragClass(at)"
+                                    title="@(song is null ? $"Pads for the singer's song: they appear once a song plays ({key})" : $"Add a sound for {song.Title} ({key})")"
+                                    data-part="song" data-song-slot="@at" disabled="@(song is null)"
+                                    @ondragenter="() => DragEnter(at, song: true)" @ondragover:preventDefault
+                                    @ondrop="() => DropAsync(at, song: true)" @ondrop:preventDefault
+                                    @onclick="() => EditSong(at)">
+                                <Icon Name="plus-lg" />
+                                <span class="@(_rootClassName)__key">@key</span>
+                            </button>
+                        }
+                    }
+                </div>
+            </div>
+            </div>
+
             @if (_editing is { } editing)
             {
                 <div class="@(_rootClassName)__editor"
                      style="--kh-col: @(editing.Slot % SoundBoard.Columns)"
+                     data-row="@(_editingSong is null ? "board" : "song")"
                      data-side="@(editing.Slot % SoundBoard.Columns < SoundBoard.Columns / 2 + 1 ? "right" : "left")">
                     <label class="@(_rootClassName)__field">
                         <span class="kh-label">Name</span>
@@ -103,9 +170,16 @@
                             }
                         </div>
                     </div>
-                    <p class="kh-note">Key: <strong>@SoundBoard.KeyLabel(editing.Slot)</strong>, set by the pad's place.</p>
+                    @if (_editingSong is { } forSong)
+                    {
+                        <p class="kh-note">Key: <strong>@SoundBoard.SongKeyLabel(editing.Slot)</strong>, set by the pad's place. For <strong>@forSong.Title</strong> only.</p>
+                    }
+                    else
+                    {
+                        <p class="kh-note">Key: <strong>@SoundBoard.KeyLabel(editing.Slot)</strong>, set by the pad's place.</p>
+                    }
                     <div class="@(_rootClassName)__editor-actions">
-                        @if (_board.At(editing.Slot) is not null)
+                        @if (SavedPadFor(editing) is not null)
                         {
                             <button type="button" class="kh-button kh-button--secondary @(_rootClassName)__clear" @onclick="ClearAsync">Clear</button>
                         }
@@ -118,7 +192,7 @@
         </div>
     </Body>
     <Footer>
-        <span class="@(_rootClassName)__hint">Click a pad or press its key. Right-click to edit.</span>
+        <span class="@(_rootClassName)__hint">Click a pad or press its key. Right-click to edit. Drag a pad down to give it to the song.</span>
         <button type="button" class="kh-button kh-button--secondary" @onclick="StopAllAsync"><Icon Name="stop-fill" /> Stop all</button>
         <button type="button" class="kh-button kh-button--secondary" @onclick="CloseAsync">Close</button>
     </Footer>
