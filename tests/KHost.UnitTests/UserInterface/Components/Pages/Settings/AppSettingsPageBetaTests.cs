@@ -1,0 +1,53 @@
+using Bunit;
+using KHost.UserInterface.Components.Pages.Settings;
+using KHost.UserInterface.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace KHost.UnitTests.UserInterface.Components.Pages.Settings;
+
+public class AppSettingsPageBetaTests : BunitContext
+{
+    private readonly IAppSettingsService _settings = Substitute.For<IAppSettingsService>();
+    private readonly AppSettings _stored = new();
+
+    public AppSettingsPageBetaTests()
+    {
+        this.AddKHostTestDefaults();
+
+        Services.AddNewVenuesSection();
+
+        _settings.Current.Returns(_ => _stored with { });
+        _settings.DefaultMediaDirectory.Returns("/karaoke");
+        _settings.SaveAsync(Arg.Any<AppSettings>()).Returns(new AppSettingsSaveResult(true));
+
+        Services.AddSingleton(_settings);
+        Services.AddFFmpegSection();
+        Services.AddSearchSection();
+        Services.AddBreakMusicSection();
+    }
+
+    [Fact]
+    public void MixerHelp_IsOffUntilTurnedOn()
+        => Assert.False(Render<AppSettingsPage>().Find("input#beta-mixer-help").HasAttribute("checked"));
+
+    [Fact]
+    public async Task MixerHelp_TurnedOn_IsWhatSaveWrites()
+    {
+        var page = Render<AppSettingsPage>();
+
+        page.Find("input#beta-mixer-help").Change(true);
+        await page.Find(".kh-app-settings__actions button").ClickAsync(new());
+
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.MixerHelp));
+    }
+
+    [Fact]
+    public void BetaPanel_SaysItsFeaturesAreStillBeingTried()
+    {
+        var panel = Render<AppSettingsPage>().FindAll(".kh-app-settings__panel")
+            .Single(p => p.QuerySelector(".kh-card__title")!.TextContent.Trim() == "Beta");
+
+        Assert.NotNull(panel.QuerySelector(".bi-cone-striped"));
+        Assert.Contains("may change", panel.TextContent);
+    }
+}

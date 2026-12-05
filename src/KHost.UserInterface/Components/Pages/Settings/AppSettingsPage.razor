@@ -506,6 +506,29 @@
                             </SettingRow>
                         </div>
                     </section>
+
+                    <section class="kh-app-settings__panel kh-card">
+                        <div class="kh-card__header">
+                            <Icon Name="cone-striped" />
+                            <span class="kh-card__title">Beta</span>
+                        </div>
+                        <div class="kh-card__body">
+                            <p class="kh-note">Features still being tried out. They may change or go away.</p>
+                            <SettingRow Label="Mixer help" Applies="takes effect on save" IsCheckbox="true">
+                                <Note>
+                                    <span class="kh-note">
+                                        Adds a button to Now Playing that suggests gain, low, mid and high moves on
+                                        the mixer's music channel, so each song sits at the same level and balance.
+                                        Each song is measured once, the first time it plays.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <InputCheckbox id="beta-mixer-help" class="kh-form-check-input"
+                                                   @bind-Value="_model.MixerHelp" />
+                                </ChildContent>
+                            </SettingRow>
+                        </div>
+                    </section>
                 </div>
 
                 <div class="kh-app-settings__actions">

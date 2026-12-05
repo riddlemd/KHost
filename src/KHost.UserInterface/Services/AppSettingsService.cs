@@ -114,6 +114,9 @@ internal sealed class AppSettingsService : IAppSettingsService
         // On unless turned off; read once at launch (AppUpdateService.AutomaticAtStartup).
         Flag("Updates", "Automatic", s => s.AutomaticUpdates, fallback: true),
 
+        // Off unless turned on: a feature still being tried out.
+        Flag("Beta", "MixerHelp", s => s.MixerHelp),
+
         // Written even when blank: clearing it must reach the overlay.
         Text(null, FFmpegService.ConfigurationKey, s => s.FFmpegPath, Blank),
 

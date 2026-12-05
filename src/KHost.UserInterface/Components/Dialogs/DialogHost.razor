@@ -98,6 +98,12 @@
                     OnPick="@r.OnPick" OnClose="@(() => Dismiss(r))" />
                 break;
 
+            case MixerHelpDialog.DialogRequest r:
+                <MixerHelpDialog @key="r.Id" IsOpen="true" MediaId="@r.MediaId" PerformanceId="@r.PerformanceId"
+                    SongTitle="@r.SongTitle" Artist="@r.Artist" Singer="@r.Singer"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
             case SoundBoardDialog.DialogRequest r:
                 <SoundBoardDialog @key="r.Id" IsOpen="true"
                     OnClose="@(() => Dismiss(r))" />

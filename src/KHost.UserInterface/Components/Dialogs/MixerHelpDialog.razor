@@ -1,0 +1,58 @@
+@inherits DialogBase
+@using KHost.UserInterface.Models
+@using KHost.Domain.Services.MixerHelp
+
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
+    <Header>
+        <Icon Name="sliders2-vertical" /> Mixer help · music channel
+    </Header>
+    <Body>
+        <div class="@(_rootClassName)__song">
+            <b>@SongTitle</b>
+            <span>@Artist · @Singer</span>
+        </div>
+
+        @if (_advice is { } advice)
+        {
+            <div class="@(_rootClassName)__strip">
+                @foreach (var knob in MixerHelpView.Knobs(advice))
+                {
+                    <div class="@(_rootClassName)__knob" title="@($"Music channel {knob.Name.ToLowerInvariant()} ({knob.Range}): {knob.Why}")">
+                        <h5 class="@(_rootClassName)__name">@knob.Name</h5>
+                        <svg viewBox="0 0 64 64" aria-hidden="true">
+                            @foreach (var tick in Ticks)
+                            {
+                                <line class="@(_rootClassName)__tick" x1="@tick.X1" y1="@tick.Y1" x2="@tick.X2" y2="@tick.Y2" />
+                            }
+                            <circle class="@(_rootClassName)__ring" cx="32" cy="32" r="26" />
+                            @if (knob.Move != 0)
+                            {
+                                <path class="@(_rootClassName)__arc" d="@Arc(knob)" />
+                            }
+                            <circle class="@(_rootClassName)__cap" cx="32" cy="32" r="15" />
+                            <line class="@(_rootClassName)__pointer" x1="32" y1="32" x2="@PointerX(knob)" y2="@PointerY(knob)" />
+                        </svg>
+                        <div class="@(_rootClassName)__value @(knob.Move != 0 ? $"{_rootClassName}__value--move" : "")">@knob.Value</div>
+                        <div class="@(_rootClassName)__why">@knob.Say</div>
+                        <div class="@(_rootClassName)__why">@knob.Why</div>
+                    </div>
+                }
+            </div>
+        }
+        else if (_status == MixerHelpStatus.Unavailable)
+        {
+            <p class="kh-note @(_rootClassName)__state">This song couldn't be measured.</p>
+        }
+        else
+        {
+            <p class="kh-note @(_rootClassName)__state">Measuring…</p>
+        }
+    </Body>
+    <Footer>
+        @if (_advice is { } shown)
+        {
+            <span class="@(_rootClassName)__foot">@MixerHelpView.Footer(shown)</span>
+        }
+        <button type="button" class="kh-button kh-button--secondary" @onclick="CloseAsync">Close</button>
+    </Footer>
+</Dialog>

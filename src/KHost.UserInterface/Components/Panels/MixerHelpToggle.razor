@@ -1,0 +1,18 @@
+@* Mixer help (Beta): opens the music channel's moves for the song on now; a dot means it needs one.
+   Greyed out, like the song controls, when no singer's song is loaded. *@
+@using KHost.UserInterface.Models
+@if (_shown)
+{
+    <button type="button"
+            class="kh-header-toggle kh-mixer-help-toggle"
+            title="@(_singing ? MixerHelpView.ButtonTitle(_advice) : "Mixer help: available during a singer's song")"
+            aria-label="Mixer help"
+            disabled="@(!_singing)"
+            @onclick="OpenAsync">
+        <Icon Name="sliders2-vertical" Class="kh-header-toggle__icon" />
+        @if (_advice?.NeedsMove == true)
+        {
+            <span class="kh-mixer-help-toggle__dot" aria-hidden="true"></span>
+        }
+    </button>
+}

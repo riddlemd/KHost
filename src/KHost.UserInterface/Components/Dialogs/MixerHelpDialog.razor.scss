@@ -1,0 +1,109 @@
+// Mixer help (Beta): the music channel's moves, drawn as a channel strip's knobs.
+.kh-mixer-help {
+    &__song {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.6em;
+        margin-bottom: 0.9em;
+
+        b {
+            color: var(--kh-text);
+            font-size: 1rem;
+        }
+
+        span {
+            color: var(--kh-text-muted);
+            font-size: 0.85rem;
+        }
+    }
+
+    // Four across, two by two in a half-width window.
+    &__strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+        gap: 12px;
+    }
+
+    &__knob {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        padding: 10px 6px;
+        text-align: center;
+        border: 1px solid var(--kh-border);
+        border-radius: var(--kh-radius);
+        background: var(--kh-bg-elevated);
+
+        svg {
+            width: 64px;
+            height: 64px;
+            overflow: visible;
+        }
+    }
+
+    &__name {
+        margin: 0;
+        color: var(--kh-text-secondary);
+        font-size: 0.72rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    &__ring {
+        fill: none;
+        stroke: var(--kh-border-bright);
+        stroke-width: 4;
+    }
+
+    &__arc {
+        fill: none;
+        stroke: var(--kh-primary-bright);
+        stroke-width: 4;
+        stroke-linecap: round;
+    }
+
+    &__cap {
+        fill: var(--kh-bg-card);
+        stroke: var(--kh-border-bright);
+    }
+
+    &__pointer {
+        stroke: var(--kh-text);
+        stroke-width: 3;
+        stroke-linecap: round;
+    }
+
+    &__tick {
+        stroke: var(--kh-text-muted);
+        stroke-width: 1.5;
+    }
+
+    &__value {
+        color: var(--kh-text-muted);
+        font-size: 1.15rem;
+        font-variant-numeric: tabular-nums;
+
+        &--move {
+            color: var(--kh-text);
+            font-weight: 600;
+        }
+    }
+
+    &__why {
+        color: var(--kh-text-muted);
+        font-size: 0.78rem;
+    }
+
+    &__state {
+        margin: 0;
+    }
+
+    &__foot {
+        align-self: center;
+        margin-right: auto;
+        color: var(--kh-text-muted);
+        font-size: 0.75rem;
+    }
+}

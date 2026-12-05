@@ -43,6 +43,9 @@ public interface IDialogService
     /// <summary>The sound board: pads that play short clips on this computer only.</summary>
     Task ShowSoundBoardAsync(Action? onClose = null);
 
+    /// <summary>Mixer help (Beta): the music channel's moves for the song on now.</summary>
+    Task ShowMixerHelpAsync(Guid mediaId, Guid performanceId, string songTitle, string artist, string singer, Action? onClose = null);
+
     /// <summary>Asks which singer in tonight's queue a queued song should go to; <paramref name="onPick"/>
     /// gets their id. The singer who has it now is left out.</summary>
     Task RequestMoveToSingerAsync(string songTitle, Guid fromSingerId, Func<Guid, Task> onPick, Action? onClose = null);

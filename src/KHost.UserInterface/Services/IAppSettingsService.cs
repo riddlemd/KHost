@@ -95,6 +95,10 @@ public sealed record AppSettings
     /// <remarks>On by default. Read as KHost starts, so a change applies from the next start.</remarks>
     public bool AutomaticUpdates { get; set; } = true;
 
+    /// <summary>Beta: suggests music-channel gain and low/mid/high moves at the mixer for each song.</summary>
+    /// <remarks>Off by default. Off hides the Now Playing button and measures nothing.</remarks>
+    public bool MixerHelp { get; set; }
+
     /// <summary>The local time of day one show night ends and the next begins: tips, songs sung
     /// tonight and the first-time boost count from it.</summary>
     /// <remarks>4:00 am by default, so a show running past midnight stays one night.</remarks>
