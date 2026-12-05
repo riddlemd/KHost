@@ -13,6 +13,7 @@ using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.QrCodes;
 using KHost.Domain.Services.Visualisations;
 using KHost.Domain.Services.MediaPools;
+using KHost.Domain.Services.MixerHelp;
 using KHost.Domain.Services.MediaProviders;
 using KHost.Abstractions.Services.QueueRotation;
 using KHost.Domain.Services.PasswordHashers;
@@ -22,6 +23,8 @@ using KHost.Domain.Services.QueueRotation.Modes;
 using KHost.Domain.Services.VideoEncoding;
 using KHost.LrcLib;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace KHost.Domain
 {
@@ -72,6 +75,9 @@ namespace KHost.Domain
 
             serviceCollection.AddOptions<ShowNightClock.ServiceOptions>()
                 .BindConfiguration(ShowNightClock.ServiceOptions.SectionName);
+
+            serviceCollection.AddOptions<MixerHelpService.ServiceOptions>()
+                .BindConfiguration(MixerHelpService.ServiceOptions.SectionName);
 
             serviceCollection.AddOptions<PluginCatalogService.ServiceOptions>()
                 .BindConfiguration(PluginCatalogService.ServiceOptions.SectionName);
@@ -176,6 +182,19 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<TipMoves>();
             serviceCollection.AddSingleton<ITipMoves>(sp => sp.GetRequiredService<TipMoves>());
             serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<TipMoves>());
+
+            // Beta: mixer help. Built at start so it hears each singer's song load.
+            serviceCollection.AddSingleton<ISongToneReader, FfmpegSongToneReader>();
+            serviceCollection.AddSingleton(sp => new MixerHelpService(
+                sp.GetRequiredService<ILogger<MixerHelpService>>(),
+                sp.GetRequiredService<IOptionsMonitor<MixerHelpService.ServiceOptions>>(),
+                sp.GetRequiredService<ISongToneReader>(),
+                sp.GetRequiredService<IMessageBroker>(),
+                sp.GetRequiredService<IShowNightClock>(),
+                sp,
+                sp.GetRequiredService<TimeProvider>()));
+            serviceCollection.AddSingleton<IMixerHelp>(sp => sp.GetRequiredService<MixerHelpService>());
+            serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<MixerHelpService>());
 
             // It subscribes in its constructor, so it must exist before anything announces.
             serviceCollection.AddSingleton<IStartsWithTheHost>(

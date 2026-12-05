@@ -38,3 +38,18 @@
         margin-left: 2px;
     }
 }
+
+// Mixer help (Beta): a dot on the button when the song on now needs a move at the mixer.
+.kh-mixer-help-toggle {
+    position: relative;
+
+    &__dot {
+        position: absolute;
+        top: 0;
+        right: 0;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--kh-primary-bright);
+    }
+}
