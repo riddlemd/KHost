@@ -1,3 +1,4 @@
+using System.Net;
 using System.ComponentModel;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -259,6 +260,15 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
         try
         {
             response = await client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+            // The pinned file is gone from its publisher: no retry or connection will bring it back.
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+            {
+                response.Dispose();
+                throw new InvalidOperationException(
+                    $"{uri.Host} no longer has the FFmpeg build this version of KHost asks for. Update KHost, or install FFmpeg yourself (KHost finds it on the system path).");
+            }
+
             response.EnsureSuccessStatusCode();
         }
         catch (HttpRequestException ex)

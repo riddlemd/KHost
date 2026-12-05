@@ -22,21 +22,21 @@
     },
     {
       "rid": "macos-arm64",
-      "version": "9.0",
-      "publisher": "OSXExperts.NET",
-      "licence": "GPL-2.0-or-later",
-      "notes": "Native Apple silicon build, code-signed. The file name carries the minor version only; a republish under it would fail the checksum rather than install something unreviewed.",
+      "version": "9.1",
+      "publisher": "Martin Riedl (ffmpeg.martin-riedl.de)",
+      "licence": "GPL-3.0-or-later",
+      "notes": "Native Apple silicon release build, signed with Martin Riedl's Developer ID (team KU3N25YGLU); links nothing outside the base system. Each release keeps its own versioned folder, which stays up after newer releases (OSXExperts deleted its 9.0 files when 9.1 shipped). The sha256 values match the .sha256 files the site publishes beside each zip.",
       "downloads": [
         {
-          "url": "https://www.osxexperts.net/ffmpeg9arm.zip",
-          "sha256": "d0c06c5c68ce48af3143b262f7a9118a7c9f67de1e237fcc24ffb14df9c67af9",
-          "size": 22608364,
+          "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffmpeg.zip",
+          "sha256": "1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1",
+          "size": 28623086,
           "files": { "ffmpeg": "ffmpeg" }
         },
         {
-          "url": "https://www.osxexperts.net/ffprobe9arm.zip",
-          "sha256": "0c94fbdd8917022f28115eca512196cf4648732bc9e5db9ec8896c7e519d02aa",
-          "size": 22530006,
+          "url": "https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1/ffprobe.zip",
+          "sha256": "6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd",
+          "size": 28541295,
           "files": { "ffprobe": "ffprobe" }
         }
       ]

@@ -264,6 +264,23 @@ public sealed class FFmpegServiceTests : IDisposable
         Assert.Equal(Unreachable, status.Install.Error);
     }
 
+    /// <summary>A pinned file its publisher has taken down: being online won't help, a KHost update will.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Gone)]
+    public async Task InstallAsync_TheFileIsGone_SaysKHostNeedsAnUpdate(HttpStatusCode code)
+    {
+        var zip = Zip(("pkg/bin/ffmpeg", "runs:9.0"), ("pkg/bin/ffprobe", "runs:9.0"));
+        var service = Service(build: Build(zip, url: "https://builds.example/ffmpeg.zip"), handler: () => new StatusHandler(code));
+
+        var status = await service.InstallAsync();
+
+        Assert.Equal(FFmpegInstallState.Failed, status.Install.State);
+        Assert.Equal(
+            "builds.example no longer has the FFmpeg build this version of KHost asks for. Update KHost, or install FFmpeg yourself (KHost finds it on the system path).",
+            status.Install.Error);
+    }
+
     [Fact]
     public async Task InstallAsync_CallerCancels_SaysItWasCancelled()
     {
@@ -359,6 +376,12 @@ public sealed class FFmpegServiceTests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(payload) });
+    }
+
+    private sealed class StatusHandler(HttpStatusCode code) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(code));
     }
 
     private sealed class ThrowingHandler(Exception exception) : HttpMessageHandler
