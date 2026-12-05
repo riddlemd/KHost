@@ -172,6 +172,11 @@ namespace KHost.Domain
             // Built at startup so its clock runs whether or not anything else asks for it.
             serviceCollection.AddSingleton<IStartsWithTheHost, IdleSingerRemover>();
 
+            // "Moved up for a tip": pairs the host's moves up with tips; built at start so it hears both.
+            serviceCollection.AddSingleton<TipMoves>();
+            serviceCollection.AddSingleton<ITipMoves>(sp => sp.GetRequiredService<TipMoves>());
+            serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<TipMoves>());
+
             // It subscribes in its constructor, so it must exist before anything announces.
             serviceCollection.AddSingleton<IStartsWithTheHost>(
                 sp => (IStartsWithTheHost)sp.GetRequiredService<IUpNextService>());

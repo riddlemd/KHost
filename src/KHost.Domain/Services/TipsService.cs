@@ -10,11 +10,13 @@ using Microsoft.Extensions.Logging;
 public class TipsService : BaseSearchableRepositoryService<Tip, ITipsRepository>, ITipsService
 {
     private readonly IVenuesService _venuesService;
+    private readonly IMessageBroker _broker;
 
     public TipsService(ILogger<TipsService> logger, ITipsRepository repository, IVenuesService venuesService, IMessageBroker broker)
         : base(logger, repository, broker, new TipsChanged())
     {
         _venuesService = venuesService;
+        _broker = broker;
     }
 
     // Stamped at creation rather than read live: a tip belongs to the venue it was taken at, and
@@ -25,7 +27,12 @@ public class TipsService : BaseSearchableRepositoryService<Tip, ITipsRepository>
 
         entity.VenueId ??= _venuesService.SelectedVenueId;
 
-        return await base.CreateAsync(entity);
+        var created = await base.CreateAsync(entity);
+
+        // Heard by the "moved up for a tip" mark; an edit to an old tip says nothing.
+        await _broker.PublishAsync(new TipEntered(created.UserId, created.AmountInCents));
+
+        return created;
     }
 
     public override async Task UpdateAsync(Tip entity)

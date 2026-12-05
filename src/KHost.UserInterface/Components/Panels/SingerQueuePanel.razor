@@ -109,6 +109,15 @@
                               title="@sung sung tonight" aria-label="@sung sung tonight">
                             <Icon Name="check2" />@sung
                         </span>
+                        @if (TipMoves.For(user.Id) is { } tipMove)
+                        {
+                            var tipText = TipMoveText(tipMove);
+                            <button type="button" class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--tip"
+                                    title="@tipText" aria-label="@tipText"
+                                    @onclick="() => TipMoves.Clear(user.Id)" @onclick:stopPropagation>
+                                <Icon Name="cash-coin" />
+                            </button>
+                        }
                     </div>
                 </div>
 
