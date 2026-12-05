@@ -61,6 +61,9 @@ internal static class KHostTestDefaults
         appSettings.Current.Returns(new AppSettings());
         context.Services.AddSingleton(appSettings);
 
+        // No song sung yet: the Sound Board's song row waits.
+        context.Services.AddSingleton(Substitute.For<KHost.UserInterface.Services.ISoundBoardSong>());
+
         return services;
     }
 }

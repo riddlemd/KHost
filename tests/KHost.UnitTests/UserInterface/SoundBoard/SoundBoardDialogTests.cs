@@ -31,7 +31,25 @@ public class SoundBoardDialogTests : BunitContext
 
         Services.AddSingleton(_boards);
         Services.AddSingleton(uploader);
+        Services.AddSingleton<ISoundBoardSong>(_song);
     }
+
+    private readonly FakeSong _song = new();
+
+    private sealed class FakeSong : ISoundBoardSong
+    {
+        public SongOnBoard? Current { get; private set; }
+
+        public event Action? Changed;
+
+        public void Is(SongOnBoard? song)
+        {
+            Current = song;
+            Changed?.Invoke();
+        }
+    }
+
+    private static readonly SongOnBoard WarPigs = new(Guid.NewGuid(), "War Pigs", "Black Sabbath");
 
     private IRenderedComponent<SoundBoardDialog> Open() => Render<SoundBoardDialog>(p => p.Add(d => d.IsOpen, true));
 
@@ -40,7 +58,7 @@ public class SoundBoardDialogTests : BunitContext
     {
         var dialog = Open();
 
-        var pads = dialog.FindAll(".kh-sound-board__pad");
+        var pads = dialog.FindAll(".kh-sound-board__pad[data-slot]");
         Assert.Equal(24, pads.Count);
         Assert.Equal("1", pads[0].QuerySelector(".kh-sound-board__key")!.TextContent);
         Assert.Equal("Q", pads[8].QuerySelector(".kh-sound-board__key")!.TextContent);
@@ -261,5 +279,119 @@ public class SoundBoardDialogTests : BunitContext
 
         await dialog.Find("[data-slot='0']").DragEndAsync(new());
         Assert.DoesNotContain("kh-sound-board__pad--drop", dialog.Find("[data-slot='9']").ClassName);
+    }
+    // --- the song row ---
+
+    [Fact]
+    public void TheSongRow_HasEightPads_KeyedZToComma()
+    {
+        var keys = Open().FindAll("[data-song-slot] .kh-sound-board__key").Select(k => k.TextContent);
+
+        Assert.Equal(["Z", "X", "C", "V", "B", "N", "M", ","], keys);
+    }
+
+    [Fact]
+    public void BeforeAnySong_TheSongRowWaits_AndCannotBeFilled()
+    {
+        var dialog = Open();
+
+        Assert.Contains("No song yet", dialog.Find(".kh-sound-board__song-head").TextContent);
+        Assert.All(dialog.FindAll("[data-song-slot]"), slot => Assert.True(slot.HasAttribute("disabled")));
+    }
+
+    [Fact]
+    public void TheSongsPads_PlayOnTheirKeys_UnderTheSongsName()
+    {
+        _song.Is(WarPigs);
+        _board = new Board { Songs = [new SongPads { MediaId = WarPigs.MediaId, Pads = [new SoundBoardPad { Slot = 0, Name = "Siren", Clip = "gong.mp3" }] }] };
+
+        var dialog = Open();
+
+        var pad = dialog.Find("[data-song-slot='0']");
+        Assert.Equal("KeyZ", pad.GetAttribute("data-key"));
+        Assert.Equal("song", pad.GetAttribute("data-part"));
+        Assert.Contains("Siren", pad.TextContent);
+        Assert.Contains("For War Pigs only", pad.GetAttribute("title"));
+        Assert.Contains("War Pigs", dialog.Find(".kh-sound-board__song-head").TextContent);
+        Assert.Contains("Black Sabbath", dialog.Find(".kh-sound-board__song-head").TextContent);
+        Assert.Equal("board", dialog.Find("[data-slot='0']").GetAttribute("data-part"));
+    }
+
+    [Fact]
+    public void TheNextSingersSong_RedrawsTheRow()
+    {
+        _board = new Board { Songs = [new SongPads { MediaId = WarPigs.MediaId, Pads = [new SoundBoardPad { Slot = 0, Name = "Siren", Clip = "gong.mp3" }] }] };
+        var dialog = Open();
+
+        _song.Is(WarPigs);
+        dialog.WaitForAssertion(() => Assert.Contains("Siren", dialog.Find("[data-song-slot='0']").TextContent));
+
+        _song.Is(new SongOnBoard(Guid.NewGuid(), "Sweet Caroline", "Neil Diamond"));
+        dialog.WaitForAssertion(() => Assert.Null(dialog.Find("[data-song-slot='0']").GetAttribute("data-url")));
+        Assert.Contains("Sweet Caroline", dialog.Find(".kh-sound-board__song-head").TextContent);
+    }
+
+    [Fact]
+    public async Task ASongPad_IsEditedAndSavedForThatSong()
+    {
+        _song.Is(WarPigs);
+        var dialog = Open();
+
+        dialog.Find("[data-song-slot='3']").Click();
+        Assert.Contains("War Pigs", dialog.Find(".kh-sound-board__editor").TextContent);
+        Assert.Contains("V", dialog.Find(".kh-sound-board__editor .kh-note").TextContent);
+
+        dialog.Find(".kh-sound-board__editor input.kh-form-control").Input("Siren");
+        dialog.Find(".kh-sound-board__source").Change("gong.mp3");
+        dialog.FindAll(".kh-sound-board__editor-actions button").Last().Click();
+
+        await _boards.Received(1).SaveSongPadAsync(WarPigs.MediaId, Arg.Is<SoundBoardPad>(p => p.Slot == 3 && p.Name == "Siren" && p.Clip == "gong.mp3"));
+        await _boards.DidNotReceive().SaveButtonAsync(Arg.Any<SoundBoardPad>());
+    }
+
+    /// <summary>The song may change while its pad is being edited: Done still saves to the song it was for.</summary>
+    [Fact]
+    public async Task ASongPadsEditor_SavesToItsOwnSong_EvenAfterTheSongMovesOn()
+    {
+        _song.Is(WarPigs);
+        var dialog = Open();
+        dialog.Find("[data-song-slot='1']").Click();
+        dialog.Find(".kh-sound-board__source").Change("gong.mp3");
+
+        _song.Is(new SongOnBoard(Guid.NewGuid(), "Sweet Caroline", "Neil Diamond"));
+        dialog.FindAll(".kh-sound-board__editor-actions button").Last().Click();
+
+        await _boards.Received(1).SaveSongPadAsync(WarPigs.MediaId, Arg.Any<SoundBoardPad>());
+    }
+
+    [Fact]
+    public async Task DroppingABoardPadOnTheSongRow_CopiesItThere()
+    {
+        _song.Is(WarPigs);
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 9, Name = "Scratch", Clip = "record-scratch.mp3" }] };
+        var dialog = Open();
+
+        await dialog.Find("[data-slot='9']").DragStartAsync(new());
+        await dialog.Find("[data-song-slot='4']").DropAsync(new());
+
+        await _boards.Received(1).CopyToSongAsync(9, WarPigs.MediaId, 4);
+        await _boards.DidNotReceive().MoveAsync(Arg.Any<int>(), Arg.Any<int>());
+    }
+
+    [Fact]
+    public async Task DroppingASongPadInItsRow_MovesIt_ButNeverOntoTheBoard()
+    {
+        _song.Is(WarPigs);
+        _board = new Board { Songs = [new SongPads { MediaId = WarPigs.MediaId, Pads = [new SoundBoardPad { Slot = 0, Name = "Siren", Clip = "gong.mp3" }] }] };
+        var dialog = Open();
+
+        await dialog.Find("[data-song-slot='0']").DragStartAsync(new());
+        await dialog.Find("[data-slot='9']").DropAsync(new());
+        await dialog.Find("[data-song-slot='0']").DragStartAsync(new());
+        await dialog.Find("[data-song-slot='6']").DropAsync(new());
+
+        await _boards.Received(1).MoveSongPadAsync(WarPigs.MediaId, 0, 6);
+        await _boards.DidNotReceive().MoveAsync(Arg.Any<int>(), Arg.Any<int>());
+        await _boards.DidNotReceive().CopyToSongAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<int>());
     }
 }

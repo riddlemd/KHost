@@ -12,8 +12,15 @@
         --kh-cell: calc((100cqw - 7 * var(--kh-gap)) / 8);
     }
 
-    &__grid {
+    // The board's rows and the song's row, stacked in the cell the editor is laid over.
+    &__stack {
         grid-area: 1 / 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    &__grid {
         display: grid;
         grid-template-columns: repeat(8, minmax(0, 1fr));
         gap: var(--kh-gap);
@@ -73,9 +80,15 @@
             color: var(--kh-text-muted);
             font-size: 1.3rem;
 
-            &:hover {
+            &:hover:not(:disabled) {
                 color: var(--kh-text);
                 border-color: var(--kh-primary-bright);
+            }
+
+            // The song row before any song: nothing to fill yet.
+            &:disabled {
+                opacity: 0.45;
+                cursor: default;
             }
         }
 
@@ -147,6 +160,54 @@
         pointer-events: none;
     }
 
+    // The fourth row: the last singer's song's own pads, in a tinted box of its own because it
+    // changes with the song.
+    &__song {
+        margin-top: 14px;
+        padding: 8px;
+        border: 1px solid var(--kh-border-bright);
+        border-radius: 12px;
+        background: var(--kh-primary-dim);
+    }
+
+    &__song-head {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+        margin: -2px 2px 8px;
+        font-size: 0.78rem;
+
+        ::deep .kh-sound-board__song-icon {
+            color: var(--kh-primary-bright);
+        }
+    }
+
+    &__song-title {
+        min-width: 0;
+        overflow: hidden;
+        font-weight: 600;
+        color: var(--kh-text);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+
+        &--none {
+            font-weight: 400;
+            color: var(--kh-text-muted);
+        }
+    }
+
+    &__song-artist {
+        font-weight: 400;
+        color: var(--kh-text-muted);
+    }
+
+    &__song-state {
+        margin-left: auto;
+        color: var(--kh-text-muted);
+        white-space: nowrap;
+    }
+
     &__editor {
         grid-area: 1 / 1;
         position: relative;
@@ -165,6 +226,11 @@
         gap: 8px;
 
         // Opens on the side of its pad with room: right of the left half, left of the right half.
+        // A song pad's editor rises from the bottom, so it sits by the song's row.
+        &[data-row="song"] {
+            align-self: end;
+        }
+
         &[data-side="right"] {
             justify-self: start;
             margin-left: calc((var(--kh-col) + 1) * (var(--kh-cell) + var(--kh-gap)));

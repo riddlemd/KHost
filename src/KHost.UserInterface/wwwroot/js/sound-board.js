@@ -29,10 +29,15 @@ export function init(root) {
 
     /// The pad element showing this clip now. Pads move (dragged to another slot) and Blazor reuses a
     /// slot's element for whichever pad sits there, so the element a clip started on may since have
-    /// become another pad: the clip is found again by its URL on every frame.
-    function padFor(url, fallback) {
-        const pad = root.querySelector('[data-url="' + CSS.escape(url) + '"]');
-        return pad || (fallback && fallback.dataset.url === url ? fallback : null);
+    /// become another pad: the clip is found again by its part (board or song row) and URL on every
+    /// frame. The part matters because a board pad copied into the song's row plays the same file.
+    function padFor(part, url, fallback) {
+        const pad = root.querySelector('[data-part="' + CSS.escape(part) + '"][data-url="' + CSS.escape(url) + '"]');
+        return pad || (fallback && fallback.dataset.url === url && fallback.dataset.part === part ? fallback : null);
+    }
+
+    function clipKey(pad) {
+        return (pad.dataset.part || 'board') + '\n' + pad.dataset.url;
     }
 
     function letGo(pad) {
@@ -42,13 +47,13 @@ export function init(root) {
 
     function track() {
         let any = false;
-        for (const [url, clip] of clips) {
+        for (const clip of clips.values()) {
             if (clip.audio.paused) continue;
 
-            const pad = padFor(url, clip.pad);
+            const pad = padFor(clip.part, clip.url, clip.pad);
             if (pad !== clip.pad) {
                 // Moved: the old element now shows another pad, which isn't playing.
-                if (clip.pad && clip.pad.dataset.url !== url) letGo(clip.pad);
+                if (clip.pad && clip.pad.dataset.url !== clip.url) letGo(clip.pad);
                 clip.pad = pad;
             }
             if (!pad) continue;
@@ -67,13 +72,14 @@ export function init(root) {
         const url = pad.dataset.url;
         if (!url) return;
 
-        let clip = clips.get(url);
+        const key = clipKey(pad);
+        let clip = clips.get(key);
         if (!clip) {
             const audio = new Audio(url);
             audio.preload = 'auto';
-            clip = { audio, pad };
-            audio.addEventListener('ended', () => letGo(padFor(url, clip.pad)));
-            clips.set(url, clip);
+            clip = { audio, pad, url, part: pad.dataset.part || 'board' };
+            audio.addEventListener('ended', () => letGo(padFor(clip.part, url, clip.pad)));
+            clips.set(key, clip);
         }
 
         // A pad redrawn by Blazor is a new element; follow it.
@@ -109,10 +115,10 @@ export function init(root) {
 
     function stopAll() {
         if (trial) trial.pause();
-        for (const [url, { audio, pad }] of clips) {
+        for (const { audio, pad, url, part } of clips.values()) {
             audio.pause();
             audio.currentTime = 0;
-            letGo(padFor(url, pad));
+            letGo(padFor(part, url, pad));
         }
     }
 
