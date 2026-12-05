@@ -53,6 +53,51 @@ public partial class SoundBoardDialog
 
     private void CancelEdit() => _editing = null;
 
+    // --- moving a pad by dragging it onto another slot; the two swap ---
+
+    /// <summary>The slot a pad is being dragged from, while one is.</summary>
+    private int? _dragFrom;
+
+    /// <summary>The slot the dragged pad is over, marked so the host sees where it lands.</summary>
+    private int? _dropAt;
+
+    private void DragStart(int slot)
+    {
+        // A pad's editor holds a copy of it; moving the pad under it would save it back in its old place.
+        if (_editing is not null) return;
+
+        _dragFrom = slot;
+        _dropAt = null;
+    }
+
+    private void DragEnter(int slot)
+    {
+        if (_dragFrom is not null) _dropAt = slot;
+    }
+
+    private void DragEnd()
+    {
+        _dragFrom = null;
+        _dropAt = null;
+    }
+
+    private async Task DropAsync(int slot)
+    {
+        // A drop from outside the board (a file off the desktop) carries no pad.
+        if (_dragFrom is not { } from)
+            return;
+
+        DragEnd();
+
+        if (from != slot)
+            await TryAsync(() => SoundBoards.MoveAsync(from, slot));
+    }
+
+    private string? DragClass(int slot)
+        => slot == _dragFrom ? $"{_rootClassName}__pad--dragging"
+            : slot == _dropAt && _dragFrom is not null ? $"{_rootClassName}__pad--drop"
+            : null;
+
     /// <summary>Esc shuts a pad's editor first, like a menu, without its changes; the board after.</summary>
     private Task EscapeAsync()
     {

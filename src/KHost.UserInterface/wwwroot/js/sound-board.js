@@ -27,14 +27,38 @@ export function init(root) {
         return root.dataset.editing === 'true';
     }
 
+    /// The pad element showing this clip now. Pads move (dragged to another slot) and Blazor reuses a
+    /// slot's element for whichever pad sits there, so the element a clip started on may since have
+    /// become another pad: the clip is found again by its URL on every frame.
+    function padFor(url, fallback) {
+        const pad = root.querySelector('[data-url="' + CSS.escape(url) + '"]');
+        return pad || (fallback && fallback.dataset.url === url ? fallback : null);
+    }
+
+    function letGo(pad) {
+        pad?.classList.remove(PLAYING);
+        pad?.style.setProperty('--kh-pad-progress', '0');
+    }
+
     function track() {
         let any = false;
-        for (const { audio, pad } of clips.values()) {
-            if (!pad || audio.paused) continue;
+        for (const [url, clip] of clips) {
+            if (clip.audio.paused) continue;
+
+            const pad = padFor(url, clip.pad);
+            if (pad !== clip.pad) {
+                // Moved: the old element now shows another pad, which isn't playing.
+                if (clip.pad && clip.pad.dataset.url !== url) letGo(clip.pad);
+                clip.pad = pad;
+            }
+            if (!pad) continue;
+
             // Still playing, but a first play may not know its length yet: keep looking.
             any = true;
-            if (audio.duration)
-                pad.style.setProperty('--kh-pad-progress', String(Math.min(1, audio.currentTime / audio.duration)));
+            // Put back after a redraw that rewrote the class list.
+            pad.classList.add(PLAYING);
+            if (clip.audio.duration)
+                pad.style.setProperty('--kh-pad-progress', String(Math.min(1, clip.audio.currentTime / clip.audio.duration)));
         }
         frame = any ? requestAnimationFrame(track) : 0;
     }
@@ -48,10 +72,7 @@ export function init(root) {
             const audio = new Audio(url);
             audio.preload = 'auto';
             clip = { audio, pad };
-            audio.addEventListener('ended', () => {
-                clip.pad?.classList.remove(PLAYING);
-                clip.pad?.style.setProperty('--kh-pad-progress', '0');
-            });
+            audio.addEventListener('ended', () => letGo(padFor(url, clip.pad)));
             clips.set(url, clip);
         }
 
@@ -88,11 +109,10 @@ export function init(root) {
 
     function stopAll() {
         if (trial) trial.pause();
-        for (const { audio, pad } of clips.values()) {
+        for (const [url, { audio, pad }] of clips) {
             audio.pause();
             audio.currentTime = 0;
-            pad?.classList.remove(PLAYING);
-            pad?.style.setProperty('--kh-pad-progress', '0');
+            letGo(padFor(url, pad));
         }
     }
 

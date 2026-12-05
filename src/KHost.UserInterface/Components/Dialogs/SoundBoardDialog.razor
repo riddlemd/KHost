@@ -19,10 +19,14 @@
 
                     if (pad is not null && UrlOf(pad) is { } url)
                     {
-                        <div class="@(_rootClassName)__pad @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null)"
+                        <div class="@(_rootClassName)__pad @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
                              style="--kh-pad: @pad.Colour"
                              role="button" tabindex="0"
-                             title="@($"{pad.Name} ({key}). Right-click to edit.")"
+                             draggable="@(_editing is null ? "true" : "false")"
+                             @ondragstart="() => DragStart(at)" @ondragend="DragEnd"
+                             @ondragenter="() => DragEnter(at)" @ondragover:preventDefault
+                             @ondrop="() => DropAsync(at)" @ondrop:preventDefault
+                             title="@($"{pad.Name} ({key}). Drag to move, right-click to edit.")"
                              data-slot="@at" data-key="@SoundBoard.KeyCodes[at]" data-url="@url" data-volume="@VolumeText(pad.Volume)"
                              @oncontextmenu="() => Edit(at)" @oncontextmenu:preventDefault>
                             <span class="@(_rootClassName)__name">@pad.Name</span>
@@ -36,8 +40,10 @@
                     }
                     else
                     {
-                        <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null)"
+                        <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(_editing?.Slot == at ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
                                 title="@($"Add a sound ({key})")" data-slot="@at"
+                                @ondragenter="() => DragEnter(at)" @ondragover:preventDefault
+                                @ondrop="() => DropAsync(at)" @ondrop:preventDefault
                                 @onclick="() => Edit(at)">
                             <Icon Name="plus-lg" />
                             <span class="@(_rootClassName)__key">@key</span>
