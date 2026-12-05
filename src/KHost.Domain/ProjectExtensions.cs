@@ -186,6 +186,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IVenuesService, VenuesService>();
             serviceCollection.AddSingleton<IUsersService, UsersService>();
             serviceCollection.AddSingleton<IPerformanceService, PerformanceService>();
+            serviceCollection.AddSingleton<IQueuedSongMover>(sp => (PerformanceService)sp.GetRequiredService<IPerformanceService>());
             serviceCollection.AddSingleton<IMediaService, MediaService>();
             serviceCollection.AddSingleton<IMediaPoolService, MediaPoolService>();
             serviceCollection.AddSingleton<IBreakMusicProvider, LibraryBreakMusicProvider>();

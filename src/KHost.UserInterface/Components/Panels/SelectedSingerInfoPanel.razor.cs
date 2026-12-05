@@ -21,6 +21,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private IUserGroupsService UserGroupsService { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;
     [Inject] private IDialogService DialogService { get; set; } = default!;
+    [Inject] private IQueuedSongMover SongMover { get; set; } = default!;
+    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ITipsService TipsService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IShowNightClock ShowNight { get; set; } = default!;
@@ -230,6 +232,45 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         => PlaybackService.CurrentPerformance?.Id == performance.Id
             ? "This song is on screen. Change it with the song controls."
             : "Change the name, key, tempo, levels and background this song will be sung with";
+
+    // --- handing a queued song to another singer in tonight's queue ---
+
+    private bool HasAnotherSinger(KHostUser singer) => SingerQueueService.Users.Any(u => u.Id != singer.Id);
+
+    private string MoveToSingerTooltip(bool isCurrent, KHostUser singer)
+        => isCurrent ? "This song is on screen now."
+            : !HasAnotherSinger(singer) ? "Nobody else is in tonight's queue."
+            : "Give this song to another singer in tonight's queue";
+
+    private Task OpenMoveToSingerAsync(Performance performance, Media? media, KHostUser from)
+    {
+        if (PlaybackService.CurrentPerformance?.Id == performance.Id) return Task.CompletedTask;
+
+        var title = media?.Title is { Length: > 0 } t ? t : "This song";
+        return DialogService.RequestMoveToSingerAsync(title, from.Id, to => MoveToSingerAsync(performance, title, to));
+    }
+
+    private async Task MoveToSingerAsync(Performance performance, string title, Guid to)
+    {
+        var result = await SongMover.MoveToSingerAsync(performance.Id, to);
+
+        string NameOf(Guid id) => SingerQueueService.Users.FirstOrDefault(u => u.Id == id)?.Name ?? "Another singer";
+
+        switch (result?.Type)
+        {
+            case EnqueueResultType.Queued:
+                Flash.Show($"{title} moved to {NameOf(to)}'s queue.", FlashType.Success);
+                break;
+            case EnqueueResultType.AlreadyQueued:
+                Flash.Show($"{NameOf(to)} already has {title} queued.", FlashType.Warning);
+                break;
+            case EnqueueResultType.QueuedForAnotherSinger:
+                var holder = result.Conflict is { } conflict ? NameOf(conflict.SingerId) : "Another singer";
+                Flash.Show($"{holder} already has {title} queued, and this venue doesn't allow a song another singer has.", FlashType.Warning);
+                break;
+            // Declined at the duplicate warning (the host just said no), or nothing left to move.
+        }
+    }
 
     private async Task ToggleIsRegularAsync()
     {

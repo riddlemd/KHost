@@ -1,0 +1,33 @@
+@inherits DialogBase
+
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
+    <Header>
+        <Icon Name="arrow-left-right" /> Move @SongTitle to…
+    </Header>
+    <Body>
+        <input class="kh-form-control @(_rootClassName)__search" type="search" placeholder="Find a singer"
+               aria-label="Find a singer" autofocus @bind="_search" @bind:event="oninput" />
+
+        @{ var shown = Shown(); }
+        @if (shown.Count == 0)
+        {
+            <p class="kh-note @(_rootClassName)__none">@(_singers.Count == 0 ? "Nobody else is in tonight's queue." : "No singer in the queue matches.")</p>
+        }
+        <div class="@(_rootClassName)__list" role="list">
+            @foreach (var singer in shown)
+            {
+                var id = singer.Id;
+                var queued = _counts.GetValueOrDefault(id);
+                <button type="button" class="@(_rootClassName)__singer" role="listitem" @onclick="() => PickAsync(id)"
+                        title="@($"Move {SongTitle} to the end of {singer.Name}'s queue")">
+                    <Icon Name="person-circle" />
+                    <span class="@(_rootClassName)__name">@singer.Name</span>
+                    <span class="@(_rootClassName)__queued">@(queued == 0 ? "none queued" : $"{queued} queued")</span>
+                </button>
+            }
+        </div>
+    </Body>
+    <Footer>
+        <button type="button" class="kh-button kh-button--secondary" @onclick="CloseAsync">Cancel</button>
+    </Footer>
+</Dialog>

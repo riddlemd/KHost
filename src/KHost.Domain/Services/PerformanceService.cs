@@ -13,7 +13,7 @@ using KHost.Common.Visualisations;
 
 namespace KHost.Domain.Services;
 
-public class PerformanceService : BaseRepositoryService<Performance, IPerformancesRepository>, IPerformanceService
+public class PerformanceService : BaseRepositoryService<Performance, IPerformancesRepository>, IPerformanceService, IQueuedSongMover
 {
     // Resolved on use, never in the constructor: a gate is a plugin, and a plugin takes this
     // service, so asking for one up front closes a ring the container cannot build.
@@ -458,4 +458,70 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         => (await Repository.ReadQueuedAsync())
             .Where(p => p.SingerId == singerId)
             .ToList();
+
+    public async Task<EnqueueResult?> MoveToSingerAsync(Guid performanceId, Guid singerId)
+    {
+        if (await MovableAsync(performanceId, singerId) is not { } song)
+            return null;
+
+        var settings = (await _venuesService.ReadSelectedVenueAsync())?.Settings;
+        // What the queue rules read: the song, for its new singer.
+        var moving = new Performance { SingerId = singerId, MediaId = song.MediaId };
+
+        // The rest of the queue as it would be without this song: it must not count against itself.
+        var others = (await ReadQueuedAsync()).Where(p => p.Id != performanceId).ToList();
+
+        if (RefusalByTheQueue(moving, others, settings, EnqueueOrigin.Host) is { } refusal)
+            return refusal;
+
+        if (!await ConfirmNotADuplicateAsync(song.MediaId, others, settings))
+        {
+            Logger.LogInformation("Move of performance {PerformanceId} declined at the duplicate warning", performanceId);
+            return new EnqueueResult(EnqueueResultType.DeclinedAtWarning);
+        }
+
+        // The name it was queued under was the old singer's; the new one sings as themselves.
+        var sungAs = (await _usersService.ReadAsync(singerId))?.Name;
+
+        await _enqueueLock.WaitAsync();
+        try
+        {
+            // Asked again under the lock, as an enqueue is: the warning may have waited on a person.
+            if (await MovableAsync(performanceId, singerId) is not { } current)
+                return null;
+
+            others = (await ReadQueuedAsync()).Where(p => p.Id != performanceId).ToList();
+            if (RefusalByTheQueue(moving, others, settings, EnqueueOrigin.Host) is { } lateRefusal)
+                return lateRefusal;
+
+            var from = current.SingerId;
+            current.QueuePosition = await Repository.ReadNextQueuePositionForSingerAsync(singerId);
+            current.SingerId = singerId;
+            current.SungAs = sungAs;
+            await Repository.UpdateAsync(current);
+
+            Logger.LogInformation("Moved performance {PerformanceId} from singer {FromId} to singer {ToId} at position {Position}",
+                performanceId, from, singerId, current.QueuePosition);
+
+            song = current;
+        }
+        finally
+        {
+            _enqueueLock.Release();
+        }
+
+        AnnounceChange();
+
+        return new EnqueueResult(EnqueueResultType.Queued, song);
+    }
+
+    /// <summary>The queued song, or null when it can't move to <paramref name="singerId"/>: not queued,
+    /// already theirs, or on screen now (resolved here, not injected: playback takes this service).</summary>
+    private async Task<Performance?> MovableAsync(Guid performanceId, Guid singerId)
+    {
+        if (await Repository.ReadAsync(performanceId) is not { QueuePosition: not null } song || song.SingerId == singerId)
+            return null;
+
+        return _services.GetService<IPlaybackService>()?.CurrentPerformance?.Id == performanceId ? null : song;
+    }
 }

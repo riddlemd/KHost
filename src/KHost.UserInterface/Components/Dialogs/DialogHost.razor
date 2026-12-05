@@ -93,6 +93,11 @@
                     OnClose="@(() => Dismiss(r))" />
                 break;
 
+            case MoveToSingerDialog.DialogRequest r:
+                <MoveToSingerDialog @key="r.Id" IsOpen="true" SongTitle="@r.SongTitle" FromSingerId="@r.FromSingerId"
+                    OnPick="@r.OnPick" OnClose="@(() => Dismiss(r))" />
+                break;
+
             case SoundBoardDialog.DialogRequest r:
                 <SoundBoardDialog @key="r.Id" IsOpen="true"
                     OnClose="@(() => Dismiss(r))" />

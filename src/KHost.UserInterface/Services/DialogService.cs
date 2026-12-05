@@ -103,6 +103,14 @@ public class DialogService : IDialogService
         return Task.CompletedTask;
     }
 
+    public Task RequestMoveToSingerAsync(string songTitle, Guid fromSingerId, Func<Guid, Task> onPick, Action? onClose = null)
+    {
+        _logger.LogDebug("Dialog requested: {DialogType}", nameof(MoveToSingerDialog));
+        Show(new MoveToSingerDialog.DialogRequest(songTitle, fromSingerId, onPick, onClose), onClose);
+
+        return Task.CompletedTask;
+    }
+
     public Task ShowPluginTableAsync(ShowPluginTableRequest table, Action? onClose = null)
     {
         _logger.LogDebug("Dialog requested: {DialogType} title={Title}", nameof(PluginTableDialog), table.Title);
