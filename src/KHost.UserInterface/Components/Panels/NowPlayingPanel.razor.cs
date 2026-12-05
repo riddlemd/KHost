@@ -24,6 +24,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
     [Inject] private INextSingerCardService NextSingerCard { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ITimedLyricsService LyricsService { get; set; } = default!;
+    [Inject] private TimeProvider Clock { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
     private readonly CoalescedRefresh<Stale> _playNextRefresh;
@@ -39,6 +40,18 @@ public partial class NowPlayingPanel : IAsyncDisposable
         : _canAnnounce
             ? "Put who is up on the screens (Ctrl+Shift+Enter)"
             : "Nobody is queued to announce (Ctrl+Shift+Enter)";
+
+    /// <summary>How long Pause/Play, Stop and the progress bar ignore clicks after a song starts. A
+    /// double click on Play next or a queue ▶ otherwise lands its second click on whatever the panel
+    /// draws there once the song loads. The buttons keep their usual look; the shortcuts click the
+    /// same buttons, so a doubled key press is held off too.</summary>
+    internal static readonly TimeSpan StartLock = TimeSpan.FromSeconds(2);
+
+    // The song the lock is watching, whether it has played yet, and when the lock last (re)started:
+    // at the load, then again at its first play, so a slow load doesn't eat the two seconds.
+    private Guid? _startPerformanceId;
+    private bool _startPlayed;
+    private DateTimeOffset? _startedAt;
 
     private ElementReference _trackRef;
     private IJSObjectReference? _seekBar;
@@ -77,8 +90,14 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     protected override void OnInitialized()
     {
+        // Whatever is up when the panel is built has already started: opening or reloading the
+        // console mid-song locks nothing.
+        _startPerformanceId = PlaybackService.CurrentPerformance?.Id;
+        _startPlayed = true;
+
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(changed =>
         {
+            TrackStart();
             InvokeAsync(RefreshLanesAsync).LogFailures(Logger);
             OnStateChanged(null, EventArgs.Empty);
         }));
@@ -125,8 +144,38 @@ public partial class NowPlayingPanel : IAsyncDisposable
         StateHasChanged();
     }
 
+    /// <summary>Notes a new song arriving and its first play; a resume after a pause is neither.</summary>
+    private void TrackStart()
+    {
+        var performance = PlaybackService.CurrentPerformance?.Id;
+        if (performance != _startPerformanceId)
+        {
+            _startPerformanceId = performance;
+            _startPlayed = false;
+            _startedAt = performance is null ? null : Clock.GetUtcNow();
+        }
+
+        if (performance is not null && !_startPlayed && PlaybackService.State == PlaybackState.Playing)
+        {
+            _startPlayed = true;
+            _startedAt = Clock.GetUtcNow();
+        }
+    }
+
+    private bool JustStarted()
+    {
+        TrackStart();
+        return _startedAt is { } at && Clock.GetUtcNow() - at < StartLock;
+    }
+
+    private Task PauseAsync() => JustStarted() ? Task.CompletedTask : PlaybackService.PauseAsync();
+
+    private Task StopAsync() => JustStarted() ? Task.CompletedTask : PlaybackService.StopAsync();
+
     private async Task PlayAsync()
     {
+        if (JustStarted()) return;
+
         if (!await PlaybackService.HasConnectedScreenAsync())
         {
             await DialogService.ShowNoScreensAsync();
@@ -151,7 +200,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     private async Task SeekToClickAsync(MouseEventArgs e)
     {
-        if (PlaybackService.CurrentMedia?.Duration is not { } duration)
+        if (PlaybackService.CurrentMedia?.Duration is not { } duration || JustStarted())
             return;
 
         _seekBar ??= await JS.InvokeAsync<IJSObjectReference>("import", "/js/seek-bar.js");

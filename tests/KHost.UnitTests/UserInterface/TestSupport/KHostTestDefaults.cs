@@ -71,6 +71,9 @@ internal static class KHostTestDefaults
         // No song sung yet: the Sound Board's song row waits.
         context.Services.AddSingleton(Substitute.For<KHost.UserInterface.Services.ISoundBoardSong>());
 
+        // The real clock, as the host registers it; a fixture timing something registers a fake after this.
+        context.Services.AddSingleton(TimeProvider.System);
+
         return services;
     }
 }
