@@ -18,18 +18,25 @@
                     var pad = _board.At(at);
                     var key = SoundBoard.KeyLabel(at);
 
-                    if (pad is not null && UrlOf(pad) is { } url)
+                    if (pad is not null && pad.HasSound)
                     {
-                        <div class="@(_rootClassName)__pad @(IsEditing(at, song: false) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
+                        var sound = SoundOf(pad);
+                        @* A pad whose sound is out of reach keeps its place and look, dimmed, with no data-url:
+                           the board's script plays only pads that have one, so its click and key do nothing. *@
+                        <div class="@(_rootClassName)__pad @(sound.IsUnavailable ? $"{_rootClassName}__pad--off" : null) @(IsEditing(at, song: false) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
                              style="--kh-pad: @pad.Colour"
-                             role="button" tabindex="0"
+                             role="button" tabindex="0" aria-disabled="@(sound.IsUnavailable ? "true" : null)"
                              draggable="@(_editing is null ? "true" : "false")"
                              @ondragstart="() => DragStart(at, song: false)" @ondragend="DragEnd"
                              @ondragenter="() => DragEnter(at, song: false)" @ondragover:preventDefault
                              @ondrop="() => DropAsync(at, song: false)" @ondrop:preventDefault
-                             title="@($"{pad.Name} ({key}). Drag to move, right-click to edit.")"
-                             data-part="board" data-slot="@at" data-key="@SoundBoard.KeyCodes[at]" data-url="@url" data-volume="@VolumeText(pad.Volume)"
+                             title="@PadTitle(pad, key, sound, forSong: null)"
+                             data-part="board" data-slot="@at" data-key="@SoundBoard.KeyCodes[at]" data-url="@sound.Url" data-volume="@VolumeText(pad.Volume)"
                              @oncontextmenu="() => Edit(at)" @oncontextmenu:preventDefault>
+                            @if (sound.State is PadSoundState.NotInPack or PadSoundState.FileMissing)
+                            {
+                                <Icon Name="question-circle" Class="kh-sound-board__badge" />
+                            }
                             <span class="@(_rootClassName)__name">@pad.Name</span>
                             <span class="@(_rootClassName)__key">@key</span>
                             <button type="button" class="@(_rootClassName)__edit" data-edit title="Edit" aria-label="@($"Edit {pad.Name}")"
@@ -80,18 +87,23 @@
                         var pad = song is null ? null : _board.SongPadAt(song.MediaId, at);
                         var key = SoundBoard.SongKeyLabel(at);
 
-                        if (song is not null && pad is not null && UrlOf(pad) is { } url)
+                        if (song is not null && pad is not null && pad.HasSound)
                         {
-                            <div class="@(_rootClassName)__pad @(IsEditing(at, song: true) ? $"{_rootClassName}__pad--editing" : null) @SongDragClass(at)"
+                            var sound = SoundOf(pad);
+                            <div class="@(_rootClassName)__pad @(sound.IsUnavailable ? $"{_rootClassName}__pad--off" : null) @(IsEditing(at, song: true) ? $"{_rootClassName}__pad--editing" : null) @SongDragClass(at)"
                                  style="--kh-pad: @pad.Colour"
-                                 role="button" tabindex="0"
+                                 role="button" tabindex="0" aria-disabled="@(sound.IsUnavailable ? "true" : null)"
                                  draggable="@(_editing is null ? "true" : "false")"
                                  @ondragstart="() => DragStart(at, song: true)" @ondragend="DragEnd"
                                  @ondragenter="() => DragEnter(at, song: true)" @ondragover:preventDefault
                                  @ondrop="() => DropAsync(at, song: true)" @ondrop:preventDefault
-                                 title="@($"{pad.Name} ({key}). For {song.Title} only. Drag to move, right-click to edit.")"
-                                 data-part="song" data-song-slot="@at" data-key="@SoundBoard.SongKeyCodes[at]" data-url="@url" data-volume="@VolumeText(pad.Volume)"
+                                 title="@PadTitle(pad, key, sound, forSong: song.Title)"
+                                 data-part="song" data-song-slot="@at" data-key="@SoundBoard.SongKeyCodes[at]" data-url="@sound.Url" data-volume="@VolumeText(pad.Volume)"
                                  @oncontextmenu="() => EditSong(at)" @oncontextmenu:preventDefault>
+                                @if (sound.State is PadSoundState.NotInPack or PadSoundState.FileMissing)
+                                {
+                                    <Icon Name="question-circle" Class="kh-sound-board__badge" />
+                                }
                                 <span class="@(_rootClassName)__name">@pad.Name</span>
                                 <span class="@(_rootClassName)__key">@key</span>
                                 <button type="button" class="@(_rootClassName)__edit" data-edit title="Edit" aria-label="@($"Edit {pad.Name}")"
@@ -130,15 +142,38 @@
                     </label>
                     <div class="@(_rootClassName)__field">
                         <span class="kh-label">Sound</span>
-                        <select class="kh-form-control @(_rootClassName)__source" aria-label="Built-in sound or one from the library"
-                                value="@(editing.Clip ?? "")" @onchange="OnBuiltInPicked">
+                        <select class="kh-form-control @(_rootClassName)__source" aria-label="Sound: from the library, built in, or from a sound pack"
+                                value="@SourceValue(editing)" @onchange="OnSourcePicked">
                             <option value="">From the library…</option>
-                            @foreach (var sound in BuiltInSounds.All)
+                            <optgroup label="Built-in">
+                                @foreach (var sound in BuiltInSounds.All)
+                                {
+                                    <option value="@sound.File">@sound.Name</option>
+                                }
+                            </optgroup>
+                            @foreach (var pack in Packs)
                             {
-                                <option value="@sound.File">Built-in: @sound.Name</option>
+                                var loaded = IsLoaded(pack);
+                                <optgroup label="@(loaded ? pack.DisplayName : $"{pack.DisplayName} (off)")">
+                                    @foreach (var sound in pack.Sounds)
+                                    {
+                                        <option value="@PluginSounds.KeyFor(pack.Id, sound.Id)">@(loaded ? sound.Name : $"{sound.Name} (pack is off)")</option>
+                                    }
+                                </optgroup>
+                            }
+                            @if (PackSoundUnlisted(editing))
+                            {
+                                @* Its pack is gone, or no longer ships it: still the pad's choice, so it stays shown. *@
+                                <optgroup label="Unavailable">
+                                    <option value="@SourceValue(editing)">@editing.Name (@(editing.PluginName ?? "sound pack"))</option>
+                                </optgroup>
                             }
                         </select>
-                        @if (editing.Clip is null)
+                        @if (SoundOf(editing) is { IsUnavailable: true } unavailable)
+                        {
+                            <p class="@(_rootClassName)__unavailable"><Icon Name="info-circle" /><span>@UnavailableNote(editing, unavailable)</span></p>
+                        }
+                        @if (editing.Clip is null && !editing.IsFromPack)
                         {
                             <MediaPicker Types="[MediaType.Audio]" MediaId="editing.MediaId" MediaIdChanged="OnSoundPickedAsync"
                                          Placeholder="Pick a sound" BrowseTitle="Browse for a sound to add to the library" />
@@ -153,7 +188,7 @@
                             <span class="@(_rootClassName)__percent">@Percent(editing.Volume)%</span>
                             <button type="button" class="kh-button kh-button--secondary @(_rootClassName)__try"
                                     title="Play it at this volume" aria-label="Play it at this volume"
-                                    disabled="@(!editing.HasSound)" @onclick="TryItAsync">
+                                    disabled="@(SoundOf(editing).Url is null)" @onclick="TryItAsync">
                                 <Icon Name="play-fill" />
                             </button>
                         </div>

@@ -2,6 +2,7 @@ using System.Globalization;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.Plugins;
 using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -22,9 +23,13 @@ public partial class SoundBoardDialog
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private ISoundBoardSong Song { get; set; } = default!;
+    [Inject] private IPluginsService Plugins { get; set; } = default!;
 
     private SoundBoard _board = new();
     private SoundBoardPad? _editing;
+
+    /// <summary>Library clips on the board whose file is gone: their pads are disabled, not cleared.</summary>
+    private HashSet<Guid> _missingMedia = [];
 
     /// <summary>The song whose row holds the pad being edited, or null for a board pad. Kept from when
     /// the editor opened: the song may move on before Done, and the pad belongs to the one it was for.</summary>
@@ -37,7 +42,23 @@ public partial class SoundBoardDialog
     protected override async Task OnInitializedAsync()
     {
         Song.Changed += OnSongChanged;
+        await LoadBoardAsync();
+    }
+
+    private async Task LoadBoardAsync()
+    {
         _board = await SoundBoards.LoadAsync();
+
+        // Read once per load, not per draw: the library is a database, the draw is many times a second
+        // while a clip plays.
+        var missing = new HashSet<Guid>();
+        foreach (var id in _board.Pads.Concat(_board.Songs.SelectMany(s => s.Pads)).Select(p => p.MediaId).OfType<Guid>().Distinct())
+        {
+            if (await Media.ReadAsync(id) is not { } row || !File.Exists(row.FilePath))
+                missing.Add(id);
+        }
+
+        _missingMedia = missing;
     }
 
     private void OnSongChanged() => _ = InvokeAsync(StateHasChanged);
@@ -182,6 +203,7 @@ public partial class SoundBoardDialog
             return;
 
         _editing.MediaId = mediaId;
+        ForgetPack(_editing);
 
         // A pad with no name yet takes the clip's.
         if (mediaId is { } id && string.IsNullOrWhiteSpace(_editing.Name) && await Media.ReadAsync(id) is { } row)
@@ -217,7 +239,7 @@ public partial class SoundBoardDialog
         try
         {
             await change();
-            _board = await SoundBoards.LoadAsync();
+            await LoadBoardAsync();
             return true;
         }
         catch (KHostException ex)
@@ -227,34 +249,103 @@ public partial class SoundBoardDialog
         }
     }
 
-    /// <summary>Where the console fetches a pad's clip: the library route, or a built-in file.</summary>
-    internal static string? UrlOf(SoundBoardPad pad)
-        => pad.MediaId is { } id ? SoundBoardEndpoints.PathFor(id)
-            : BuiltInSounds.Find(pad.Clip) is { } sound ? BuiltInSounds.UrlFor(sound)
-            : null;
+    /// <summary>Whether a pad can play now, from where, and if not why (<see cref="PluginSounds.Resolve"/>).</summary>
+    private PadSound SoundOf(SoundBoardPad pad) => PluginSounds.Resolve(pad, Plugins.Plugins, _missingMedia);
+
+    /// <summary>A pad's hover text: its name and key, then what it's for or why it can't play.</summary>
+    private static string PadTitle(SoundBoardPad pad, string key, PadSound sound, string? forSong)
+    {
+        var start = $"{pad.Name} ({key}).";
+        if (sound.Why is { } why)
+            return sound.State == PadSoundState.PackOff ? $"{start} {why} Right-click to edit." : $"{start} {why}";
+
+        return forSong is null
+            ? $"{start} Drag to move, right-click to edit."
+            : $"{start} For {forSong} only. Drag to move, right-click to edit.";
+    }
+
+    /// <summary>The sound packs the editor lists, loaded or not.</summary>
+    private IReadOnlyList<KHost.Abstractions.Models.Plugins.DiscoveredPlugin> Packs => PluginSounds.Packs(Plugins.Plugins);
+
+    private static bool IsLoaded(KHost.Abstractions.Models.Plugins.DiscoveredPlugin pack)
+        => pack.Status == KHost.Abstractions.Models.Plugins.PluginStatus.Loaded;
+
+    /// <summary>The Sound list's value for the pad being edited: its built-in, its pack's clip, or the library.</summary>
+    private static string SourceValue(SoundBoardPad pad)
+        => pad.Clip is { } clip ? clip
+            : pad.IsFromPack ? PluginSounds.KeyFor(pad.PluginId!, pad.PluginSound!)
+            : "";
+
+    /// <summary>Whether the pad's pack clip is in none of the lists the editor shows (its pack is gone, or no
+    /// longer ships it), so it needs an entry of its own to stay shown as the pad's choice.</summary>
+    private bool PackSoundUnlisted(SoundBoardPad pad)
+        => pad.IsFromPack
+            && PluginSounds.Find(Plugins.Plugins, pad.PluginId)?.Sounds.Any(s => s.Id == pad.PluginSound) != true;
+
+    /// <summary>What the editor says under the Sound list when the pad can't play.</summary>
+    private static string UnavailableNote(SoundBoardPad pad, PadSound sound) => sound.State switch
+    {
+        PadSoundState.PackOff => $"{sound.PackName} is off or not installed. This pad keeps the sound and works again when the pack is back, or pick another sound.",
+        PadSoundState.NotInPack => $"{pad.Name} is no longer in {sound.PackName}. Pick another sound.",
+        PadSoundState.FileMissing => "The file for this sound is missing from the library. Pick another sound.",
+        _ => "",
+    };
+
+    private static void ForgetPack(SoundBoardPad pad)
+    {
+        pad.PluginId = null;
+        pad.PluginSound = null;
+        pad.PluginName = null;
+    }
 
     private static int Percent(double volume) => (int)Math.Round(Math.Clamp(volume, 0, 1) * 100);
 
     private static string VolumeText(double volume) => Math.Clamp(volume, 0, 1).ToString("0.##", CultureInfo.InvariantCulture);
 
-    private void OnBuiltInPicked(ChangeEventArgs e)
+    /// <summary>The Sound list changed: the library (blank), a built-in, or a sound pack's clip.</summary>
+    private void OnSourcePicked(ChangeEventArgs e)
     {
         if (_editing is null)
             return;
 
-        var sound = BuiltInSounds.Find(e.Value?.ToString());
-        var oldName = BuiltInSounds.Find(_editing.Clip)?.Name;
-        _editing.Clip = sound?.File;
+        var value = e.Value?.ToString();
+        var oldName = BuiltInSounds.Find(_editing.Clip)?.Name ?? PackSoundName(_editing);
 
-        if (sound is null)
+        if (PluginSounds.ParseKey(value) is { } picked)
+        {
+            if (PluginSounds.Find(Plugins.Plugins, picked.PluginId) is not { } pack
+                || pack.Sounds.FirstOrDefault(s => s.Id == picked.SoundId) is not { } sound)
+                return;
+
+            _editing.Clip = null;
+            _editing.MediaId = null;
+            _editing.PluginId = pack.Id;
+            _editing.PluginSound = sound.Id;
+            _editing.PluginName = pack.DisplayName;
+            FollowName(sound.Name, oldName);
+            return;
+        }
+
+        var builtIn = BuiltInSounds.Find(value);
+        _editing.Clip = builtIn?.File;
+        ForgetPack(_editing);
+
+        if (builtIn is null)
             return;
 
         _editing.MediaId = null;
-
-        // A blank name, or the last built-in's own, follows the sound picked.
-        if (string.IsNullOrWhiteSpace(_editing.Name) || _editing.Name == oldName)
-            _editing.Name = sound.Name;
+        FollowName(builtIn.Name, oldName);
     }
+
+    /// <summary>A blank name, or the last picked sound's own, follows the sound picked.</summary>
+    private void FollowName(string name, string? oldName)
+    {
+        if (_editing is not null && (string.IsNullOrWhiteSpace(_editing.Name) || _editing.Name == oldName))
+            _editing.Name = name;
+    }
+
+    private string? PackSoundName(SoundBoardPad pad)
+        => pad.IsFromPack ? PluginSounds.Find(Plugins.Plugins, pad.PluginId)?.Sounds.FirstOrDefault(s => s.Id == pad.PluginSound)?.Name : null;
 
     private void OnVolumeInput(ChangeEventArgs e)
     {
@@ -266,7 +357,7 @@ public partial class SoundBoardDialog
     /// <summary>Plays the sound being edited at the volume being set, before it's saved.</summary>
     private async Task TryItAsync()
     {
-        if (_editing is not null && UrlOf(_editing) is { } url && _handle is not null)
+        if (_editing is not null && SoundOf(_editing).Url is { } url && _handle is not null)
             await _handle.InvokeVoidAsync("preview", url, _editing.Volume);
     }
 

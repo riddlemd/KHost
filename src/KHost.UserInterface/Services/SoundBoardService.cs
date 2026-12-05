@@ -157,7 +157,8 @@ public sealed class SoundBoardService(ICacheService cache, ILogger<SoundBoardSer
             throw new ArgumentOutOfRangeException(name, slot, "No such pad in the song row.");
     }
 
-    /// <summary>A pad as saved: name trimmed, volume in range, one sound (a library clip wins).</summary>
+    /// <summary>A pad as saved: name trimmed, volume in range, one sound (a library clip wins, then a
+    /// built-in, then a sound pack's).</summary>
     private static SoundBoardPad Tidied(SoundBoardPad pad)
     {
         var saved = pad.Copy();
@@ -165,6 +166,13 @@ public sealed class SoundBoardService(ICacheService cache, ILogger<SoundBoardSer
         saved.Volume = Math.Clamp(saved.Volume, 0, 1);
         if (saved.MediaId is not null)
             saved.Clip = null;
+
+        if (saved.MediaId is not null || BuiltInSounds.Find(saved.Clip) is not null || !saved.IsFromPack)
+        {
+            saved.PluginId = null;
+            saved.PluginSound = null;
+            saved.PluginName = null;
+        }
 
         return saved;
     }
