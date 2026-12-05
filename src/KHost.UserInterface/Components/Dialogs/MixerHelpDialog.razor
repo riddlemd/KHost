@@ -2,7 +2,7 @@
 @using KHost.UserInterface.Models
 @using KHost.Domain.Services.MixerHelp
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose" Footer="@Figures">
     <Header>
         <Icon Name="sliders2-vertical" /> Mixer help · music channel
     </Header>
@@ -48,11 +48,4 @@
             <p class="kh-note @(_rootClassName)__state">Measuring…</p>
         }
     </Body>
-    <Footer>
-        @if (_advice is { } shown)
-        {
-            <span class="@(_rootClassName)__foot">@MixerHelpView.Footer(shown)</span>
-        }
-        <button type="button" class="kh-button kh-button--secondary" @onclick="CloseAsync">Close</button>
-    </Footer>
 </Dialog>

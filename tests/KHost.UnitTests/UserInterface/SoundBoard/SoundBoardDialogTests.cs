@@ -394,4 +394,18 @@ public class SoundBoardDialogTests : BunitContext
         await _boards.DidNotReceive().MoveAsync(Arg.Any<int>(), Arg.Any<int>());
         await _boards.DidNotReceive().CopyToSongAsync(Arg.Any<int>(), Arg.Any<Guid>(), Arg.Any<int>());
     }
+
+    /// <summary>The header's × closes it; a second Close button in the footer only repeated it.</summary>
+    [Fact]
+    public void Footer_HasNoCloseButton_TheHeaderXCloses()
+    {
+        var closed = false;
+        var dialog = Render<SoundBoardDialog>(p => p.Add(d => d.IsOpen, true).Add(d => d.OnClose, () => closed = true));
+
+        Assert.DoesNotContain(dialog.FindAll(".kh-dialog__footer button"), b => b.TextContent.Trim() == "Close");
+        Assert.Contains(dialog.FindAll(".kh-dialog__footer button"), b => b.TextContent.Contains("Stop all"));
+
+        dialog.Find(".kh-dialog__close-btn").Click();
+        Assert.True(closed);
+    }
 }

@@ -108,13 +108,27 @@ public class MixerHelpDialogTests : BunitContext
         Assert.False(_closed);
     }
 
+    /// <summary>The header's × closes it; a second Close button in the footer only repeated it.</summary>
     [Fact]
-    public async Task CloseButton_Closes()
+    public async Task HasNoCloseButton_TheHeaderXCloses()
     {
+        _help.StatusOf(_song).Returns(MixerHelpStatus.Ready);
+        _help.AdviceFor(_song).Returns(Jolene);
         var dialog = Open();
 
-        await dialog.Find(".kh-dialog__footer button").ClickAsync(new());
+        Assert.Empty(dialog.FindAll(".kh-dialog__footer button"));
+        Assert.NotNull(dialog.Find(".kh-mixer-help__foot"));
+
+        await dialog.Find(".kh-dialog__close-btn").ClickAsync(new());
 
         Assert.True(_closed);
+    }
+
+    [Fact]
+    public void StillMeasuring_HasNoFooter()
+    {
+        _help.StatusOf(_song).Returns(MixerHelpStatus.Measuring);
+
+        Assert.Empty(Open().FindAll(".kh-dialog__footer"));
     }
 }

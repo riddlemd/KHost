@@ -182,7 +182,11 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
     {
         var status = StatusOf(media.Id);
         if (status is MixerHelpStatus.Measuring or MixerHelpStatus.Unavailable) return;
-        if (status == MixerHelpStatus.Ready && Read(media.Id)?.FileLength == LengthOf(media.FilePath)) return;
+        // Kept unless the file was replaced by a different one. A file that is gone keeps it: a
+        // single-use KaraFun song is deleted once played, and can't be read again anyway.
+        if (status == MixerHelpStatus.Ready
+            && (!File.Exists(media.FilePath) || Read(media.Id)?.FileLength == LengthOf(media.FilePath)))
+            return;
 
         _status[media.Id] = MixerHelpStatus.Measuring;
         _broker.Announce(new MixerHelpChanged(media.Id));

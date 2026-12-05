@@ -48,6 +48,18 @@ public partial class MixerHelpDialog : IDisposable
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(CloseIfAnotherSongAsync)));
     }
 
+    /// <summary>The footer: the figures only, and none until the song is measured. The dialog is closed
+    /// by the header's ×, Esc or a click outside, so there is no Close button.</summary>
+    private RenderFragment? Figures => _advice is { } advice
+        ? builder =>
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", $"{_rootClassName}__foot");
+            builder.AddContent(2, MixerHelpView.Footer(advice));
+            builder.CloseElement();
+        }
+        : null;
+
     private void Refresh()
     {
         _status = MixerHelp.StatusOf(MediaId);
