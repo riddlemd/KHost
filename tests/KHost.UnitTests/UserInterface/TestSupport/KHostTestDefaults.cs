@@ -61,6 +61,10 @@ internal static class KHostTestDefaults
         appSettings.Current.Returns(new AppSettings());
         context.Services.AddSingleton(appSettings);
 
+        // Remote sign-ups open, as at every launch.
+        context.Services.AddSingleton<KHost.Domain.Services.IRemoteSignups>(
+            new KHost.Domain.Services.RemoteSignups(services.Broker, NullLogger<KHost.Domain.Services.RemoteSignups>.Instance));
+
         // No song sung yet: the Sound Board's song row waits.
         context.Services.AddSingleton(Substitute.For<KHost.UserInterface.Services.ISoundBoardSong>());
 

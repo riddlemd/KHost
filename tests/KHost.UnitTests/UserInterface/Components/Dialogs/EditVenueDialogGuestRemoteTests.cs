@@ -8,11 +8,10 @@ using KHost.Domain.Services.QrCodes;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>Whether guests may join from their phones at all, and whether those who do see the
-/// queue. Both default on, so a venue that has never been asked must offer them on.</summary>
+/// <summary>Whether guests on their phones see the queue. Signing up itself is the queue's lock
+/// (<see cref="KHost.Domain.Services.IRemoteSignups"/>), not a venue setting.</summary>
 public class EditVenueDialogGuestRemoteTests : BunitContext
 {
-    private const string RemoteSelector = "#venue-allow-guest-remote";
     private const string QueueSelector = "#venue-show-queue-to-guests";
 
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
@@ -46,59 +45,21 @@ public class EditVenueDialogGuestRemoteTests : BunitContext
         Services.AddSingleton(plugins);
     }
 
-    /// <summary>The backfill exists so a stored venue reads true, and a venue object built in
-    /// memory carries the initializer. Both switches have to show that rather than the bool's
-    /// own default, or a host opening the dialog would see the feature off and save it off.
-    /// </summary>
+    /// <summary>The queue switch defaults on: a venue never asked must show it on, not the bool's
+    /// own default, or a host opening the dialog would save it off.</summary>
     [Fact]
-    public void AVenueNeverAsked_OffersBothSwitchesOn()
+    public void AVenueNeverAsked_ShowsTheQueueSwitchOn()
+        => Assert.True(Render(new Venue.VenueSettings()).Find(QueueSelector).HasAttribute("checked"));
+
+    /// <summary>Sign-ups are the queue's lock now, open at every launch: a venue no longer keeps a
+    /// switch for them.</summary>
+    [Fact]
+    public void TheVenueHasNoSignupsSwitch()
     {
         var cut = Render(new Venue.VenueSettings());
 
-        Assert.True(cut.Find(RemoteSelector).HasAttribute("checked"));
-        Assert.True(cut.Find(QueueSelector).HasAttribute("checked"));
-    }
-
-    [Fact]
-    public void AVenueThatClosedTheRoom_ShowsTheSwitchOff()
-        => Assert.False(Render(new Venue.VenueSettings { AllowGuestRemote = false })
-            .Find(RemoteSelector).HasAttribute("checked"));
-
-    /// <summary>Seeing the queue stands apart from signing up: a code may offer it with sign-ups
-    /// closed, so the switch is there either way.</summary>
-    [Fact]
-    public void WithSignupsClosed_TheQueueSwitchIsStillOffered()
-    {
-        var cut = Render(new Venue.VenueSettings { AllowGuestRemote = false });
-
-        Assert.Single(cut.FindAll(QueueSelector));
-    }
-
-    [Fact]
-    public async Task WithSignupsClosed_HidingTheQueue_ReachesTheVenueThatIsSaved()
-    {
-        Venue? saved = null;
-        var cut = Render(new Venue.VenueSettings { AllowGuestRemote = false }, venue => saved = venue);
-
-        cut.Find(QueueSelector).Change(false);
-        await cut.Find("form").SubmitAsync();
-
-        Assert.NotNull(saved);
-        Assert.False(saved!.Settings.ShowQueueToGuests);
-        Assert.False(saved!.Settings.AllowGuestRemote);
-    }
-
-    [Fact]
-    public async Task ClosingTheRoom_ReachesTheVenueThatIsSaved()
-    {
-        Venue? saved = null;
-        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
-
-        cut.Find(RemoteSelector).Change(false);
-        await cut.Find("form").SubmitAsync();
-
-        Assert.NotNull(saved);
-        Assert.False(saved!.Settings.AllowGuestRemote);
+        Assert.Empty(cut.FindAll("#venue-allow-guest-remote"));
+        Assert.DoesNotContain("Let guests sign up", cut.Markup);
     }
 
     /// <summary>Read into the model but never saved back, this would look right and never take.</summary>
@@ -113,38 +74,6 @@ public class EditVenueDialogGuestRemoteTests : BunitContext
 
         Assert.NotNull(saved);
         Assert.False(saved!.Settings.ShowQueueToGuests);
-        Assert.True(saved!.Settings.AllowGuestRemote);
-    }
-
-    /// <summary>Turning the room back on must not silently carry a hidden queue with it.</summary>
-    [Fact]
-    public async Task ReopeningTheRoom_LeavesTheQueueAnswerAsItWas()
-    {
-        Venue? saved = null;
-        var cut = Render(
-            new Venue.VenueSettings { AllowGuestRemote = false, ShowQueueToGuests = false },
-            venue => saved = venue);
-
-        cut.Find(RemoteSelector).Change(true);
-        await cut.Find("form").SubmitAsync();
-
-        Assert.NotNull(saved);
-        Assert.True(saved!.Settings.AllowGuestRemote);
-        Assert.False(saved!.Settings.ShowQueueToGuests);
-    }
-
-    /// <summary>Closing the room is not obvious: a guest who kept the link needs no code, so a
-    /// host taking the QR code down has not closed anything.</summary>
-    [Fact]
-    public void TheRoomSwitch_ExplainsWhatItChanges()
-    {
-        var cut = Render(new Venue.VenueSettings());
-
-        // Scoped to this switch's own row: the dialog is full of notes, and another control's
-        // would pass this while saying nothing about guests.
-        var note = cut.Find($".kh-form-check:has({RemoteSelector}) .kh-note");
-
-        Assert.False(string.IsNullOrWhiteSpace(note.TextContent));
     }
 
     private IRenderedComponent<EditVenueDialog> Render(

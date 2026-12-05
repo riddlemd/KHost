@@ -64,18 +64,7 @@
 
             <VenueSettingsSection Title="Guests on their phones">
 
-                <label class="kh-venue-settings__row kh-form-check">
-                    <span class="kh-form-check-label">
-                        Let guests sign up for songs
-                        <span class="kh-note">
-                            Turns sign-ups from phones away when off, including a guest who kept
-                            the link from a previous night and needs no code to come back.
-                        </span>
-                    </span>
-                    <InputCheckbox id="venue-allow-guest-remote" class="kh-form-check-input"
-                                   @bind-Value="_model.AllowGuestRemote" />
-                </label>
-                @* Not hidden behind sign-ups: seeing the queue is its own thing a guest's code can offer. *@
+                @* Signing up itself is the lock in the singer queue's header, open at every launch. *@
                 <label class="kh-venue-settings__row kh-form-check">
                     <span class="kh-form-check-label">
                         Show them what is queued

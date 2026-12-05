@@ -1,25 +1,20 @@
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
-using KHost.Abstractions.Models;
-using KHost.Abstractions.Services;
+using KHost.Domain.Services;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>The selected venue's <see cref="Venue.VenueSettings.AllowGuestRemote"/>, one click from
-/// the singer queue: closes or reopens remote sign-ups mid-show.</summary>
-/// <remarks>Saved on the venue itself, so the Edit Venue dialog shows the same answer, and a guest
-/// room hears it through the announcement the save leads to.</remarks>
+/// <summary>The lock on remote sign-ups (<see cref="IRemoteSignups"/>), in the singer queue's header:
+/// closes or reopens them mid-show. The console's own state, open again at every launch.</summary>
 public partial class RemoteSignupsToggle : IDisposable
 {
-    [Inject] private IVenuesService Venues { get; set; } = default!;
+    [Inject] private IRemoteSignups Signups { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ILogger<RemoteSignupsToggle> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
-    private Venue? _venue;
     private bool _open;
     private bool _saving;
 
@@ -27,41 +22,25 @@ public partial class RemoteSignupsToggle : IDisposable
         ? "Remote sign-ups: open — click to close"
         : "Remote sign-ups: closed — click to open";
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(async () =>
+        // Announced as the selected venue changing (see RemoteSignups); also covers another console window.
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(() =>
         {
-            await ReadVenueAsync();
+            _open = Signups.IsOpen;
             StateHasChanged();
         }).LogFailures(Logger)));
 
-        await ReadVenueAsync();
-    }
-
-    private async Task ReadVenueAsync()
-    {
-        _venue = await Venues.ReadSelectedVenueAsync();
-        _open = _venue?.Settings.AllowGuestRemote ?? false;
+        _open = Signups.IsOpen;
     }
 
     private async Task ToggleAsync()
     {
-        // Read again rather than saving the copy held since the last announcement: the Edit Venue
-        // dialog may have saved other settings on it since.
-        if (await Venues.ReadSelectedVenueAsync() is not { } venue) return;
-
-        venue.Settings.AllowGuestRemote = !_open;
-
         _saving = true;
         try
         {
-            await Venues.UpdateAsync(venue);
-            _venue = venue;
-            _open = venue.Settings.AllowGuestRemote;
-        }
-        catch (Exception)
-        {
-            Flash.Show("Remote sign-ups could not be changed.", FlashType.Warning);
+            await Signups.SetOpenAsync(!Signups.IsOpen);
+            _open = Signups.IsOpen;
         }
         finally
         {

@@ -212,4 +212,24 @@ public class VenuesRepositoryTests : IDisposable
     }
 
     public void Dispose() => _database.Dispose();
+    /// <summary>Remote sign-ups are the queue's lock, open at every launch: a venue never keeps them,
+    /// so a closed room can't carry over into the next night.</summary>
+    [Fact]
+    public async Task RemoteSignups_AreNeverStoredOnTheVenue()
+    {
+        var venue = await _repository.CreateAsync(new Venue
+        {
+            Name = "The Alley",
+            Settings = new Venue.VenueSettings { AllowGuestRemote = false },
+        });
+
+        using var context = _database.CreateDbContext();
+        var stored = await context.Database
+            .SqlQueryRaw<int>(
+                "SELECT count(*) AS Value FROM Venues WHERE Id = {0} AND json_type(Settings, '$.AllowGuestRemote') IS NOT NULL",
+                venue.Id)
+            .SingleAsync();
+
+        Assert.Equal(0, stored);
+    }
 }
