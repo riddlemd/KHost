@@ -161,6 +161,37 @@ public class MixerHelpServiceTests : IDisposable
         await _reader.Received(2).MeasureAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>A single-use KaraFun song's file is deleted once it has played; its measurement still
+    /// holds, and the song is not read again (which fails, and would mark it unmeasurable).</summary>
+    [Fact]
+    public async Task SongFileGone_KeepsTheMeasurement()
+    {
+        var song = Song("Regulate", -14);
+        await SingAsync(song);
+
+        File.Delete(song.FilePath);
+        await _broker.PublishAsync(new PlaybackChanged());
+        await _service.Pending;
+
+        await _reader.Received(1).MeasureAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>());
+        Assert.Equal(MixerHelpStatus.Ready, _service.StatusOf(song.Id));
+    }
+
+    [Fact]
+    public async Task SongFileGone_AfterARestart_KeepsTheMeasurement()
+    {
+        var song = Song("Regulate", -14);
+        await SingAsync(song);
+        _service.Dispose();
+
+        File.Delete(song.FilePath);
+        _service = Build();
+        await SingAsync(song);
+
+        await _reader.Received(1).MeasureAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>());
+        Assert.NotNull(_service.AdviceFor(song.Id));
+    }
+
     [Fact]
     public async Task NothingToMeasure_IsUnavailable_AndNotTriedAgainThisRun()
     {
