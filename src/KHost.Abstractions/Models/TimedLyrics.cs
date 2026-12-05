@@ -30,6 +30,14 @@ public sealed record TimedLyrics
     /// <remarks>Empty when the timing marks none, which most do. Nothing is inferred from a gap
     /// between syllables: a screen draws a count-in only where one was given.</remarks>
     public IReadOnlyList<LyricCountIn> CountIns { get; init; } = [];
+
+    /// <summary>When each bar of the music starts, in seconds, in song order.</summary>
+    /// <remarks>Empty when the timing has no beat grid, which most don't. Given by a provider whose
+    /// container marks bars (KaraFun marks each bar's first beat); nothing is inferred from the audio.
+    /// The host cuts and lands its short version on these lines, so a jump stays on the beat.
+    /// Part of the music, not the words: a lyrics offset leaves them where they are.
+    /// Added in contracts 1.3.0.</remarks>
+    public IReadOnlyList<double> Bars { get; init; } = [];
 }
 
 /// <summary>A bar that fills across a stretch with nothing to sing, counting the singer back in.</summary>
