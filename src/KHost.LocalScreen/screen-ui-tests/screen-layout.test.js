@@ -447,6 +447,16 @@ test('screenPage_EdgeMargins_PadTheRowsSoBandsMoveWithTheirBadges', () => {
     assert.doesNotMatch(html, /--kh-edge-margin/, 'no badge keeps a margin of its own from the edge');
 });
 
+test('screenPage_NoEdgeMargin_IsFlushWithTheEdge', () => {
+    // A venue margin of 0 sends no --kh-edge-* at all, so the fallback is what the room sees: the
+    // marquee and the badges touch the edges. A venue whose TV crops an edge sets a margin.
+    const html = fs.readFileSync(path.join(__dirname, '..', 'screen-ui', 'index.html'), 'utf8');
+    const fallbacks = [...html.matchAll(/var\(--kh-edge-(?:top|bottom|left|right),\s*([^)]+)\)/g)].map((m) => m[1].trim());
+
+    assert.ok(fallbacks.length >= 6, 'both rows read all their edges');
+    assert.deepEqual([...new Set(fallbacks)], ['0'], 'every edge falls back to flush');
+});
+
 test('createScreenLayout_Theme_RedrawsTheLyricBarInTheVenuesSungColour', () => {
     const screen = loadScreen();
     const { layout, setClock } = layoutOn(screen);
