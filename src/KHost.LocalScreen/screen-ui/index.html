@@ -691,6 +691,15 @@
             mask-image: linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent);
         }
 
+        /* The text sits on a line exactly its font size tall (the band's /1), and the viewport clips:
+           with no room of its own, the tails of g, j, p, q and y were cut off. The room is given back
+           by an equal negative margin, so the band stays the height the layout sizes it from. The
+           pinned band pads its viewport already. */
+        .kh-marquee:not([data-pinned="true"]) .kh-marquee__viewport {
+            padding-block: 0.25em;
+            margin-block: -0.25em;
+        }
+
         /* Pinned: the label holds the leading edge and the text runs past it, so a room glancing up
            always sees what the list is. It modifies the band rather than styling it. */
         .kh-marquee__pin {

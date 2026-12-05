@@ -318,3 +318,21 @@ test('lyricProgress_Component_DrawsTheHostsProgressIntoTheElementTheLayoutGives'
     assert.equal(draw(null), false);
     assert.equal(element.dataset.bars, undefined);
 });
+
+test('indexHtml_PlainMarquee_LeavesRoomForDescenders_WithoutGrowingTheBand', () => {
+    // The text sits on a line exactly its font size tall, inside a viewport that clips: with no room
+    // of its own, the tails of g, j, p, q and y were cut off. The room is given back by an equal
+    // negative margin, so the band stays the height the layout sizes it from the font size.
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'screen-ui', 'index.html'), 'utf8');
+    const selector = '.kh-marquee:not([data-pinned="true"]) .kh-marquee__viewport';
+    const at = html.indexOf(`${selector} {`);
+    assert.ok(at >= 0, `${selector} has a rule`);
+    const rule = html.slice(at, html.indexOf('}', at));
+
+    const room = rule.match(/padding-block:\s*([\d.]+)em/);
+    const giveBack = rule.match(/margin-block:\s*-([\d.]+)em/);
+    assert.ok(room, 'the viewport has room above and below the line');
+    assert.ok(Number(room[1]) >= 0.25, 'enough for a descender (about 0.21em in the system font)');
+    assert.ok(giveBack && giveBack[1] === room[1], 'and gives it all back, so the band keeps its height');
+});
+
