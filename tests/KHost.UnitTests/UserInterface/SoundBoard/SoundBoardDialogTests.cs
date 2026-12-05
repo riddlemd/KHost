@@ -186,4 +186,80 @@ public class SoundBoardDialogTests : BunitContext
 
         await _boards.Received(1).SaveButtonAsync(Arg.Is<SoundBoardPad>(p => p.Slot == 20 && p.Clip == "gong.mp3" && p.MediaId == null));
     }
+
+    // --- dragging pads ---
+
+    [Fact]
+    public void APad_CanBeDragged_AnEmptySlotCannot()
+    {
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 0, Name = "Airhorn", MediaId = _clip.Id }] };
+
+        var dialog = Open();
+
+        Assert.Equal("true", dialog.Find("[data-slot='0']").GetAttribute("draggable"));
+        Assert.NotEqual("true", dialog.Find("[data-slot='1']").GetAttribute("draggable"));
+    }
+
+    [Fact]
+    public async Task DroppingAPadOnAnotherSlot_MovesIt()
+    {
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 0, Name = "Airhorn", MediaId = _clip.Id }] };
+        var dialog = Open();
+
+        await dialog.Find("[data-slot='0']").DragStartAsync(new());
+        await dialog.Find("[data-slot='9']").DropAsync(new());
+
+        await _boards.Received(1).MoveAsync(0, 9);
+        await _boards.Received(2).LoadAsync();
+    }
+
+    [Fact]
+    public async Task DroppingAPadWhereItStarted_MovesNothing()
+    {
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 0, Name = "Airhorn", MediaId = _clip.Id }] };
+        var dialog = Open();
+
+        await dialog.Find("[data-slot='0']").DragStartAsync(new());
+        await dialog.Find("[data-slot='0']").DropAsync(new());
+
+        await _boards.DidNotReceive().MoveAsync(Arg.Any<int>(), Arg.Any<int>());
+    }
+
+    /// <summary>A drop with no drag from this board (a file from the desktop) is not a move.</summary>
+    [Fact]
+    public async Task ADropWithNoPadDragged_MovesNothing()
+    {
+        var dialog = Open();
+
+        await dialog.Find("[data-slot='9']").DropAsync(new());
+
+        await _boards.DidNotReceive().MoveAsync(Arg.Any<int>(), Arg.Any<int>());
+    }
+
+    [Fact]
+    public void WhileAPadIsBeingEdited_NothingCanBeDragged()
+    {
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 0, Name = "Airhorn", MediaId = _clip.Id }] };
+        var dialog = Open();
+
+        dialog.Find("[data-slot='4']").Click();
+
+        Assert.NotEqual("true", dialog.Find("[data-slot='0']").GetAttribute("draggable"));
+    }
+
+    [Fact]
+    public async Task TheSlotUnderADraggedPad_IsMarked()
+    {
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 0, Name = "Airhorn", MediaId = _clip.Id }] };
+        var dialog = Open();
+
+        await dialog.Find("[data-slot='0']").DragStartAsync(new());
+        await dialog.Find("[data-slot='9']").DragEnterAsync(new());
+
+        Assert.Contains("kh-sound-board__pad--drop", dialog.Find("[data-slot='9']").ClassName);
+        Assert.Contains("kh-sound-board__pad--dragging", dialog.Find("[data-slot='0']").ClassName);
+
+        await dialog.Find("[data-slot='0']").DragEndAsync(new());
+        Assert.DoesNotContain("kh-sound-board__pad--drop", dialog.Find("[data-slot='9']").ClassName);
+    }
 }

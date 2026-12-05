@@ -155,4 +155,60 @@ public class SoundBoardServiceTests
     [InlineData(23, "K")]
     public void EachPad_IsPlayedByTheKeyInItsPlace(int slot, string key)
         => Assert.Equal(key, KHost.UserInterface.Models.SoundBoard.KeyLabel(slot));
+
+    // --- moving pads by dragging ---
+
+    [Fact]
+    public async Task Move_OntoAnotherPad_SwapsTheTwo()
+    {
+        await Service().MoveAsync(0, 8);
+
+        Assert.Equal("Boathorn", _saved!.At(0)!.Name);
+        Assert.Equal("Airhorn", _saved.At(8)!.Name);
+        Assert.Equal(BuiltInSounds.All.Count, _saved.Pads.Count);
+    }
+
+    [Fact]
+    public async Task Move_OntoAnEmptySlot_LeavesTheOldSlotEmpty()
+    {
+        await Service().MoveAsync(0, 23);
+
+        Assert.Null(_saved!.At(0));
+        Assert.Equal("Airhorn", _saved.At(23)!.Name);
+    }
+
+    /// <summary>A pad keeps everything but its place: name, sound, colour and volume move with it.</summary>
+    [Fact]
+    public async Task Move_KeepsThePadAsItWas()
+    {
+        var mine = new SoundBoardPad { Slot = 23, Name = "Mine", MediaId = Guid.NewGuid(), Colour = "#d64b9a", Volume = 0.3 };
+        await Service().SaveButtonAsync(mine);
+
+        await Service().MoveAsync(23, 4);
+
+        var moved = _saved!.At(4)!;
+        Assert.Equal((mine.Name, mine.MediaId, mine.Colour, mine.Volume), (moved.Name, moved.MediaId, moved.Colour, moved.Volume));
+    }
+
+    [Fact]
+    public async Task Move_ToItsOwnSlot_SavesNothing()
+    {
+        await Service().MoveAsync(3, 3);
+
+        await _cache.DidNotReceive().SaveAsync(KHost.UserInterface.Models.SoundBoard.CacheKey, Arg.Any<KHost.UserInterface.Models.SoundBoard>());
+    }
+
+    [Fact]
+    public async Task Move_FromAnEmptySlot_SavesNothing()
+    {
+        await Service().MoveAsync(23, 0);
+
+        await _cache.DidNotReceive().SaveAsync(KHost.UserInterface.Models.SoundBoard.CacheKey, Arg.Any<KHost.UserInterface.Models.SoundBoard>());
+    }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 24)]
+    public async Task Move_OffTheBoard_Throws(int from, int to)
+        => await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Service().MoveAsync(from, to));
 }

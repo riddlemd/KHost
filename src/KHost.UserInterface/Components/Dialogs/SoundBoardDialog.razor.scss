@@ -39,6 +39,17 @@
             transform: scale(0.97);
         }
 
+        // Dragging a pad to another slot: the pad being moved fades, and the slot it would land on
+        // is outlined, so a host sees the swap before letting go.
+        &--dragging {
+            opacity: 0.4;
+        }
+
+        &--drop {
+            outline: 2px dashed var(--kh-text);
+            outline-offset: 2px;
+        }
+
         &:focus-visible {
             outline: 2px solid var(--kh-text);
             outline-offset: 2px;
