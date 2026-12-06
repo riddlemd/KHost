@@ -25,6 +25,9 @@ public class LanAccessPolicyTests
     [InlineData("/_blazor")]
     [InlineData("/app.css")]
     [InlineData("/not-found")]
+    [InlineData("/sound-board/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")]
+    [InlineData("/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/sounds/cheer")]
+    [InlineData("/css/themes/custom/mine.css")]
     public void IsAllowed_KeepsEverythingElseOffTheLan(string path)
     {
         // The UI has no auth of its own, so anyone on the venue wifi could drive the queue.
