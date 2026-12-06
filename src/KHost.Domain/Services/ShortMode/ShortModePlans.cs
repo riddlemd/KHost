@@ -337,7 +337,6 @@ public sealed class ShortModePlans : IShortModePlans
                 DurationSeconds = lyrics.DurationSeconds,
                 Intro = intro,
                 Cuts = cuts,
-                LeftInFull = left,
             };
 
             // From the file, so a plan from older rules hands its switches on too.

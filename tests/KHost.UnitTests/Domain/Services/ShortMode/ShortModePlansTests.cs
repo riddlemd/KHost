@@ -115,6 +115,20 @@ public sealed class ShortModePlansTests : IDisposable
     }
 
     /// <summary>The same rules and the same backing track: nothing to listen to again.</summary>
+    /// <summary>Files kept by earlier builds still read: a field no longer kept is passed over.</summary>
+    [Fact]
+    public void Read_AFileWithTheStretchesLeftInFull_StillReads()
+    {
+        File.WriteAllText(Path.Combine(_directory, $"{_media.Id:N}.json"), $$"""
+            { "rulesVersion": {{ShortModeRules.Version}}, "audioHash": "x", "durationSeconds": 100,
+              "cuts": [ { "from": 21, "to": 56, "match": 0.9, "loudnessDb": 0, "on": true } ],
+              "leftInFull": [ { "from": 70, "to": 95 } ] }
+            """);
+
+        var cut = Assert.Single(Plans().Read(_media.Id)!.Cuts);
+        Assert.Equal((21.0, 56.0), (cut.From, cut.To));
+    }
+
     [Fact]
     public async Task Request_ACurrentPlan_IsNotWorkedOutAgain()
     {
