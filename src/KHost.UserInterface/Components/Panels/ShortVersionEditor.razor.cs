@@ -1,6 +1,5 @@
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models;
-using KHost.Common.Chronography;
 using KHost.Domain.Services.ShortMode;
 using Microsoft.AspNetCore.Components;
 
@@ -67,8 +66,6 @@ public partial class ShortVersionEditor : ComponentBase, IDisposable
         => _plan = await Plans.ResetAsync(Media!.Id) ?? _plan;
 
     private static bool AllOn(ShortPlan plan) => plan.Intro is not { On: false } && plan.Cuts.All(cut => cut.On);
-
-    private static string Clock(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds)).ToShortMinutesAndSeconds();
 
     public void Dispose()
     {

@@ -8,7 +8,7 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Common.Lyrics;
 using KHost.Common.Media;
 using KHost.UserInterface.Services;
-using KHost.Common.Chronography;
+using KHost.UserInterface.Models;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -287,12 +287,12 @@ public partial class NowPlayingPanel : IAsyncDisposable
         {
             var cut = plan.Cuts[i];
             var at = timeline.ToShort(cut.From);
-            var span = $"{TimeText(cut.From)} → {TimeText(cut.To)}";
+            var span = $"{ShortVersionDisplay.Time(cut.From)} → {ShortVersionDisplay.Time(cut.To)}";
 
             var (kind, title) = songNow >= cut.From
                 ? ("passed", cut.On ? $"Jumped {span}" : $"Played {span} in full")
                 : cut.On
-                    ? ("ahead", $"Jumps {span}, saving {TimeText(cut.Saves)}. Click to keep this part.")
+                    ? ("ahead", $"Jumps {span}, saving {ShortVersionDisplay.Time(cut.Saves)}. Click to keep this part.")
                     : ("kept", $"Keeps {span}. Click to cut it again.");
 
             yield return new CutMark(i, Math.Clamp(at / lengthSeconds * 100, 0, 100), kind, title, cut.On);
@@ -306,8 +306,6 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
         await ShortPlans.SetCutAsync(media.Id, mark.Index, !mark.On);
     }
-
-    private static string TimeText(double seconds) => TimeSpan.FromSeconds(Math.Max(0, seconds)).ToShortMinutesAndSeconds();
 
     public async ValueTask DisposeAsync()
     {
