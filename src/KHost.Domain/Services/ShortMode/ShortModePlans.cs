@@ -92,6 +92,10 @@ public sealed class ShortModePlans : IShortModePlans
         public bool ShortMode { get; set; }
     }
 
+    /// <summary>How long one song may take to be worked out (its render, read and decode) before it
+    /// counts as failed, so a renderer or ffmpeg that hangs can't hold every later song.</summary>
+    internal static readonly TimeSpan WorkDeadline = TimeSpan.FromMinutes(2);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -258,8 +262,16 @@ public sealed class ShortModePlans : IShortModePlans
         await _work.WaitAsync();
         try
         {
-            var plan = await PlanAsync(media);
+            // Waited on as well as told: a renderer may ignore the token. Work it carries on with
+            // stops at its next step, and closes its session as it goes.
+            using var deadline = new CancellationTokenSource(WorkDeadline, _time);
+            var plan = await PlanAsync(media, deadline.Token).WaitAsync(deadline.Token);
             _status[media.Id] = plan is null ? ShortPlanStatus.NotOffered : ShortPlanStatus.Ready;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogWarning("Gave up working out the short version of '{Title}' after {Deadline}; it plays in full", media.Title, WorkDeadline);
+            _status[media.Id] = ShortPlanStatus.Failed;
         }
         catch (Exception ex)
         {
@@ -277,31 +289,31 @@ public sealed class ShortModePlans : IShortModePlans
 
     /// <summary>The song's plan, kept as it is when still current, else worked out and written.
     /// Null when the song has no bars to cut on.</summary>
-    private async Task<ShortPlan?> PlanAsync(Media media)
+    private async Task<ShortPlan?> PlanAsync(Media media, CancellationToken cancellationToken)
     {
-        if (!await IsOfferedAsync(media)) return null;
+        if (!await IsOfferedAsync(media, cancellationToken)) return null;
 
-        var lyrics = await _timedLyrics.GetTimedLyricsAsync(media.FilePath)
+        var lyrics = await _timedLyrics.GetTimedLyricsAsync(media.FilePath, cancellationToken)
                      ?? throw new InvalidOperationException("The song's timing went away.");
 
         var rendition = await _renderers.RenderAsync(new MediaRenderRequest
         {
             FilePath = media.FilePath,
             Target = new RenderTarget { MixesStems = true },
-        });
+        }, cancellationToken);
 
         try
         {
             var music = rendition.Stems.FirstOrDefault(stem => stem.Role == AudioTrackRole.Music)
                         ?? throw new InvalidOperationException("The song has no separate backing track.");
             var input = _stems.ResolveStemInput(music.Url);
-            var hash = await HashAsync(input);
+            var hash = await HashAsync(input, cancellationToken);
 
             if (Read(media.Id) is { } kept && kept.RulesVersion == ShortModeRules.Version && kept.AudioHash == hash)
                 return kept;
 
             var started = _time.GetTimestamp();
-            var samples = await _decoder.DecodeAsync(input);
+            var samples = await _decoder.DecodeAsync(input, cancellationToken);
             var (intro, cuts, left) = ShortModeRules.Plan(lyrics.Bars, ShortModeRules.Sung(lyrics), BarAnalysis.Of(samples, lyrics.Bars));
 
             var plan = new ShortPlan
@@ -318,7 +330,8 @@ public sealed class ShortModePlans : IShortModePlans
             // From the file, so a plan from older rules hands its switches on too.
             plan = CarrySwitches(ReadFile(media.Id), plan, BarLength(lyrics.Bars));
 
-            await _write.WaitAsync();
+            // Work given up on writes nothing.
+            await _write.WaitAsync(cancellationToken);
             try { await WriteAsync(media.Id, plan); }
             finally { _write.Release(); }
 

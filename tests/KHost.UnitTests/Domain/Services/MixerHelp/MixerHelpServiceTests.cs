@@ -78,6 +78,29 @@ public class MixerHelpServiceTests : IDisposable
         Assert.Contains(new MixerHelpChanged(song.Id), _heard);
     }
 
+    /// <summary>A measurement that never answers costs that song only: it gives up at the deadline,
+    /// and the next singer's song is measured.</summary>
+    [Fact]
+    public async Task AMeasurementThatNeverAnswers_GivesUpAtTheDeadline_AndTheNextSongIsMeasured()
+    {
+        var hung = Song("War Pigs", -8.5);
+        _reader.MeasureAsync(Arg.Is<Media>(m => m.Id == hung.Id), Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<SongTone?>().Task);
+        var next = Song("Tom Sawyer", -9.5);
+
+        _playback.IsPlayingAd.Returns(false);
+        _playback.CurrentPerformance.Returns(new Performance { Id = Guid.NewGuid(), MediaId = hung.Id });
+        _playback.CurrentMedia.Returns(hung);
+        await _broker.PublishAsync(new PlaybackChanged());
+        for (var i = 0; i < 500 && !_reader.ReceivedCalls().Any(); i++) await Task.Delay(10);
+        _time.Advance(MixerHelpService.MeasureDeadline);
+        await _service.Pending.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(MixerHelpStatus.Unavailable, _service.StatusOf(hung.Id));
+
+        await SingAsync(next).WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(MixerHelpStatus.Ready, _service.StatusOf(next.Id));
+    }
+
     [Fact]
     public async Task Off_MeasuresNothingAndAdvisesNothing()
     {

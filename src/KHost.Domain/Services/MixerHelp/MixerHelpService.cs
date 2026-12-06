@@ -65,6 +65,10 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         public bool MixerHelp { get; set; }
     }
 
+    /// <summary>How long one song's measurement may take before it counts as failed, so a renderer
+    /// or ffmpeg that hangs can't hold every later song.</summary>
+    internal static readonly TimeSpan MeasureDeadline = TimeSpan.FromMinutes(2);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly ILogger<MixerHelpService> _logger;
@@ -223,7 +227,10 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         try
         {
             var started = _time.GetTimestamp();
-            var tone = await _reader.MeasureAsync(media);
+
+            // Waited on as well as told: a renderer may ignore the token.
+            using var deadline = new CancellationTokenSource(MeasureDeadline, _time);
+            var tone = await _reader.MeasureAsync(media, deadline.Token).WaitAsync(deadline.Token);
 
             if (tone is null)
             {

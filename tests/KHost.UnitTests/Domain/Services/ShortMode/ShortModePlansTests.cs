@@ -5,6 +5,7 @@ using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.ShortMode;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.Domain.Services.ShortMode;
 
@@ -37,11 +38,7 @@ public sealed class ShortModePlansTests : IDisposable
         _media = new Media { Id = Guid.NewGuid(), FilePath = song, Title = "War Pigs" };
 
         _timedLyrics.GetTimedLyricsAsync(song, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
-        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(new MediaRendition
-        {
-            Stems = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)],
-            Session = new MediaStreamSession { Id = "s1", SourcePath = song, StartOffset = TimeSpan.Zero, Pitch = 0, Tempo = 0 },
-        });
+        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(Rendition());
         _stems.ResolveStemInput("http://host/media/s1/ins.ogg").Returns(_stem);
         _decoder.DecodeAsync(_stem, Arg.Any<CancellationToken>()).Returns(LikeBars(100));
     }
@@ -51,6 +48,12 @@ public sealed class ShortModePlansTests : IDisposable
         try { Directory.Delete(_directory, recursive: true); } catch (IOException) { }
         GC.SuppressFinalize(this);
     }
+
+    private MediaRendition Rendition() => new()
+    {
+        Stems = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)],
+        Session = new MediaStreamSession { Id = "s1", SourcePath = _media.FilePath, StartOffset = TimeSpan.Zero, Pitch = 0, Tempo = 0 },
+    };
 
     private ShortModePlans Plans() => new(
         NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _broker, _directory);
@@ -179,6 +182,35 @@ public sealed class ShortModePlansTests : IDisposable
         => Assert.Null(await Plans().ReadForAsync(_media, MusicStem));
 
     private static readonly StemSource[] MusicStem = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)];
+
+    /// <summary>A renderer that never answers costs that song only: it fails at the deadline, and
+    /// the next song waiting is worked out.</summary>
+    [Fact]
+    public async Task Request_ARendererThatNeverAnswers_FailsAtTheDeadline_AndFreesTheWorkForTheNextSong()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-05T20:00:00Z"));
+        var hung = new TaskCompletionSource<MediaRendition>();
+        var answer = Rendition();
+        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(hung.Task, Task.FromResult(answer));
+        var plans = new ShortModePlans(
+            NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _broker, _directory, clock);
+        var other = new Media { Id = Guid.NewGuid(), FilePath = _media.FilePath, Title = "Tom Sawyer" };
+        var otherDone = new TaskCompletionSource();
+        using var subscription = _broker.Subscribe<ShortPlansChanged>(changed =>
+        {
+            if (changed.MediaId == other.Id && plans.StatusOf(other.Id) != ShortPlanStatus.Working) otherDone.TrySetResult();
+        });
+
+        plans.Request(_media);
+        plans.Request(other);
+        for (var i = 0; i < 500 && !_renderers.ReceivedCalls().Any(); i++) await Task.Delay(10);
+        clock.Advance(ShortModePlans.WorkDeadline);
+        await otherDone.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(ShortPlanStatus.Failed, plans.StatusOf(_media.Id));
+        Assert.Equal(ShortPlanStatus.Ready, plans.StatusOf(other.Id));
+        await _renderers.Received(1).RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Is<CancellationToken>(t => t.CanBeCanceled && t.IsCancellationRequested));
+    }
 
     [Fact]
     public async Task Request_AFailure_PlaysInFullAndStillClosesTheSession()
