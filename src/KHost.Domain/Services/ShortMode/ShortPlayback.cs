@@ -12,12 +12,6 @@ public sealed record ShortPlaybackChanged;
 /// it for the length and the cut marks. Null whenever the song plays in full.</remarks>
 public interface IShortPlayback
 {
-    /// <summary>The short timeline the loaded song plays to; null when it plays in full.</summary>
-    ShortTimeline? Current { get; }
-
-    /// <summary>The song <see cref="Current"/> belongs to.</summary>
-    Guid? MediaId { get; }
-
     /// <summary>The short timeline when it is <paramref name="mediaId"/>'s, both read under one lock;
     /// null when that song plays in full or is not the one loaded.</summary>
     ShortTimeline? TimelineFor(Guid mediaId);
@@ -26,7 +20,7 @@ public interface IShortPlayback
     /// one, else its own length.</summary>
     TimeSpan? PlayedDuration(Media media);
 
-    /// <summary>Replaces both, announcing <see cref="ShortPlaybackChanged"/> when anything changed.</summary>
+    /// <summary>Replaces the loaded song and its timeline, announcing <see cref="ShortPlaybackChanged"/> when anything changed.</summary>
     void Set(Guid? mediaId, ShortTimeline? timeline);
 }
 
@@ -35,10 +29,6 @@ public sealed class ShortPlayback(IMessageBroker broker) : IShortPlayback
 {
     private readonly Lock _gate = new();
     private (Guid? MediaId, ShortTimeline? Timeline) _current;
-
-    public ShortTimeline? Current { get { lock (_gate) return _current.Timeline; } }
-
-    public Guid? MediaId { get { lock (_gate) return _current.MediaId; } }
 
     public ShortTimeline? TimelineFor(Guid mediaId)
     {

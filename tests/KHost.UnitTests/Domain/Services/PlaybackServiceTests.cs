@@ -5906,8 +5906,7 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load =>
             load.ShortPieces is [{ From: 10, To: 40 }, { From: 60, To: 100 }]));
-        Assert.Equal(70, _shortPlayback.Current!.Length, 6);
-        Assert.Equal(media.Id, _shortPlayback.MediaId);
+        Assert.Equal(70, _shortPlayback.TimelineFor(media.Id)!.Length, 6);
     }
 
     [Fact]
@@ -5918,7 +5917,7 @@ public class PlaybackServiceTests : IDisposable
         await _service.LoadAsync(performance, media);
 
         Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load => load.ShortPieces is null));
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
     }
 
     [Fact]
@@ -5929,7 +5928,7 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.LoadAsync(performance, media);
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
     }
 
     /// <summary>Not worked out yet: the song plays in full, the host is told, and it is worked out
@@ -5943,7 +5942,7 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.LoadAsync(performance, media);
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
         _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
         _shortPlans.Received(1).Request(media);
     }
@@ -5958,7 +5957,7 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.LoadAsync(performance, media);
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
         _shortPlans.Received(1).Request(media);
         await _shortPlans.Received(1).ReadForAsync(media,
             Arg.Is<IReadOnlyList<StemSource>>(stems => stems.Any(stem => stem.Url == "http://host/media/stems/stem0.ogg")), Arg.Any<CancellationToken>());
@@ -5972,7 +5971,7 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.LoadAsync(performance, media);
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
         _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
     }
 
@@ -6052,7 +6051,7 @@ public class PlaybackServiceTests : IDisposable
         _broker.Announce(new ShortPlansChanged(media.Id));
 
         Assert.Equal(15, _service.Position.TotalSeconds, 3);
-        Assert.Equal(80, _shortPlayback.Current!.Length, 6);
+        Assert.Equal(80, _shortPlayback.TimelineFor(media.Id)!.Length, 6);
     }
 
     [Fact]
@@ -6060,11 +6059,11 @@ public class PlaybackServiceTests : IDisposable
     {
         var (performance, media) = ShortTurn();
         await _service.LoadAsync(performance, media);
-        var timeline = _shortPlayback.Current;
+        var timeline = _shortPlayback.TimelineFor(media.Id);
 
         _broker.Announce(new ShortPlansChanged(Guid.NewGuid()));
 
-        Assert.Same(timeline, _shortPlayback.Current);
+        Assert.Same(timeline, _shortPlayback.TimelineFor(media.Id));
     }
 
     [Fact]
@@ -6076,6 +6075,6 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.StopAsync();
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
     }
 }
