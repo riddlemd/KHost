@@ -1,10 +1,7 @@
 using System.Text.Json.Nodes;
-using KHost.Domain.Services;
-using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
-using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components.Dialogs;
@@ -34,21 +31,11 @@ public partial class EditVenueNextSinger : IAsyncDisposable
         ("photo", "Black-and-white photo"),
     ];
 
-    private ElementReference _frameRef;
-    private IJSObjectReference? _module;
-    private DotNetObjectReference<EditVenueNextSinger>? _self;
+    private readonly ScreenPreviewFrame<EditVenueNextSinger> _preview = new();
     private EditContext? _watched;
-    private readonly Dictionary<string, string> _sent = [];
     private string _backdrop = "dark";
-    private bool _disposed;
 
-    /// <inheritdoc cref="EditVenueScreenLayout"/>
-    private string PreviewSrc =>
-        Services.GetService<IOptionsMonitor<HlsMediaStreamService.ServiceOptions>>()?.CurrentValue.BaseAddress is { Length: > 0 } address
-            ? $"{address.TrimEnd('/')}{ScreenPreviewEndpoints.Path}"
-            : ScreenPreviewEndpoints.Path;
-
-    private string? LogoUrl => Model.BrandingImageMediaId is { } id ? MediaImageEndpoints.PathFor(id) : null;
+    private string PreviewSrc => ScreenPreviewFrame.SourceFor(Services);
 
     protected override void OnParametersSet()
     {
@@ -61,25 +48,14 @@ public partial class EditVenueNextSinger : IAsyncDisposable
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-
         try
         {
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/screen-preview.js");
-            if (module is null) return;
-
-            // Closed while the script loaded: nothing to hook up.
-            if (_disposed)
+            if (firstRender && await _preview.AttachAsync(JS, this, nameof(OnPreviewPostAsync)))
             {
-                await module.DisposeAsync();
-                return;
+                await _preview.PostAsync(new JsonObject { ["khostPreview"] = "moment", ["moment"] = "between" });
+                await SendBackdropAsync();
             }
 
-            _module = module;
-            _self = DotNetObjectReference.Create(this);
-            await _module.InvokeVoidAsync("attach", _frameRef, _self, nameof(OnPreviewPostAsync));
-            await _module.InvokeVoidAsync("post", _frameRef, new JsonObject { ["khostPreview"] = "moment", ["moment"] = "between" });
-            await SendBackdropAsync();
             await SyncPreviewAsync();
         }
         catch (JSDisconnectedException)
@@ -107,31 +83,11 @@ public partial class EditVenueNextSinger : IAsyncDisposable
         EditContext.NotifyChanged(nameof(EditVenueModel.NextSingerPanelOpacity));
     }
 
-    private async Task SendBackdropAsync()
-    {
-        if (_module is null || _disposed) return;
-        await _module.InvokeVoidAsync("post", _frameRef, new JsonObject { ["khostPreview"] = "backdrop", ["backdrop"] = _backdrop });
-    }
+    private Task SendBackdropAsync()
+        => _preview.PostAsync(new JsonObject { ["khostPreview"] = "backdrop", ["backdrop"] = _backdrop });
 
     /// <summary>Sends the preview whatever changed since it was last sent.</summary>
-    private async Task SyncPreviewAsync()
-    {
-        if (_module is null || _disposed) return;
-
-        var changed = new JsonArray();
-        foreach (var message in ScreenPreviewMessages.Build(Model, LogoUrl))
-        {
-            var key = ScreenPreviewMessages.KeyOf(message);
-            var json = message.ToJsonString();
-            if (_sent.TryGetValue(key, out var last) && last == json) continue;
-
-            _sent[key] = json;
-            changed.Add(message);
-        }
-
-        if (changed.Count > 0)
-            await _module.InvokeVoidAsync("post", _frameRef, new JsonObject { ["khostPreview"] = "messages", ["messages"] = changed });
-    }
+    private Task SyncPreviewAsync() => _preview.SyncAsync(Model);
 
     private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => InvokeAsync(async () =>
     {
@@ -147,25 +103,10 @@ public partial class EditVenueNextSinger : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        _disposed = true;
-
         if (_watched is not null)
             _watched.OnFieldChanged -= OnFieldChanged;
 
-        try
-        {
-            if (_module is not null)
-            {
-                await _module.InvokeVoidAsync("detach", _frameRef);
-                await _module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-            // The window went first; nothing is left to stop.
-        }
-
-        _self?.Dispose();
+        await _preview.DisposeAsync();
         GC.SuppressFinalize(this);
     }
 }
