@@ -101,6 +101,9 @@ public partial class EditVenueNextSinger : IAsyncDisposable
     {
         preset.ApplyTo(Model);
         await SyncPreviewAsync();
+
+        // The Screen layout preview draws the card too.
+        EditContext.NotifyChanged(nameof(EditVenueModel.NextSingerPanelOpacity));
     }
 
     private async Task SendBackdropAsync()

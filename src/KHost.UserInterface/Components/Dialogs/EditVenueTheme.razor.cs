@@ -1,5 +1,6 @@
 using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
@@ -7,6 +8,8 @@ namespace KHost.UserInterface.Components.Dialogs;
 public partial class EditVenueTheme
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
+
+    [CascadingParameter] public EditContext? EditContext { get; set; }
 
     private const string NoPreset = "none";
     private const string CustomPreset = "custom";
@@ -27,6 +30,7 @@ public partial class EditVenueTheme
         Model.ThemeHighlightColor = preset?.Highlight;
         Model.ThemeTextColor = preset?.Text;
         Model.ThemeShadowColor = preset?.Shadow;
+        EditContext.NotifyChanged(nameof(EditVenueModel.ThemePrimaryColor));
     }
 
     private sealed record ThemeRole(string Key, string Label, string Uses, string Starting, Func<string?> Get, Action<string?> Set);
