@@ -305,7 +305,8 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     private async Task ToggleCutAsync(Media media, CutMark mark)
     {
-        if (mark.Kind == "passed") return;
+        // The marks sit on the bar, so the bar's start lock holds them too.
+        if (mark.Kind == "passed" || JustStarted()) return;
 
         await ShortPlans.SetCutAsync(media.Id, mark.Index, !mark.On);
     }
