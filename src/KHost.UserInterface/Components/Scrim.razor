@@ -1,6 +1,6 @@
 @if (IsOpen)
 {
-    <div class="kh-scrim" @onclick="OnClick">
+    <div class="kh-scrim" data-kh-outside-close="@(CloseOnOutsideClick ? "" : null)">
         @ChildContent
     </div>
 }

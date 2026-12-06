@@ -1,7 +1,8 @@
-<Scrim IsOpen="IsOpen" OnClick="OnScrimClickAsync">
+<Scrim IsOpen="IsOpen" CloseOnOutsideClick="ClosesOnOutsideClick">
     <div class="@($"{_rootClassName} {Class?.Trim()}".Trim())" @ref="_dialogRef" @onclick:stopPropagation tabindex="-1">
         @* Esc is matched in shortcuts.js, which clicks the top dialog's target: no key handler here,
-           so typing in a dialog never crosses the circuit. *@
+           so typing in a dialog never crosses the circuit. A click on the dimmed area around the
+           dialog clicks the same target, when App Settings turns that on. *@
         @if (CloseOnEscape)
         {
             <button type="button" hidden tabindex="-1" data-kh-escape @onclick="EscapeAsync"></button>

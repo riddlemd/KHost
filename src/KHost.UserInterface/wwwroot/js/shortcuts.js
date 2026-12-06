@@ -153,6 +153,39 @@
     });
 })();
 
+// A click on the dimmed area around a dialog closes it as Esc does, when App Settings turns that on
+// (the dialog then marks its scrim with data-kh-outside-close). It clicks the same [data-kh-escape]
+// target, so an edit dialog with changes still asks first. The press must both start and end on the
+// dimmed area: a click lands on what its two ends share, so selecting text in a box and letting go
+// past the dialog's edge (or pressing outside and letting go inside) reaches the scrim as a click
+// too, and neither is a click outside.
+(function () {
+    let pressed = null;
+
+    function scrimUnder(event) {
+        const target = event.target;
+        return target instanceof Element && target.matches('.kh-scrim[data-kh-outside-close]') ? target : null;
+    }
+
+    document.addEventListener('mousedown', function (event) {
+        pressed = event.button === 0 ? scrimUnder(event) : null;
+    }, true);
+
+    document.addEventListener('mouseup', function (event) {
+        if (scrimUnder(event) !== pressed) pressed = null;
+    }, true);
+
+    document.addEventListener('click', function (event) {
+        const scrim = scrimUnder(event);
+        const began = pressed;
+        pressed = null;
+        if (!scrim || scrim !== began) return;
+
+        const escape = scrim.querySelector(':scope > .kh-dialog > [data-kh-escape]');
+        if (escape) escape.click();
+    });
+})();
+
 // Ctrl/Cmd+B opens the Sound Board, and closes it while it is up. Over any other dialog it does
 // nothing, like "?". Matched on the key's position, so it works on any layout.
 (function () {

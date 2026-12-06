@@ -86,6 +86,11 @@ public sealed record AppSettings
     /// out. Zero leaves the estimate as the songs alone. One of <see cref="EstimatedWaitGapChoices"/>.</summary>
     public int EstimatedWaitGapSeconds { get; set; }
 
+    /// <summary>Whether a click on the dimmed area around a dialog closes it, as Esc does.</summary>
+    /// <remarks>Off by default: a stray click beside a dialog should not cost the host what they had open.
+    /// An edit dialog with changes still asks first, as it does on Esc.</remarks>
+    public bool CloseDialogsOnOutsideClick { get; set; }
+
     /// <summary>Opens a screen at startup, for a host running the same room nightly.</summary>
     /// <remarks>Off by default: a machine with no second display puts the screen over the console.</remarks>
     public bool LaunchScreenOnStartup { get; set; }

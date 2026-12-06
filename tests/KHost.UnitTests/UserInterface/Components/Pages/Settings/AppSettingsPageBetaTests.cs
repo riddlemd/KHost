@@ -27,6 +27,21 @@ public class AppSettingsPageBetaTests : BunitContext
     }
 
     [Fact]
+    public void CloseDialogsOnOutsideClick_IsOffUntilTurnedOn()
+        => Assert.False(Render<AppSettingsPage>().Find("input#close-dialogs-outside-click").HasAttribute("checked"));
+
+    [Fact]
+    public async Task CloseDialogsOnOutsideClick_TurnedOn_IsWhatSaveWrites()
+    {
+        var page = Render<AppSettingsPage>();
+
+        page.Find("input#close-dialogs-outside-click").Change(true);
+        await page.Find(".kh-app-settings__actions button").ClickAsync(new());
+
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.CloseDialogsOnOutsideClick));
+    }
+
+    [Fact]
     public void MixerHelp_IsOffUntilTurnedOn()
         => Assert.False(Render<AppSettingsPage>().Find("input#beta-mixer-help").HasAttribute("checked"));
 

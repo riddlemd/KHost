@@ -67,18 +67,30 @@ public class AppSettingsPageLayoutTests : BunitContext
         var grid = page.Find(".kh-app-settings__grid");
         var panels = grid.QuerySelectorAll(":scope > .kh-app-settings__panel");
 
-        // Screens, Updates, Playback, Lyrics, Break music, New venues, Ads, Hosting Dashboard, Tonight, Pagination, Media, FFmpeg, Video, Beta: one panel each, not folded
+        // Interface, Screens, Updates, Playback, Lyrics, Break music, New venues, Ads, Hosting Dashboard, Tonight, Pagination, Media, FFmpeg, Video, Beta: one panel each, not folded
         // two-to-a-card, and every one is a direct child of the grid so the CSS grid actually
         // lays them out rather than a wrapper it never sees.
-        Assert.Equal(14, panels.Length);
+        Assert.Equal(15, panels.Length);
         Assert.All(panels, panel => Assert.Contains("kh-card", panel.ClassList));
 
         var titles = panels
             .Select(panel => panel.QuerySelector(".kh-card__title")?.TextContent.Trim())
             .ToList();
         Assert.Equal(
-            ["Screens", "Updates", "Playback", "Lyrics", "Break music", "New venues", "Ads", "Hosting Dashboard", "Tonight", "Pagination", "Media", "FFmpeg", "Video", "Beta"],
+            ["Interface", "Screens", "Updates", "Playback", "Lyrics", "Break music", "New venues", "Ads", "Hosting Dashboard", "Tonight", "Pagination", "Media", "FFmpeg", "Video", "Beta"],
             titles);
+    }
+
+    /// <summary>Closing a dialog by clicking outside it applies to every dialog, so it sits in Interface,
+    /// not under one area of the console.</summary>
+    [Fact]
+    public void CloseDialogsOnOutsideClick_SitsInTheInterfacePanel()
+    {
+        var page = Render<AppSettingsPage>();
+
+        var panel = page.Find("input#close-dialogs-outside-click").Closest(".kh-app-settings__panel")!;
+
+        Assert.Equal("Interface", panel.QuerySelector(".kh-card__title")!.TextContent.Trim());
     }
 
     /// <summary>Every lyric setting reaches timed lyrics alone, so the panel says so once, above its
