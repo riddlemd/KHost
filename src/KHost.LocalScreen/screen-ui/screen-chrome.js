@@ -42,9 +42,16 @@ function createScreenChrome({
     // over the song, since the still sits above it.
     let songUp = false;
 
+    // The venue's own picture, as last shown, or null when it has none. An ad's still is drawn on the
+    // same element, so a song loaded straight over an ad puts this back at its end, not the ad.
+    let venueStill = null;
+    let adUp = false;
+
     /// A still from the host: the venue's card or an ad. Only sent while no song is on.
     function showStill(message) {
         songUp = false;
+        adUp = message.ad === true;
+        if (!adUp) venueStill = { url: message.url, scaling: message.scaling };
         // The placeholder is the 'nothing here' card, so it goes while a still is up.
         placeholder.hidden = true;
         still.style.objectFit = STILL_SCALING[message.scaling] || 'contain';
@@ -71,6 +78,8 @@ function createScreenChrome({
         if (message && message.forSong) return;
 
         songUp = false;
+        adUp = false;
+        venueStill = null;
         still.hidden = true;
         still.removeAttribute('src');
         placeholder.hidden = false;
@@ -91,7 +100,21 @@ function createScreenChrome({
     /// A stop's fade has run out: the screen is the venue's again.
     function songEnded() {
         songUp = false;
+        if (adUp) putVenueStillBack();
         showIdlePicture();
+    }
+
+    /// The song was loaded over an ad's still, which it kept: the venue's picture goes back on the
+    /// element instead, or nothing when the venue has none.
+    function putVenueStillBack() {
+        adUp = false;
+        if (!venueStill) {
+            still.removeAttribute('src');
+            return;
+        }
+
+        still.style.objectFit = STILL_SCALING[venueStill.scaling] || 'contain';
+        still.setAttribute('src', venueStill.url);
     }
 
     /// Names who is up, over the whole picture. Nothing here takes it down: the next thing drawn does.

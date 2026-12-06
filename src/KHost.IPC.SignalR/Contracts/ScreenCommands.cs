@@ -162,6 +162,10 @@ public sealed class ShowImageCommand : ScreenCommandBase
     /// <summary>How the image fills the screen.</summary>
     /// <remarks>Sent with the picture: the screen holds no library to look it up in.</remarks>
     public ImageScaling Scaling { get; init; }
+
+    /// <summary>An ad's still, not the venue's picture: a song loaded over it ends with the venue's
+    /// picture put back, never the ad.</summary>
+    public bool IsAd { get; init; }
 }
 
 /// <summary>Takes the still down.</summary>

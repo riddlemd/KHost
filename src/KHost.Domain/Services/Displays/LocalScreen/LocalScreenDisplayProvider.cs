@@ -891,7 +891,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             {
                 case PlaybackProgram.AdStill still:
                     await _visualiser.TakeDownAsync();
-                    await SendAsync(new ShowImageCommand { Url = still.ImageUrl, Scaling = still.Scaling });
+                    await SendAsync(new ShowImageCommand { Url = still.ImageUrl, Scaling = still.Scaling, IsAd = true });
                     break;
 
                 case PlaybackProgram.Playing:

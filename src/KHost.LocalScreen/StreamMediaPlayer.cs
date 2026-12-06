@@ -224,13 +224,15 @@ internal sealed class StreamMediaPlayer
     public bool IsBackgroundPlaying { get { lock (_lock) return _backgroundPlaying; } }
 
     /// <summary>Puts a still up: nothing opens or plays, so only the host clock takes it down.</summary>
-    public void ShowImage(string url, ImageScaling scaling)
+    /// <remarks>An ad's still is said to be one: the page puts the venue's picture back after a song,
+    /// never the ad the song was loaded over.</remarks>
+    public void ShowImage(string url, ImageScaling scaling, bool ad = false)
     {
-        _logger.LogInformation("Showing still {Url} scaled {Scaling}", url, scaling);
+        _logger.LogInformation("Showing {Kind} {Url} scaled {Scaling}", ad ? "ad still" : "still", url, scaling);
 
         // Lowercased here rather than in the page: the page should not have to know the enum's
         // spelling, only the CSS word it maps to.
-        Send(new { type = "show-image", url, scaling = scaling.ToString().ToLowerInvariant() });
+        Send(new { type = "show-image", url, scaling = scaling.ToString().ToLowerInvariant(), ad });
     }
 
     /// <summary>Takes the still down; for a song the page keeps it to put back when the song stops.</summary>

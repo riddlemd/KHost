@@ -1126,6 +1126,19 @@ public class LocalScreenDisplayProviderTests
             image => image.Url == Still.ImageUrl && image.Scaling == ImageScaling.Fill));
     }
 
+    /// <summary>The screen puts the venue's picture back after a song, never an ad's still the song
+    /// was loaded over, so it is told which is which.</summary>
+    [Fact]
+    public async Task PlaybackChanged_ToAStill_SaysItIsAnAd()
+    {
+        using var provider = DrawingProvider();
+        _playback.CurrentProgram.Returns(Still);
+
+        _realBroker.Announce(new PlaybackChanged());
+
+        Assert.True(await WaitForSentAsync<ShowImageCommand>(image => image.Url == Still.ImageUrl && image.IsAd));
+    }
+
     /// <summary>PlaybackChanged is also a seek or a pause; the picture moves only with the program.</summary>
     [Fact]
     public async Task PlaybackChanged_ProgramUnmoved_RedrawsNothing()
@@ -1170,7 +1183,7 @@ public class LocalScreenDisplayProviderTests
         _realBroker.Announce(new PlaybackChanged());
 
         Assert.True(await WaitForSentAsync<ShowImageCommand>(
-            image => image.Url.Contains(card.ToString()) && image.Scaling == ImageScaling.Stretch));
+            image => image.Url.Contains(card.ToString()) && image.Scaling == ImageScaling.Stretch && !image.IsAd));
     }
 
     [Fact]

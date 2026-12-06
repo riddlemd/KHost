@@ -240,6 +240,39 @@ test('songEnded_AfterTheHostHidThePictureForTheSong_PutsTheVenuesPictureBack', (
         [false, 'venue.png', true]);
 });
 
+// A song loaded straight over an ad's still keeps the ad hidden through the song, but what comes back
+// at its end is the venue's picture, never the ad (it flashed until the host's own copy landed).
+test('songEnded_AfterASongLoadedOverAnAdStill_PutsTheVenuesPictureBack', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+
+    chrome.hideStill({ forSong: true });
+    chrome.songStarted();
+    assert.equal(elements.still.getAttribute('src'), 'ad.png', 'the ad stays up until the song plays');
+    chrome.songDrawing();
+    chrome.songEnded();
+
+    assert.deepEqual(
+        [elements.still.hidden, elements.still.getAttribute('src'), elements.still.style.objectFit, elements.placeholder.hidden],
+        [false, 'venue.png', 'cover', true]);
+});
+
+// The same at a venue with no picture (any more): the empty screen is the placeholder, not the ad.
+test('songEnded_AfterASongLoadedOverAnAdStill_NoVenuePicture_PutsThePlaceholderBack', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.hideStill({});
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+
+    chrome.hideStill({ forSong: true });
+    chrome.songStarted();
+    chrome.songDrawing();
+    chrome.songEnded();
+
+    assert.deepEqual([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden], [true, null, false]);
+});
+
 test('hideStill_PictureGone_ForgetsItSoTheEmptyScreenIsThePlaceholder', () => {
     const { chrome, elements } = chromePage();
 

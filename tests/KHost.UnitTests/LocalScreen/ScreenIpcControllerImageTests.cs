@@ -37,4 +37,19 @@ public class ScreenIpcControllerImageTests : IAsyncDisposable
         using var page = JsonDocument.Parse(Assert.Single(_sentToPage, m => m.Contains("hide-image")));
         Assert.Equal(forSong, page.RootElement.GetProperty("forSong").GetBoolean());
     }
+
+    /// <summary>The page puts the venue's picture back after a song, never an ad's.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowImage_TellsThePageWhetherItIsAnAd(bool ad)
+    {
+        _client.CommandReceived += Raise.EventWith(new ScreenCommandReceivedEventArgs
+        {
+            Command = new ShowImageCommand { Url = "http://host/media/image/a", IsAd = ad },
+        });
+
+        using var page = JsonDocument.Parse(Assert.Single(_sentToPage, m => m.Contains("show-image")));
+        Assert.Equal(ad, page.RootElement.GetProperty("ad").GetBoolean());
+    }
 }
