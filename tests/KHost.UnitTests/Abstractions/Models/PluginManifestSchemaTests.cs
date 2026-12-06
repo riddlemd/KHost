@@ -50,4 +50,17 @@ public class PluginManifestSchemaTests
         Assert.Equal(["file"], item["required"]!.AsArray().Select(r => r!.GetValue<string>()));
         Assert.Equal(["file", "name"], item["properties"]!.AsObject().Select(p => p.Key).Order());
     }
+
+    /// <summary>The schema's file pattern lists the same audio types the loader keeps, so an editor neither
+    /// passes a file the loader refuses nor flags one it would play.</summary>
+    [Fact]
+    public void Sounds_FilePattern_ListsTheTypesTheLoaderAccepts()
+    {
+        var pattern = Schema()["properties"]!["sounds"]!["items"]!["properties"]!["file"]!["pattern"]!.GetValue<string>();
+        var alternation = System.Text.RegularExpressions.Regex.Match(pattern, @"\\\.\(([a-z0-9|]+)\)\$$").Groups[1].Value;
+
+        Assert.Equal(
+            PluginSoundFile.ContentTypes.Keys.Select(k => k.TrimStart('.')).Order(),
+            alternation.Split('|').Order());
+    }
 }

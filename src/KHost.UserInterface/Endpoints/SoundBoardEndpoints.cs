@@ -1,4 +1,5 @@
 using KHost.Abstractions.Models;
+using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
 
 namespace KHost.UserInterface.Endpoints;
@@ -11,20 +12,16 @@ public static class SoundBoardEndpoints
 
     public static string PathFor(Guid mediaId) => $"{RoutePrefix}{mediaId}";
 
-    private static readonly Dictionary<string, string> ContentTypes = new(StringComparer.OrdinalIgnoreCase)
-    {
-        [".mp3"] = "audio/mpeg",
-        [".m4a"] = "audio/mp4",
-        [".aac"] = "audio/aac",
-        [".flac"] = "audio/flac",
-        [".wav"] = "audio/wav",
-        [".ogg"] = "audio/ogg",
-        [".opus"] = "audio/ogg",
-        [".wma"] = "audio/x-ms-wma",
-    };
-
+    /// <summary>The type a library clip is served as: the sound packs' table (one list of what a pad plays),
+    /// plus .wma, which the library imports as audio but no pack may ship.</summary>
+    /// <remarks>Not added to <see cref="PluginSoundFile.ContentTypes"/>: that is also what a plugin may ship.</remarks>
     public static string ContentTypeFor(string filePath)
-        => ContentTypes.GetValueOrDefault(Path.GetExtension(filePath)) ?? "application/octet-stream";
+    {
+        var extension = Path.GetExtension(filePath);
+
+        return PluginSoundFile.ContentTypes.GetValueOrDefault(extension)
+            ?? (string.Equals(extension, ".wma", StringComparison.OrdinalIgnoreCase) ? "audio/x-ms-wma" : "application/octet-stream");
+    }
 
     public static IEndpointConventionBuilder MapSoundBoard(this IEndpointRouteBuilder endpoints)
         => endpoints.MapGet(RoutePrefix + "{mediaId:guid}", async (Guid mediaId, IMediaService media) =>
