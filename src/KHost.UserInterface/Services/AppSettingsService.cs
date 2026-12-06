@@ -11,6 +11,12 @@ using KHost.UserInterface.Models;
 using Microsoft.Extensions.Primitives;
 using KHost.Common.Media;
 using KHost.Common.Storage;
+using AdOptions = KHost.Domain.Services.Ads.AdService.ServiceOptions;
+using MixerHelpOptions = KHost.Domain.Services.MixerHelp.MixerHelpService.ServiceOptions;
+using PlaybackOptions = KHost.Domain.Services.PlaybackService.ServiceOptions;
+using PluginsOptions = KHost.Domain.Services.MediaAcquisitionService.ServiceOptions;
+using ShortModeOptions = KHost.Domain.Services.ShortMode.ShortModePlans.ServiceOptions;
+using StreamOptions = KHost.Domain.Services.HlsMediaStreamService.ServiceOptions;
 
 namespace KHost.UserInterface.Services;
 
@@ -37,11 +43,11 @@ internal sealed class AppSettingsService : IAppSettingsService
         BreakMusicService.ServiceOptions.SectionName, "Provider", s => s.BreakMusicProvider, Blank);
 
     private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
-        "Playback", "ColorBlindFriendlyLyrics", s => s.ColorBlindFriendlyLyrics);
+        PlaybackOptions.SectionName, nameof(PlaybackOptions.ColorBlindFriendlyLyrics), s => s.ColorBlindFriendlyLyrics);
 
     // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
     private static readonly AppSettingDescriptor LyricsOffsetMilliseconds = Int(
-        "Playback", "LyricsOffsetMilliseconds", s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
+        PlaybackOptions.SectionName, nameof(PlaybackOptions.LyricsOffsetMilliseconds), s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
 
     private static readonly AppSettingDescriptor NewVenueBackgrounds = Choice(
         NewVenueBackgroundsSection, "NewVenueBackgrounds", s => s.NewVenueBackgrounds, VenueBackgrounds.Basic);
@@ -63,23 +69,26 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <remarks>The order is the saved file's shape: sections appear as their first setting does.</remarks>
     private static readonly IReadOnlyList<AppSettingDescriptor> Settings =
     [
-        Duration("Playback", "StopFadeDuration", s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
-        Int("Playback", "OutroStopSeconds", s => s.OutroStopSeconds, 0, OutroStopChoice),
+        // Section and key from each feature's own options class where it has one, so renaming a setting there
+        // cannot quietly disconnect its row here. Sections with no options class (Console, Search, page sizes)
+        // are read only through these rows, so their names live here alone.
+        Duration(PlaybackOptions.SectionName, nameof(PlaybackOptions.StopFadeDuration), s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.OutroStopSeconds), s => s.OutroStopSeconds, 0, OutroStopChoice),
         // Clamped on read as well as on save: a hand-edited value outside a fader's range would
         // otherwise reach ffmpeg as a volume multiplier nobody can undo from the console.
-        Int("Playback", "DefaultBackingVolume", s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
-        Int("Playback", "LeadInGraceSeconds", s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
-        Flag("Playback", "DynamicLeadIns", s => s.DynamicLeadIns),
-        Int("Playback", "DynamicLeadInPauseSeconds", s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DefaultBackingVolume), s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.LeadInGraceSeconds), s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
+        Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
         ColorBlindFriendlyLyrics,
         LyricsOffsetMilliseconds,
 
-        Int("MediaStream", "SegmentSeconds", s => s.SegmentSeconds, 2, SegmentClamp),
-        Int("MediaStream", "GraphicsScaleHeight", s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
+        Int(StreamOptions.SectionName, nameof(StreamOptions.SegmentSeconds), s => s.SegmentSeconds, 2, SegmentClamp),
+        Int(StreamOptions.SectionName, nameof(StreamOptions.GraphicsScaleHeight), s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
         // Parsed rather than bound: a hand-edited word that names no choice reads as Auto.
-        Choice("MediaStream", "Encoder", s => s.VideoEncoder, VideoEncoderPreference.Auto),
+        Choice(StreamOptions.SectionName, nameof(StreamOptions.Encoder), s => s.VideoEncoder, VideoEncoderPreference.Auto),
 
-        Duration("Ads", "DefaultDuration", s => s.AdDefaultDurationSeconds,
+        Duration(AdOptions.SectionName, nameof(AdOptions.DefaultDuration), s => s.AdDefaultDurationSeconds,
             TimeSpan.FromSeconds(AppSettings.DefaultAdDurationSeconds), AdDurationChoice),
 
         PageSize("Media", s => s.MediaPageSize),
@@ -118,17 +127,17 @@ internal sealed class AppSettingsService : IAppSettingsService
         Flag("LocalScreen", "LaunchOnStartup", s => s.LaunchScreenOnStartup),
 
         // On unless turned off; read once at launch (AppUpdateService.AutomaticAtStartup).
-        Flag("Updates", "Automatic", s => s.AutomaticUpdates, fallback: true),
+        Flag(AppUpdateService.SectionName, AppUpdateService.AutomaticName, s => s.AutomaticUpdates, fallback: true),
 
         // Off unless turned on: a feature still being tried out.
-        Flag("Beta", "MixerHelp", s => s.MixerHelp),
-        Flag("Beta", "ShortMode", s => s.ShortMode),
+        Flag(MixerHelpOptions.SectionName, nameof(MixerHelpOptions.MixerHelp), s => s.MixerHelp),
+        Flag(ShortModeOptions.SectionName, nameof(ShortModeOptions.ShortMode), s => s.ShortMode),
 
         // Written even when blank: clearing it must reach the overlay.
         Text(null, FFmpegService.ConfigurationKey, s => s.FFmpegPath, Blank),
 
         // Left out when blank, so the deployment's own folder (or the default) applies.
-        Text("Plugins", "MediaDirectory", s => s.MediaDirectory, Blank, omitWhenNull: true),
+        Text(PluginsOptions.SectionName, nameof(PluginsOptions.MediaDirectory), s => s.MediaDirectory, Blank, omitWhenNull: true),
     ];
 
     private ConfiguredRead? _read;

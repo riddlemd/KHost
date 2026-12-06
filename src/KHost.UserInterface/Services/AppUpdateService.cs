@@ -15,11 +15,17 @@ namespace KHost.UserInterface.Services;
 /// </remarks>
 public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUpdateService> logger) : BackgroundService
 {
+    /// <summary>The configuration section the update settings sit in.</summary>
+    public const string SectionName = "Updates";
+
     /// <summary>The feed: a folder, an http(s) URL or a GitHub repository URL. Empty turns update checks off.</summary>
-    public const string FeedUrlKey = "Updates:FeedUrl";
+    public const string FeedUrlKey = SectionName + ":FeedUrl";
+
+    /// <summary>The App Setting's key within <see cref="SectionName"/>: download and install updates by themselves.</summary>
+    public const string AutomaticName = "Automatic";
 
     /// <summary>The App Setting: download and install updates by themselves. On when unset.</summary>
-    public const string AutomaticKey = "Updates:Automatic";
+    public const string AutomaticKey = SectionName + ":" + AutomaticName;
 
     /// <summary>A newer release the host has been told about, with automatic updates off; else null.</summary>
     public string? AvailableVersion { get; private set; }
@@ -92,7 +98,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         {
             if (!File.Exists(overlayPath)) return true;
 
-            var automatic = JsonNode.Parse(File.ReadAllText(overlayPath))?["Updates"]?["Automatic"];
+            var automatic = JsonNode.Parse(File.ReadAllText(overlayPath))?[SectionName]?[AutomaticName];
             return automatic is null || automatic.GetValue<bool>();
         }
         catch (Exception)
