@@ -28,7 +28,7 @@ public class AboutPageTests : BunitContext
         _appInfo.RepositoryUrl.Returns("https://github.com/riddlemd/KHost");
         _appInfo.IssuesUrl.Returns("https://github.com/riddlemd/KHost/issues");
         _appInfo.WikiUrl.Returns("https://github.com/riddlemd/KHost/wiki");
-        _appInfo.ContributingUrl.Returns("https://github.com/riddlemd/KHost/blob/master/CONTRIBUTING.md");
+        _appInfo.ContributingUrl.Returns("https://github.com/riddlemd/KHost/blob/main/CONTRIBUTING.md");
 
         Services.AddSingleton(_appInfo);
         Services.AddSingleton(_externalLinks);

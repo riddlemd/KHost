@@ -46,9 +46,10 @@ public sealed class AppInfoService : IAppInfoService
         // GitHub gives every repository these paths for free; no separate metadata to keep in sync.
         IssuesUrl = RepositoryUrl.Length > 0 ? $"{RepositoryUrl}/issues" : "";
         WikiUrl = RepositoryUrl.Length > 0 ? $"{RepositoryUrl}/wiki" : "";
-        // "master" is this repo's current default branch (git symbolic-ref refs/remotes/origin/HEAD).
-        // It is not derivable from build metadata, so it needs updating by hand if that branch is renamed.
-        ContributingUrl = RepositoryUrl.Length > 0 ? $"{RepositoryUrl}/blob/master/CONTRIBUTING.md" : "";
+        // "main" is this repo's default branch (git ls-remote --symref origin HEAD). It is not derivable
+        // from build metadata, so it needs updating by hand if that branch is renamed; so does
+        // .github/ISSUE_TEMPLATE/config.yml.
+        ContributingUrl = RepositoryUrl.Length > 0 ? $"{RepositoryUrl}/blob/main/CONTRIBUTING.md" : "";
     }
 
     // Read from LICENSE itself rather than hardcoded here, so the page can't drift from the file.
