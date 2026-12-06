@@ -27,6 +27,10 @@ internal sealed class AppSettingsService : IAppSettingsService
     private readonly IBreakMusicService _breakMusic;
     private readonly string _overlayPath;
 
+    // Every save reads, changes and rewrites the one file: two at once would each write what they read,
+    // losing the other's key (or, interleaved, leaving JSON KHost cannot start with).
+    private readonly SemaphoreSlim _overlayLock = new(1, 1);
+
     private const string NewVenueBackgroundsSection = "Venues";
 
     private static readonly AppSettingDescriptor BreakMusicProvider = Text(
@@ -269,6 +273,42 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         // Merged into what the overlay holds: it also carries keys put there by hand (a log level,
         // a secret store), which the page does not edit and must not drop.
+        await _overlayLock.WaitAsync();
+        try
+        {
+            await WriteSettingsAsync(settings);
+        }
+        finally
+        {
+            _overlayLock.Release();
+        }
+
+        // Read once, on the way up: turning it on now would not open a screen, and turning it
+        // off would not close the one already running.
+        if (settings.LaunchScreenOnStartup != before.LaunchScreenOnStartup
+            || settings.AutomaticUpdates != before.AutomaticUpdates)
+            RestartRequired = true;
+
+        if (Blank(settings.FFmpegPath) != before.FFmpegPath)
+        {
+            // Reloaded now rather than when the file watcher gets round to it, so the check below
+            // looks in the folder just saved and the next song uses what it finds.
+            if (_configuration is IConfigurationRoot root)
+                root.Reload();
+
+            await _ffmpeg.CheckAsync();
+        }
+
+        // Switched now rather than on the next start: the room should hear the change at once.
+        if (Blank(settings.BreakMusicProvider) is { } provider && provider != before.BreakMusicProvider)
+            await _breakMusic.SetActiveProviderAsync(provider);
+
+        return new AppSettingsSaveResult(true);
+    }
+
+    /// <summary>Puts every setting the page edits into the overlay. Called under the overlay lock.</summary>
+    private async Task WriteSettingsAsync(AppSettings settings)
+    {
         var overlay = await ReadOverlayAsync();
         foreach (var setting in Settings)
         {
@@ -294,28 +334,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         }
 
         await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
-
-        // Read once, on the way up: turning it on now would not open a screen, and turning it
-        // off would not close the one already running.
-        if (settings.LaunchScreenOnStartup != before.LaunchScreenOnStartup
-            || settings.AutomaticUpdates != before.AutomaticUpdates)
-            RestartRequired = true;
-
-        if (Blank(settings.FFmpegPath) != before.FFmpegPath)
-        {
-            // Reloaded now rather than when the file watcher gets round to it, so the check below
-            // looks in the folder just saved and the next song uses what it finds.
-            if (_configuration is IConfigurationRoot root)
-                root.Reload();
-
-            await _ffmpeg.CheckAsync();
-        }
-
-        // Switched now rather than on the next start: the room should hear the change at once.
-        if (Blank(settings.BreakMusicProvider) is { } provider && provider != before.BreakMusicProvider)
-            await _breakMusic.SetActiveProviderAsync(provider);
-
-        return new AppSettingsSaveResult(true);
     }
 
     /// <summary>Saves the break music mode alone, keeping every other key in the overlay as it is.</summary>
@@ -341,18 +359,26 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// defaults into the overlay of a host who never opened the page.</remarks>
     private async Task SaveOneAsync(params (AppSettingDescriptor Setting, JsonNode? Value)[] values)
     {
-        var overlay = await ReadOverlayAsync();
-
-        foreach (var (setting, value) in values)
+        await _overlayLock.WaitAsync();
+        try
         {
-            var sectionName = setting.Section!;
-            if (overlay[sectionName] is not JsonObject section)
-                overlay[sectionName] = section = new JsonObject();
+            var overlay = await ReadOverlayAsync();
 
-            section[setting.Key] = value;
+            foreach (var (setting, value) in values)
+            {
+                var sectionName = setting.Section!;
+                if (overlay[sectionName] is not JsonObject section)
+                    overlay[sectionName] = section = new JsonObject();
+
+                section[setting.Key] = value;
+            }
+
+            await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
         }
-
-        await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
+        finally
+        {
+            _overlayLock.Release();
+        }
     }
 
     private async Task<JsonObject> ReadOverlayAsync()
@@ -363,7 +389,12 @@ internal sealed class AppSettingsService : IAppSettingsService
     private async Task WriteOverlayAsync(string json)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_overlayPath)!);
-        await File.WriteAllTextAsync(_overlayPath, json);
+
+        // Written whole beside it, then moved over it: a crash or a power cut mid-write leaves the old file or
+        // the new one, never half of one, which configuration would refuse to load at the next start.
+        var temporary = _overlayPath + ".tmp";
+        await File.WriteAllTextAsync(temporary, json);
+        File.Move(temporary, _overlayPath, overwrite: true);
 
         // Not left to reloadOnChange: its watcher never fires on some filesystems (WSL's /mnt/c,
         // network shares), and Current would read the old file until a restart.
