@@ -50,15 +50,13 @@ public partial class SoundBoardDialog
         _board = await SoundBoards.LoadAsync();
 
         // Read once per load, not per draw: the library is a database, the draw is many times a second
-        // while a clip plays.
-        var missing = new HashSet<Guid>();
-        foreach (var id in _board.Pads.Concat(_board.Songs.SelectMany(s => s.Pads)).Select(p => p.MediaId).OfType<Guid>().Distinct())
-        {
-            if (await Media.ReadAsync(id) is not { } row || !File.Exists(row.FilePath))
-                missing.Add(id);
-        }
+        // while a clip plays. One query for every clip on the board and its song rows.
+        var ids = _board.Pads.Concat(_board.Songs.SelectMany(s => s.Pads)).Select(p => p.MediaId).OfType<Guid>().Distinct().ToList();
+        var present = ids.Count == 0
+            ? []
+            : (await Media.ReadManyAsync(ids)).Where(row => File.Exists(row.FilePath)).Select(row => row.Id).ToHashSet();
 
-        _missingMedia = missing;
+        _missingMedia = [.. ids.Where(id => !present.Contains(id))];
     }
 
     private void OnSongChanged() => _ = InvokeAsync(StateHasChanged);
