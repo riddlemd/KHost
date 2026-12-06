@@ -13,8 +13,8 @@ namespace KHost.Domain.Services;
 public interface ISongTiming
 {
     /// <summary>The owning provider's timing with no host adjustment (no lyrics offset, lead-ins or
-    /// venue colours), so every time is where it sits in the audio. Null as
-    /// <see cref="ITimedLyricsService.GetTimedLyricsAsync"/> is.</summary>
+    /// venue colours), so every time is where it sits in the audio. Null when nobody claims the file
+    /// or its owner has no timing for it; throws when the owner fails to read it.</summary>
     Task<TimedLyrics?> GetTimingAsWrittenAsync(string filePath, CancellationToken cancellationToken = default);
 }
 
@@ -62,10 +62,23 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     }
 
     public async Task<TimedLyrics?> GetTimedLyricsAsync(string filePath, CancellationToken cancellationToken = default)
-        => await GetTimingAsWrittenAsync(filePath, cancellationToken) is { } lyrics
-            ? Adjusted(await InVenueColoursAsync(lyrics, filePath), filePath)
-            : null;
+    {
+        TimedLyrics? lyrics;
+        try { lyrics = await GetTimingAsWrittenAsync(filePath, cancellationToken); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            // Answering null once it has claimed the file ends the search: nobody else can read a
+            // container its owner could not.
+            _logger.LogWarning(ex, "The lyric provider that owns '{FilePath}' could not read it", filePath);
+            return null;
+        }
 
+        return lyrics is null ? null : Adjusted(await InVenueColoursAsync(lyrics, filePath), filePath);
+    }
+
+    /// <remarks>Lets the owner's failure through, so a caller that remembers the answer can tell
+    /// "no timing" from "could not read it just now".</remarks>
     public async Task<TimedLyrics?> GetTimingAsWrittenAsync(string filePath, CancellationToken cancellationToken = default)
     {
         foreach (var provider in _providers)
@@ -81,20 +94,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
                 continue;
             }
 
-            if (!claimed) continue;
-
-            // Answering null once it has claimed the file ends the search: nobody else can read a
-            // container its owner could not.
-            TimedLyrics? lyrics;
-            try { lyrics = await provider.GetTimedLyricsAsync(filePath, cancellationToken); }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "The lyric provider that owns '{FilePath}' could not read it", filePath);
-                return null;
-            }
-
-            return lyrics;
+            if (claimed) return await provider.GetTimedLyricsAsync(filePath, cancellationToken);
         }
 
         return null;

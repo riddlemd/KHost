@@ -54,7 +54,8 @@ public interface IShortModePlans
     /// null when there is none or it came from another track (a single-use song fetched again).</summary>
     Task<ShortPlan?> ReadForAsync(Media media, IReadOnlyList<StemSource> stems, CancellationToken cancellationToken = default);
 
-    /// <summary>Whether the song can have a short version: its timing has bars. Read once, then remembered.</summary>
+    /// <summary>Whether the song can have a short version: its timing has bars. Read once, then
+    /// remembered; a read that failed is asked again next time.</summary>
     Task<bool> IsOfferedAsync(Media media, CancellationToken cancellationToken = default);
 
     /// <summary>Starts working the song out in the background unless a current plan is already kept

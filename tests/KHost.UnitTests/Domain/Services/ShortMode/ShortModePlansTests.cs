@@ -205,6 +205,25 @@ public sealed class ShortModePlansTests : IDisposable
         Assert.Equal((21.0, 56.0), (cut.From, cut.To));
     }
 
+    /// <summary>A provider having a bad moment is not a song without bars: asked again next time.</summary>
+    [Fact]
+    public async Task IsOffered_AfterTheProviderFailedOnce_AsksAgain()
+    {
+        var provider = Substitute.For<ITimedLyricsProvider>();
+        provider.CanProvide(_media.FilePath).Returns(true);
+        provider.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>())
+            .Returns(_ => throw new IOException("busy"), _ => Task.FromResult<TimedLyrics?>(Lyrics(Bars)));
+        using var timing = new TimedLyricsService(
+            NullLogger<TimedLyricsService>.Instance, [provider],
+            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new()), _broker);
+        var plans = new ShortModePlans(
+            NullLogger<ShortModePlans>.Instance, _options, timing, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
+
+        Assert.False(await plans.IsOfferedAsync(_media));
+        Assert.NotEqual(ShortPlanStatus.NotOffered, plans.StatusOf(_media.Id));
+        Assert.True(await plans.IsOfferedAsync(_media));
+    }
+
     /// <summary>A renderer that serves its stems itself, over http: read from there.</summary>
     [Fact]
     public async Task Request_ABackingTrackServedOverHttp_IsWorkedOut()
