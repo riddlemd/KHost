@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>"Move <song> to…": tonight's singer queue, minus the singer who has the song now, each
-/// with how many songs they have waiting, under a search box that has focus as it opens. Picking one hands the choice back and closes.</summary>
+/// with how many songs they have waiting, under a search box that has focus as it opens. Picking one hands the choice back; DialogHost closes it.</summary>
 public partial class MoveToSingerDialog
 {
     private const string _rootClassName = "kh-move-to-singer";
@@ -35,12 +35,12 @@ public partial class MoveToSingerDialog
             ? _singers
             : [.. _singers.Where(u => u.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase))];
 
+    /// <summary>Answers once; DialogHost closes after, since a close here would also report a
+    /// dismissal to a caller whose song has just moved.</summary>
     private async Task PickAsync(Guid singerId)
     {
         if (OnPick is not null)
             await OnPick(singerId);
-
-        await CloseAsync();
     }
 
     public record DialogRequest(string SongTitle, Guid FromSingerId, Func<Guid, Task> OnPick, Action? OnClose) : BaseDialogRequest(OnClose);
