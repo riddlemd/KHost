@@ -37,6 +37,7 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Pagination:PerformanceHistory", "35", nameof(AppSettings.PerformanceHistoryPageSize), "35" },
         { "Console:SongControlStyle", "Dials", nameof(AppSettings.SongControlStyle), "Dials" },
         { "Console:ShowLyricsOffsetControl", "True", nameof(AppSettings.ShowLyricsOffsetControl), "True" },
+        { "Interface:CloseDialogsOnOutsideClick", "True", nameof(AppSettings.CloseDialogsOnOutsideClick), "True" },
         { "Console:EstimatedWaitRounding", "TenMinutes", nameof(AppSettings.EstimatedWaitRounding), "TenMinutes" },
         { "Console:EstimatedWaitGapSeconds", "90", nameof(AppSettings.EstimatedWaitGapSeconds), "90" },
         { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
@@ -178,6 +179,9 @@ public AppSettingsServiceRoundTripTests()
                 "ShowLyricsOffsetControl": false,
                 "EstimatedWaitRounding": "Off",
                 "EstimatedWaitGapSeconds": 0
+              },
+              "Interface": {
+                "CloseDialogsOnOutsideClick": false
               },
               "Search": {
                 "DefaultMode": "LocalMediaProvider"

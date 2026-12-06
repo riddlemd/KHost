@@ -259,6 +259,28 @@ public class AppSettingsServiceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CloseDialogsOnOutsideClick_SavesAndReadsBack(bool on)
+    {
+        var service = Service();
+
+        await service.SaveAsync(new AppSettings { CloseDialogsOnOutsideClick = on });
+        using var overlay = JsonDocument.Parse(
+            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        Assert.Equal(on, overlay.RootElement.GetProperty("Interface").GetProperty("CloseDialogsOnOutsideClick").GetBoolean());
+
+        var reread = Service(new KeyValuePair<string, string?>("Interface:CloseDialogsOnOutsideClick", on.ToString()));
+        Assert.Equal(on, reread.Current.CloseDialogsOnOutsideClick);
+    }
+
+    [Fact]
+    public void CloseDialogsOnOutsideClick_Unset_IsOff()
+    {
+        Assert.False(Service().Current.CloseDialogsOnOutsideClick);
+    }
+
+    [Theory]
     [InlineData(-120, -120)]
     [InlineData(350, 350)]
     [InlineData(9000, 2000)]

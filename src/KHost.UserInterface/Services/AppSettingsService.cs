@@ -91,6 +91,8 @@ internal sealed class AppSettingsService : IAppSettingsService
         Choice("Console", "EstimatedWaitRounding", s => s.EstimatedWaitRounding, EstimatedWaitRounding.Off),
         Int("Console", "EstimatedWaitGapSeconds", s => s.EstimatedWaitGapSeconds, 0, EstimatedWaitGapChoice),
 
+        Flag("Interface", "CloseDialogsOnOutsideClick", s => s.CloseDialogsOnOutsideClick),
+
         Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
 
         // Read through the clock's own parse, so the page shows the cut-off the host actually counts
