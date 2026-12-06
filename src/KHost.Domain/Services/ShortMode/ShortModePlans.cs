@@ -109,6 +109,7 @@ public sealed class ShortModePlans : IShortModePlans
     private readonly IStemStreamService _stems;
     private readonly IMediaStreamService _streams;
     private readonly IBackingTrackDecoder _decoder;
+    private readonly IHttpClientFactory _http;
     private readonly IMessageBroker _broker;
     private readonly string _directory;
     private readonly TimeProvider _time;
@@ -132,6 +133,7 @@ public sealed class ShortModePlans : IShortModePlans
         IStemStreamService stems,
         IMediaStreamService streams,
         IBackingTrackDecoder decoder,
+        IHttpClientFactory http,
         IMessageBroker broker,
         string? directory = null,
         TimeProvider? time = null)
@@ -143,6 +145,7 @@ public sealed class ShortModePlans : IShortModePlans
         _stems = stems;
         _streams = streams;
         _decoder = decoder;
+        _http = http;
         _broker = broker;
         _directory = directory ?? Path.Combine(AppPaths.Cache, "short-mode");
         _time = time ?? TimeProvider.System;
@@ -176,7 +179,14 @@ public sealed class ShortModePlans : IShortModePlans
         if (stems.FirstOrDefault(stem => stem.Role == AudioTrackRole.Music) is not { } music) return plan;
 
         string hash;
-        try { hash = await HashAsync(_stems.ResolveStemInput(music.Url), cancellationToken); }
+        try
+        {
+            // Not fetched while the song loads: a track served over http is checked when worked out.
+            var input = _stems.ResolveStemInput(music.Url);
+            if (IsWebAddress(input)) return plan;
+
+            hash = await HashAsync(input, cancellationToken);
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Can't tell: played as kept, as before there was a check.
@@ -380,11 +390,26 @@ public sealed class ShortModePlans : IShortModePlans
         return lengths[lengths.Count / 2];
     }
 
-    private static async Task<string> HashAsync(string path, CancellationToken cancellationToken = default)
+    /// <remarks>A stem in a host session is a file; one a renderer serves itself is an http address,
+    /// read from there (ffmpeg decodes either).</remarks>
+    private async Task<string> HashAsync(string input, CancellationToken cancellationToken = default)
     {
-        await using var file = File.OpenRead(path);
-        return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken));
+        if (!IsWebAddress(input))
+        {
+            await using var file = File.OpenRead(input);
+            return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken));
+        }
+
+        using var client = _http.CreateClient();
+        using var response = await client.GetAsync(input, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(body, cancellationToken));
     }
+
+    private static bool IsWebAddress(string input)
+        => Uri.TryCreate(input, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>The song's file as it is on disk, whatever rules made it; null when there is none or
     /// it can't be read.</summary>

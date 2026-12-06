@@ -170,6 +170,7 @@ namespace KHost.Domain
                 services.GetRequiredService<IStemStreamService>(),
                 services.GetRequiredService<IMediaStreamService>(),
                 services.GetRequiredService<IBackingTrackDecoder>(),
+                services.GetRequiredService<IHttpClientFactory>(),
                 services.GetRequiredService<KHost.Abstractions.Messaging.IMessageBroker>()));
             serviceCollection.AddSingleton<IShortPlayback, ShortPlayback>();
             serviceCollection.AddSingleton<IVideoBackdropProbe, FfprobeVideoBackdropProbe>();

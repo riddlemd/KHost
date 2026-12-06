@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -22,6 +23,7 @@ public sealed class ShortModePlansTests : IDisposable
     private readonly IStemStreamService _stems = Substitute.For<IStemStreamService>();
     private readonly IMediaStreamService _streams = Substitute.For<IMediaStreamService>();
     private readonly IBackingTrackDecoder _decoder = Substitute.For<IBackingTrackDecoder>();
+    private readonly IHttpClientFactory _http = Substitute.For<IHttpClientFactory>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Media _media;
 
@@ -56,7 +58,7 @@ public sealed class ShortModePlansTests : IDisposable
     };
 
     private ShortModePlans Plans() => new(
-        NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _broker, _directory);
+        NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
 
     private async Task<ShortModePlans> WorkedOutAsync(ShortModePlans? plans = null)
     {
@@ -183,6 +185,31 @@ public sealed class ShortModePlansTests : IDisposable
 
     private static readonly StemSource[] MusicStem = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)];
 
+    /// <summary>A renderer that serves its stems itself, over http: read from there.</summary>
+    [Fact]
+    public async Task Request_ABackingTrackServedOverHttp_IsWorkedOut()
+    {
+        const string url = "http://plugin/stems/ins.ogg";
+        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(new MediaRendition
+        {
+            Stems = [new StemSource(1, AudioTrackRole.Music, url, 100)],
+        });
+        _stems.ResolveStemInput(url).Returns(url);
+        _http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new Serving([1, 2, 3])));
+        _decoder.DecodeAsync(url, Arg.Any<CancellationToken>()).Returns(LikeBars(100));
+
+        var plans = await WorkedOutAsync();
+
+        Assert.Equal(ShortPlanStatus.Ready, plans.StatusOf(_media.Id));
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData([1, 2, 3])), plans.Read(_media.Id)!.AudioHash);
+    }
+
+    private sealed class Serving(byte[] body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+    }
+
     /// <summary>A renderer that never answers costs that song only: it fails at the deadline, and
     /// the next song waiting is worked out.</summary>
     [Fact]
@@ -193,7 +220,7 @@ public sealed class ShortModePlansTests : IDisposable
         var answer = Rendition();
         _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(hung.Task, Task.FromResult(answer));
         var plans = new ShortModePlans(
-            NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _broker, _directory, clock);
+            NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _http, _broker, _directory, clock);
         var other = new Media { Id = Guid.NewGuid(), FilePath = _media.FilePath, Title = "Tom Sawyer" };
         var otherDone = new TaskCompletionSource();
         using var subscription = _broker.Subscribe<ShortPlansChanged>(changed =>
