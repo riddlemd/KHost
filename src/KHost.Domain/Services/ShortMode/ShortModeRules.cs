@@ -36,10 +36,12 @@ public static class ShortModeRules
     /// <summary>A trimmed intro starts this many bars before the first word.</summary>
     public const int IntroBars = 4;
 
-    /// <summary>The equal-power crossfade at each seam.</summary>
+    /// <summary>The equal-power crossfade at each seam, made by the screen's mixer
+    /// (<c>SHORT_CROSSFADE_SECONDS</c>, held equal by a test).</summary>
     public const double CrossfadeSeconds = 0.12;
 
-    /// <summary>The fade-in of a trimmed intro.</summary>
+    /// <summary>The fade-in of a trimmed intro, made by the screen's mixer
+    /// (<c>SHORT_INTRO_FADE_SECONDS</c>, held equal by a test).</summary>
     public const double IntroFadeSeconds = 0.5;
 
     /// <summary>The intro trim, the jumps, and the stretches no jump fitted.</summary>

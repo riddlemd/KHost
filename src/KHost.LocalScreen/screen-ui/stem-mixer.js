@@ -22,8 +22,8 @@ const EDGE_FADE_SECONDS = 0.015;
 const LEVEL_RAMP_SECONDS = 0.015;
 
 /// Short version (Beta: short mode): the equal-power crossfade at each seam, and the fade-in of a
-/// trimmed intro. The host's ShortModeRules holds the same numbers; the rules were approved by ear
-/// with them.
+/// trimmed intro. The host's ShortModeRules holds the same numbers (a host test fails if they
+/// drift); the rules were approved by ear with them.
 const SHORT_CROSSFADE_SECONDS = 0.12;
 const SHORT_INTRO_FADE_SECONDS = 0.5;
 
