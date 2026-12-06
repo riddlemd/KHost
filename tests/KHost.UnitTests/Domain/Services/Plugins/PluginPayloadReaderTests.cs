@@ -128,6 +128,42 @@ public class PluginPayloadReaderTests : IDisposable
         Assert.Equal("bell.mp3", Assert.Single(unpacked.Manifest.Sounds).File);
     }
 
+/// <summary>The install check reads the same manifest as startup: a null list is empty there too,
+    /// so a download is refused for what it lacks, with a reason, not with a crash.</summary>
+    [Fact]
+    public void Unpack_NullContentListsAndNoCode_RefusesSayingThereIsNothingToInstall()
+    {
+        var path = Path.Combine(_root.FullName, $"{Guid.NewGuid():N}.zip");
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+            Write(archive, PluginLoader.ManifestFileName, """
+                { "id": "6c000000-0000-4000-8000-0000000006c3", "name": "Empty", "version": "1.0.0",
+                  "themes": null, "sounds": null }
+                """);
+
+        var error = Assert.Throws<InvalidOperationException>(() => _reader.Unpack(path, Destination()));
+
+        Assert.Contains("nothing else to install", error.Message);
+    }
+
+    [Fact]
+    public void Unpack_ASoundPackWithANullTheme_ReturnsItsSounds()
+    {
+        var path = Path.Combine(_root.FullName, $"{Guid.NewGuid():N}.zip");
+        using (var archive = ZipFile.Open(path, ZipArchiveMode.Create))
+        {
+            Write(archive, PluginLoader.ManifestFileName, """
+                { "id": "6c000000-0000-4000-8000-0000000006c4", "name": "Pub Pack", "version": "1.0.0",
+                  "themes": null, "sounds": [null, { "name": "Bell", "file": "bell.mp3" }] }
+                """);
+            Write(archive, "bell.mp3", "ID3");
+        }
+
+        var unpacked = _reader.Unpack(path, Destination());
+
+        Assert.Empty(unpacked.Manifest.Themes);
+        Assert.Equal("bell.mp3", Assert.Single(unpacked.Manifest.Sounds).File);
+    }
+
     private string Destination() => Path.Combine(_root.FullName, Guid.NewGuid().ToString("N"));
 
     private string BuildZip(string? contracts, int? apiVersion = null, bool includeEntryAssembly = true)
