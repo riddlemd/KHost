@@ -17,7 +17,7 @@
 
         <div class="kh-song-controls__panel">
             <SongControlList Style="@Style" Tracks="@PlaybackService.AudioTracks" Values="@_values"
-                             Input="@OnInput" Committed="@CommitAsync" />
+                             LockKeyAndTempo="@IsShort" Input="@OnInput" Committed="@CommitAsync" />
         </div>
     }
 </div>

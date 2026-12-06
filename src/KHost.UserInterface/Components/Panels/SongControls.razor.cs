@@ -1,6 +1,7 @@
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services.ShortMode;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -13,6 +14,7 @@ public partial class SongControls : IDisposable
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private IShortPlayback ShortPlayback { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -25,6 +27,10 @@ public partial class SongControls : IDisposable
     private bool IsChanged => _values.Pitch != 0 || _values.Tempo != 0;
 
     private SongControlStyle Style => AppSettings.Current.SongControlStyle;
+
+    /// <summary>A short version plays at the written key and tempo, and playback refuses a change
+    /// (Beta: short mode), so the sliders hold still rather than show one that never happened.</summary>
+    private bool IsShort => PlaybackService.CurrentMedia is { } media && ShortPlayback.Current is not null && ShortPlayback.MediaId == media.Id;
 
     /// <summary>Says so on the closed trigger, or a transposed song is invisible until it plays.</summary>
     private string TriggerTitle => IsChanged
@@ -40,6 +46,8 @@ public partial class SongControls : IDisposable
             SyncFromService();
             StateHasChanged();
         })));
+
+        _subscriptions.Add(Broker.Subscribe<ShortPlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
     }
 
     private void SyncFromService()
