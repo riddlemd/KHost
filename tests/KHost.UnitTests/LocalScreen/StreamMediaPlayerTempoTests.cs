@@ -29,10 +29,9 @@ public class StreamMediaPlayerTempoTests
         _player.LoadStream("http://host/s/stream.m3u8", TimeSpan.FromSeconds(30), tempo: 50);
 
         _player.HandleBrowserMessage(
-            """{"type":"state","position":40,"playing":true,"duration":80}""");
+            """{"type":"state","position":40,"playing":true}""");
 
         Assert.Equal(TimeSpan.FromSeconds(90), _player.Position);
-        Assert.Equal(TimeSpan.FromSeconds(150), _player.Duration);
     }
 
     [Fact]

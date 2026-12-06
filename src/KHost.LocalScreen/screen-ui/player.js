@@ -575,7 +575,7 @@ async function fadeOutAndStop(fadeMs) {
     overlay.clear();
     showWords();
     screenChrome.songEnded();
-    send({ type: 'state', position: 0, duration: 0, playing: false });
+    send({ type: 'state', position: 0, playing: false });
 }
 
 // The second channel, for break music and an ad's bed. It has no song position of its own.
@@ -971,7 +971,6 @@ function reportState() {
     send({
         type: 'state',
         position: holding ? 0 : Number.isFinite(player.currentTime) ? player.currentTime : 0,
-        duration: Number.isFinite(player.duration) ? player.duration : 0,
         playing: holding ? !leadIn.paused : !player.paused && !player.ended && player.readyState > 2,
         // Said outright rather than left to the zero: the host freezes its clock on it.
         holding,
