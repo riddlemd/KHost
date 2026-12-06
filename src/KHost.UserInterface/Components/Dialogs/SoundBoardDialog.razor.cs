@@ -78,7 +78,17 @@ public partial class SoundBoardDialog
         }
 
         _module = module;
-        _handle = await module.InvokeAsync<IJSObjectReference>("init", _boardRef);
+        var handle = await module.InvokeAsync<IJSObjectReference>("init", _boardRef);
+
+        // Closed while init was answering: DisposeAsync found no handle to stop, so its key listener
+        // would go on playing this board's pads.
+        if (_disposed)
+        {
+            await DisposeHandleAsync(handle);
+            return;
+        }
+
+        _handle = handle;
     }
 
     private void Edit(int slot)
@@ -372,16 +382,27 @@ public partial class SoundBoardDialog
         _disposed = true;
         Song.Changed -= OnSongChanged;
 
+        if (_handle is not null)
+            await DisposeHandleAsync(_handle);
+
         try
         {
-            if (_handle is not null)
-            {
-                await _handle.InvokeVoidAsync("dispose");
-                await _handle.DisposeAsync();
-            }
-
             if (_module is not null)
                 await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone, and the listeners with it.
+        }
+    }
+
+    /// <summary>Removes the handle's key listener, then lets it go.</summary>
+    private static async Task DisposeHandleAsync(IJSObjectReference handle)
+    {
+        try
+        {
+            await handle.InvokeVoidAsync("dispose");
+            await handle.DisposeAsync();
         }
         catch (JSDisconnectedException)
         {
