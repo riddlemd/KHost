@@ -40,6 +40,9 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     private const int SingerSuggestionLimit = 20;
 
+    /// <summary>The selected row's class: the row draws with it and the scroll finds the row by it.</summary>
+    private const string SelectedRowClass = "kh-singer-queue-panel__singer-queue__singer--selected";
+
     /// <summary>Where singers go when no performance of theirs carries a venue at all.</summary>
     private const string NoVenueGroup = "Not sung here before";
 
@@ -246,7 +249,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     {
         try
         {
-            await JS.InvokeVoidAsync("scrollIntoViewSmooth", ".kh-singer-queue-panel--selected");
+            await JS.InvokeVoidAsync("scrollIntoViewSmooth", $".{SelectedRowClass}");
         }
         catch { }
     }
@@ -326,7 +329,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
         var classes = new List<string> { "kh-singer-queue-panel__singer-queue__singer" };
 
         if (SingerQueueService.SelectedUserId == userId)
-            classes.Add("kh-singer-queue-panel__singer-queue__singer--selected");
+            classes.Add(SelectedRowClass);
 
         if (isFirst && SingerQueueService.IsTopSlotLocked)
             classes.Add("kh-singer-queue-panel__singer-queue__singer--locked");
