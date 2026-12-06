@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Common.Plugins;
@@ -31,7 +30,7 @@ public sealed record PluginUpdate(
         var parts = new List<string> { $"v{Release.Version}" };
 
         if (Release.Released is { } released)
-            parts.Add($"released {released.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)}");
+            parts.Add($"released {PluginMeta.ReleaseDate(released)}");
         if (Release.SizeBytes is { } size and > 0)
             parts.Add(ByteSizeText.Format(size));
 

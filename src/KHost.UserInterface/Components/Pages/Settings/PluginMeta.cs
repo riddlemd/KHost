@@ -37,7 +37,7 @@ internal static class PluginMeta
 
         if (release?.Released is { } released)
         {
-            items.Add(new("calendar3", $"Released {released.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)}",
+            items.Add(new("calendar3", $"Released {ReleaseDate(released)}",
                 "When this version was published"));
         }
 
@@ -57,6 +57,10 @@ internal static class PluginMeta
            && uri.Scheme is "https" or "http"
             ? uri.ToString()
             : null;
+
+    /// <summary>A release's date as both Plugins tabs write it: "4 Mar 2026", in this machine's time zone.</summary>
+    internal static string ReleaseDate(DateTimeOffset released)
+        => released.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
 
     /// <summary>The site's name without "www.", which is what a host recognises at a glance.</summary>
     internal static string HostOf(string url)

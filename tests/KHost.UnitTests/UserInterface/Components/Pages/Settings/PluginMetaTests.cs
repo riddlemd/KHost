@@ -73,4 +73,9 @@ public class PluginMetaTests
 
         Assert.Equal(["by KHost"], PluginMeta.ForAvailable(entry, new PluginCatalogRelease { Version = "1.0.0" }).Select(i => i.Text));
     }
+
+    /// <summary>Midday UTC, so the local date is the same in any time zone within eleven hours.</summary>
+    [Fact]
+    public void ReleaseDate_IsDayShortMonthYear()
+        => Assert.Equal("21 Nov 2026", PluginMeta.ReleaseDate(new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero)));
 }

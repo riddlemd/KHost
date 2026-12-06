@@ -215,8 +215,6 @@ public partial class AppSettingsPage : IDisposable
 
     private static IReadOnlyList<int> DynamicLeadInPauseChoices => KHost.UserInterface.Services.AppSettings.DynamicLeadInPauseChoices;
 
-    private static string DynamicLeadInPauseLabel(int seconds) => seconds == 1 ? "1 second" : $"{seconds} seconds";
-
     /// <summary>"Remember" plus every mode the search panel itself offers — Local included — so the
     /// setting never disagrees with what the panel's own dropdown shows.</summary>
     private IReadOnlyList<string> SearchModeChoices => [
