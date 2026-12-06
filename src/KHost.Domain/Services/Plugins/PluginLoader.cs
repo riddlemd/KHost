@@ -57,9 +57,42 @@ public static partial class PluginLoader
     /// <summary>Reads the manifest in a plugin folder; null for a file holding JSON <c>null</c>.</summary>
     /// <remarks>Throws as the file and JSON readers do: each caller decides what a bad manifest
     /// means for it (an errored row, a refused install, a folder skipped).</remarks>
-    internal static PluginManifest? ReadManifest(string pluginDirectory)
-        => JsonSerializer.Deserialize<PluginManifest>(
+    internal static PluginManifest? ReadManifest(string pluginDirectory) => ReadManifest(pluginDirectory, out _);
+
+    /// <inheritdoc cref="ReadManifest(string)"/>
+    /// <param name="pluginDirectory">The plugin's folder.</param>
+    /// <param name="skipped">One line per list that held a <c>null</c> entry, for the plugin's Warnings.</param>
+    /// <remarks>A list written out as <c>null</c> reads as empty and a <c>null</c> entry is dropped, so
+    /// every reader past this point can take the lists as whole: an author's slip in one plugin must not
+    /// stop KHost starting.</remarks>
+    internal static PluginManifest? ReadManifest(string pluginDirectory, out IReadOnlyList<string> skipped)
+    {
+        var manifest = JsonSerializer.Deserialize<PluginManifest>(
             File.ReadAllText(Path.Combine(pluginDirectory, ManifestFileName)), JsonSerializerOptions.Web);
+
+        var notes = new List<string>();
+        skipped = notes;
+        if (manifest is null) return null;
+
+        manifest.Settings = Whole(manifest.Settings, "settings", notes);
+        manifest.Buttons = Whole(manifest.Buttons, "buttons", notes);
+        manifest.ImportFormats = Whole(manifest.ImportFormats, "importFormats", notes);
+        manifest.Themes = Whole(manifest.Themes, "themes", notes);
+        manifest.Sounds = Whole(manifest.Sounds, "sounds", notes);
+
+        return manifest;
+    }
+
+    private static List<T> Whole<T>(List<T>? list, string name, List<string> notes) where T : class
+    {
+        if (list is null) return [];
+
+        var removed = list.RemoveAll(entry => entry is null);
+        if (removed > 0)
+            notes.Add($"The \"{name}\" list in {ManifestFileName} has {(removed == 1 ? "an empty entry" : $"{removed} empty entries")}; skipped.");
+
+        return list;
+    }
 
     public static List<DiscoveredPlugin> Discover(string pluginsDirectory, PluginsState state)
     {
@@ -72,7 +105,18 @@ public static partial class PluginLoader
 
         foreach (var directory in Directory.GetDirectories(pluginsDirectory).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
         {
-            var plugin = DiscoverOne(directory, state, seenIds);
+            DiscoveredPlugin plugin;
+
+            // The last guard: whatever a folder holds that the checks below did not foresee errors that
+            // plugin alone. Thrown from here it would stop KHost starting, every other plugin with it.
+            try
+            {
+                plugin = DiscoverOne(directory, state, seenIds);
+            }
+            catch (Exception ex)
+            {
+                plugin = Errored(directory, null, $"KHost could not read this plugin: {ex.Message}");
+            }
 
             plugins.Add(plugin);
         }
@@ -119,10 +163,11 @@ public static partial class PluginLoader
             return Errored(directory, null, $"No {ManifestFileName} found.");
 
         PluginManifest manifest;
+        IReadOnlyList<string> skipped;
 
         try
         {
-            manifest = ReadManifest(directory) ?? throw new JsonException("Manifest is empty.");
+            manifest = ReadManifest(directory, out skipped) ?? throw new JsonException("Manifest is empty.");
         }
         catch (JsonException ex)
         {
@@ -159,6 +204,7 @@ public static partial class PluginLoader
                 : PluginStatus.Disabled,
         };
 
+        plugin.Warnings.AddRange(skipped);
         ApplyIcon(plugin, directory, manifest);
         ApplyThemes(plugin, directory, manifest);
         ApplySounds(plugin, directory, manifest);
