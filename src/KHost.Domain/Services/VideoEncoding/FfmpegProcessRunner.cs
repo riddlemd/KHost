@@ -15,6 +15,11 @@ internal sealed record FfmpegRun(int ExitCode, string Output, string Error, bool
         => Error.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault();
 }
 
+/// <summary>What one background ffmpeg run gave back.</summary>
+/// <param name="Error">Everything it wrote to stderr.</param>
+/// <param name="Output">What was read off its stdout as it came.</param>
+internal sealed record BackgroundFfmpegRun<T>(int ExitCode, string Error, T Output);
+
 /// <summary>Runs ffmpeg to completion in a directory; the seam the encoder probe is tested through.</summary>
 internal interface IFfmpegProcessRunner
 {
@@ -44,7 +49,8 @@ internal sealed class FfmpegProcessRunner : IFfmpegProcessRunner
         => RunToExitAsync(ffmpegPath, arguments, workingDirectory, timeout, cancellationToken);
 
     /// <summary>Runs one of the ffmpeg programs to its exit, or kills it at <paramref name="timeout"/>;
-    /// the one place KHost runs ffmpeg or ffprobe and waits for the answer.</summary>
+    /// the one place KHost runs ffmpeg or ffprobe and waits for its answer as text. Work done behind
+    /// the show goes through <see cref="RunInBackgroundAsync{T}"/>.</summary>
     /// <param name="workingDirectory">Where it runs; null for this process's own.</param>
     /// <exception cref="Win32Exception">It could not be started.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was
@@ -85,4 +91,54 @@ internal sealed class FfmpegProcessRunner : IFfmpegProcessRunner
 
         return new FfmpegRun(process.ExitCode, await output, await error);
     }
+
+    /// <summary>Runs ffmpeg behind the show, reading its stdout as it comes: below normal priority, so
+    /// the song's own encode and the screen come first; killed when <paramref name="cancellationToken"/>
+    /// is cancelled; stderr drained. The one place KHost runs ffmpeg for a background read or encode.</summary>
+    /// <param name="readOutput">Reads stdout to its end (ffmpeg blocks once a pipe fills).</param>
+    /// <exception cref="InvalidOperationException">It could not be started.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    internal static async Task<BackgroundFfmpegRun<T>> RunInBackgroundAsync<T>(
+        string ffmpegPath, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task<T>> readOutput,
+        CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo(ffmpegPath)
+        {
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+        };
+        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("ffmpeg did not start.");
+
+        try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch { /* not every platform lets a process lower another */ }
+
+        await using var kill = cancellationToken.Register(() =>
+        {
+            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            catch { /* already gone */ }
+        });
+
+        var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
+        var output = await readOutput(process.StandardOutput.BaseStream, cancellationToken);
+
+        // Waited out even when cancelled (it was killed, so it ends at once): the caller then never
+        // sees the run as over while ffmpeg still holds its files.
+        await process.WaitForExitAsync(CancellationToken.None);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return new BackgroundFfmpegRun<T>(process.ExitCode, await error, output);
+    }
+
+    /// <summary><see cref="RunInBackgroundAsync{T}"/> for a run whose stdout says nothing worth reading.</summary>
+    internal static async Task<BackgroundFfmpegRun<bool>> RunInBackgroundAsync(
+        string ffmpegPath, IEnumerable<string> arguments, CancellationToken cancellationToken)
+        => await RunInBackgroundAsync(ffmpegPath, arguments, async (stdout, token) =>
+        {
+            await stdout.CopyToAsync(Stream.Null, token);
+            return true;
+        }, cancellationToken);
 }

@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.FFmpeg;
+using KHost.Domain.Services.VideoEncoding;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services.MixerHelp;
@@ -74,38 +74,15 @@ public sealed class FfmpegSongToneReader(
 
     private async Task<SongTone?> RunAsync(string ffmpegPath, IReadOnlyList<SongLevelsInput> inputs, Media media, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo(ffmpegPath)
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        foreach (var argument in MixerHelpRules.BuildArguments(inputs)) start.ArgumentList.Add(argument);
-
-        using var process = Process.Start(start) ?? throw new InvalidOperationException("ffmpeg did not start.");
-
         // Behind the song's own encode and the screen for the CPU.
-        try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
-        catch { /* not every platform lets a process lower another */ }
+        var run = await FfmpegProcessRunner.RunInBackgroundAsync(ffmpegPath, MixerHelpRules.BuildArguments(inputs), cancellationToken);
 
-        await using var kill = cancellationToken.Register(() =>
+        if (run.ExitCode != 0)
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch { /* already gone */ }
-        });
-
-        var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
-        var log = await process.StandardError.ReadToEndAsync(CancellationToken.None);
-        await output;
-        await process.WaitForExitAsync(cancellationToken);
-
-        if (process.ExitCode != 0)
-        {
-            logger.LogWarning("Mixer help could not measure '{Title}': ffmpeg exited {Code}", media.Title, process.ExitCode);
+            logger.LogWarning("Mixer help could not measure '{Title}': ffmpeg exited {Code}", media.Title, run.ExitCode);
             return null;
         }
 
-        return MixerHelpRules.Parse(log);
+        return MixerHelpRules.Parse(run.Error);
     }
 }
