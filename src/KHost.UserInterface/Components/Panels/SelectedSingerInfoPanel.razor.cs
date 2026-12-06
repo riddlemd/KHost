@@ -137,7 +137,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         if (!_mediaCache.TryGetValue(performance.MediaId, out var media) || media is null)
             return Task.CompletedTask;
 
-        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: () => LoadAndPlayAsync(performance));
+        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: () => LoadAndPlayAsync(performance), Logger);
     }
 
     private async Task OpenPerformanceHistoryDialogAsync()

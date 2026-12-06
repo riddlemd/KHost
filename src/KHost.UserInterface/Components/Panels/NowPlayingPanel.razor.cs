@@ -137,7 +137,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
         if (PlaybackService.CurrentPerformance is not null) return Task.CompletedTask;
         if (_playNextPerformance is not { } performance || _playNextMedia is not { } media) return Task.CompletedTask;
 
-        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: PlayNextAsync);
+        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: PlayNextAsync, Logger);
     }
 
     private void RequestPlayNext() => InvokeAsync(() => _playNextRefresh.RequestAsync(Stale.PlayNext)).LogFailures(Logger);
