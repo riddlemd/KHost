@@ -5976,6 +5976,43 @@ public class PlaybackServiceTests : IDisposable
         _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
     }
 
+    /// <summary>Let play out, the page's own end report ends it.</summary>
+    [Fact]
+    public async Task AShortSong_EndReportedAfterTheSettle_Concludes()
+    {
+        var (performance, media) = ShortTurn();          // 100 s song, short version 70 s
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+        _clock.Advance(TimeSpan.FromMilliseconds(1300));
+        await _service.SeekAsync(TimeSpan.FromSeconds(90));   // clamped to 70
+
+        RaiseScreenEnded(sampledAfterNow: TimeSpan.FromSeconds(2));
+        await ConclusionsAsync();
+
+        Assert.Null(_service.CurrentPerformance);
+    }
+
+    /// <summary>Dragged to its very end, the page's one end report falls inside the settle and is
+    /// dropped: the clock ends it at the short length, not the full song's.</summary>
+    [Fact]
+    public async Task AShortSong_SeekedToItsEnd_TheClockEndsItAtTheShortLength()
+    {
+        var (performance, media) = ShortTurn();          // 100 s song, short version 70 s
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+        _clock.Advance(TimeSpan.FromMilliseconds(1300));
+
+        await _service.SeekAsync(TimeSpan.FromSeconds(90));   // clamped to 70, the short end
+        RaiseScreenEnded(sampledAfterNow: TimeSpan.FromMilliseconds(250));   // next 250 ms report
+        Assert.Equal(0, ConclusionsDeferred());              // dropped by EndedSettle
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await _service.TickAsync();
+        for (var i = 0; i < 50 && _service.CurrentPerformance is not null; i++) await Task.Delay(10);
+
+        Assert.Null(_service.CurrentPerformance);
+    }
+
     [Fact]
     public async Task Seek_AShortSong_StopsAtTheEndOfTheShortVersion()
     {

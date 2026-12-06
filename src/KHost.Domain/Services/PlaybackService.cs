@@ -1384,8 +1384,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private bool HasPlaybackEnded()
     {
         // An ad runs for the length its playlist entry gave it, which is not any one file's: a
-        // still has a default, and a voiceover may be a clip out of something far longer.
-        var duration = _ads.Current is { } ad ? ad.Duration : CurrentMedia?.Duration;
+        // still has a default, and a voiceover may be a clip out of something far longer. A short
+        // version ends at its own length: the position is short time.
+        var duration = _ads.Current is { } ad ? ad.Duration
+            : CurrentMedia is { } media ? PlayedDuration(media)
+            : null;
 
         return duration is { } d && Position >= d;
     }
