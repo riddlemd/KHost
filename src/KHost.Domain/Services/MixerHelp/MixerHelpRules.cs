@@ -102,21 +102,10 @@ public static class MixerHelpRules
 
         var arguments = new List<string> { "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-threads", "1" };
 
-        foreach (var input in inputs) arguments.AddRange(["-vn", "-i", input.Input]);
-
-        string mix;
-        if (inputs.Count == 1 && inputs[0].Volume >= 100)
-        {
-            mix = "[0:a:0]";
-        }
-        else
-        {
-            // normalize=0, as the host's own mix: amix otherwise divides by the input count.
-            var stages = inputs.Select((input, index) => FormattableString.Invariant(
-                $"[{index}:a:0]volume={input.Volume / 100.0:F3}[s{index}];"));
-            var labels = string.Concat(inputs.Select((_, index) => $"[s{index}]"));
-            mix = string.Concat(stages) + FormattableString.Invariant($"{labels}amix=inputs={inputs.Count}:normalize=0,");
-        }
+        // The room's mix, built as the screen's levels reader builds it, chained straight into the split.
+        var (opened, mixed) = SongLevels.Mixed(inputs);
+        arguments.AddRange(opened);
+        var mix = mixed is null ? "[0:a:0]" : mixed + ",";
 
         // Each filter twice: a 24 dB/octave edge, so a band isn't mostly its neighbour's spill.
         const string Stats = "astats=measure_perchannel=none:measure_overall=RMS_level";
