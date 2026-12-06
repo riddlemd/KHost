@@ -18,7 +18,7 @@ public sealed class ShortModePlansTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"khost-short-plans-{Guid.NewGuid():N}");
     private readonly string _stem;
     private readonly TestOptionsMonitor<ShortModePlans.ServiceOptions> _options = new(new() { ShortMode = true });
-    private readonly ITimedLyricsService _timedLyrics = Substitute.For<ITimedLyricsService>();
+    private readonly ISongTiming _timedLyrics = Substitute.For<ISongTiming>();
     private readonly IMediaRendererService _renderers = Substitute.For<IMediaRendererService>();
     private readonly IStemStreamService _stems = Substitute.For<IStemStreamService>();
     private readonly IMediaStreamService _streams = Substitute.For<IMediaStreamService>();
@@ -39,7 +39,7 @@ public sealed class ShortModePlansTests : IDisposable
         File.WriteAllBytes(song, [0]);
         _media = new Media { Id = Guid.NewGuid(), FilePath = song, Title = "War Pigs" };
 
-        _timedLyrics.GetTimedLyricsAsync(song, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
+        _timedLyrics.GetTimingAsWrittenAsync(song, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
         _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(Rendition());
         _stems.ResolveStemInput("http://host/media/s1/ins.ogg").Returns(_stem);
         _decoder.DecodeAsync(_stem, Arg.Any<CancellationToken>()).Returns(LikeBars(100));
@@ -185,6 +185,26 @@ public sealed class ShortModePlansTests : IDisposable
 
     private static readonly StemSource[] MusicStem = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)];
 
+    /// <summary>The lyrics offset moves the words for a lagging display; the cuts belong to the
+    /// audio, so they are worked out from the words where the song has them.</summary>
+    [Fact]
+    public async Task Request_WithALyricsOffset_CutsWhereTheSongHasItsWords()
+    {
+        var provider = Substitute.For<ITimedLyricsProvider>();
+        provider.CanProvide(_media.FilePath).Returns(true);
+        provider.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
+        using var timing = new TimedLyricsService(
+            NullLogger<TimedLyricsService>.Instance, [provider],
+            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new() { LyricsOffsetMilliseconds = -2000 }), _broker);
+        var plans = new ShortModePlans(
+            NullLogger<ShortModePlans>.Instance, _options, timing, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
+
+        await WorkedOutAsync(plans);
+
+        var cut = Assert.Single(plans.Read(_media.Id)!.Cuts);
+        Assert.Equal((21.0, 56.0), (cut.From, cut.To));
+    }
+
     /// <summary>A renderer that serves its stems itself, over http: read from there.</summary>
     [Fact]
     public async Task Request_ABackingTrackServedOverHttp_IsWorkedOut()
@@ -254,7 +274,7 @@ public sealed class ShortModePlansTests : IDisposable
     [Fact]
     public async Task Request_ASongWithoutBars_IsNotOffered()
     {
-        _timedLyrics.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Lyrics([]));
+        _timedLyrics.GetTimingAsWrittenAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Lyrics([]));
 
         var plans = await WorkedOutAsync();
 

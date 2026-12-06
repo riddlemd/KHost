@@ -8,10 +8,20 @@ using Microsoft.Extensions.Options;
 
 namespace KHost.Domain.Services;
 
+/// <summary>A song's timing as its provider wrote it, for work done against the song's audio.
+/// Host-only: not a plugin contract.</summary>
+public interface ISongTiming
+{
+    /// <summary>The owning provider's timing with no host adjustment (no lyrics offset, lead-ins or
+    /// venue colours), so every time is where it sits in the audio. Null as
+    /// <see cref="ITimedLyricsService.GetTimedLyricsAsync"/> is.</summary>
+    Task<TimedLyrics?> GetTimingAsWrittenAsync(string filePath, CancellationToken cancellationToken = default);
+}
+
 /// <inheritdoc cref="ITimedLyricsService"/>
 /// <remarks>Also the one place <see cref="TimedLyricsSettingsChanged"/> is announced from: it owns
 /// the adjustments, and hearing the options rather than the settings page catches a hand edit too.</remarks>
-public sealed class TimedLyricsService : ITimedLyricsService, IStartsWithTheHost, IDisposable
+public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStartsWithTheHost, IDisposable
 {
     /// <summary>A save can surface as several reloads, the file read part-written between them,
     /// and each is a step towards one set of values rather than a change of its own.</summary>
@@ -52,6 +62,11 @@ public sealed class TimedLyricsService : ITimedLyricsService, IStartsWithTheHost
     }
 
     public async Task<TimedLyrics?> GetTimedLyricsAsync(string filePath, CancellationToken cancellationToken = default)
+        => await GetTimingAsWrittenAsync(filePath, cancellationToken) is { } lyrics
+            ? Adjusted(await InVenueColoursAsync(lyrics, filePath), filePath)
+            : null;
+
+    public async Task<TimedLyrics?> GetTimingAsWrittenAsync(string filePath, CancellationToken cancellationToken = default)
     {
         foreach (var provider in _providers)
         {
@@ -79,7 +94,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, IStartsWithTheHost
                 return null;
             }
 
-            return lyrics is null ? null : Adjusted(await InVenueColoursAsync(lyrics, filePath), filePath);
+            return lyrics;
         }
 
         return null;

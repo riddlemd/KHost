@@ -104,7 +104,7 @@ public sealed class ShortModePlans : IShortModePlans
 
     private readonly ILogger<ShortModePlans> _logger;
     private readonly IOptionsMonitor<ServiceOptions> _options;
-    private readonly ITimedLyricsService _timedLyrics;
+    private readonly ISongTiming _timing;
     private readonly IMediaRendererService _renderers;
     private readonly IStemStreamService _stems;
     private readonly IMediaStreamService _streams;
@@ -128,7 +128,7 @@ public sealed class ShortModePlans : IShortModePlans
     public ShortModePlans(
         ILogger<ShortModePlans> logger,
         IOptionsMonitor<ServiceOptions> options,
-        ITimedLyricsService timedLyrics,
+        ISongTiming timing,
         IMediaRendererService renderers,
         IStemStreamService stems,
         IMediaStreamService streams,
@@ -140,7 +140,7 @@ public sealed class ShortModePlans : IShortModePlans
     {
         _logger = logger;
         _options = options;
-        _timedLyrics = timedLyrics;
+        _timing = timing;
         _renderers = renderers;
         _stems = stems;
         _streams = streams;
@@ -209,7 +209,7 @@ public sealed class ShortModePlans : IShortModePlans
         if (!File.Exists(media.FilePath)) return false;
 
         TimedLyrics? lyrics;
-        try { lyrics = await _timedLyrics.GetTimedLyricsAsync(media.FilePath, cancellationToken); }
+        try { lyrics = await _timing.GetTimingAsWrittenAsync(media.FilePath, cancellationToken); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Could not read the timing of '{Title}' for its short version", media.Title);
@@ -303,7 +303,9 @@ public sealed class ShortModePlans : IShortModePlans
     {
         if (!await IsOfferedAsync(media, cancellationToken)) return null;
 
-        var lyrics = await _timedLyrics.GetTimedLyricsAsync(media.FilePath, cancellationToken)
+        // As written: the lyrics offset moves the words for a lagging display, while the cuts
+        // belong to the audio, on its bars.
+        var lyrics = await _timing.GetTimingAsWrittenAsync(media.FilePath, cancellationToken)
                      ?? throw new InvalidOperationException("The song's timing went away.");
 
         var rendition = await _renderers.RenderAsync(new MediaRenderRequest
