@@ -2,8 +2,14 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.Plugins;
+using KHost.UserInterface.Endpoints;
+using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Services;
@@ -137,6 +143,48 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
         Assert.Equal(["grape"], service.AllThemes.Select(t => t.Id));
         Assert.Null(service.Read("grape")!.PluginName);
         Assert.Contains(plugin.Warnings, w => w.Contains("grape", StringComparison.Ordinal));
+    }
+
+    /// <summary>The host made "Neon" and kept it on; a pack shipping neon.css was installed later. The host's
+    /// own theme keeps the id, and the plugin's row says why its theme is missing.</summary>
+    [Fact]
+    public async Task AHostsOwnThemeNamedAsAPluginTheme_KeepsWorking_AndThePluginsIsLeftOutWithAWarning()
+    {
+        var first = await InitialisedAsync();
+        await first.SaveAsync(new ThemeDefinition { Id = first.BuildId("Neon"), Name = "Neon", IsEnabled = true,
+            Variables = new() { ["--kh-primary"] = "#00ffcc" } });
+        await first.SetThemeAsync("neon");
+
+        var plugin = AddPlugin(PluginStatus.Loaded, ("neon", "Neon (pack)"));
+        var service = await InitialisedAsync();
+
+        Assert.Equal("neon", service.CurrentTheme);
+        var neon = Assert.Single(service.AllThemes, t => t.Id == "neon");
+        Assert.False(neon.IsBuiltIn);
+        Assert.Null(neon.PluginName);
+        Assert.Equal(200, await CustomStylesheetStatusAsync(service, "neon"));
+        Assert.Null(service.PluginStylesheetPath(PluginId, "neon"));
+        Assert.Contains(plugin.Warnings, w => w.Contains("'neon'", StringComparison.Ordinal)
+                                              && w.Contains("your own", StringComparison.Ordinal));
+    }
+
+    private static async Task<int> CustomStylesheetStatusAsync(IThemeService themes, string themeId)
+    {
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Services.AddSingleton(themes);
+        await using var app = builder.Build();
+        app.MapThemeStylesheets();
+        var endpoint = ((IEndpointRouteBuilder)app).DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Single(e => e.RoutePattern.RawText == "/css/themes/custom/{themeId}.css");
+        var context = new DefaultHttpContext { RequestServices = app.Services };
+        context.Request.RouteValues["themeId"] = themeId;
+        context.Response.Body = new MemoryStream();
+
+        await endpoint.RequestDelegate!(context);
+
+        return context.Response.StatusCode;
     }
 
     /// <summary>The plugin removed or switched off: the theme in use falls back rather than vanishing.</summary>
