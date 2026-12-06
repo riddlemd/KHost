@@ -70,6 +70,16 @@ public partial class EditPerformanceDialog
 
     [Parameter] public EventCallback<PerformanceEdit> OnSave { get; set; }
 
+    /// <summary>The form holds only the alias; the controls, Short and the background are the rest
+    /// of what Save hands on, so Esc asks after any of them moves.</summary>
+    protected override object Draft => new
+    {
+        _alias.SungAs,
+        Values = _values,
+        Short = _short,
+        Background = _offersBackground ? ChosenBackground() : null,
+    };
+
     private string _fallbackName =>
         string.IsNullOrWhiteSpace(SingerName) ? "the singer’s own name" : SingerName!;
 

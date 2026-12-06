@@ -11,17 +11,33 @@ namespace KHost.UserInterface.Components.Dialogs;
 /// Save button at <see cref="SubmitAsync"/>, since that button sits outside the form.</remarks>
 public abstract class EditDialogBase : DialogBase
 {
+    // The draft as it stood once the dialog had read what it edits; Esc compares against it.
+    private string? _opened;
+
     /// <summary>The form's state; set by the dialog before its first render.</summary>
     protected EditContext EditContext { get; set; } = default!;
 
+    /// <summary>Everything Save would store: the form's model, unless the dialog keeps part of its
+    /// edit outside the form (Edit Performance's key and tempo) and hands that back here too.</summary>
+    protected virtual object? Draft => EditContext?.Model;
+
     // Resolved only when Esc needs it, so a dialog rendered without a dialog service still renders.
     [Inject] private IServiceProvider Services { get; set; } = default!;
+
+    public override async Task SetParametersAsync(ParameterView parameters)
+    {
+        await base.SetParametersAsync(parameters);
+
+        // After OnInitialized(Async) has filled the draft. Once: DialogHost makes a fresh dialog
+        // per open, so a later parameter pass is the same open.
+        _opened ??= DraftSnapshot.Of(Draft);
+    }
 
     /// <summary>Esc: closes when nothing was changed, else asks (save, discard, or stay). The header X
     /// still closes outright; a key pressed by mistake must not cost the host their edit.</summary>
     protected async Task EscapeAsync()
     {
-        if (EditContext?.IsModified() != true || Services.GetService<IDialogService>() is not { } dialogs)
+        if (!HasChanges() || Services.GetService<IDialogService>() is not { } dialogs)
         {
             await CloseAsync();
             return;
@@ -48,4 +64,10 @@ public abstract class EditDialogBase : DialogBase
     protected virtual void OnInvalidSubmit()
     {
     }
+
+    /// <summary>The form heard a change, or the draft differs from what opened: a control that writes
+    /// the model directly (a colour picker, a preset button, a plain checkbox) never tells the form.</summary>
+    private bool HasChanges()
+        => EditContext?.IsModified() == true
+            || (_opened is not null && DraftSnapshot.Of(Draft) != _opened);
 }
