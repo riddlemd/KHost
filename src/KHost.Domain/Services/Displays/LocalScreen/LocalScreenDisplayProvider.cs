@@ -1055,7 +1055,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         /// <summary>Where every component goes on the screen.</summary>
         Layout = 64,
 
-        /// <summary>Whether someone is singing and whether break music plays, for the screen's moments.</summary>
+        /// <summary>Whether someone is singing, for the screen's moments.</summary>
         State = 128,
     }
 

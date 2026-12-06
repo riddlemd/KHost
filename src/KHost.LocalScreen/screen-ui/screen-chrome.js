@@ -113,7 +113,8 @@ function createScreenChrome({
         still.setAttribute('src', venueStill.url);
     }
 
-    /// Names who is up, over the whole picture. Nothing here takes it down: the next thing drawn does.
+    /// Names who is up, over the whole picture. It stays until clearNextSinger: the host's
+    /// hide-next-singer or a new song's load (player.js), never a picture coming or going.
     function showNextSinger(message) {
         nextSinger.querySelector('.kh-next__singer').textContent = message.singer || '';
 
@@ -181,9 +182,9 @@ function createScreenChrome({
         if (cardVisualiser) visualiser.setAudio(elementAudioSource(background));
     });
 
-    /// Anything that redraws the picture clears the card. Deliberately not every command: a marquee or
-    /// a code update is not somebody taking the screen back, and would cancel an announcement the host
-    /// had only just made.
+    /// Takes the card down, for the host's hide-next-singer or a new song loading. Deliberately not
+    /// every command: a picture, a marquee or a code update is not somebody taking the screen back,
+    /// and would cancel an announcement the host had only just made.
     function clearNextSinger() {
         if (nextSinger.hidden) return;
 

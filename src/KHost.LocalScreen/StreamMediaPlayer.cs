@@ -328,15 +328,16 @@ internal sealed class StreamMediaPlayer
     private static string WireWord<TEnum>(TEnum value) where TEnum : struct, Enum
         => JsonNamingPolicy.KebabCaseLower.ConvertName(value.ToString());
 
-    /// <summary>Puts who is up on the screen, in place of the venue's card.</summary>
-    /// <remarks>Nothing takes it down: the next thing drawn replaces it, which is how it survives
-    /// a host who announces and then waits.</remarks>
+    /// <summary>Takes the "Up next" card down: the host withdrew it.</summary>
     public void HideNextSinger()
     {
         _logger.LogInformation("Next singer card down");
         Send(new { type = "hide-next-singer" });
     }
 
+    /// <summary>Puts who is up on the screen, over what the venue chose to have behind it.</summary>
+    /// <remarks>It stays until the host withdraws it or a new song loads; a picture coming or going
+    /// leaves it up, which is how it survives a host who announces and then waits.</remarks>
     public void ShowNextSinger(ShowNextSingerCommand command)
     {
         _logger.LogInformation("Next singer card: {Singer}, over {Background}", command.Singer, command.Background);

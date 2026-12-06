@@ -180,9 +180,9 @@ public sealed class HideImageCommand : ScreenCommandBase
 /// stays up as a song ends and the venue's picture comes back under it.</summary>
 public sealed class HideNextSingerCommand : ScreenCommandBase { }
 
-/// <summary>Names who is up, put on the screens by a host between songs.</summary>
+/// <summary>Names who is up, put on the screens by a host, between songs or over one.</summary>
 /// <remarks>Finished strings, not ids: the screen holds no queue to look a singer up in. It stands
-/// until the next thing is drawn, so nothing here takes it down and no timer is needed.</remarks>
+/// until <see cref="HideNextSingerCommand"/> or a new song's load takes it down, so no timer is needed.</remarks>
 public sealed class ShowNextSingerCommand : ScreenCommandBase
 {
     /// <summary>The name the room should hear, which is the alias where the venue allows one.</summary>

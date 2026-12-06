@@ -48,8 +48,8 @@ public static class ScreenOverlayBuilders
     /// <summary>The layout as the screen places it: every component listed with its row and place in
     /// it, each row's gap, and the rows' inset from the edges.</summary>
     /// <remarks>Each edge's inset is the layout's own (percent of the shorter side), or the venue's
-    /// single older edge margin for a layout saved before edges had their own; zero or unset is the
-    /// screen's default. The draft carries its own, so a margin shows on screen before Save.</remarks>
+    /// single older edge margin for a layout saved before edges had their own; zero or unset is flush
+    /// with the edge. The draft carries its own, so a margin shows on screen before Save.</remarks>
     internal static SetScreenLayoutCommand BuildScreenLayout(Venue.VenueSettings? settings, ScreenLayout layout, bool draft = false)
     {
         var resolved = ScreenLayouts.Normalise(layout);
@@ -76,8 +76,8 @@ public static class ScreenOverlayBuilders
         };
     }
 
-    // An edge the layout never set takes the venue's single older margin. Nothing set, or 0, is
-    // flush with the edge: a venue whose TV crops its edges sets a margin.
+    // An edge the layout never set takes the venue's single older margin. Nothing set, 0 or below
+    // is flush with the edge: a venue whose TV crops its edges sets a margin.
     private static double EdgeMargin(double? own, Venue.VenueSettings? settings)
     {
         var margin = own ?? settings?.QrCodeOffset ?? 0;
