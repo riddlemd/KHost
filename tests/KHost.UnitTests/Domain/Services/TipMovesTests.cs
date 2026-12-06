@@ -189,6 +189,43 @@ public class TipMovesTests : IDisposable
         Assert.NotNull(_moves.For(_ben));
     }
 
+    /// <summary>A singer on the mic never gains a mark: their song has started (playing, paused mid-song
+    /// or fading out), so a move and tip around it belong to no waiting turn.</summary>
+    [Theory]
+    [InlineData(PlaybackState.Playing)]
+    [InlineData(PlaybackState.Paused)]
+    [InlineData(PlaybackState.Stopping)]
+    public void OnTheMic_AMoveAndATip_MarkNobody(PlaybackState state)
+    {
+        _playback.CurrentPerformance.Returns(new Performance { SingerId = _ben });
+        _playback.State.Returns(state);
+
+        _moves.MovedUp(_ben, 2);
+        _moves.Tipped(_ben, 500);
+        _moves.MovedUp(_dev, 1);
+        _moves.Tipped(_dev, 500);
+
+        Assert.Null(_moves.For(_ben));
+        Assert.NotNull(_moves.For(_dev));
+    }
+
+    /// <summary>A tip during the song still counts with a move up after it (their song ended, the
+    /// host moves them up for the next round).</summary>
+    [Fact]
+    public void ATipMidSong_ThenAMoveUpAfterTheSong_IsMarked()
+    {
+        _playback.CurrentPerformance.Returns(new Performance { SingerId = _ben });
+        _playback.State.Returns(PlaybackState.Playing);
+        _moves.Tipped(_ben, 500);
+
+        _time.Advance(TimeSpan.FromSeconds(60));
+        _playback.CurrentPerformance.Returns((Performance?)null);
+        _playback.State.Returns(PlaybackState.Stopped);
+        _moves.MovedUp(_ben, 3);
+
+        Assert.Equal(new TipMove(3, 500, Start), _moves.For(_ben));
+    }
+
     [Fact]
     public void LeavingTheQueue_TakesTheMarkOff()
     {

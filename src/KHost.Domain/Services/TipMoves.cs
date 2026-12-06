@@ -94,6 +94,8 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
 
     private void Note(Dictionary<Guid, Recent> runs, Guid singerId, int amount)
     {
+        var onTheMic = OnTheMic(singerId);
+
         bool marked;
         lock (_gate)
         {
@@ -102,7 +104,9 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
                 ? new Recent(run.Total + amount, now)
                 : new Recent(amount, now);
 
-            marked = _moves.TryGetValue(singerId, out var move) && Fresh(move, now)
+            // Still noted, so a tip mid-song can pair with a move up after it.
+            marked = !onTheMic
+                  && _moves.TryGetValue(singerId, out var move) && Fresh(move, now)
                   && _tips.TryGetValue(singerId, out var tip) && Fresh(tip, now);
 
             if (marked)
@@ -113,6 +117,16 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
     }
 
     private static bool Fresh(Recent run, DateTimeOffset now) => now - run.At <= Window;
+
+    /// <summary>Whether their song has started and not ended (playing, paused or fading out). The mark
+    /// goes when they start singing, so a singer on the mic never gains one: it would outlive the song.</summary>
+    private bool OnTheMic(Guid singerId)
+    {
+        var playback = Playback;
+
+        return playback?.CurrentPerformance?.SingerId == singerId
+            && playback.State is PlaybackState.Playing or PlaybackState.Paused or PlaybackState.Stopping;
+    }
 
     /// <summary>Takes the mark off anyone now singing or no longer in the queue.</summary>
     internal void Tidy()
