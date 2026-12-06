@@ -104,6 +104,12 @@ public partial class SoundBoardDialog
         _editingSong = song;
     }
 
+    private void EditAt(int slot, bool song)
+    {
+        if (song) EditSong(slot);
+        else Edit(slot);
+    }
+
     private void CancelEdit()
     {
         _editing = null;
@@ -185,14 +191,10 @@ public partial class SoundBoardDialog
         return from != to && (!toSong || Song.Current is not null);
     }
 
-    private string? DragClass(int slot)
-        => !_dragFromSong && slot == _dragFrom ? $"{_rootClassName}__pad--dragging"
-            : !_dropInSong && slot == _dropAt && _dragFrom is { } from && CanDrop(from, _dragFromSong, slot, false) ? $"{_rootClassName}__pad--drop"
-            : null;
-
-    private string? SongDragClass(int slot)
-        => _dragFromSong && slot == _dragFrom ? $"{_rootClassName}__pad--dragging"
-            : _dropInSong && slot == _dropAt && _dragFrom is { } from && CanDrop(from, _dragFromSong, slot, true) ? $"{_rootClassName}__pad--drop"
+    /// <summary>How a slot looks mid-drag: the pad being dragged, or a slot it may land on.</summary>
+    private string? DragClass(int slot, bool song)
+        => _dragFromSong == song && slot == _dragFrom ? $"{_rootClassName}__pad--dragging"
+            : _dropInSong == song && slot == _dropAt && _dragFrom is { } from && CanDrop(from, _dragFromSong, slot, song) ? $"{_rootClassName}__pad--drop"
             : null;
 
     /// <summary>Esc shuts a pad's editor first, like a menu, without its changes; the board after.</summary>

@@ -9,6 +9,42 @@
         <Icon Name="grid-3x3-gap" /> Sound Board
     </Header>
     <Body>
+        @{
+            // A pad that has a sound, on the board or on the song row (forSong names the song): the two
+            // differ only in their part, slot attribute, key, hover text and which editor opens. Declared
+            // inside Body: its markup goes to the builder of the fragment it sits in.
+            void FilledPad(SoundBoardPad pad, int at, string? forSong, string key, string keyCode)
+            {
+                var song = forSong is not null;
+                var sound = SoundOf(pad);
+                @* A pad whose sound is out of reach keeps its place and look, dimmed, with no data-url:
+                   the board's script plays only pads that have one, so its click and key do nothing. *@
+                <div class="@(_rootClassName)__pad @(sound.IsUnavailable ? $"{_rootClassName}__pad--off" : null) @(IsEditing(at, song) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at, song)"
+                     style="--kh-pad: @pad.Colour"
+                     role="button" tabindex="0" aria-disabled="@(sound.IsUnavailable ? "true" : null)"
+                     draggable="@(_editing is null ? "true" : "false")"
+                     @ondragstart="() => DragStart(at, song)" @ondragend="DragEnd"
+                     @ondragenter="() => DragEnter(at, song)" @ondragover:preventDefault
+                     @ondrop="() => DropAsync(at, song)" @ondrop:preventDefault
+                     title="@PadTitle(pad, key, sound, forSong)"
+                     data-part="@(song ? "song" : "board")" data-slot="@(song ? null : (int?)at)" data-song-slot="@(song ? (int?)at : null)"
+                     data-key="@keyCode" data-url="@sound.Url" data-volume="@VolumeText(pad.Volume)"
+                     @oncontextmenu="() => EditAt(at, song)" @oncontextmenu:preventDefault>
+                    @if (sound.State is PadSoundState.NotInPack or PadSoundState.FileMissing)
+                    {
+                        <Icon Name="question-circle" Class="kh-sound-board__badge" />
+                    }
+                    <span class="@(_rootClassName)__name">@pad.Name</span>
+                    <span class="@(_rootClassName)__key">@key</span>
+                    <button type="button" class="@(_rootClassName)__edit" data-edit title="Edit" aria-label="@($"Edit {pad.Name}")"
+                            @onclick="() => EditAt(at, song)" @onclick:stopPropagation>
+                        <Icon Name="pencil" />
+                    </button>
+                    <span class="@(_rootClassName)__progress"></span>
+                </div>
+            }
+        }
+
         <div class="@(_rootClassName)__board" @ref="_boardRef" data-editing="@(_editing is null ? "false" : "true")">
             <div class="@(_rootClassName)__stack">
             <div class="@(_rootClassName)__grid">
@@ -20,35 +56,11 @@
 
                     if (pad is not null && pad.HasSound)
                     {
-                        var sound = SoundOf(pad);
-                        @* A pad whose sound is out of reach keeps its place and look, dimmed, with no data-url:
-                           the board's script plays only pads that have one, so its click and key do nothing. *@
-                        <div class="@(_rootClassName)__pad @(sound.IsUnavailable ? $"{_rootClassName}__pad--off" : null) @(IsEditing(at, song: false) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
-                             style="--kh-pad: @pad.Colour"
-                             role="button" tabindex="0" aria-disabled="@(sound.IsUnavailable ? "true" : null)"
-                             draggable="@(_editing is null ? "true" : "false")"
-                             @ondragstart="() => DragStart(at, song: false)" @ondragend="DragEnd"
-                             @ondragenter="() => DragEnter(at, song: false)" @ondragover:preventDefault
-                             @ondrop="() => DropAsync(at, song: false)" @ondrop:preventDefault
-                             title="@PadTitle(pad, key, sound, forSong: null)"
-                             data-part="board" data-slot="@at" data-key="@SoundBoard.KeyCodes[at]" data-url="@sound.Url" data-volume="@VolumeText(pad.Volume)"
-                             @oncontextmenu="() => Edit(at)" @oncontextmenu:preventDefault>
-                            @if (sound.State is PadSoundState.NotInPack or PadSoundState.FileMissing)
-                            {
-                                <Icon Name="question-circle" Class="kh-sound-board__badge" />
-                            }
-                            <span class="@(_rootClassName)__name">@pad.Name</span>
-                            <span class="@(_rootClassName)__key">@key</span>
-                            <button type="button" class="@(_rootClassName)__edit" data-edit title="Edit" aria-label="@($"Edit {pad.Name}")"
-                                    @onclick="() => Edit(at)" @onclick:stopPropagation>
-                                <Icon Name="pencil" />
-                            </button>
-                            <span class="@(_rootClassName)__progress"></span>
-                        </div>
+                        FilledPad(pad, at, forSong: null, key, SoundBoard.KeyCodes[at]);
                     }
                     else
                     {
-                        <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(IsEditing(at, song: false) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at)"
+                        <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(IsEditing(at, song: false) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at, song: false)"
                                 title="@($"Add a sound ({key})")" data-part="board" data-slot="@at"
                                 @ondragenter="() => DragEnter(at, song: false)" @ondragover:preventDefault
                                 @ondrop="() => DropAsync(at, song: false)" @ondrop:preventDefault
@@ -89,33 +101,11 @@
 
                         if (song is not null && pad is not null && pad.HasSound)
                         {
-                            var sound = SoundOf(pad);
-                            <div class="@(_rootClassName)__pad @(sound.IsUnavailable ? $"{_rootClassName}__pad--off" : null) @(IsEditing(at, song: true) ? $"{_rootClassName}__pad--editing" : null) @SongDragClass(at)"
-                                 style="--kh-pad: @pad.Colour"
-                                 role="button" tabindex="0" aria-disabled="@(sound.IsUnavailable ? "true" : null)"
-                                 draggable="@(_editing is null ? "true" : "false")"
-                                 @ondragstart="() => DragStart(at, song: true)" @ondragend="DragEnd"
-                                 @ondragenter="() => DragEnter(at, song: true)" @ondragover:preventDefault
-                                 @ondrop="() => DropAsync(at, song: true)" @ondrop:preventDefault
-                                 title="@PadTitle(pad, key, sound, forSong: song.Title)"
-                                 data-part="song" data-song-slot="@at" data-key="@SoundBoard.SongKeyCodes[at]" data-url="@sound.Url" data-volume="@VolumeText(pad.Volume)"
-                                 @oncontextmenu="() => EditSong(at)" @oncontextmenu:preventDefault>
-                                @if (sound.State is PadSoundState.NotInPack or PadSoundState.FileMissing)
-                                {
-                                    <Icon Name="question-circle" Class="kh-sound-board__badge" />
-                                }
-                                <span class="@(_rootClassName)__name">@pad.Name</span>
-                                <span class="@(_rootClassName)__key">@key</span>
-                                <button type="button" class="@(_rootClassName)__edit" data-edit title="Edit" aria-label="@($"Edit {pad.Name}")"
-                                        @onclick="() => EditSong(at)" @onclick:stopPropagation>
-                                    <Icon Name="pencil" />
-                                </button>
-                                <span class="@(_rootClassName)__progress"></span>
-                            </div>
+                            FilledPad(pad, at, forSong: song.Title, key, SoundBoard.SongKeyCodes[at]);
                         }
                         else
                         {
-                            <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(IsEditing(at, song: true) ? $"{_rootClassName}__pad--editing" : null) @SongDragClass(at)"
+                            <button type="button" class="@(_rootClassName)__pad @(_rootClassName)__pad--empty @(IsEditing(at, song: true) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at, song: true)"
                                     title="@(song is null ? $"Pads for the singer's song: they appear once a song plays ({key})" : $"Add a sound for {song.Title} ({key})")"
                                     data-part="song" data-song-slot="@at" disabled="@(song is null)"
                                     @ondragenter="() => DragEnter(at, song: true)" @ondragover:preventDefault
