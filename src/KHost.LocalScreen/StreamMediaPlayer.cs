@@ -302,31 +302,7 @@ internal sealed class StreamMediaPlayer
         _logger.LogInformation("Screen theme: background {Background}, sung words {Sung}",
             command.Background ?? "own", command.LyricsSung ?? "own");
 
-        Send(new
-        {
-            type = "screen-theme",
-            background = command.Background,
-            lyricsSung = command.LyricsSung,
-            lyricsUnsung = command.LyricsUnsung,
-            lyricsOutline = command.LyricsOutline,
-            introText = command.IntroText,
-            introOutline = command.IntroOutline,
-            nextSingerText = command.NextSingerText,
-            nextSingerName = command.NextSingerName,
-            nextSingerPanel = command.NextSingerPanel,
-            nextSingerPanelEdgeColour = command.NextSingerPanelEdgeColour,
-            nextSingerWordEdgeColour = command.NextSingerWordEdgeColour,
-            nextSingerPanelOpacity = command.NextSingerPanelOpacity,
-            nextSingerPanelBlur = command.NextSingerPanelBlur,
-            nextSingerPanelEdge = command.NextSingerPanelEdge,
-            nextSingerWordEdge = command.NextSingerWordEdge,
-            nextSingerFullStrengthLines = command.NextSingerFullStrengthLines,
-            nextSingerNameSize = command.NextSingerNameSize,
-            breakMusicCardText = command.BreakMusicCardText,
-            breakMusicCardBackground = command.BreakMusicCardBackground,
-            qrCodeFrame = command.QrCodeFrame,
-            qrCodeCaption = command.QrCodeCaption,
-        });
+        Send(ScreenPageMessages.Theme(command));
     }
 
     /// <summary>Where every component goes, how big and when; the page decides the moment itself and

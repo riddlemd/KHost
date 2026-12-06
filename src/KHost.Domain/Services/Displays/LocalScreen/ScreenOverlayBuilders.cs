@@ -8,11 +8,12 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// <summary>What the local screen is told about the whole picture, rather than any one component:
 /// the venue's colours, where every component goes, and the moment of the night. Decides the look;
 /// sends nothing. Each component's own content is its source's (<c>Components/</c>).</summary>
-internal static class ScreenOverlayBuilders
+public static class ScreenOverlayBuilders
 {
     /// <summary>The venue's colours for everything drawn besides the marquee; every one null, the
     /// screen's own, with no venue selected.</summary>
-    internal static SetScreenThemeCommand BuildScreenTheme(Venue.VenueSettings? settings)
+    /// <remarks>Public for the venue editor's preview, which draws the same theme.</remarks>
+    public static SetScreenThemeCommand BuildScreenTheme(Venue.VenueSettings? settings)
     {
         if (settings is null) return new SetScreenThemeCommand();
 
