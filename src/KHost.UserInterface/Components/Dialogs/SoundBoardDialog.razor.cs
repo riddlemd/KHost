@@ -30,6 +30,9 @@ public partial class SoundBoardDialog
     /// <summary>Library clips on the board whose file is gone: their pads are disabled, not cleared.</summary>
     private HashSet<Guid> _missingMedia = [];
 
+    /// <summary>Library clips on the board in a format the console cannot play, with that format's extension.</summary>
+    private Dictionary<Guid, string> _unplayableMedia = [];
+
     /// <summary>The song whose row holds the pad being edited, or null for a board pad. Kept from when
     /// the editor opened: the song may move on before Done, and the pad belongs to the one it was for.</summary>
     private SongOnBoard? _editingSong;
@@ -51,11 +54,15 @@ public partial class SoundBoardDialog
         // Read once per load, not per draw: the library is a database, the draw is many times a second
         // while a clip plays. One query for every clip on the board and its song rows.
         var ids = _board.Pads.Concat(_board.Songs.SelectMany(s => s.Pads)).Select(p => p.MediaId).OfType<Guid>().Distinct().ToList();
-        var present = ids.Count == 0
+        var rows = ids.Count == 0
             ? []
-            : (await Media.ReadManyAsync(ids)).Where(row => File.Exists(row.FilePath)).Select(row => row.Id).ToHashSet();
+            : (await Media.ReadManyAsync(ids)).Where(row => File.Exists(row.FilePath)).ToList();
+        var present = rows.Select(row => row.Id).ToHashSet();
 
         _missingMedia = [.. ids.Where(id => !present.Contains(id))];
+        _unplayableMedia = rows
+            .Where(row => !PluginSounds.CanPlay(row.FilePath))
+            .ToDictionary(row => row.Id, row => Path.GetExtension(row.FilePath).ToLowerInvariant());
     }
 
     private void OnSongChanged() => _ = InvokeAsync(StateHasChanged);
@@ -259,7 +266,7 @@ public partial class SoundBoardDialog
     }
 
     /// <summary>Whether a pad can play now, from where, and if not why (<see cref="PluginSounds.Resolve"/>).</summary>
-    private PadSound SoundOf(SoundBoardPad pad) => PluginSounds.Resolve(pad, Plugins.Plugins, _missingMedia);
+    private PadSound SoundOf(SoundBoardPad pad) => PluginSounds.Resolve(pad, Plugins.Plugins, _missingMedia, _unplayableMedia);
 
     /// <summary>A pad's hover text: its name and key, then what it's for or why it can't play.</summary>
     private static string PadTitle(SoundBoardPad pad, string key, PadSound sound, string? forSong)
@@ -297,6 +304,7 @@ public partial class SoundBoardDialog
         PadSoundState.PackOff => $"{sound.PackName} is off or not installed. This pad keeps the sound and works again when the pack is back, or pick another sound.",
         PadSoundState.NotInPack => $"{pad.Name} is no longer in {sound.PackName}. Pick another sound.",
         PadSoundState.FileMissing => "The file for this sound is missing from the library. Pick another sound.",
+        PadSoundState.CantPlay => "The console can't play this file's format. Pick another sound.",
         _ => "",
     };
 

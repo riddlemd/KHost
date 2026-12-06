@@ -30,7 +30,7 @@
                      data-part="@(song ? "song" : "board")" data-slot="@(song ? null : (int?)at)" data-song-slot="@(song ? (int?)at : null)"
                      data-key="@keyCode" data-url="@sound.Url" data-volume="@VolumeText(pad.Volume)"
                      @oncontextmenu="() => EditAt(at, song)" @oncontextmenu:preventDefault>
-                    @if (sound.State is PadSoundState.NotInPack or PadSoundState.FileMissing)
+                    @if (sound.State is PadSoundState.NotInPack or PadSoundState.FileMissing or PadSoundState.CantPlay)
                     {
                         <Icon Name="question-circle" Class="kh-sound-board__badge" />
                     }

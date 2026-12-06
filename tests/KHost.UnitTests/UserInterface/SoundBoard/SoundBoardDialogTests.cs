@@ -541,6 +541,34 @@ public class SoundBoardDialogTests : BunitContext
         Assert.NotNull(board.Find("[data-slot='4']").GetAttribute("data-url"));
     }
 
+    /// <summary>A .wma is a library audio row, so the picker offers it, but the console's browser has no decoder
+    /// for it: pressed, it would play nothing and say nothing.</summary>
+    [Fact]
+    public void ALibraryPad_InAFormatTheConsoleCannotPlay_IsDisabled_AndSaysSo()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"khost-sound-board-{Guid.NewGuid():N}.wma");
+        File.WriteAllBytes(path, [0x30, 0x26]);
+        try
+        {
+            var wma = new Media { Id = Guid.NewGuid(), FilePath = path, Title = "Old jingle", Type = MediaType.Audio };
+            _media.ReadAsync(wma.Id).Returns(wma);
+            _rows[wma.Id] = wma;
+            _board = new Board { Pads = [new SoundBoardPad { Slot = 4, Name = "Old jingle", MediaId = wma.Id }] };
+
+            var pad = Open().Find("[data-slot='4']");
+
+            Assert.Null(pad.GetAttribute("data-url"));
+            Assert.Contains("kh-sound-board__pad--off", pad.ClassList);
+            Assert.Contains("Old jingle", pad.TextContent);
+            Assert.Contains(".wma", pad.GetAttribute("title"));
+            Assert.Contains("can't play", pad.GetAttribute("title"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void ASongPad_FromAPackThatIsOff_IsDisabledToo()
     {
