@@ -447,9 +447,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     /// <summary>The loaded song's short timeline, when it plays one (Beta: short mode); never another song's.</summary>
     private ShortTimeline? ShortTimelineFor(Media media)
-        => _services?.GetService<IShortPlayback>() is { Current: { } timeline } shortPlayback && shortPlayback.MediaId == media.Id
-            ? timeline
-            : null;
+        => _services?.GetService<IShortPlayback>()?.TimelineFor(media.Id);
 
     private IReadOnlyList<ShortPiece>? ShortPiecesFor(PlaybackProgram? program)
         => program is PlaybackProgram.Playing { Media: { } media } && ShortTimelineFor(media) is { } timeline

@@ -1,4 +1,5 @@
 using KHost.Abstractions.Messaging;
+using KHost.Abstractions.Models;
 
 namespace KHost.Domain.Services.ShortMode;
 
@@ -17,6 +18,14 @@ public interface IShortPlayback
     /// <summary>The song <see cref="Current"/> belongs to.</summary>
     Guid? MediaId { get; }
 
+    /// <summary>The short timeline when it is <paramref name="mediaId"/>'s, both read under one lock;
+    /// null when that song plays in full or is not the one loaded.</summary>
+    ShortTimeline? TimelineFor(Guid mediaId);
+
+    /// <summary>How long <paramref name="media"/> plays: its short version's length while it plays
+    /// one, else its own length.</summary>
+    TimeSpan? PlayedDuration(Media media);
+
     /// <summary>Replaces both, announcing <see cref="ShortPlaybackChanged"/> when anything changed.</summary>
     void Set(Guid? mediaId, ShortTimeline? timeline);
 }
@@ -30,6 +39,13 @@ public sealed class ShortPlayback(IMessageBroker broker) : IShortPlayback
     public ShortTimeline? Current { get { lock (_gate) return _current.Timeline; } }
 
     public Guid? MediaId { get { lock (_gate) return _current.MediaId; } }
+
+    public ShortTimeline? TimelineFor(Guid mediaId)
+    {
+        lock (_gate) return _current.MediaId == mediaId ? _current.Timeline : null;
+    }
+
+    public TimeSpan? PlayedDuration(Media media) => TimelineFor(media.Id)?.Duration ?? media.Duration;
 
     public void Set(Guid? mediaId, ShortTimeline? timeline)
     {

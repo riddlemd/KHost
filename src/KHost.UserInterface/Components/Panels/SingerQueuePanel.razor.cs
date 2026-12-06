@@ -362,7 +362,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
             .Where(p => media.GetValueOrDefault(p.MediaId)?.Duration is not null)
             .ToDictionary(p => p.SingerId, p => ShortPlans.TimelineFor(p) is { } timeline
                 // A turn marked Short holds the room for its short length (Beta: short mode).
-                ? TimeSpan.FromSeconds(timeline.Length)
+                ? timeline.Duration
                 : media[p.MediaId]!.Duration!.Value);
     }
 

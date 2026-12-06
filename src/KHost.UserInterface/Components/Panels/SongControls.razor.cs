@@ -30,7 +30,7 @@ public partial class SongControls : IDisposable
 
     /// <summary>A short version plays at the written key and tempo, and playback refuses a change
     /// (Beta: short mode), so the sliders hold still rather than show one that never happened.</summary>
-    private bool IsShort => PlaybackService.CurrentMedia is { } media && ShortPlayback.Current is not null && ShortPlayback.MediaId == media.Id;
+    private bool IsShort => PlaybackService.CurrentMedia is { } media && ShortPlayback.TimelineFor(media.Id) is not null;
 
     /// <summary>Says so on the closed trigger, or a transposed song is invisible until it plays.</summary>
     private string TriggerTitle => IsChanged

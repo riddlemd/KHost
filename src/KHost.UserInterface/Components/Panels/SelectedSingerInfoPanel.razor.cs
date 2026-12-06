@@ -401,5 +401,5 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
 
     /// <summary>How long a turn marked Short plays; null for one that plays in full (Beta: short mode).</summary>
     private TimeSpan? ShortPlays(Performance performance)
-        => ShortPlans.TimelineFor(performance) is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : null;
+        => ShortPlans.TimelineFor(performance)?.Duration;
 }

@@ -256,7 +256,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
         }
 
         // A short version's words, on the short clock the bar runs to.
-        if (ShortTimelineOf(media) is { } timeline) lyrics = timeline.Remap(lyrics);
+        if (ShortPlayback.TimelineFor(media.Id) is { } timeline) lyrics = timeline.Remap(lyrics);
 
         _lanes = LyricLanes.SungSpansByVoice(lyrics);
         _oneLane = LyricLanes.SungSpansAsOneLane(lyrics);
@@ -267,14 +267,10 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     // --- the short version (Beta: short mode) ---
 
-    private KHost.Domain.Services.ShortMode.ShortTimeline? ShortTimelineOf(Media media)
-        => ShortPlayback.Current is { } timeline && ShortPlayback.MediaId == media.Id ? timeline : null;
-
-    private bool IsShort(Media media) => ShortTimelineOf(media) is not null;
+    private bool IsShort(Media media) => ShortPlayback.TimelineFor(media.Id) is not null;
 
     /// <summary>How long the song plays: its short version's length when it has one.</summary>
-    private TimeSpan? PlayedDuration(Media media)
-        => ShortTimelineOf(media) is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : media.Duration;
+    private TimeSpan? PlayedDuration(Media media) => ShortPlayback.PlayedDuration(media);
 
     /// <summary>A jump on the bar. Ahead: solid, click to keep that part. Kept: dotted, click to cut
     /// it again. Passed: faint, nothing left to change.</summary>
@@ -282,7 +278,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     private IEnumerable<CutMark> CutMarks(Media media, double lengthSeconds)
     {
-        if (ShortTimelineOf(media) is not { } timeline || ShortPlans.Read(media.Id) is not { } plan || lengthSeconds <= 0)
+        if (ShortPlayback.TimelineFor(media.Id) is not { } timeline || ShortPlans.Read(media.Id) is not { } plan || lengthSeconds <= 0)
             yield break;
 
         var songNow = timeline.ToSong(PlaybackService.Position.TotalSeconds);

@@ -49,6 +49,9 @@ public sealed class ShortTimeline
     /// <summary>How long the short version runs.</summary>
     public double Length => _starts[^1] + (Pieces[^1].To - Pieces[^1].From);
 
+    /// <summary><see cref="Length"/>, for a song's played length.</summary>
+    public TimeSpan Duration => TimeSpan.FromSeconds(Length);
+
     /// <summary>Where song time <paramref name="songSeconds"/> sits in short time. Inside a cut (or
     /// before a trimmed intro) it is the seam the cut became; past the end it runs on.</summary>
     public double ToShort(double songSeconds)

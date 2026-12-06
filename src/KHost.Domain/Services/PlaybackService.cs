@@ -261,11 +261,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     }
 
     /// <summary>The loaded song's short timeline; null when it plays in full.</summary>
-    private ShortTimeline? ShortTimeline => _shortPlayback?.Current is { } timeline && _shortPlayback.MediaId == CurrentMedia?.Id ? timeline : null;
+    private ShortTimeline? ShortTimeline => CurrentMedia is { } media ? _shortPlayback?.TimelineFor(media.Id) : null;
 
     /// <summary>How long the loaded song plays: its short version's length when it has one.</summary>
     private TimeSpan? PlayedDuration(Media media)
-        => ShortTimeline is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : media.Duration;
+        => _shortPlayback is { } shortPlayback ? shortPlayback.PlayedDuration(media) : media.Duration;
 
     /// <summary>Decides at load whether the song plays its short version, and tells the host when a
     /// turn marked Short cannot (Beta: short mode).</summary>
