@@ -140,7 +140,6 @@ const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyric
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
-const placeholder = document.getElementById('placeholder');
 const hostLost = document.getElementById('hostlost');
 
 // Not `chrome`: a global lexical by that name shadows Chromium's own window.chrome.
@@ -874,7 +873,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 videos.forEach((v) => {
-    v.addEventListener('loadeddata', () => { placeholder.hidden = true; });
     // A capture has an audio track only once the element is playing something.
     v.addEventListener('playing', () => { if (v === current.el && !stemMixer) retapVisualiser(); });
     // Only from the player the room is hearing: the outgoing one runs out during a handover, and
