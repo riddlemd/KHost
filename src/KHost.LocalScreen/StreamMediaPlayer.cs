@@ -109,7 +109,8 @@ internal sealed class StreamMediaPlayer
         int tempo = 0,
         IReadOnlyList<StemSource>? stems = null,
         bool pixelated = false,
-        IReadOnlyList<ShortPiece>? pieces = null)
+        IReadOnlyList<ShortPiece>? pieces = null,
+        bool reload = false)
     {
         var rate = StreamRate.FromTempo(tempo);
 
@@ -137,6 +138,8 @@ internal sealed class StreamMediaPlayer
             songOffsetSeconds = streamStartOffset.TotalSeconds,
             rate,
             pixelated,
+            // The same song opened again, which leaves the "Up next" card up; a new one takes it down.
+            reload,
             pieces = pieces?.Select(p => new { from = p.From, to = p.To }).ToArray(),
             stems = (stems ?? []).Select(s => new
             {

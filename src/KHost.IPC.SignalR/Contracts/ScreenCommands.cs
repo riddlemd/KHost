@@ -61,6 +61,10 @@ public sealed class LoadMediaCommand : ScreenCommandBase
     /// own audio clock. Position, length and seeks are then short time, as are the words the host
     /// sends.</remarks>
     public IReadOnlyList<ShortPiece>? ShortPieces { get; init; }
+
+    /// <summary>The song already loaded, opened again: a key or tempo change, a play during a stop's
+    /// fade, or a screen that rejoined. Not a new song, so the "Up next" card stays up through it.</summary>
+    public bool Reload { get; init; }
 }
 
 /// <summary>Part of a song a short version keeps, in song seconds.</summary>

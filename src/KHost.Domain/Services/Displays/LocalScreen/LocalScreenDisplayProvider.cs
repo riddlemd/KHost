@@ -128,6 +128,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     /// screen's reports spell it. An end reported against any other is the old stream's.</summary>
     private volatile string _loadedStreamUrl = string.Empty;
 
+    /// <summary>The program the last load was for, so the same one opened again is sent as a reload.</summary>
+    private volatile PlaybackProgram? _loadedProgram;
+
     public LocalScreenDisplayProvider(
         ILogger<LocalScreenDisplayProvider> logger,
         IScreenServer screenServer,
@@ -376,7 +379,13 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         await DrawPictureAsync(PictureCause.ProgramMoved, venue);
         _loadedStreamUrl = load.StreamUrl ?? string.Empty;
         var program = _services?.GetService<IPlaybackService>()?.CurrentProgram;
-        await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program)));
+
+        // By identity, as the words are: a key change, a play during a stop's fade and a screen
+        // rejoining reopen the same program, and only a new one takes the "Up next" card down.
+        var reload = program is not null && ReferenceEquals(program, _loadedProgram);
+        _loadedProgram = program;
+
+        await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program), reload));
 
         // After the load and before play, which every caller sends after this returns: a screen
         // holds the words until the next load, and one given them mid-song would light every
@@ -418,7 +427,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     // --- plumbing ---
 
-    internal static LoadMediaCommand ToCommand(DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null) => new()
+    internal static LoadMediaCommand ToCommand(
+        DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null, bool reload = false) => new()
     {
         StreamUrl = load.StreamUrl,
         StreamStartOffset = load.StartOffset,
@@ -427,6 +437,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         IsGraphicsOnly = isGraphicsOnly,
         // Only with stems: the page jumps between pieces in its own mix, and has nothing to jump in a stream.
         ShortPieces = load.Stems.Count > 0 ? shortPieces : null,
+        Reload = reload,
     };
 
     /// <summary>The loaded song's short timeline, when it plays one (Beta: short mode); never another song's.</summary>

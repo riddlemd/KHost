@@ -1321,6 +1321,23 @@ public class LocalScreenDisplayProviderTests
         Assert.Equal(stems, load.Stems);
     }
 
+    /// <summary>A key change, a play during a stop's fade and a screen rejoining reopen the same
+    /// program; the screen leaves the "Up next" card up for those and takes it down for a new song.</summary>
+    [Fact]
+    public async Task LoadAsync_TheSameProgramAgain_IsSentAsAReload()
+    {
+        var song = Song();
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+
+        await provider.LoadAsync(new DisplayLoad { StreamUrl = "http://host/s.m3u8" });
+        await provider.LoadAsync(new DisplayLoad { StreamUrl = "http://host/s-plus-one.m3u8", StartOffset = TimeSpan.FromSeconds(60) });
+        _playback.CurrentProgram.Returns(Song());
+        await provider.LoadAsync(new DisplayLoad { StreamUrl = "http://host/next.m3u8" });
+
+        Assert.Equal([false, true, false], Sent<LoadMediaCommand>().Select(load => load.Reload));
+    }
+
     /// <summary>Block graphics are scaled unsmoothed on the screen; a video must never be.</summary>
     [Theory]
     [InlineData("/songs/africa.cdg", true)]
