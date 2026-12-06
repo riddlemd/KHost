@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Common.Plugins;
 
@@ -38,9 +39,36 @@ public sealed record PluginUpdate(
 }
 
 /// <summary>Works out an installed plugin's update from the catalog, the staging folder and the
-/// installs running now: the same rules the Available tab's Update button follows.</summary>
+/// installs running now. Both tabs ask <see cref="NewerRelease"/> whether there is an update and show
+/// <see cref="ConfirmationMessage"/> before one starts, so the two never disagree.</summary>
 internal static class PluginUpdates
 {
+    /// <summary>The catalog's newest release this host can run, when it is newer than
+    /// <paramref name="installedVersion"/>; null when there is none, or it needs another KHost.</summary>
+    public static PluginCatalogRelease? NewerRelease(PluginCatalogEntry entry, string installedVersion)
+        => entry.LatestCompatibleRelease() is { } release && PluginVersion.IsNewer(release.Version, installedVersion)
+            ? release
+            : null;
+
+    /// <summary>The confirmation shown before plugins are installed or updated: who publishes each, and
+    /// what a plugin can reach. The words are markup; every name is encoded here.</summary>
+    public static string ConfirmationMessage(IReadOnlyList<(string Name, string Version, string? Author)> plugins, bool update)
+    {
+        static string Line((string Name, string Version, string? Author) p)
+            => $"{WebUtility.HtmlEncode(p.Name)} {WebUtility.HtmlEncode(p.Version)}"
+             + $" is published by {WebUtility.HtmlEncode(p.Author ?? "an unnamed publisher")}.";
+
+        var list = plugins.Count == 1
+            ? $"<p>{Line(plugins[0])}</p>"
+            : $"<ul>{string.Concat(plugins.Select(p => $"<li>{Line(p)}</li>"))}</ul>";
+
+        return list
+            + "<p>A plugin runs inside KHost with the same access to this machine as KHost itself. "
+            + (update
+                ? "Update only from publishers you trust. Updates install the next time KHost starts.</p>"
+                : "Install it only if you trust its publisher.</p>");
+    }
+
     public static PluginUpdate? For(
         DiscoveredPlugin plugin, IReadOnlyList<PluginCatalogEntry> catalog, PluginStagingState staging,
         IReadOnlyList<PluginInstallInfo> installs, bool pendingRemoval)
@@ -57,7 +85,7 @@ internal static class PluginUpdates
         if (staging.Installs.Contains(manifest.Id))
             return new(plugin.DisplayName, entry, release, PluginUpdateState.Staged);
 
-        if (release is null || !PluginVersion.IsNewer(release.Version, manifest.Version)) return null;
+        if (NewerRelease(entry, manifest.Version) is null) return null;
 
         var downloading = installs.Any(i =>
             i.PluginId == manifest.Id && i.State is PluginInstallState.Downloading or PluginInstallState.Verifying);

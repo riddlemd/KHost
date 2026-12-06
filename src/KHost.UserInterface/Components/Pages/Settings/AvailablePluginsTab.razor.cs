@@ -1,4 +1,3 @@
-using System.Net;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Common.Plugins;
 using KHost.Domain.Services.Plugins;
@@ -113,22 +112,18 @@ public partial class AvailablePluginsTab
 
         if (installed is null) return AvailableState.Installable;
 
-        return PluginVersion.IsNewer(release.Version, installed) ? AvailableState.UpdateAvailable : AvailableState.Installed;
+        return PluginUpdates.NewerRelease(entry, installed) is not null ? AvailableState.UpdateAvailable : AvailableState.Installed;
     }
 
     private async Task ConfirmInstallAsync(PluginCatalogEntry entry)
     {
         if (entry.LatestCompatibleRelease() is not { } release) return;
 
-        var name = WebUtility.HtmlEncode(entry.Name);
-        var author = WebUtility.HtmlEncode(entry.Author ?? "an unnamed publisher");
-        var installed = GetInstalledVersion(entry.Id);
-        var verb = installed is null ? "Install" : "Update";
+        var update = GetInstalledVersion(entry.Id) is not null;
+        var verb = update ? "Update" : "Install";
 
         await Dialogs.ShowConfirmationAsync(
-            $"<p>{name} {WebUtility.HtmlEncode(release.Version)} is published by {author}.</p>"
-            + "<p>A plugin runs inside KHost with the same access to this machine as KHost itself. "
-            + "Install it only if you trust its publisher.</p>",
+            PluginUpdates.ConfirmationMessage([(entry.Name, release.Version, entry.Author)], update),
             onConfirm: () =>
             {
                 // Not awaited: the confirmation dialog closes on its callback returning, and a

@@ -446,6 +446,22 @@ public class PluginsManagerPageTests : BunitContext
         _pluginsService.DidNotReceive().SetEnabledAsync(Arg.Any<string>(), Arg.Any<bool>());
     }
 
+    /// <summary>Update says the same thing on both tabs: when it installs, and whom to trust.</summary>
+    [Fact]
+    public void AvailableRow_Update_AsksAsTheInstalledTabDoes()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        string? message = null;
+        _dialogs.ShowConfirmationAsync(Arg.Do<string>(m => message = m), Arg.Any<Func<Task>>(), Arg.Any<string>(),
+                Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
+            .Returns(Task.CompletedTask);
+
+        var cut = RenderAvailable(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("2.0.0")));
+        cut.FindAll($"{AvailableRowSelector} button").Single(b => b.TextContent.Contains("Update")).Click();
+
+        Assert.Equal(PluginUpdates.ConfirmationMessage([("Test Plugin", "2.0.0", null)], update: true), message);
+    }
+
     [Fact]
     public void AvailableRow_AWebRepository_GetsASourceButtonThatOpensIt()
     {

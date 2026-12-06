@@ -304,17 +304,8 @@ public partial class PluginsManagerPage : IDisposable
         var ready = updates.Where(u => u.Release is not null).ToList();
         if (ready.Count == 0) return;
 
-        static string Line(PluginUpdate u) => $"{WebUtility.HtmlEncode(u.PluginName)} {WebUtility.HtmlEncode(u.Release!.Version)}"
-            + $" is published by {WebUtility.HtmlEncode(u.Entry.Author ?? "an unnamed publisher")}.";
-
-        var message = ready.Count == 1
-            ? $"<p>{Line(ready[0])}</p>"
-            : $"<ul>{string.Concat(ready.Select(u => $"<li>{Line(u)}</li>"))}</ul>";
-
         await Dialogs.ShowConfirmationAsync(
-            message
-            + "<p>A plugin runs inside KHost with the same access to this machine as KHost itself. "
-            + "Update only from publishers you trust. Updates install the next time KHost starts.</p>",
+            PluginUpdates.ConfirmationMessage([.. ready.Select(u => (u.PluginName, u.Release!.Version, u.Entry.Author))], update: true),
             onConfirm: () =>
             {
                 // Not awaited: the dialog closes when this returns, and a download would hold it
