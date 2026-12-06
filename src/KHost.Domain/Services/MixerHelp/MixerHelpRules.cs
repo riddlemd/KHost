@@ -50,7 +50,7 @@ public sealed record MixerAdvice(
 /// <remarks>Measured over the whole track; the bands are judged against the track's own loudness, so a
 /// loud song isn't called bright just for being loud. Bump <see cref="Version"/> on any change to
 /// the measurement, so kept measurements are taken again.</remarks>
-public static class MixerHelpRules
+public static partial class MixerHelpRules
 {
     public const int Version = 1;
 
@@ -124,17 +124,14 @@ public static class MixerHelpRules
         return arguments;
     }
 
-    private static readonly Regex Integrated = new(@"^\s*I:\s+(-?[\d.]+|-inf) LUFS", RegexOptions.Multiline);
-    private static readonly Regex BandRms = new(@"\[Parsed_astats_(\d+) @ [^\]]+\] RMS level dB: (-?[\d.]+|-?inf)");
-
     /// <summary>Reads the tone from ffmpeg's log; null when it doesn't hold all four figures or the
     /// track is silent.</summary>
     /// <remarks>The three band summaries come out in any order; their filter numbers follow the graph,
     /// so sorted they are low, mid, high.</remarks>
     public static SongTone? Parse(string log)
     {
-        var lufs = Integrated.Matches(log).LastOrDefault();
-        var bands = BandRms.Matches(log)
+        var lufs = Integrated().Matches(log).LastOrDefault();
+        var bands = BandRms().Matches(log)
             .Select(m => (Index: int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), Value: m.Groups[2].Value))
             .DistinctBy(b => b.Index)
             .OrderBy(b => b.Index)
@@ -149,6 +146,12 @@ public static class MixerHelpRules
 
         return new SongTone(integrated, levels[0], levels[1], levels[2]);
     }
+
+    [GeneratedRegex(@"^\s*I:\s+(-?[\d.]+|-inf) LUFS", RegexOptions.Multiline)]
+    private static partial Regex Integrated();
+
+    [GeneratedRegex(@"\[Parsed_astats_(\d+) @ [^\]]+\] RMS level dB: (-?[\d.]+|-?inf)")]
+    private static partial Regex BandRms();
 
     private static bool TryNumber(string text, out double value)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
