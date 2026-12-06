@@ -90,7 +90,8 @@ function clampLevel(value) {
 /// `pieces`, when given, is a short version (Beta: short mode): the parts of the song to play, in
 /// song seconds, back to back with a crossfade at each seam. Everything this exposes is then short
 /// time — the position, the length, a seek — because the host sends the words already moved onto
-/// it. `retime` swaps the pieces mid-song when the host switches a cut not yet reached.
+/// it. `retime` swaps the pieces mid-song when the host switches a cut not yet reached (or jumps
+/// to its seam when the song is already inside it).
 function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null, pieces = null) {
     const ctx = stemAudioContext();
 
@@ -463,8 +464,10 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
 
             if (startedAt === null) { position = at; return true; }
 
-            // Still in the start lead: nothing has sounded, so the plain way costs nothing.
-            if (now < startedAt) {
+            // Still in the start lead: nothing has sounded, so the plain way costs nothing. Already
+            // inside a cut just switched on (the host greys a cut out only from its own clock): the
+            // sound is in the part now left out, so it jumps to the seam as a seek does.
+            if (now < startedAt || song < pieces[pieceAt(at)].from) {
                 stopSources();
                 startSources(at);
                 return true;
