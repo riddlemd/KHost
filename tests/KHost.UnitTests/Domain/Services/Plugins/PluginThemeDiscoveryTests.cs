@@ -124,7 +124,7 @@ public sealed class PluginThemeDiscoveryTests : IDisposable
         WriteThemePlugin("""[{ "file": "neon.css" }]""", ("neon.css", ":root {}"));
         var plugins = PluginLoader.Discover(PluginsDir, new PluginsState { EnabledPluginIds = [Id] });
 
-        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginsState());
+        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginSettingsConfiguration());
 
         var plugin = Assert.Single(plugins);
         Assert.Equal(PluginStatus.Loaded, plugin.Status);

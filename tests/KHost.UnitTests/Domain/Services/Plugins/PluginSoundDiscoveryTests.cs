@@ -140,7 +140,7 @@ public sealed class PluginSoundDiscoveryTests : IDisposable
         WriteSoundPlugin("""[{ "file": "bell.mp3" }]""", ("bell.mp3", 1));
         var plugins = PluginLoader.Discover(PluginsDir, new PluginsState { EnabledPluginIds = [Id] });
 
-        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginsState());
+        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginSettingsConfiguration());
 
         var plugin = Assert.Single(plugins);
         Assert.Equal(PluginStatus.Loaded, plugin.Status);

@@ -189,7 +189,7 @@ public class PluginLoaderTests : IDisposable
         var plugins = PluginLoader.Discover(PluginsDir, state);
         var services = new ServiceCollection();
 
-        PluginLoader.LoadAndRegister(services, plugins, state);
+        PluginLoader.LoadAndRegister(services, plugins, new PluginSettingsConfiguration(state.Settings));
 
         Assert.Equal(PluginStatus.Errored, plugins[0].Status);
         Assert.Empty(services);
@@ -208,7 +208,7 @@ public class PluginLoaderTests : IDisposable
         var state = new PluginsState { EnabledPluginIds = ["05d00000-0000-4000-8000-0000005dc09e"] };
         var plugins = PluginLoader.Discover(PluginsDir, state);
 
-        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, state);
+        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginSettingsConfiguration(state.Settings));
 
         Assert.Equal(PluginStatus.Loaded, plugins[0].Status);
         Assert.Contains(plugins[0].Warnings, w => w.Contains("No extension implementations"));
@@ -226,7 +226,7 @@ public class PluginLoaderTests : IDisposable
         var state = new PluginsState { EnabledPluginIds = ["0ca00000-0000-4000-8000-0000000cab11"] };
         var plugins = PluginLoader.Discover(PluginsDir, state);
 
-        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, state);
+        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginSettingsConfiguration(state.Settings));
 
         Assert.Equal(PluginStatus.Loaded, plugins[0].Status);
         Assert.Equal(["Media provider", "Queue rotation", "Break music", "Display provider"], plugins[0].Capabilities);
@@ -243,7 +243,7 @@ public class PluginLoaderTests : IDisposable
         var plugins = PluginLoader.Discover(PluginsDir, state);
         var services = new ServiceCollection();
 
-        PluginLoader.LoadAndRegister(services, plugins, state);
+        PluginLoader.LoadAndRegister(services, plugins, new PluginSettingsConfiguration(state.Settings));
 
         Assert.Contains(services, d => d.ServiceType == typeof(IBreakMusicProvider));
     }
@@ -305,7 +305,7 @@ public class PluginLoaderTests : IDisposable
         var plugins = PluginLoader.Discover(PluginsDir, state);
         var services = new ServiceCollection();
 
-        PluginLoader.LoadAndRegister(services, plugins, state);
+        PluginLoader.LoadAndRegister(services, plugins, new PluginSettingsConfiguration(state.Settings));
 
         Assert.DoesNotContain(services, d => d.ServiceType == typeof(PluginButtonBinding));
     }
@@ -326,7 +326,7 @@ public class PluginLoaderTests : IDisposable
         services.AddSingleton(Substitute.For<IFlashService>());
         services.AddLogging();
 
-        PluginLoader.LoadAndRegister(services, plugins, state);
+        PluginLoader.LoadAndRegister(services, plugins, new PluginSettingsConfiguration(state.Settings));
 
         return services.BuildServiceProvider();
     }
@@ -339,7 +339,7 @@ public class PluginLoaderTests : IDisposable
         var state = new PluginsState { EnabledPluginIds = ["0cb00000-0000-4000-8000-0000000cab00"] };
         var plugins = PluginLoader.Discover(PluginsDir, state);
 
-        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, state);
+        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginSettingsConfiguration(state.Settings));
 
         Assert.Empty(plugins[0].Capabilities);
     }
@@ -352,7 +352,7 @@ public class PluginLoaderTests : IDisposable
         var state = new PluginsState();
         var plugins = PluginLoader.Discover(PluginsDir, state);
 
-        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, state);
+        PluginLoader.LoadAndRegister(new ServiceCollection(), plugins, new PluginSettingsConfiguration(state.Settings));
 
         Assert.Equal(PluginStatus.Disabled, plugins[0].Status);
         Assert.Empty(plugins[0].Capabilities);
