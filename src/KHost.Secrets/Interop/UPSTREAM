@@ -18,7 +18,7 @@ Credential.cs                         Credential.cs                             
 StringExtensions.cs                   StringExtensions.cs                         e433ca8656368776  080dee491a3fab84
 InteropException.cs                   Interop/InteropException.cs                 f63ac3dc87a100da  20078a0ce07936d2
 InteropUtils.cs                       Interop/InteropUtils.cs                     01d516fac72829f3  bdf2c93e9cbd2cc0
-MacOS/MacOSKeychain.cs                Interop/MacOS/MacOSKeychain.cs              534b1f4481fb5c78  c60d2cc2697f99f8
+MacOS/MacOSKeychain.cs                Interop/MacOS/MacOSKeychain.cs              534b1f4481fb5c78  3f3e8ecd95eaca6e
 MacOS/MacOSKeychainCredential.cs      Interop/MacOS/MacOSKeychainCredential.cs    91dc8094c5a3e863  42ee0a83d95e6071
 MacOS/Native/CoreFoundation.cs        Interop/MacOS/Native/CoreFoundation.cs      89d575377a13c2a9  03da1fac3cd78a16
 MacOS/Native/SecurityFramework.cs     Interop/MacOS/Native/SecurityFramework.cs   6383624233f334bb  a7e2cbf1010697d4
