@@ -124,6 +124,21 @@ public class SettingsButtonDisplayTests : BunitContext
         Assert.Equal("None", DisplayRowValue(menu));
     }
 
+    /// <summary>A display plugin whose device list throws while it is live: the menu still opens,
+    /// naming the transport, as the flyout already skips such a provider. The menu sits in the
+    /// header, outside any error boundary, so a throw here would end the console.</summary>
+    [Fact]
+    public void TheRow_NamesTheTransport_WhenTheLiveDisplaysDevicesThrow()
+    {
+        _cast.Devices.Returns(_ => throw new InvalidOperationException("mid-sweep"));
+        Connect(_cast, "tv-1");
+
+        var menu = Render<SettingsButton>();
+        menu.Find(".kh-dropdown__trigger").Click();
+
+        Assert.Equal("Chromecast", DisplayRowValue(menu));
+    }
+
     /// <summary>A host reads the room, not the wiring, so the device names the row.</summary>
     [Fact]
     public void TheRow_NamesTheDevice_NotTheTransport()
