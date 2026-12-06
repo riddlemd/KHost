@@ -169,7 +169,7 @@ public sealed class AppUpdateServiceTests : IDisposable
         Assert.Equal(AppUpdateService.UpdateStatus.UpToDate, _service.Status);
     }
 
-    /// <summary>Pressed while the launch check is still downloading: one download, not two side by side.</summary>
+    /// <summary>Pressed twice: the second press joins the first one's download.</summary>
     [Fact]
     public async Task CheckNow_WhileADownloadIsRunning_JoinsIt()
     {
@@ -183,6 +183,48 @@ public sealed class AppUpdateServiceTests : IDisposable
         await Task.WhenAll(first, second);
 
         Assert.Equal(1, _feed.Downloads);
+    }
+
+    /// <summary>Pressed while the launch check (automatic on) is still downloading: the button joins that
+    /// download, shows it, and reports it ready, rather than fetching the same package a second time beside it.</summary>
+    [Fact]
+    public async Task CheckNow_WhileTheLaunchDownloadIsRunning_JoinsIt()
+    {
+        _service.Feed = _feed;
+        _feed.Newer = "9.9.9";
+        _feed.Hold = new TaskCompletionSource();
+
+        var launch = _service.CheckAsync(_feed, automatic: true);
+        var manual = _service.CheckNowAsync(automatic: true);
+
+        Assert.Equal(AppUpdateService.UpdateStatus.Downloading, _service.Status);
+        Assert.Equal("9.9.9", _service.StatusVersion);
+
+        _feed.Hold.SetResult();
+        await Task.WhenAll(launch, manual);
+
+        Assert.Equal(1, _feed.Downloads);
+        Assert.Equal(AppUpdateService.UpdateStatus.Ready, _service.Status);
+        Assert.False(_service.InstallsOnClose);
+    }
+
+    /// <summary>The launch download it joined failed: the button tries again on its own.</summary>
+    [Fact]
+    public async Task CheckNow_JoiningALaunchDownloadThatFails_DownloadsItself()
+    {
+        _service.Feed = _feed;
+        _feed.Newer = "9.9.9";
+        _feed.Hold = new TaskCompletionSource();
+        _feed.FailingDownloads = 1;
+
+        var launch = _service.CheckAsync(_feed, automatic: true);
+        var manual = _service.CheckNowAsync(automatic: true);
+        _feed.Hold.SetResult();
+        await Task.WhenAll(launch, manual);
+
+        Assert.Equal(2, _feed.Downloads);
+        Assert.Equal(1, _feed.MostAtOnce);
+        Assert.Equal(AppUpdateService.UpdateStatus.Ready, _service.Status);
     }
 
     [Fact]
@@ -217,16 +259,33 @@ public sealed class AppUpdateServiceTests : IDisposable
         public int InstallsOnExit { get; private set; }
         public int[] ProgressSteps { get; set; } = [];
         public TaskCompletionSource? Hold { get; set; }
+        /// <summary>How many downloads still to fail, after the hold.</summary>
+        public int FailingDownloads { get; set; }
+        public int MostAtOnce { get; private set; }
+        private int _running;
 
         public Task<string?> CheckAsync() => Fail ? throw new HttpRequestException("feed down") : Task.FromResult(Newer);
 
         public async Task DownloadAsync(Action<int>? progress = null)
         {
             Downloads++;
-            foreach (var step in ProgressSteps)
-                progress?.Invoke(step);
-            if (Hold is not null)
-                await Hold.Task;
+            MostAtOnce = Math.Max(MostAtOnce, ++_running);
+            try
+            {
+                foreach (var step in ProgressSteps)
+                    progress?.Invoke(step);
+                if (Hold is not null)
+                    await Hold.Task;
+                if (FailingDownloads > 0)
+                {
+                    FailingDownloads--;
+                    throw new HttpRequestException("download cut off");
+                }
+            }
+            finally
+            {
+                _running--;
+            }
         }
 
         public void InstallOnExit() => InstallsOnExit++;
