@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
 
-public class SingerQueueService : ISingerQueueService, IDisposable
+public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDisposable
 {
     private const string _cacheKey = "singer-queue";
 
@@ -37,10 +37,15 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     // Set under _lock, so a prune queued before disposal and started after it writes nothing.
     private bool _disposed;
 
+    // False only for the queue's own pick after a song. A selection restored at start counts as the
+    // host's: who made it is not saved, and sparing a singer one song too long is the safe mistake.
+    private bool _selectedByHost = true;
+
     public IReadOnlyList<KHostUser> Users => _cachedUsers.AsReadOnly();
     public Guid? SelectedUserId { get; private set; }
     public KHostUser? SelectedUser =>
         SelectedUserId is { } id ? _cachedUsers.FirstOrDefault(u => u.Id == id) : null;
+    public Guid? HostSelectedUserId => _selectedByHost ? SelectedUserId : null;
     public bool IsTopSlotLocked { get; private set; }
 
     /// <summary>The reconcile the last <see cref="UsersChanged"/> started; it runs detached from the announcement.</summary>
@@ -176,13 +181,17 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     {
         // A reselect of who's already selected changes nothing; skipping it is what lets a caller's
         // redundant SelectUserAsync right after AddUserAsync land as a no-op instead of a second announce.
+        // The host clicking the singer the queue picked after a song still makes the pick theirs.
         if (userId == SelectedUserId)
+        {
+            _selectedByHost = true;
             return;
+        }
 
         await _lock.WaitAsync();
         try
         {
-            await SelectUserLockedAsync(userId);
+            await SelectUserLockedAsync(userId, byHost: true);
         }
         finally
         {
@@ -219,7 +228,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
         try
         {
             await AddUserLockedAsync(userId);
-            await SelectUserLockedAsync(userId);
+            await SelectUserLockedAsync(userId, byHost: true);
         }
         finally
         {
@@ -287,6 +296,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             var idx = _userIds.IndexOf(userId);
 
             SelectedUserId = userId;
+            _selectedByHost = true;
 
             if (idx > 0 && !(idx == 1 && IsTopSlotLocked))
             {
@@ -315,6 +325,7 @@ public class SingerQueueService : ISingerQueueService, IDisposable
             var idx = _userIds.IndexOf(userId);
 
             SelectedUserId = userId;
+            _selectedByHost = true;
 
             // Mirrors MoveUserUpAsync's guard: index 0 is the locked slot here, so leaving it
             // downward is exactly as forbidden as another singer displacing it from above.
@@ -647,9 +658,10 @@ public class SingerQueueService : ISingerQueueService, IDisposable
     }
 
     // Assumes _lock is held, for RotateQueueAsync to call it without re-entering the semaphore.
-    private async Task SelectUserLockedAsync(Guid? userId)
+    private async Task SelectUserLockedAsync(Guid? userId, bool byHost)
     {
         SelectedUserId = userId;
+        _selectedByHost = byHost;
 
         _logger.LogInformation("Selected user {UserId}", userId);
 
@@ -658,12 +670,13 @@ public class SingerQueueService : ISingerQueueService, IDisposable
 
     // Assumes _lock is held, for RotateQueueAsync to call it without re-entering the semaphore.
     // An empty queue still has to select nobody and notify, or the singer who just finished
-    // stays cached and unsaved after leaving.
+    // stays cached and unsaved after leaving. The queue's own pick, not the host's: the idle-singer
+    // rule spares only a singer the host chose.
     private async Task SelectFirstUserInQueueLockedAsync()
     {
         Guid? firstId = _userIds.Count > 0 ? _userIds[0] : null;
 
-        await SelectUserLockedAsync(firstId);
+        await SelectUserLockedAsync(firstId, byHost: false);
     }
 
     // Never called with _lock held: publishing must not block on a handler that calls back in.

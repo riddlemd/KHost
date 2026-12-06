@@ -11,8 +11,9 @@ namespace KHost.Domain.Services;
 /// <remarks>The wait starts the first time a singer is seen with nothing queued and is forgotten the
 /// moment they have a song again, so it always counts from when they last ran out. A change to the
 /// queue or the songs is looked at straight away, so the wait starts on time; a clock checks the rest.
-/// The singer on the mic is never removed, even while their last song plays, nor the one the console
-/// has selected, whom the host may be working with.</remarks>
+/// The singer on the mic is never removed, even while their last song plays, nor the one the host
+/// selected, whom the host may be working with. The queue's own pick of its first singer after a song
+/// is not the host choosing, so it spares nobody.</remarks>
 public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
 {
     /// <summary>How often the waits are checked: removal lands within this of the venue's minutes.</summary>
@@ -21,6 +22,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
     private readonly ILogger<IdleSingerRemover> _logger;
     private readonly IVenuesService _venues;
     private readonly ISingerQueueService _queue;
+    private readonly IHostSelectedSinger _hostSelection;
     private readonly IPerformanceService _performances;
     private readonly TimeProvider _time;
     private readonly ITimer _clock;
@@ -37,6 +39,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
         IMessageBroker broker,
         IVenuesService venues,
         ISingerQueueService queue,
+        IHostSelectedSinger hostSelection,
         IPerformanceService performances,
         IServiceProvider services,
         TimeProvider time)
@@ -44,6 +47,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
         _logger = logger;
         _venues = venues;
         _queue = queue;
+        _hostSelection = hostSelection;
         _performances = performances;
         _services = services;
         _time = time;
@@ -89,7 +93,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
 
             // The host may be picking their song right now. Treated like having one, so the wait
             // starts from zero once the host moves on.
-            var selected = _queue.SelectedUserId;
+            var selected = _hostSelection.HostSelectedUserId;
             var limit = TimeSpan.FromMinutes(minutes);
             var now = _time.GetUtcNow();
             var idle = new HashSet<Guid>();

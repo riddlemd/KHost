@@ -13,6 +13,7 @@ public class IdleSingerRemoverTests : IDisposable
 {
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly ISingerQueueService _queue = Substitute.For<ISingerQueueService>();
+    private readonly IHostSelectedSinger _hostSelection = Substitute.For<IHostSelectedSinger>();
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
@@ -37,7 +38,7 @@ public class IdleSingerRemoverTests : IDisposable
 
     private IdleSingerRemover Remover()
         => _remover ??= new IdleSingerRemover(
-            NullLogger<IdleSingerRemover>.Instance, _broker, _venues, _queue, _performances,
+            NullLogger<IdleSingerRemover>.Instance, _broker, _venues, _queue, _hostSelection, _performances,
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), _time);
 
     private void Minutes(int minutes)
@@ -141,13 +142,13 @@ public class IdleSingerRemoverTests : IDisposable
     public async Task TheSelectedSinger_IsNeverRemoved_AndTheirWaitStartsOnceDeselected()
     {
         var ada = Waiting("Ada");
-        _queue.SelectedUserId.Returns(ada.Id);
+        _hostSelection.HostSelectedUserId.Returns(ada.Id);
 
         await Remover().SweepAsync();
         await At(TimeSpan.FromHours(1));
         await _queue.DidNotReceive().RemoveUserAsync(Arg.Any<Guid>());
 
-        _queue.SelectedUserId.Returns((Guid?)null);
+        _hostSelection.HostSelectedUserId.Returns((Guid?)null);
         await At(TimeSpan.Zero);
         await At(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
         await _queue.DidNotReceive().RemoveUserAsync(Arg.Any<Guid>());
