@@ -11,7 +11,6 @@ public partial class DropdownMenu : IAsyncDisposable
     [Parameter] public RenderFragment? Items { get; set; }
     [Parameter] public string Class { get; set; } = "";
     [Parameter] public string? Title { get; set; }
-    [Parameter] public bool Disabled { get; set; }
 
     /// <summary>Set false for menus holding toggles, which should survive being clicked.</summary>
     [Parameter] public bool CloseOnItemClick { get; set; } = true;

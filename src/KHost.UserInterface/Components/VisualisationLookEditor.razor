@@ -119,14 +119,11 @@
         }
     }
 
-    @if (ShowPreview)
-    {
-        <iframe @ref="_preview" class="kh-visualisation-look__preview" title="Preview of this visualisation"
-                src="visualiser-preview.html" sandbox="allow-scripts"
-                data-kh-visualiser-preview></iframe>
-        <p class="kh-note">
-            The preview plays a made-up beat under two sample lines, and shows every
-            change as you make it. A song on the screen reacts to its own music.
-        </p>
-    }
+    <iframe @ref="_preview" class="kh-visualisation-look__preview" title="Preview of this visualisation"
+            src="visualiser-preview.html" sandbox="allow-scripts"
+            data-kh-visualiser-preview></iframe>
+    <p class="kh-note">
+        The preview plays a made-up beat under two sample lines, and shows every
+        change as you make it. A song on the screen reacts to its own music.
+    </p>
 </fieldset>

@@ -45,8 +45,6 @@ public partial class VisualisationLookEditor
 
     [Parameter] public bool Disabled { get; set; }
 
-    [Parameter] public bool ShowPreview { get; set; } = true;
-
     private bool IsAvailable
         => Look.PresetSource == VisualiserPresetSource.Video || Presets.Any(p => p.Source == Look.PresetSource && p.Name == Look.PresetName);
 
@@ -72,8 +70,6 @@ public partial class VisualisationLookEditor
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!ShowPreview) return;
-
         if (Look is { PresetSource: VisualiserPresetSource.Video, VideoMediaId: { } videoId } && _previewVideo?.MediaId != videoId)
         {
             var video = await Media.ReadAsync(videoId);
