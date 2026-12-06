@@ -1,7 +1,6 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
-using KHost.Domain.Services.FFmpeg;
 using KHost.Domain.Services.VideoEncoding;
 using Microsoft.Extensions.Logging;
 
