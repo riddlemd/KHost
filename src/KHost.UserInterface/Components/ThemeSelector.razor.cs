@@ -5,6 +5,7 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Components;
 
+/// <summary>The setup wizard's theme menu: the current theme, and the settings menu's list of them.</summary>
 public partial class ThemeSelector : IDisposable
 {
     [Inject] private IThemeService ThemeService { get; set; } = default!;
@@ -18,12 +19,6 @@ public partial class ThemeSelector : IDisposable
         _subscriptions.Add(Broker.Subscribe<ThemeChanged>(_ => OnStateChanged(null, EventArgs.Empty)));
         _subscriptions.Add(Broker.Subscribe<ThemesChanged>(_ => OnStateChanged(null, EventArgs.Empty)));
     }
-
-    private Task SetThemeAsync(string theme) => ThemeService.SetThemeAsync(theme);
-
-    // A custom theme carries a name of its own; only a built-in is named by its filename.
-    private string DisplayName(string? theme)
-        => string.IsNullOrEmpty(theme) ? "" : ThemeService.DisplayNameFor(theme) ?? theme;
 
     private void OnStateChanged(object? sender, EventArgs e)
         => _ = InvokeAsync(StateHasChanged);

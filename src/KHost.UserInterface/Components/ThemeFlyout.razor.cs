@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components;
 
-/// <summary>The settings menu's theme switcher.</summary>
+/// <summary>The theme list the settings menu and the setup wizard's theme menu both show.</summary>
 public partial class ThemeFlyout
 {
     [Inject] private IThemeService ThemeService { get; set; } = default!;
