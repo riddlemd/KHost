@@ -50,6 +50,10 @@ public interface IShortModePlans
     /// <summary>The song's plan as it stands, from memory or its file; null when there is none.</summary>
     ShortPlan? Read(Guid mediaId);
 
+    /// <summary>The song's plan when it was worked out from the backing track in <paramref name="stems"/>;
+    /// null when there is none or it came from another track (a single-use song fetched again).</summary>
+    Task<ShortPlan?> ReadForAsync(Media media, IReadOnlyList<StemSource> stems, CancellationToken cancellationToken = default);
+
     /// <summary>Whether the song can have a short version: its timing has bars. Read once, then remembered.</summary>
     Task<bool> IsOfferedAsync(Media media, CancellationToken cancellationToken = default);
 
@@ -150,26 +154,36 @@ public sealed class ShortModePlans : IShortModePlans
         return Read(mediaId) is not null ? ShortPlanStatus.Ready : ShortPlanStatus.Unknown;
     }
 
+    /// <remarks>A plan from other rules is not one: every caller then asks for a new one, which keeps
+    /// the old plan's off switches.</remarks>
     public ShortPlan? Read(Guid mediaId)
     {
         if (_plans.TryGetValue(mediaId, out var held)) return held;
 
-        var path = PathOf(mediaId);
-        if (!File.Exists(path)) return null;
+        if (ReadFile(mediaId) is not { RulesVersion: ShortModeRules.Version } plan) return null;
 
-        try
+        _plans[mediaId] = plan;
+        return plan;
+    }
+
+    public async Task<ShortPlan?> ReadForAsync(Media media, IReadOnlyList<StemSource> stems, CancellationToken cancellationToken = default)
+    {
+        if (Read(media.Id) is not { } plan) return null;
+        if (stems.FirstOrDefault(stem => stem.Role == AudioTrackRole.Music) is not { } music) return plan;
+
+        string hash;
+        try { hash = await HashAsync(_stems.ResolveStemInput(music.Url), cancellationToken); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (JsonSerializer.Deserialize<ShortPlan>(File.ReadAllText(path), Json) is not { } plan) return null;
-
-            _plans[mediaId] = plan;
+            // Can't tell: played as kept, as before there was a check.
+            _logger.LogWarning(ex, "Could not check the backing track of '{Title}' against its short version", media.Title);
             return plan;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            // A cache file: worked out again rather than trusted half-read.
-            _logger.LogWarning(ex, "Could not read the short version of media {MediaId}; it will be worked out again", mediaId);
-            return null;
-        }
+
+        if (hash == plan.AudioHash) return plan;
+
+        _logger.LogInformation("The backing track of '{Title}' changed since its short version was worked out", media.Title);
+        return null;
     }
 
     public async Task<bool> IsOfferedAsync(Media media, CancellationToken cancellationToken = default)
@@ -301,7 +315,8 @@ public sealed class ShortModePlans : IShortModePlans
                 LeftInFull = left,
             };
 
-            plan = CarrySwitches(Read(media.Id), plan, BarLength(lyrics.Bars));
+            // From the file, so a plan from older rules hands its switches on too.
+            plan = CarrySwitches(ReadFile(media.Id), plan, BarLength(lyrics.Bars));
 
             await _write.WaitAsync();
             try { await WriteAsync(media.Id, plan); }
@@ -352,10 +367,29 @@ public sealed class ShortModePlans : IShortModePlans
         return lengths[lengths.Count / 2];
     }
 
-    private static async Task<string> HashAsync(string path)
+    private static async Task<string> HashAsync(string path, CancellationToken cancellationToken = default)
     {
         await using var file = File.OpenRead(path);
-        return Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken));
+    }
+
+    /// <summary>The song's file as it is on disk, whatever rules made it; null when there is none or
+    /// it can't be read.</summary>
+    private ShortPlan? ReadFile(Guid mediaId)
+    {
+        var path = PathOf(mediaId);
+        if (!File.Exists(path)) return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<ShortPlan>(File.ReadAllText(path), Json);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            // A cache file: worked out again rather than trusted half-read.
+            _logger.LogWarning(ex, "Could not read the short version of media {MediaId}; it will be worked out again", mediaId);
+            return null;
+        }
     }
 
     /// <summary>Atomic: written beside and moved over, so a reader never sees half a plan.</summary>

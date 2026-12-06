@@ -272,7 +272,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <remarks>Only where the page mixes the stems itself — the written key and tempo on KHost's
     /// own screen — since that is where the jumps are made. A plan with every switch off still
     /// loads as pieces, so a cut switched back on mid-song can still be honoured.</remarks>
-    private void TakeShortVersion(Media media, DisplayLoad load)
+    private async Task TakeShortVersionAsync(Media media, DisplayLoad load)
     {
         if (_shortPlayback is null) return;
 
@@ -281,7 +281,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (_shortPlans is { Enabled: true } plans && CurrentPerformance is { Short: true })
         {
             var pageMixes = load.StreamUrl is null && load.Stems.Count > 0;
-            var plan = plans.Read(media.Id);
+
+            // Checked against the backing track it loaded with: one fetched again may differ, and
+            // the old cuts would land in the wrong places.
+            var plan = pageMixes ? await plans.ReadForAsync(media, load.Stems) : plans.Read(media.Id);
 
             if (plan is null)
             {
@@ -1020,7 +1023,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             var changes = _sound.Changes;
 
             var load = await BuildLoadAsync(media, TimeSpan.Zero);
-            TakeShortVersion(media, load);
+            await TakeShortVersionAsync(media, load);
             await LoadOntoDisplayAsync(load);
 
             // A key, tempo or mix change made while the song was opening found no stream to

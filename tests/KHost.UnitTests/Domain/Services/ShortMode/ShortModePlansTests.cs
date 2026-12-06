@@ -1,3 +1,4 @@
+using System.Text.Json;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
@@ -130,6 +131,54 @@ public sealed class ShortModePlansTests : IDisposable
         await _decoder.Received(2).DecodeAsync(_stem, Arg.Any<CancellationToken>());
         Assert.False(Assert.Single(Plans().Read(_media.Id)!.Cuts).On);
     }
+
+    /// <summary>A rules bump: the kept plan is not used, so every caller asks for a new one, and the
+    /// new one keeps the host's off switches.</summary>
+    [Fact]
+    public async Task Read_APlanFromOlderRules_IsWorkedOutAgain_KeepingTheHostsOffSwitches()
+    {
+        var plans = await WorkedOutAsync();
+        await plans.SetCutAsync(_media.Id, 0, false);
+        var stale = plans.Read(_media.Id)! with { RulesVersion = ShortModeRules.Version - 1 };
+        File.WriteAllText(Path.Combine(_directory, $"{_media.Id:N}.json"), JsonSerializer.Serialize(stale, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        var afterRestart = Plans();
+
+        Assert.Null(afterRestart.Read(_media.Id));
+        Assert.NotEqual(ShortPlanStatus.Ready, afterRestart.StatusOf(_media.Id));
+        Assert.Null(afterRestart.TimelineFor(new Performance { MediaId = _media.Id, Short = true }));
+
+        await WorkedOutAsync(afterRestart);
+
+        await _decoder.Received(2).DecodeAsync(_stem, Arg.Any<CancellationToken>());
+        var replanned = afterRestart.Read(_media.Id)!;
+        Assert.Equal(ShortModeRules.Version, replanned.RulesVersion);
+        Assert.False(Assert.Single(replanned.Cuts).On);
+    }
+
+    /// <summary>A song that came back with a different backing track: the kept plan is not played.</summary>
+    [Fact]
+    public async Task ReadFor_ADifferentBackingTrack_IsNull()
+    {
+        var plans = await WorkedOutAsync();
+        File.WriteAllBytes(_stem, [9, 9, 9]);
+
+        Assert.Null(await plans.ReadForAsync(_media, MusicStem));
+    }
+
+    [Fact]
+    public async Task ReadFor_TheBackingTrackItWasWorkedOutFrom_IsThePlan()
+    {
+        var plans = await WorkedOutAsync();
+
+        Assert.Same(plans.Read(_media.Id), await plans.ReadForAsync(_media, MusicStem));
+    }
+
+    [Fact]
+    public async Task ReadFor_NoPlanYet_IsNull()
+        => Assert.Null(await Plans().ReadForAsync(_media, MusicStem));
+
+    private static readonly StemSource[] MusicStem = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)];
 
     [Fact]
     public async Task Request_AFailure_PlaysInFullAndStillClosesTheSession()

@@ -5893,6 +5893,7 @@ public class PlaybackServiceTests : IDisposable
 
         _shortPlans.Enabled.Returns(true);
         _shortPlans.Read(media.Id).Returns(plan ?? ShortPlanFor100);
+        _shortPlans.ReadForAsync(media, Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns(plan ?? ShortPlanFor100);
         return (performance, media);
     }
 
@@ -5938,12 +5939,29 @@ public class PlaybackServiceTests : IDisposable
     {
         var (performance, media) = ShortTurn();
         _shortPlans.Read(media.Id).Returns((ShortPlan?)null);
+        _shortPlans.ReadForAsync(media, Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns((ShortPlan?)null);
 
         await _service.LoadAsync(performance, media);
 
         Assert.Null(_shortPlayback.Current);
         _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
         _shortPlans.Received(1).Request(media);
+    }
+
+    /// <summary>A song fetched again with another backing track: the kept cuts would land in the
+    /// wrong places, so it plays in full and is worked out again.</summary>
+    [Fact]
+    public async Task Load_AShortTurnWhosePlanIsForAnotherBackingTrack_PlaysInFullAndAsksForANewOne()
+    {
+        var (performance, media) = ShortTurn();
+        _shortPlans.ReadForAsync(media, Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns((ShortPlan?)null);
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Null(_shortPlayback.Current);
+        _shortPlans.Received(1).Request(media);
+        await _shortPlans.Received(1).ReadForAsync(media,
+            Arg.Is<IReadOnlyList<StemSource>>(stems => stems.Any(stem => stem.Url == "http://host/media/stems/stem0.ogg")), Arg.Any<CancellationToken>());
     }
 
     /// <summary>The page plays stems only at the written key; anything else is a stream it cannot jump in.</summary>
