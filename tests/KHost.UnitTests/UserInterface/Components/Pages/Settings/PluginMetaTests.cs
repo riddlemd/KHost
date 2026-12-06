@@ -73,11 +73,4 @@ public class PluginMetaTests
 
         Assert.Equal(["by KHost"], PluginMeta.ForAvailable(entry, new PluginCatalogRelease { Version = "1.0.0" }).Select(i => i.Text));
     }
-
-    [Theory]
-    [InlineData(512, "512 B")]
-    [InlineData(36_864, "36 KB")]
-    [InlineData(2_936_013, "2.8 MB")]
-    public void FormatSize_UsesTheLargestWholeUnit(long bytes, string expected)
-        => Assert.Equal(expected, PluginMeta.FormatSize(bytes));
 }

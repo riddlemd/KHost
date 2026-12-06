@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Common.Plugins;
+using KHost.UserInterface.Models;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -32,7 +33,7 @@ public sealed record PluginUpdate(
         if (Release.Released is { } released)
             parts.Add($"released {released.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)}");
         if (Release.SizeBytes is { } size and > 0)
-            parts.Add(PluginMeta.FormatSize(size));
+            parts.Add(ByteSizeText.Format(size));
 
         return string.Join(" · ", parts);
     }

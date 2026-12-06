@@ -1,5 +1,6 @@
 using System.Globalization;
 using KHost.Abstractions.Models.Plugins;
+using KHost.UserInterface.Models;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -41,7 +42,7 @@ internal static class PluginMeta
         }
 
         if (release?.SizeBytes is { } size and > 0)
-            items.Add(new("download", FormatSize(size), "Download size"));
+            items.Add(new("download", ByteSizeText.Format(size), "Download size"));
 
         AddLink(items, "globe2", entry.Homepage, url => HostOf(url), "Website: opens in your browser");
 
@@ -63,21 +64,6 @@ internal static class PluginMeta
         var host = new Uri(url).Host;
 
         return host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
-    }
-
-    internal static string FormatSize(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB"];
-        double value = bytes;
-        var unit = 0;
-
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return $"{value.ToString(unit == 0 ? "0" : "0.#", CultureInfo.CurrentCulture)} {units[unit]}";
     }
 
     private static void AddAuthorAndLicense(List<PluginMetaItem> items, string? author, string? license)
