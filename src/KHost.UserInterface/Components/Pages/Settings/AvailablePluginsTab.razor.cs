@@ -143,11 +143,14 @@ public partial class AvailablePluginsTab
 
     private async Task InstallAsync(PluginCatalogEntry entry, PluginCatalogRelease release)
     {
+        // Read before the install: an update replaces the files, not the choice to run them, so
+        // only a first install switches the plugin on (the Installed tab's Update does the same).
+        var firstInstall = GetInstalledVersion(entry.Id) is null;
         var result = await Installer.InstallAsync(entry, release);
 
         // Enabling is the Plugins service's to record, not the installer's. The host asked for
         // this plugin by installing it, so it should be on when the payload lands.
-        if (result.State == PluginInstallState.Staged)
+        if (firstInstall && result.State == PluginInstallState.Staged)
         {
             var id = entry.Id.ToString();
 

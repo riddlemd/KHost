@@ -411,6 +411,42 @@ public class PluginsManagerPageTests : BunitContext
     }
 
     [Fact]
+    public void AvailableRow_Install_Confirmed_SwitchesTheNewPluginOn()
+    {
+        // The host asked for it by installing it, so it runs once the payload lands.
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        ConfirmDialogs();
+        var fresh = Guid.NewGuid();
+        var release = CatalogRelease("1.0.0");
+        var entry = CatalogEntry(fresh, "Fresh", release);
+        _installer.InstallAsync(entry, release).Returns(new PluginInstallInfo { PluginId = fresh, Name = "Fresh", Version = "1.0.0", StartedUtc = DateTime.UtcNow, State = PluginInstallState.Staged });
+
+        var cut = RenderAvailable(entry);
+        cut.FindAll($"{AvailableRowSelector} button").Single(b => b.TextContent.Contains("Install")).Click();
+
+        _installer.Received(1).InstallAsync(entry, release);
+        _pluginsService.Received(1).SetEnabledAsync(fresh.ToString(), true);
+    }
+
+    [Fact]
+    public void AvailableRow_Update_Confirmed_LeavesASwitchedOffPluginOff()
+    {
+        // The same update from the Installed tab leaves the switch alone; this tab must agree, or
+        // the update quietly turns on a plugin the host switched off (and Undo leaves it on).
+        Arrange(Plugin(PluginStatus.Disabled), enabled: false);
+        ConfirmDialogs();
+        var release = CatalogRelease("2.0.0");
+        var entry = CatalogEntry(PluginId, "Test Plugin", release);
+        _installer.InstallAsync(entry, release).Returns(new PluginInstallInfo { PluginId = PluginId, Name = "Test Plugin", Version = "2.0.0", StartedUtc = DateTime.UtcNow, State = PluginInstallState.Staged });
+
+        var cut = RenderAvailable(entry);
+        cut.FindAll($"{AvailableRowSelector} button").Single(b => b.TextContent.Contains("Update")).Click();
+
+        _installer.Received(1).InstallAsync(entry, release);
+        _pluginsService.DidNotReceive().SetEnabledAsync(Arg.Any<string>(), Arg.Any<bool>());
+    }
+
+    [Fact]
     public void Undo_APendingRemovalOnALoadedPlugin_EnablesItAgain()
     {
         Arrange(Plugin(PluginStatus.Loaded), enabled: false);
