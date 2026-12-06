@@ -13,6 +13,7 @@ namespace KHost.UnitTests.Domain.Services;
 /// minutes, in either order. The mark lasts until they sing that turn, leave, or the host clears it.</summary>
 public class TipMovesTests : IDisposable
 {
+    // 9:40 pm the evening before, in the test zone (UTC-6, no summer time); the night ends at 4 am.
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-12-05T03:40:00Z");
 
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
@@ -29,7 +30,9 @@ public class TipMovesTests : IDisposable
         _ben = Waiting("Ben");
         _dev = Waiting("Dev");
         _queue.Users.Returns(_ => _waiting.ToList());
+        _time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(-6), "Test", "Test"));
         _moves = new TipMoves(_broker, _queue,
+            new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), _time),
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), _time);
     }
 
@@ -224,6 +227,58 @@ public class TipMovesTests : IDisposable
         _moves.MovedUp(_ben, 3);
 
         Assert.Equal(new TipMove(3, 500, Start), _moves.For(_ben));
+    }
+
+    /// <summary>Tonight only: KHost left running, Ben still waiting and not sung since. Past the 4 am
+    /// cut-off the mark is gone, read straight away or after a tidy.</summary>
+    [Fact]
+    public void TheMark_EndsWithTheNight()
+    {
+        _moves.MovedUp(_ben, 2);
+        _moves.Tipped(_ben, 500);
+        _time.Advance(TimeSpan.FromHours(6) + TimeSpan.FromMinutes(20));   // 4 am
+
+        Assert.Null(_moves.For(_ben));
+
+        _moves.Tidy();
+        Assert.Null(_moves.For(_ben));
+    }
+
+    [Fact]
+    public void TheMark_StaysUntilTheCutOff()
+    {
+        _moves.MovedUp(_ben, 2);
+        _moves.Tipped(_ben, 500);
+        _time.Advance(TimeSpan.FromHours(6) + TimeSpan.FromMinutes(19));   // 3:59 am
+        _moves.Tidy();
+
+        Assert.NotNull(_moves.For(_ben));
+    }
+
+    /// <summary>A move just before the cut-off and a tip just after it are on different nights.</summary>
+    [Fact]
+    public void AMoveAndATip_EitherSideOfTheCutOff_MarkNobody()
+    {
+        _time.Advance(TimeSpan.FromHours(6) + TimeSpan.FromMinutes(19));   // 3:59 am
+        _moves.MovedUp(_ben, 2);
+        _time.Advance(TimeSpan.FromMinutes(1));                            // 4:00 am
+        _moves.Tipped(_ben, 500);
+
+        Assert.Null(_moves.For(_ben));
+    }
+
+    [Fact]
+    public async Task TheNightEnding_IsAnnouncedOnTheNextTidy()
+    {
+        _moves.MovedUp(_ben, 2);
+        _moves.Tipped(_ben, 500);
+        var announced = 0;
+        using var _ = _broker.Subscribe<TipMovesChanged>(_ => announced++);
+
+        _time.Advance(TimeSpan.FromHours(20));
+        await _broker.PublishAsync(new SingerQueueChanged());
+
+        Assert.Equal(1, announced);
     }
 
     [Fact]

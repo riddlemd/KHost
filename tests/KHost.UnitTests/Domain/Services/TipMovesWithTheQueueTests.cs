@@ -47,7 +47,9 @@ public sealed class TipMovesWithTheQueueTests : IDisposable
         _queue = new SingerQueueService(NullLogger<SingerQueueService>.Instance, Substitute.For<ICacheService>(), _performances,
             _users, _performancesRepository, venues, Substitute.For<IAnalyticsService>(),
             new QueueRotationStrategyFactory([new FifoStrategy()]), Substitute.For<IShowNightClock>(), _broker);
-        _tipMoves = new TipMoves(_broker, _queue, new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), _time);
+        _tipMoves = new TipMoves(_broker, _queue,
+            new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), _time),
+            new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), _time);
     }
 
     public void Dispose()
