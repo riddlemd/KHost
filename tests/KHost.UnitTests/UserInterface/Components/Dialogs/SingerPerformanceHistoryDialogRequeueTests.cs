@@ -32,6 +32,7 @@ public class SingerPerformanceHistoryDialogRequeueTests : BunitContext
     {
         var media = new Media { Id = Guid.NewGuid(), FilePath = "/karaoke/youtube/abc.mp4", Title = "Africa", Artist = "Toto", Status = status };
         _mediaService.ReadAsync(media.Id).Returns(media);
+        _mediaService.ReadsMany(id => id == media.Id ? media : null);
         _performances
             .ReadBySingerIdAsync(_singerId, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<PerformanceFilter>(), Arg.Any<DateTime?>())
             .Returns(new PaginatedResult<Performance>

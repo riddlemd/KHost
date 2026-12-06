@@ -68,10 +68,8 @@ public partial class SingerPerformanceHistoryDialog
         var sungTonight = await PerformanceService.CountSungSinceAsync([UserId], ShowNight.TonightStartedAtUtc());
         _sungTonight = sungTonight.GetValueOrDefault(UserId);
 
-        var mediaIds = _paginatedPerformances.Items.Select(p => p.MediaId).Distinct().ToList();
-        var mediaResults = await Task.WhenAll(mediaIds.Select(id => MediaService.ReadAsync(id)));
-
-        _media = mediaResults.Where(m => m is not null).Cast<Media>().ToList();
+        // One query for the page's songs; a song since removed from the library is left out.
+        _media = [.. await MediaService.ReadManyAsync(_paginatedPerformances.Items.Select(p => p.MediaId).Distinct())];
 
         StateHasChanged();
     }

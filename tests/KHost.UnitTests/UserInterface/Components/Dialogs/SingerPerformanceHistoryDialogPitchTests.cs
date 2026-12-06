@@ -32,6 +32,8 @@ public class SingerPerformanceHistoryDialogPitchTests : BunitContext
 
         _mediaService.ReadAsync(_media.Id).Returns(_media);
 
+        _mediaService.ReadsMany(id => id == _media.Id ? _media : null);
+
         var appSettings = Substitute.For<IAppSettingsService>();
         appSettings.Current.Returns(new AppSettings());
 

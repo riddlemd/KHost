@@ -33,6 +33,8 @@ public class SingerPerformanceHistoryDialogEditPerformanceTests : BunitContext
         _sung = new Performance { Id = Guid.NewGuid(), SingerId = _singerId, MediaId = _media.Id, Pitch = -1, SungAs = "flo" };
 
         _mediaService.ReadAsync(_media.Id).Returns(_media);
+
+        _mediaService.ReadsMany(id => id == _media.Id ? _media : null);
         _performances
             .ReadBySingerIdAsync(_singerId, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<PerformanceFilter>(), Arg.Any<DateTime?>())
             .Returns(_ => new PaginatedResult<Performance> { Items = [_sung], TotalCount = 1, PageNumber = 1, PageSize = 25 });
