@@ -22,6 +22,17 @@ public class ConfirmationDialogTests : BunitContext
         JSInterop.VerifyInvoke("focusFirstInput");
     }
 
+    /// <summary>The header draws the icon the dialog was given (a warning triangle unless told
+    /// otherwise), not a glyph named after the parameter.</summary>
+    [Fact]
+    public void TheHeader_DrawsTheWarningIcon()
+    {
+        var cut = Render<ConfirmationDialog>(p => p.Add(d => d.IsOpen, true));
+
+        Assert.Single(cut.FindAll(".kh-dialog__header i.bi-exclamation-triangle-fill"));
+        Assert.Empty(cut.FindAll(".kh-dialog__header i.bi-TitleIcon"));
+    }
+
     [Fact]
     public void Escape_Cancels()
     {

@@ -5,7 +5,7 @@
 <Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
     <Header>
         @if(!string.IsNullOrWhiteSpace(TitleIcon)) {
-             <Icon Name="TitleIcon" />
+             <Icon Name="@TitleIcon" />
         }
         @Title
     </Header>
