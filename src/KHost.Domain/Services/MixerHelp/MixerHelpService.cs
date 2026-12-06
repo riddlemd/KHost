@@ -77,7 +77,7 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
     private readonly IMessageBroker _broker;
     private readonly IShowNightClock _night;
     private readonly TimeProvider _time;
-    private readonly string _directory;
+    private readonly MediaKeyedJsonFiles<Kept> _files;
 
     // Resolved on use: playback is built from the display providers, and asking for it in the
     // constructor closes a ring.
@@ -113,7 +113,7 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         _night = night;
         _services = services;
         _time = time;
-        _directory = directory ?? Path.Combine(AppPaths.Cache, "mixer-help");
+        _files = new(directory ?? Path.Combine(AppPaths.Cache, "mixer-help"), Json, logger);
 
         _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => OnPlayback()));
 
@@ -266,64 +266,35 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
     {
         if (_kept.TryGetValue(mediaId, out var held)) return held;
 
-        var kept = ReadFile(PathOf(mediaId));
+        var kept = ReadFile(mediaId);
         if (kept is not null) _kept[mediaId] = kept;
 
         return kept;
     }
 
-    private Kept? ReadFile(string path)
-    {
-        if (!File.Exists(path)) return null;
-
-        try
-        {
-            // A measurement taken by older rules is taken again.
-            return JsonSerializer.Deserialize<Kept>(File.ReadAllText(path), Json) is { Version: MixerHelpRules.Version } kept
-                ? kept
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning(ex, "Could not read the mixer help kept at {Path}; the song will be measured again", path);
-            return null;
-        }
-    }
+    /// <summary>A measurement taken by older rules is taken again.</summary>
+    private Kept? ReadFile(Guid mediaId) => _files.Read(mediaId) is { Version: MixerHelpRules.Version } kept ? kept : null;
 
     /// <summary>Every song measured so far, for the gain before tonight's first song.</summary>
     private void LoadAll()
     {
-        if (_loadedAll || !Directory.Exists(_directory)) return;
+        if (_loadedAll) return;
 
-        foreach (var path in Directory.EnumerateFiles(_directory, "*.json"))
+        foreach (var id in _files.Songs())
         {
-            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var id) || _kept.ContainsKey(id)) continue;
-            if (ReadFile(path) is { } kept) _kept[id] = kept;
+            if (_kept.ContainsKey(id)) continue;
+            if (ReadFile(id) is { } kept) _kept[id] = kept;
         }
 
         _loadedAll = true;
     }
 
+    /// <summary>Held for this run even when the file could not be written; measured again next time.</summary>
     private void Write(Guid mediaId, Kept kept)
     {
         _kept[mediaId] = kept;
-
-        try
-        {
-            Directory.CreateDirectory(_directory);
-            var path = PathOf(mediaId);
-            var temporary = path + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(kept, Json));
-            File.Move(temporary, path, overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Still held for this run; measured again next time.
-            _logger.LogWarning(ex, "Could not keep the mixer help for media {MediaId}", mediaId);
-        }
+        _files.Write(mediaId, kept);
     }
-
-    private string PathOf(Guid mediaId) => Path.Combine(_directory, $"{mediaId:N}.json");
 
     private static long LengthOf(string path)
     {

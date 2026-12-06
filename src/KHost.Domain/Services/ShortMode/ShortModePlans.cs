@@ -112,7 +112,7 @@ public sealed class ShortModePlans : IShortModePlans
     private readonly IBackingTrackDecoder _decoder;
     private readonly IHttpClientFactory _http;
     private readonly IMessageBroker _broker;
-    private readonly string _directory;
+    private readonly MediaKeyedJsonFiles<ShortPlan> _files;
     private readonly TimeProvider _time;
 
     private readonly ConcurrentDictionary<Guid, ShortPlan> _plans = new();
@@ -148,7 +148,7 @@ public sealed class ShortModePlans : IShortModePlans
         _decoder = decoder;
         _http = http;
         _broker = broker;
-        _directory = directory ?? Path.Combine(AppPaths.Cache, "short-mode");
+        _files = new(directory ?? Path.Combine(AppPaths.Cache, "short-mode"), Json, logger);
         _time = time ?? TimeProvider.System;
     }
 
@@ -168,7 +168,7 @@ public sealed class ShortModePlans : IShortModePlans
     {
         if (_plans.TryGetValue(mediaId, out var held)) return held;
 
-        if (ReadFile(mediaId) is not { RulesVersion: ShortModeRules.Version } plan) return null;
+        if (_files.Read(mediaId) is not { RulesVersion: ShortModeRules.Version } plan) return null;
 
         _plans[mediaId] = plan;
         return plan;
@@ -257,7 +257,7 @@ public sealed class ShortModePlans : IShortModePlans
         {
             if (Read(mediaId) is not { } plan || change(plan) is not { } changed) return null;
 
-            await WriteAsync(mediaId, changed);
+            Write(mediaId, changed);
         }
         finally
         {
@@ -341,11 +341,11 @@ public sealed class ShortModePlans : IShortModePlans
             };
 
             // From the file, so a plan from older rules hands its switches on too.
-            plan = CarrySwitches(ReadFile(media.Id), plan, BarLength(lyrics.Bars));
+            plan = CarrySwitches(_files.Read(media.Id), plan, BarLength(lyrics.Bars));
 
             // Work given up on writes nothing.
             await _write.WaitAsync(cancellationToken);
-            try { await WriteAsync(media.Id, plan); }
+            try { Write(media.Id, plan); }
             finally { _write.Release(); }
 
             _logger.LogInformation(
@@ -414,38 +414,10 @@ public sealed class ShortModePlans : IShortModePlans
     private static bool IsWebAddress(string input)
         => Uri.TryCreate(input, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
-    /// <summary>The song's file as it is on disk, whatever rules made it; null when there is none or
-    /// it can't be read.</summary>
-    private ShortPlan? ReadFile(Guid mediaId)
+    /// <summary>Kept in the song's file, and held for this run even when the file could not be written.</summary>
+    private void Write(Guid mediaId, ShortPlan plan)
     {
-        var path = PathOf(mediaId);
-        if (!File.Exists(path)) return null;
-
-        try
-        {
-            return JsonSerializer.Deserialize<ShortPlan>(File.ReadAllText(path), Json);
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            // A cache file: worked out again rather than trusted half-read.
-            _logger.LogWarning(ex, "Could not read the short version of media {MediaId}; it will be worked out again", mediaId);
-            return null;
-        }
-    }
-
-    /// <summary>Atomic: written beside and moved over, so a reader never sees half a plan.</summary>
-    private async Task WriteAsync(Guid mediaId, ShortPlan plan)
-    {
-        Directory.CreateDirectory(_directory);
-
-        var path = PathOf(mediaId);
-        var temporary = path + ".tmp";
-
-        await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(plan, Json));
-        File.Move(temporary, path, overwrite: true);
-
+        _files.Write(mediaId, plan);
         _plans[mediaId] = plan;
     }
-
-    private string PathOf(Guid mediaId) => Path.Combine(_directory, $"{mediaId:N}.json");
 }

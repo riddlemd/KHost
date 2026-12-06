@@ -338,6 +338,23 @@ public sealed class ShortModePlansTests : IDisposable
         Assert.Equal(1, announced);
     }
 
+    /// <summary>A disk that refuses the write costs the file, not the switch: it holds for tonight,
+    /// and no half-written file is left behind.</summary>
+    [Fact]
+    public async Task SetCut_AFileThatCannotBeWritten_StillSwitchesForTonight()
+    {
+        var plans = await WorkedOutAsync();
+        var path = Path.Combine(_directory, $"{_media.Id:N}.json");
+        File.Delete(path);
+        Directory.CreateDirectory(path);   // where the file goes, so the move over it fails
+
+        var changed = await plans.SetCutAsync(_media.Id, 0, false);
+
+        Assert.False(Assert.Single(changed!.Cuts).On);
+        Assert.False(Assert.Single(plans.Read(_media.Id)!.Cuts).On);
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
     [Fact]
     public async Task SetCut_NoSuchCut_IsNull()
         => Assert.Null(await (await WorkedOutAsync()).SetCutAsync(_media.Id, 5, false));
