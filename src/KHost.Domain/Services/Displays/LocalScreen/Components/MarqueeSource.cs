@@ -17,23 +17,11 @@ internal sealed class MarqueeSource : IScreenComponentSource
 {
     public ScreenItem Item => ScreenItem.Marquee;
 
-    /// <summary>Who is next, however the queue, the turns or the mic moved it; and the queue and its
-    /// songs themselves, since the message's <c>{singers-count}</c> and <c>{songs-count}</c> count them,
-    /// and a singer joining at the back or a song added behind someone's next moves no one who is next.</summary>
+    /// <summary>Who is next, however the queue, the turns or the mic moved it. That covers the message's
+    /// <c>{singers-count}</c> and <c>{songs-count}</c> too: <see cref="IUpNextService"/> announces after
+    /// every queue and performance change, even one that moves no one who is next.</summary>
     public IDisposable Watch(IMessageBroker broker, Action changed)
-        => new All(
-            broker.Subscribe<UpNextChanged>(_ => changed()),
-            broker.Subscribe<SingerQueueChanged>(_ => changed()),
-            broker.Subscribe<PerformancesChanged>(_ => changed()));
-
-    private sealed class All(params IDisposable[] subscriptions) : IDisposable
-    {
-        public void Dispose()
-        {
-            foreach (var subscription in subscriptions)
-                subscription.Dispose();
-        }
-    }
+        => broker.Subscribe<UpNextChanged>(_ => changed());
 
     public async Task<ScreenComponentContent?> ReadAsync(ScreenComponentContext context, CancellationToken cancellationToken = default)
     {

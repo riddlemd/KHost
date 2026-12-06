@@ -672,10 +672,10 @@ public class LocalScreenDisplayProviderTests
         { new ScreenLayoutDraftChanged(),        [.. ScreenLayouts.Items],                                      true  },
         { new UpNextChanged(),                   [ScreenItem.Marquee, ScreenItem.UpNext],                       false },
 
-        // Who is next reaches the components through UpNextChanged; the marquee hears the queue too,
-        // and the songs, since its {singers-count} and {songs-count} count changes that move no one who is next.
-        { new SingerQueueChanged(),              [ScreenItem.Marquee],                                          false },
-        { new PerformancesChanged(),             [ScreenItem.Marquee],                                          false },
+        // Who is next, and the marquee's {singers-count} and {songs-count}, reach the components through
+        // UpNextChanged alone, which UpNextService announces after every queue and performance change.
+        { new SingerQueueChanged(),              [],                                                            false },
+        { new PerformancesChanged(),             [],                                                            false },
         { new PlaybackChanged(),                 [ScreenItem.GuestQrCode, ScreenItem.SongTitle, ScreenItem.SingerName], false },
         { new BreakMusicChanged(),               [ScreenItem.BreakMusicCard],                                   false },
         { new BreakMusicTrackChanged("Library"), [ScreenItem.BreakMusicCard],                                   false },
