@@ -2,7 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Visualisations;
+using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Startup;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Startup;
 
@@ -18,8 +22,49 @@ public sealed class NativeShellRequestsTests
     [InlineData(VideoBackdropService.RoutePrefix + "token")]
     [InlineData("/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/icon.png")]
     [InlineData("/css/themes/custom/mine.css")]
+    [InlineData(SoundBoardEndpoints.RoutePrefix + "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")]
+    [InlineData("/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/sounds/cheer")]
     public void IsHostEndpoint_TheHostsOwnRoutes_IsTrue(string path)
         => Assert.True(NativeShellRequests.IsHostEndpoint(path));
+
+    // The window answers a path it does not pass on with its own start page, so an endpoint left off
+    // the list fails silently: a library clip on a Sound Board pad played nothing. Every endpoint in
+    // Endpoints/ is therefore either passed on or named here with why the page never asks the window for it.
+    [Fact]
+    public void IsHostEndpoint_EveryEndpointTheConsolePageLoads_IsPassedOn()
+    {
+        // The preview frame is loaded by the host's full address in the window (see EditVenueScreenLayout).
+        string[] loadedByFullAddress = [ScreenPreviewEndpoints.Path];
+
+        var app = new RoutesOnly();
+        var maps = typeof(SoundBoardEndpoints).Assembly.GetTypes()
+            .Where(type => type.Namespace == typeof(SoundBoardEndpoints).Namespace)
+            .SelectMany(type => type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            .Where(method => method.GetParameters() is [{ ParameterType: var only }] && only == typeof(IEndpointRouteBuilder))
+            .ToList();
+
+        foreach (var map in maps) map.Invoke(null, [app]);
+
+        var routes = app.DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Select(endpoint => endpoint.RoutePattern.RawText!)
+            .ToList();
+
+        Assert.True(maps.Count >= 10, $"Found only {maps.Count} endpoint maps; the search no longer matches Endpoints/.");
+        Assert.Equal(maps.Count, routes.Count);
+        Assert.DoesNotContain(routes, route => !loadedByFullAddress.Contains(route) && !NativeShellRequests.IsHostEndpoint(route));
+    }
+
+    // Only the routes are wanted, so whatever a handler takes beyond its route values counts as a service.
+    private sealed class RoutesOnly : IEndpointRouteBuilder, IServiceProvider, IServiceProviderIsService
+    {
+        public IServiceProvider ServiceProvider => this;
+        public ICollection<EndpointDataSource> DataSources { get; } = [];
+        public IApplicationBuilder CreateApplicationBuilder() => throw new NotSupportedException();
+        public object? GetService(Type serviceType) => serviceType == typeof(IServiceProviderIsService) ? this : null;
+        public bool IsService(Type serviceType) => true;
+    }
 
     [Theory]
     [InlineData("/")]
@@ -139,6 +184,50 @@ public sealed class NativeShellRequestsTests
         Assert.Equal(new byte[] { 42 }, handler.Bodies.Single());
         Assert.Equal("text/css", handler.Requests[0].Content!.Headers.ContentType!.ToString());
         Assert.Equal(204, response!.StatusCode);
+    }
+
+    // The window speaks to the host from this machine, which the host trusts (LanAccessPolicy), so a path
+    // that climbs out of a passed-on prefix must never be sent on, and nothing may be sent to another host.
+    [Theory]
+    [InlineData("app://localhost/sound-board/../ipc/screen")]
+    [InlineData("app://localhost/sound-board/%2e%2e/ipc/screen")]
+    [InlineData("app://localhost/sound-board/%2E%2E/_blazor")]
+    [InlineData("app://localhost/sound-board/.%2e/settings")]
+    [InlineData("app://localhost/sound-board/..\\settings")]
+    [InlineData("app://localhost/media/%2e%2e/settings")]
+    [InlineData("app://localhost/plugins/%2e%2e/%2e%2e/settings")]
+    [InlineData("app://localhost/css/themes/custom/../../../settings")]
+    [InlineData("app://localhost//evil.example/sound-board/clip")]
+    [InlineData("app://localhost/sound-boardx/clip")]
+    public async Task HandleAsync_APathThatLeavesThePassedOnPrefixes_IsNotSentToTheHost(string url)
+    {
+        var handler = new RecordingHandler(_ => throw new InvalidOperationException("not for the host"));
+        using var host = Host(handler);
+
+        Assert.Null(await Handle(url, host));
+        Assert.Empty(handler.Requests);
+    }
+
+    // Escaped separators are not path steps to Uri, so these go on, but still under the prefix and to the host
+    // alone: the host's own routing answers them (a clip id must be a GUID).
+    [Theory]
+    [InlineData("app://localhost/sound-board/..%2fsettings")]
+    [InlineData("app://localhost/sound-board/%2e%2e%2fsettings")]
+    [InlineData("app://localhost/sound-board/%5c..%5csettings")]
+    [InlineData("app://localhost/sound-board/%252e%252e/settings")]
+    [InlineData("app://evil.example/sound-board/clip")]
+    [InlineData("app://localhost/sound-board/clip?next=//evil.example/")]
+    public async Task HandleAsync_AnEscapedClimb_StaysUnderItsPrefixOnTheHost(string url)
+    {
+        var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.NotFound));
+        using var host = Host(handler);
+
+        await Handle(url, host);
+
+        var sent = Assert.Single(handler.Requests).RequestUri!;
+        Assert.Equal("127.0.0.1", sent.Host);
+        Assert.Equal(5251, sent.Port);
+        Assert.StartsWith(SoundBoardEndpoints.RoutePrefix, sent.AbsolutePath);
     }
 
     [Fact]
