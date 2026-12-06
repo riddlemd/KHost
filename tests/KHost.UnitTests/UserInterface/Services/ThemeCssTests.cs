@@ -63,6 +63,75 @@ public class ThemeCssTests
         Assert.False(parsed.ContainsKey("--unknown"));
     }
 
+    /// <summary>Theme values no stylesheet reads: six theme-editor fields (they changed nothing on screen) and the
+    /// Bootstrap aliases left from before Bootstrap's CSS was dropped. <c>--bs-border-color</c> is still read, and
+    /// <c>--kh-accent-bright</c> is a different, read property.</summary>
+    private static readonly string[] Unread =
+    [
+        "--kh-accent", "--kh-accent-hover", "--kh-accent-glow", "--kh-button-accent-text",
+        "--bs-link-color", "--bs-link-hover-color",
+        "--bs-body-bg", "--bs-body-color", "--bs-secondary-color", "--bs-tertiary-color", "--bs-card-bg",
+        "--bs-card-border-color", "--bs-border-color-translucent", "--bs-primary", "--bs-primary-rgb",
+        "--bs-table-hover-bg", "--bs-table-striped-bg",
+    ];
+
+    [Fact]
+    public void Fields_OfferNothingThatNoStylesheetReads()
+    {
+        Assert.Empty(ThemeVariableCatalog.Fields.Select(f => f.Key).Intersect(Unread));
+        Assert.NotNull(ThemeVariableCatalog.Find("--kh-accent-bright"));
+    }
+
+    [Fact]
+    public void Build_WritesNothingThatNoStylesheetReads_ButKeepsTheBorderAlias()
+    {
+        var css = Declarations(ThemeCss.Build(new ThemeDefinition { Id = "x", Name = "X", Variables = ThemeVariableCatalog.Defaults() }));
+
+        Assert.Empty(css.Keys.Intersect(Unread));
+        Assert.Equal("var(--kh-border)", css["--bs-border-color"]);
+    }
+
+    /// <summary>A custom theme saved before these went still builds: its old values are simply left out.</summary>
+    [Fact]
+    public void Build_ASavedThemeHoldingRemovedValues_StillBuilds_WithoutThem()
+    {
+        var theme = new ThemeDefinition
+        {
+            Id = "x",
+            Name = "X",
+            Variables = new Dictionary<string, string>(ThemeVariableCatalog.Defaults())
+            {
+                ["--kh-accent"] = "#123456",
+                ["--kh-accent-glow"] = "rgba(18, 52, 86, 0.45)",
+                ["--bs-link-color"] = "var(--kh-primary-bright)",
+            }
+        };
+
+        var css = Declarations(ThemeCss.Build(theme));
+
+        Assert.Empty(css.Keys.Intersect(Unread));
+        Assert.Equal(ThemeVariableCatalog.FallbackFor("--kh-primary"), css["--kh-primary"]);
+    }
+
+    /// <summary>A plugin's theme (or an older built-in) that still sets them duplicates without them.</summary>
+    [Fact]
+    public void Parse_AStylesheetHoldingRemovedValues_LeavesThemOut()
+    {
+        var parsed = ThemeCss.Parse(":root { --kh-accent: #123456; --kh-accent-bright: #FF0000; --bs-link-color: var(--kh-primary-bright); }");
+
+        Assert.Equal(["--kh-accent-bright"], parsed.Keys);
+    }
+
+    [Theory]
+    [MemberData(nameof(ShippedThemes))]
+    public void ShippedTheme_DeclaresNothingThatNoStylesheetReads(string themeName)
+    {
+        var declared = ReadShipped(themeName);
+
+        Assert.Empty(declared.Keys.Intersect(Unread));
+        Assert.Equal("var(--kh-border)", declared["--bs-border-color"]);
+    }
+
     [Theory]
     [InlineData("#112233", true)]
     [InlineData("rgba(1, 2, 3, 0.5)", true)]
@@ -92,22 +161,6 @@ public class ThemeCssTests
 
         Assert.DoesNotContain("display: none", css);
         Assert.Contains("--kh-bg: #0B0814;", css);
-    }
-
-    [Fact]
-    public void Build_DerivesTheBootstrapTripletFromPrimary()
-    {
-        var theme = new ThemeDefinition
-        {
-            Id = "x",
-            Name = "X",
-            Variables = new Dictionary<string, string>(ThemeVariableCatalog.Defaults())
-            {
-                ["--kh-primary"] = "#0A141E"
-            }
-        };
-
-        Assert.Contains("--bs-primary-rgb: 10, 20, 30;", ThemeCss.Build(theme));
     }
 
     [Fact]
@@ -163,18 +216,19 @@ public class ThemeCssTests
     [InlineData("--kh-primary", "rgb(93, 43, 144)", false)]
     [InlineData("--kh-primary", "var(--kh-accent)", false)]
     [InlineData("--kh-radius", "8px", true)]
-    [InlineData("--bs-link-color", "var(--kh-primary-bright)", true)]
+    [InlineData("--kh-primary-glow", "rgba(93, 43, 144, 0.45)", true)]
     public void IsValidFor_RequiresAHexLiteralOnlyForAColourField(string key, string value, bool expected)
         => Assert.Equal(expected, ThemeCss.IsValidFor(ThemeVariableCatalog.Find(key)!, value));
 
-    /// <summary>An unparseable RGB triplet left --bs-primary-rgb describing a different colour.</summary>
+    /// <summary>A colour stored as anything but hex (a hand-edited store) is emitted as its fallback, so shades
+    /// can always be re-derived from what the stylesheet holds.</summary>
     [Theory]
     [InlineData("#0A141E")]
     [InlineData("#abc")]
     [InlineData("rebeccapurple")]
     [InlineData("rgb(1, 2, 3)")]
     [InlineData("")]
-    public void Build_EmitsATripletThatMatchesThePrimaryItEmitted(string primary)
+    public void Build_EmitsTheColourFieldAsHex_WhateverWasStored(string primary)
     {
         var theme = new ThemeDefinition
         {
@@ -188,9 +242,8 @@ public class ThemeCssTests
 
         var css = Declarations(ThemeCss.Build(theme));
 
-        Assert.True(ThemeCss.TryParseHex(css["--kh-primary"], out var r, out var g, out var b),
-            $"--kh-primary was emitted as {css["--kh-primary"]}, which no triplet can describe.");
-        Assert.Equal($"{r}, {g}, {b}", css["--bs-primary-rgb"]);
+        Assert.True(ThemeCss.TryParseHex(css["--kh-primary"], out _, out _, out _),
+            $"--kh-primary was emitted as {css["--kh-primary"]}, which is not a hex colour.");
     }
 
     [Theory]

@@ -21,7 +21,7 @@ public static partial class ThemeCss
            && !value.AsSpan().ContainsAny(_forbidden)
            && !value.Contains("/*", StringComparison.Ordinal);
 
-    /// <summary>A colour must also be a hex literal: <c>--bs-primary-rgb</c> is computed from it.</summary>
+    /// <summary>A colour must also be a hex literal: shades are re-derived from it (<see cref="DeriveShades"/>).</summary>
     public static bool IsValidFor(ThemeVariable field, string? value)
         => IsValidValue(value)
            && (field.Kind != ThemeVariableKind.Color || TryParseHex(value, out _, out _, out _));
@@ -37,9 +37,6 @@ public static partial class ThemeCss
         foreach (var (key, value) in ThemeVariableCatalog.BootstrapAliases)
             builder.AppendLine($"    {key}: {value};");
 
-        // Taken from the same value the declaration above emitted, so the triplet and the colour
-        // it describes cannot disagree even for a store someone edited by hand.
-        builder.AppendLine($"    --bs-primary-rgb: {Triplet(Safe(PrimaryField, theme[PrimaryField.Key]))};");
         builder.AppendLine("}");
 
         return builder.ToString();
@@ -103,8 +100,6 @@ public static partial class ThemeCss
         }
     }
 
-    private static readonly ThemeVariable PrimaryField = ThemeVariableCatalog.Find("--kh-primary")!;
-
     private static string Safe(ThemeVariable field, string value)
         => IsValidFor(field, value) ? value : field.Fallback;
 
@@ -119,10 +114,6 @@ public static partial class ThemeCss
             ? alpha
             : null;
     }
-
-    // Its argument has already been through Safe, so the fallback here is unreachable in practice.
-    private static string Triplet(string hex)
-        => TryParseHex(hex, out var r, out var g, out var b) ? $"{r}, {g}, {b}" : "0, 0, 0";
 
     [GeneratedRegex(@"(--[A-Za-z0-9-]+)\s*:\s*([^;{}]+)\s*[;}]")]
     private static partial Regex DeclarationPattern();
