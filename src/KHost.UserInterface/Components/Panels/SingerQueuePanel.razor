@@ -49,7 +49,9 @@
 
         @{
             var users = SingerQueueService.Users;
-            var waits = EstimatedWaits(users);
+            // One read per draw, not one per row: each read copies the settings.
+            var settings = AppSettings.Current;
+            var waits = EstimatedWaits(users, settings);
         }
         @foreach (var (user, userIdx) in users.Select((u, i) => (u, i)))
         {
@@ -98,7 +100,7 @@
                         </span>
                         @if (_showEwt && ewt > TimeSpan.Zero)
                         {
-                            var rounding = AppSettings.Current.EstimatedWaitRounding;
+                            var rounding = settings.EstimatedWaitRounding;
                             var waitText = EstimatedWaitDisplay.Describe(ewt, rounding);
                             <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--wait"
                                   title="@waitText" aria-label="@waitText">

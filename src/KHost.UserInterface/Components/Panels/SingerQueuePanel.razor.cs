@@ -227,11 +227,11 @@ public partial class SingerQueuePanel : IAsyncDisposable
     /// <summary>Each singer's estimated wait, in queue order: the length of the next song of
     /// everyone above them, plus the App Setting's changeover for each of those who has one.
     /// One pass per render, not one per row.</summary>
-    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users)
+    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users, AppSettings settings)
     {
         var waits = new TimeSpan[users.Count];
         var total = TimeSpan.Zero;
-        var changeover = TimeSpan.FromSeconds(AppSettings.Current.EstimatedWaitGapSeconds);
+        var changeover = TimeSpan.FromSeconds(settings.EstimatedWaitGapSeconds);
 
         for (var i = 0; i < users.Count; i++)
         {
