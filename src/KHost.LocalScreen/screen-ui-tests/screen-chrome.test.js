@@ -229,7 +229,6 @@ test('songEnded_AfterTheHostHidThePictureForTheSong_PutsTheVenuesPictureBack', (
 
     chrome.showStill({ url: 'venue.png', scaling: 'fill' });
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     chrome.songDrawing();
     assert.equal(elements.still.hidden, true, 'the song has the screen');
 
@@ -248,7 +247,6 @@ test('songEnded_AfterASongLoadedOverAnAdStill_PutsTheVenuesPictureBack', () => {
     chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
 
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     assert.equal(elements.still.getAttribute('src'), 'ad.png', 'the ad stays up until the song plays');
     chrome.songDrawing();
     chrome.songEnded();
@@ -266,7 +264,6 @@ test('songEnded_AfterASongLoadedOverAnAdStill_NoVenuePicture_PutsThePlaceholderB
     chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
 
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     chrome.songDrawing();
     chrome.songEnded();
 
@@ -281,7 +278,6 @@ test('hideStill_PictureGone_ForgetsItSoTheEmptyScreenIsThePlaceholder', () => {
 
     assert.deepEqual([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden], [true, null, false]);
 
-    chrome.songStarted();
     chrome.songEnded();
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, false], 'nothing to put back');
 });
@@ -303,7 +299,6 @@ test('hideStill_ForASong_KeepsThePictureUpUntilTheSongDraws', () => {
     chrome.showStill({ url: 'venue.png', scaling: 'fit' });
 
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true], 'picture, never "KHost"');
 
     chrome.songDrawing();
@@ -315,7 +310,6 @@ test('nextSinger_DuringASong_NeverPutsTheHeldPictureOverTheSong', () => {
     const { chrome, elements } = chromePage();
     chrome.showStill({ url: 'venue.png', scaling: 'contain' });
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     chrome.songDrawing();
 
     chrome.showNextSinger({ singer: 'Ana', background: 'over' });
@@ -328,7 +322,6 @@ test('nextSinger_DuringASong_NeverPutsTheHeldPictureOverTheSong', () => {
 // A song that runs to its end has no fade to finish, so the host's picture is what ends it.
 test('showStill_AfterASongEndedOnItsOwn_IsTheIdlePictureAgain', () => {
     const { chrome, elements } = chromePage();
-    chrome.songStarted();
 
     chrome.showStill({ url: 'venue.png', scaling: 'contain' });
     chrome.showNextSinger({ singer: 'Ana', background: 'over' });
@@ -377,7 +370,6 @@ test('clearNextSinger_AsTheNextSongLoads_LeavesThePictureUpUntilItPlays', () => 
     chrome.showNextSinger({ singer: 'Ana', background: 'over' });
 
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     chrome.clearNextSinger();
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
 

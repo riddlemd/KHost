@@ -624,9 +624,8 @@ window.addEventListener('resize', () => {
 function onLoad(message) {
     playbackGeneration++;
     showWords();
-    // Whatever is up stays up until the song plays: the venue's picture, or the placeholder when
-    // the venue has none. Showing the placeholder here flashed "KHost" over the picture.
-    screenChrome.songStarted();
+    // The picture is left alone: whatever is up stays until the song plays (songDrawing), the venue's
+    // picture or the placeholder when it has none. Showing the placeholder here flashed "KHost".
     // Where this stream sits in the song. A rebuild after a seek sends new values, and the
     // words are drawn against the song, so they have to move with it.
     songOffsetSeconds = message.songOffsetSeconds || 0;

@@ -86,10 +86,6 @@ function createScreenChrome({
         keepCardBackground();
     }
 
-    /// A song is loading onto the screen. Whatever is up stays until it plays (songDrawing).
-    function songStarted() {
-    }
-
     /// The song is playing, so it has the screen: the still sits above it and goes.
     function songDrawing() {
         songUp = true;
@@ -265,7 +261,6 @@ function createScreenChrome({
         showIdlePicture,
         showStill,
         hideStill,
-        songStarted,
         songDrawing,
         songEnded,
     };
