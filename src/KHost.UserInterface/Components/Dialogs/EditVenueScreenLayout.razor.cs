@@ -84,6 +84,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private ILogger<EditVenueScreenLayout> Logger { get; set; } = default!;
 
     /// <summary>Where the preview page is fetched from: the host's own web address, as the screen's
     /// media is. The console window itself is served on Riftway's app:// scheme, which answers every
@@ -437,7 +438,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         }
     }
 
-    private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => _ = InvokeAsync(async () =>
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => InvokeAsync(async () =>
     {
         try
         {
@@ -447,7 +448,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         {
             // Closed meanwhile; nothing to redraw.
         }
-    });
+    }).LogFailures(Logger);
 
     /// <summary>The table's lines: each row's heading, then its components left to right (left side,
     /// bands, right side); then the components that are off. Each component's place and count are

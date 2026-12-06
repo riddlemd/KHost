@@ -23,6 +23,7 @@ public partial class EditVenueNextSinger : IAsyncDisposable
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private ILogger<EditVenueNextSinger> Logger { get; set; } = default!;
 
     /// <summary>What the preview can show behind the card, as the page names it, with its label.</summary>
     internal static readonly IReadOnlyList<(string Key, string Label)> Backdrops =
@@ -132,7 +133,7 @@ public partial class EditVenueNextSinger : IAsyncDisposable
             await _module.InvokeVoidAsync("post", _frameRef, new JsonObject { ["khostPreview"] = "messages", ["messages"] = changed });
     }
 
-    private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => _ = InvokeAsync(async () =>
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => InvokeAsync(async () =>
     {
         try
         {
@@ -142,7 +143,7 @@ public partial class EditVenueNextSinger : IAsyncDisposable
         {
             // Closed meanwhile; nothing to redraw.
         }
-    });
+    }).LogFailures(Logger);
 
     public async ValueTask DisposeAsync()
     {
