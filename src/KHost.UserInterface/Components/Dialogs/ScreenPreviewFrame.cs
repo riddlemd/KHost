@@ -3,7 +3,6 @@ using KHost.Domain.Services;
 using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 
