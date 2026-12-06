@@ -40,9 +40,6 @@ public sealed class ShortTimeline
         return new ShortTimeline(pieces);
     }
 
-    /// <summary>The whole song, nothing cut.</summary>
-    public static ShortTimeline Full(double durationSeconds) => new([new ShortStretch(0, durationSeconds)]);
-
     /// <summary>True when nothing is cut: short time is song time.</summary>
     public bool IsFull => Pieces.Count == 1 && Pieces[0].From <= 0;
 
