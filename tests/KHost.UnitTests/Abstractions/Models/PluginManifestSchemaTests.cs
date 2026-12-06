@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using KHost.Abstractions.Models.Plugins;
 using KHost.UnitTests.Domain.Services.Visualisations;
 
@@ -51,16 +52,17 @@ public class PluginManifestSchemaTests
         Assert.Equal(["file", "name"], item["properties"]!.AsObject().Select(p => p.Key).Order());
     }
 
-    /// <summary>The schema's file pattern lists the same audio types the loader keeps, so an editor neither
-    /// passes a file the loader refuses nor flags one it would play.</summary>
+    /// <summary>The schema can't read the loader's list, so this keeps the two the same: an author's
+    /// editor must accept exactly the clips the loader keeps.</summary>
     [Fact]
-    public void Sounds_FilePattern_ListsTheTypesTheLoaderAccepts()
+    public void Sounds_FileTypes_AreTheOnesTheLoaderKeeps()
     {
         var pattern = Schema()["properties"]!["sounds"]!["items"]!["properties"]!["file"]!["pattern"]!.GetValue<string>();
-        var alternation = System.Text.RegularExpressions.Regex.Match(pattern, @"\\\.\(([a-z0-9|]+)\)\$$").Groups[1].Value;
+        var alternation = Regex.Match(pattern, @"\\\.\(([a-z0-9|]+)\)\$$");
 
+        Assert.True(alternation.Success, $"No extension list at the end of the sounds file pattern: {pattern}");
         Assert.Equal(
             PluginSoundFile.ContentTypes.Keys.Select(k => k.TrimStart('.')).Order(),
-            alternation.Split('|').Order());
+            alternation.Groups[1].Value.Split('|').Order());
     }
 }
