@@ -258,7 +258,6 @@ function createScreenChrome({
         setScreenTheme,
         showNextSinger,
         clearNextSinger,
-        showIdlePicture,
         showStill,
         hideStill,
         songDrawing,
