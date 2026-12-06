@@ -131,6 +131,10 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     /// <summary>The program the last load was for, so the same one opened again is sent as a reload.</summary>
     private volatile PlaybackProgram? _loadedProgram;
 
+    /// <summary>The "Up next" card as last sent while the host has it up, null once withdrawn: a screen
+    /// that joins is given it again, or the console says up over a screen showing none.</summary>
+    private volatile ShowNextSingerCommand? _card;
+
     public LocalScreenDisplayProvider(
         ILogger<LocalScreenDisplayProvider> logger,
         IScreenServer screenServer,
@@ -193,6 +197,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // Awaited, so the host's button settles once the card is down.
         _subscriptions.Add(broker.Subscribe<NextSingerWithdrawn>(async (_, _) =>
         {
+            _card = null;
             await SendAsync(new HideNextSingerCommand());
             await DrawPictureAsync(PictureCause.CardWithdrawn, new VenueRead(ReadSelectedVenueAsync));
         }));
@@ -667,14 +672,17 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             if (visualiser is null) background = NextSingerBackground.Over;
         }
 
-        await SendAsync(new ShowNextSingerCommand
+        var command = new ShowNextSingerCommand
         {
             Singer = card.Singer,
             Song = card.Song,
             Artist = card.Artist,
             Background = background,
             Visualiser = visualiser,
-        });
+        };
+
+        _card = command;
+        await SendAsync(command);
     }
 
     /// <summary>The venue's lyric progress for these words, read on every send: a venue edit reaches
@@ -755,6 +763,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             try { await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenTheme(await venue.SettingsAsync())); }
             catch (Exception ex) { _logger.LogWarning(ex, "Could not send the venue's colours to the screen"); }
         }
+
+        // After the picture and the colours it sits on and is drawn in. Sent as it was, so a card's
+        // visualisation does not take another turn in the rotation.
+        if (overlays.HasFlag(Overlay.Connected) && _card is { } card)
+            await SendAsync(card);
 
         if (overlays.HasFlag(Overlay.Visualiser))
             await _visualiser.SendAsync(load: null, venue.SettingsAsync);
