@@ -193,7 +193,7 @@ public class MixerHelpServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task NothingToMeasure_IsUnavailable_AndNotTriedAgainThisRun()
+    public async Task NothingToMeasure_IsUnavailable_AndNotTriedAgainOnEveryChange()
     {
         var song = Song("Odd", -8.5);
         _reader.MeasureAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>()).Returns((SongTone?)null);
@@ -205,6 +205,44 @@ public class MixerHelpServiceTests : IDisposable
         Assert.Equal(MixerHelpStatus.Unavailable, _service.StatusOf(song.Id));
         Assert.Null(_service.AdviceFor(song.Id));
         await _reader.Received(1).MeasureAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A song measured while FFmpeg was missing is measured once FFmpeg is installed, the
+    /// song on now straight away.</summary>
+    [Fact]
+    public async Task Unavailable_IsTriedAgain_OnceFFmpegChanges()
+    {
+        var song = Song("War Pigs", -8.5);
+        _reader.MeasureAsync(Arg.Is<Media>(m => m.Id == song.Id), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<SongTone?>(null), Task.FromResult<SongTone?>(new SongTone(-8.5, -13.3, -17.2, -28.1)));
+        await SingAsync(song);
+        Assert.Equal(MixerHelpStatus.Unavailable, _service.StatusOf(song.Id));
+
+        await _broker.PublishAsync(new FFmpegChanged());
+        await _service.Pending;
+
+        Assert.Equal(MixerHelpStatus.Ready, _service.StatusOf(song.Id));
+        Assert.NotNull(_service.AdviceFor(song.Id));
+    }
+
+    /// <summary>Switching mixer help off and on is the host asking for it again.</summary>
+    [Fact]
+    public async Task Unavailable_IsTriedAgain_AfterSwitchingMixerHelpOffAndOn()
+    {
+        var song = Song("War Pigs", -8.5);
+        _reader.MeasureAsync(Arg.Is<Media>(m => m.Id == song.Id), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<SongTone?>(null), Task.FromResult<SongTone?>(new SongTone(-8.5, -13.3, -17.2, -28.1)));
+        await SingAsync(song);
+        Assert.Equal(MixerHelpStatus.Unavailable, _service.StatusOf(song.Id));
+
+        _options.Set(new() { MixerHelp = false });
+        _options.Set(new() { MixerHelp = true });
+        await _service.Pending;
+        await SingAsync(song);
+
+        Assert.Equal(MixerHelpStatus.Ready, _service.StatusOf(song.Id));
+        Assert.NotNull(_service.AdviceFor(song.Id));
+        await _reader.Received(2).MeasureAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

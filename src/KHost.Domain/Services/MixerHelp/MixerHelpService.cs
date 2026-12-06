@@ -79,7 +79,7 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
     // constructor closes a ring.
     private readonly IServiceProvider _services;
 
-    private readonly IDisposable _subscription;
+    private readonly SubscriptionSet _subscriptions = new();
     private readonly IDisposable? _optionsSubscription;
 
     private readonly ConcurrentDictionary<Guid, MixerHelpStatus> _status = new();
@@ -111,12 +111,21 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         _time = time;
         _directory = directory ?? Path.Combine(AppPaths.Cache, "mixer-help");
 
-        _subscription = broker.Subscribe<PlaybackChanged>(_ => OnPlayback());
+        _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => OnPlayback()));
+
+        // FFmpeg found or installed: what it was missing for is measured, the song on now at once.
+        _subscriptions.Add(broker.Subscribe<FFmpegChanged>(_ =>
+        {
+            ForgetUnavailable();
+            OnPlayback();
+        }));
 
         // Switched on or off: the button shows or goes, and the song on now is measured without
-        // waiting for the next.
+        // waiting for the next. Switching it back on is the host asking again, so a song that
+        // could not be measured is tried again too.
         _optionsSubscription = options.OnChange((_, _) =>
         {
+            ForgetUnavailable();
             _broker.Announce(new MixerHelpChanged(Guid.Empty));
             OnPlayback();
         });
@@ -176,6 +185,17 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         }
 
         Request(media);
+    }
+
+    /// <summary>Lets every song that could not be measured be tried again when it is next on.</summary>
+    /// <remarks>Unavailable otherwise holds for the run, so a pause or seek never starts another read.</remarks>
+    private void ForgetUnavailable()
+    {
+        foreach (var entry in _status)
+        {
+            if (entry.Value == MixerHelpStatus.Unavailable)
+                _status.TryRemove(entry);
+        }
     }
 
     private void Request(Media media)
@@ -306,7 +326,7 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
 
     public void Dispose()
     {
-        _subscription.Dispose();
+        _subscriptions.Dispose();
         _optionsSubscription?.Dispose();
     }
 
