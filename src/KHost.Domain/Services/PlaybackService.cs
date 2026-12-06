@@ -1237,6 +1237,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         PerformanceEnded?.Invoke(this, gap);
         await gap.WhenFilledAsync();
 
+        // The host may have loaded the next song while this one was being wrapped up above. Its
+        // suspend found the bed already down, so it stays down for that song, whose own end
+        // brings it back.
+        if (_program is PlaybackProgram.Playing { Performance: not null })
+        {
+            Logger.LogInformation("Break music left down: the next song was loaded before it came back");
+            return;
+        }
+
         // The ad the gap started, not the one that ended: it was cleared above.
         if (_ads.Current is { } next)
         {

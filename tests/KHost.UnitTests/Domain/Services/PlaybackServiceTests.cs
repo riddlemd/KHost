@@ -3213,6 +3213,39 @@ public class PlaybackServiceTests : IDisposable
         });
     }
 
+    /// <summary>The host starts the next song while the last one is still being wrapped up (its
+    /// dequeue, rotation and gap all await). The new song's suspend finds the bed already down, so
+    /// the ended song's restore would bring it back under the new one.</summary>
+    [Fact]
+    public async Task PlaybackEnding_TheNextSongLoadedBeforeTheBedComesBack_LeavesTheBedDown()
+    {
+        var (first, firstMedia) = CreatePerformance();
+        firstMedia.Duration = TimeSpan.FromMilliseconds(1);
+        await _service.LoadAsync(first, firstMedia);
+        await _service.PlayAsync();
+        _breakMusic.ClearReceivedCalls();
+
+        var rotating = new TaskCompletionSource();
+        var rotationStarted = new TaskCompletionSource();
+        _queueService.RotateQueueAsync(first.SingerId).Returns(_ =>
+        {
+            rotationStarted.TrySetResult();
+            return rotating.Task;
+        });
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        var ending = _service.TickAsync();
+        await rotationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var (next, nextMedia) = CreatePerformance();
+        await _service.LoadAsync(next, nextMedia);
+        rotating.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+        await _breakMusic.DidNotReceive().RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
     private static Media CreateAd(TimeSpan? duration = null) => new()
     {
         Id = Guid.NewGuid(),
