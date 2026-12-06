@@ -75,10 +75,10 @@
         return null;
     }
 
+    // browser-keys.js loads before this script in both host pages (native.html, App.razor), so the one
+    // rule is always there; ConsoleScriptOrderTests holds that order.
     function isTextEntry(element) {
-        return window.KHostBrowserKeys
-            ? window.KHostBrowserKeys.isTextEntry(element)
-            : element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable;
+        return window.KHostBrowserKeys.isTextEntry(element);
     }
 
     document.addEventListener('keydown', function (event) {

@@ -6,11 +6,10 @@
 
 const PLAYING = 'kh-sound-board__pad--playing';
 
+// The one "is the host typing?" rule, from browser-keys.js: a classic script both host pages load long
+// before this module is imported, so it is always there (ConsoleScriptOrderTests).
 function isTextEntry(element) {
-    if (!(element instanceof HTMLElement)) return false;
-    if (window.KHostBrowserKeys) return window.KHostBrowserKeys.isTextEntry(element);
-    const tag = element.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable;
+    return element instanceof HTMLElement && window.KHostBrowserKeys.isTextEntry(element);
 }
 
 function volumeOf(value) {
