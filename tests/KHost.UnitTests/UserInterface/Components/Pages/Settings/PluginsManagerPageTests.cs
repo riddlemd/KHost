@@ -447,6 +447,32 @@ public class PluginsManagerPageTests : BunitContext
     }
 
     [Fact]
+    public void AvailableRow_AWebRepository_GetsASourceButtonThatOpensIt()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        var entry = CatalogEntry(Guid.NewGuid(), "Fresh", CatalogRelease("1.0.0"));
+        entry.Repository = " https://github.com/janedoe/fresh ";
+
+        var cut = RenderAvailable(entry);
+        cut.Find("button[title='Open the source repository']").Click();
+
+        _externalLinks.Received(1).Open("https://github.com/janedoe/fresh");
+    }
+
+    [Fact]
+    public void AvailableRow_ARepositoryThatIsNotAWebAddress_GetsNoSourceButton()
+    {
+        // A button that does nothing when clicked reads as broken; a git address has no page to open.
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        var entry = CatalogEntry(Guid.NewGuid(), "Fresh", CatalogRelease("1.0.0"));
+        entry.Repository = "git@github.com:janedoe/fresh.git";
+
+        var cut = RenderAvailable(entry);
+
+        Assert.Empty(cut.FindAll("button[title='Open the source repository']"));
+    }
+
+    [Fact]
     public void Undo_APendingRemovalOnALoadedPlugin_EnablesItAgain()
     {
         Arrange(Plugin(PluginStatus.Loaded), enabled: false);

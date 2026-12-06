@@ -93,10 +93,11 @@ else
                     <PluginMetaLine Items="PluginMeta.ForAvailable(entry, release ?? entry.Releases.FirstOrDefault())" />
                 </span>
                 <div class="kh-plugins-manager__aside">
-                    @if (!string.IsNullOrWhiteSpace(entry.Repository))
+                    @* Only a web address: a git or file address would give a button that does nothing. *@
+                    @if (PluginMeta.SafeUrl(entry.Repository) is { } repository)
                     {
                         <button type="button" class="kh-button kh-button--secondary kh-button--icon-minimal"
-                                title="Open the source repository" @onclick="() => OpenRepository(entry.Repository)">
+                                title="Open the source repository" @onclick="() => ExternalLinks.Open(repository)">
                             <Icon Name="box-arrow-up-right" />
                         </button>
                     }

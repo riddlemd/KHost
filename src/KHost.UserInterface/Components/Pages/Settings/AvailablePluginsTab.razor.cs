@@ -197,15 +197,6 @@ public partial class AvailablePluginsTab
         return Plugins.Any(p => p.Manifest?.Id == pluginId && removals.Contains(PluginsManagerPage.FolderNameOf(p)));
     }
 
-    private void OpenRepository(string? url)
-    {
-        if (!string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            && uri.Scheme is "https" or "http")
-        {
-            ExternalLinks.Open(uri.ToString());
-        }
-    }
-
     /// <summary>Why nothing is installable, for the badge's tooltip: the two causes ask different
     /// things of a host.</summary>
     private static string IncompatibleReason(PluginCatalogEntry entry)
