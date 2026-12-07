@@ -5,13 +5,9 @@
     --kh-primary-glow: rgba(20, 184, 166, 0.45);
     --kh-primary-subtle: rgba(20, 184, 166, 0.14);
     --kh-primary-dim: rgba(20, 184, 166, 0.08);
-    --kh-accent: #CC5500;
-    --kh-accent-hover: #B84600;
     --kh-accent-bright: #FF6B1A;
-    --kh-accent-glow: rgba(204, 85, 0, 0.45);
     --kh-bg: #0a1f1d;
     --kh-button-primary-text: #0f2d2a;
-    --kh-button-accent-text: #ffffff;
     --kh-bg-card: #0f2d2a;
     --kh-bg-card-dark: #0b2825;
     --kh-bg-elevated: #1a3a37;
@@ -32,20 +28,7 @@
     --kh-font: 'Segoe UI', sans-serif;
     --kh-font-display: 'Segoe UI', sans-serif;
 
-    --bs-body-bg: var(--kh-bg);
-    --bs-body-color: var(--kh-text);
-    --bs-secondary-color: var(--kh-text-secondary);
-    --bs-tertiary-color: var(--kh-text-muted);
-    --bs-card-bg: var(--kh-bg-card);
-    --bs-card-border-color: var(--kh-border);
     --bs-border-color: var(--kh-border);
-    --bs-border-color-translucent: var(--kh-border);
-    --bs-link-color: var(--kh-primary-bright);
-    --bs-link-hover-color: #81e6d9;
-    --bs-primary: var(--kh-primary);
-    --bs-primary-rgb: 20, 184, 166;
-    --bs-table-hover-bg: var(--kh-primary-subtle);
-    --bs-table-striped-bg: var(--kh-primary-dim);
 
     --kh-bg-header: linear-gradient(180deg, #1a3a37 0%, #0f2d2a 100%);
     --kh-logo-from: #5eead4;

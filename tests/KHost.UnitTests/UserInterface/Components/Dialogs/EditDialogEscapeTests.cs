@@ -55,6 +55,35 @@ public class EditDialogEscapeTests : BunitContext
         Assert.True(closed);
     }
 
+    /// <summary>A control that writes the model without telling the form (a colour picker, a preset
+    /// button, a plain checkbox) still counts: what Save would store is compared with what opened.</summary>
+    [Fact]
+    public async Task Escape_AfterAChangeTheFormNeverHeard_Asks()
+    {
+        var closed = false;
+        var cut = Render<EscapingEditDialog>(p => p.Add(d => d.IsOpen, true).Add(d => d.OnClose, () => closed = true));
+        cut.Instance.Write("Ada");
+
+        await cut.InvokeAsync(cut.Instance.PressEscapeAsync);
+
+        Assert.False(closed);
+        await _dialogs.ReceivedWithAnyArgs(1).ShowUnsavedChangesAsync(default!, default!);
+    }
+
+    [Fact]
+    public async Task Escape_AfterAChangeIsPutBack_Closes()
+    {
+        var closed = false;
+        var cut = Render<EscapingEditDialog>(p => p.Add(d => d.IsOpen, true).Add(d => d.OnClose, () => closed = true));
+        cut.Instance.Write("Ada");
+        cut.Instance.Write("");
+
+        await cut.InvokeAsync(cut.Instance.PressEscapeAsync);
+
+        Assert.True(closed);
+        await _dialogs.DidNotReceiveWithAnyArgs().ShowUnsavedChangesAsync(default!, default!);
+    }
+
     public sealed class EscapingEditDialog : EditDialogBase
     {
         private readonly Model _model = new();
@@ -64,6 +93,9 @@ public class EditDialogEscapeTests : BunitContext
         public Task PressEscapeAsync() => EscapeAsync();
 
         public void Change() => EditContext.NotifyFieldChanged(EditContext.Field(nameof(Model.Name)));
+
+        /// <summary>Straight onto the model, as a control outside the form does.</summary>
+        public void Write(string name) => _model.Name = name;
 
         protected override Task SaveAsync() => Task.CompletedTask;
 

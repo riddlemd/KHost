@@ -5,6 +5,7 @@ using KHost.Common.Display;
 using KHost.Common.Lyrics;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.IPC.SignalR.Contracts;
+using KHost.LocalScreen;
 
 namespace KHost.UserInterface.Models;
 
@@ -144,36 +145,9 @@ public static class ScreenPreviewMessages
         return venue.Settings;
     }
 
+    /// <summary>The screen app's own message for the venue's theme.</summary>
     private static JsonObject Theme(Venue.VenueSettings settings)
-    {
-        var colours = settings.ResolveScreenColours();
-        var card = NextSingerCardLook.Resolve(settings);
-        return new JsonObject
-        {
-            ["type"] = "screen-theme",
-            ["background"] = colours.Background,
-            ["lyricsSung"] = colours.LyricsSung,
-            ["lyricsUnsung"] = colours.LyricsUnsung,
-            ["lyricsOutline"] = colours.LyricsOutline,
-            ["introText"] = colours.IntroText,
-            ["introOutline"] = colours.IntroOutline,
-            ["nextSingerText"] = colours.NextSingerText,
-            ["nextSingerName"] = colours.NextSingerName,
-            ["nextSingerPanel"] = colours.NextSingerPanel,
-            ["nextSingerPanelEdgeColour"] = colours.NextSingerPanelEdge,
-            ["nextSingerWordEdgeColour"] = colours.NextSingerWordEdge,
-            ["nextSingerPanelOpacity"] = card.PanelOpacity,
-            ["nextSingerPanelBlur"] = card.PanelBlur,
-            ["nextSingerPanelEdge"] = card.PanelEdge,
-            ["nextSingerWordEdge"] = card.WordEdge,
-            ["nextSingerFullStrengthLines"] = card.FullStrengthLines,
-            ["nextSingerNameSize"] = card.NameSize,
-            ["breakMusicCardText"] = colours.BreakMusicCardText,
-            ["breakMusicCardBackground"] = colours.BreakMusicCardBackground,
-            ["qrCodeFrame"] = colours.QrCodeFrame,
-            ["qrCodeCaption"] = colours.QrCodeCaption,
-        };
-    }
+        => ScreenPageMessages.Theme(ScreenOverlayBuilders.BuildScreenTheme(settings));
 
     private static JsonObject Component(string key, JsonObject? content) => new()
     {

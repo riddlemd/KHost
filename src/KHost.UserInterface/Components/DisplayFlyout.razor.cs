@@ -49,16 +49,16 @@ public partial class DisplayFlyout
     internal IEnumerable<(IDisplayProvider Provider, DisplayDevice Device)> AvailableDisplays()
     {
         foreach (var provider in Displays)
-        {
-            IReadOnlyList<DisplayDevice> devices;
-
-            // A provider mid-sweep can throw here, and one bad plugin must not empty the list.
-            try { devices = provider.Devices; }
-            catch { continue; }
-
-            foreach (var device in devices)
+            foreach (var device in DevicesOf(provider))
                 yield return (provider, device);
-        }
+    }
+
+    /// <summary>A provider's devices, or none when it throws: one mid-sweep can, and one bad plugin
+    /// must not empty the list or break the menu that reads it.</summary>
+    internal static IReadOnlyList<DisplayDevice> DevicesOf(IDisplayProvider provider)
+    {
+        try { return provider.Devices; }
+        catch { return []; }
     }
 
     private async Task SelectAsync(IDisplayProvider provider, DisplayDevice device)

@@ -31,6 +31,21 @@ public partial class RazorStyleConventionTests
             $"Move these into the component's .razor.scss; inline style may only set --custom-properties:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
     }
 
+    /// <summary>A list takes the list class: the text-box class on a select draws right only because
+    /// a fallback rule copies the list's look, and it misses every rule written for selects.</summary>
+    [Fact]
+    public void Razor_SelectsUseTheListClass_NotTheTextBoxClass()
+    {
+        var root = RepositoryRoot();
+
+        var offenders = RazorFiles(Path.Combine(root, "src"))
+            .Where(file => SelectWithTextBoxClass().IsMatch(File.ReadAllText(file)))
+            .Select(file => Path.GetRelativePath(root, file))
+            .ToList();
+
+        Assert.True(offenders.Count == 0, $"Use kh-form-select on these selects:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
+    }
+
     // A bare `@Expr` value is built in C# and cannot be read from markup; the code-behind owns it.
     private static IEnumerable<string> LiteralDeclarations(string text)
     {
@@ -97,6 +112,9 @@ public partial class RazorStyleConventionTests
 
     [GeneratedRegex(@"\sstyle\s*=\s*""", RegexOptions.IgnoreCase)]
     private static partial Regex StyleAttribute();
+
+    [GeneratedRegex(@"<select\b[^>]*\bclass\s*=\s*""[^""]*\bkh-form-control\b", RegexOptions.IgnoreCase)]
+    private static partial Regex SelectWithTextBoxClass();
 
     [GeneratedRegex(@"^@[A-Za-z_][A-Za-z0-9_.]*$")]
     private static partial Regex BareExpression();

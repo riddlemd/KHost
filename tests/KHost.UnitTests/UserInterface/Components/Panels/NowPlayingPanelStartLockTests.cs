@@ -3,6 +3,7 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
+using KHost.Domain.Services.ShortMode;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components.Web;
@@ -188,6 +189,54 @@ public class NowPlayingPanelStartLockTests : BunitContext
         cut.Find(StopSelector).Click();
 
         _playback.DidNotReceive().StopAsync();
+    }
+
+    /// <summary>A cut mark sits on the bar, so the bar's lock holds it too: a double click on Play
+    /// next must not switch a cut every later singer of the song gets.</summary>
+    [Fact]
+    public void JustStarted_ACutMarkDoesNothing()
+    {
+        var (plans, media) = ShortSong();
+        var cut = Render<NowPlayingPanel>();
+        StartShort(media);
+
+        _clock.Advance(TimeSpan.FromSeconds(0.5));
+        cut.FindAll(".kh-now-playing__cut")[0].Click();
+
+        plans.DidNotReceiveWithAnyArgs().SetCutAsync(default, default, default);
+    }
+
+    [Fact]
+    public void TwoSecondsLater_ACutMarkSwitchesItsCut()
+    {
+        var (plans, media) = ShortSong();
+        var cut = Render<NowPlayingPanel>();
+        StartShort(media);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        cut.FindAll(".kh-now-playing__cut")[0].Click();
+
+        plans.Received(1).SetCutAsync(media.Id, 0, false);
+    }
+
+    /// <summary>A 100 s song jumping 40 → 60, with its short version set as a load sets it.</summary>
+    private (IShortModePlans Plans, Media Media) ShortSong()
+    {
+        var media = new Media { Id = Guid.NewGuid(), Title = "War Pigs", FilePath = "/karafun/17570.kit", Duration = TimeSpan.FromSeconds(100) };
+        var plan = new ShortPlan { RulesVersion = 1, AudioHash = "x", DurationSeconds = 100, Cuts = [new ShortCut(40, 60, 0.9, 0)] };
+        var plans = Services.GetRequiredService<IShortModePlans>();
+        plans.Read(media.Id).Returns(plan);
+        Services.GetRequiredService<IShortPlayback>().Set(media.Id, plan.Timeline());
+        return (plans, media);
+    }
+
+    private void StartShort(Media media)
+    {
+        _playback.CurrentPerformance.Returns(new Performance { Id = Guid.NewGuid(), MediaId = media.Id, Short = true });
+        _playback.CurrentMedia.Returns(media);
+        _playback.State.Returns(PlaybackState.Paused);
+        _broker.Announce(new PlaybackChanged());
+        Play();
     }
 
     private IRenderedComponent<NowPlayingPanel> RenderThenStart()

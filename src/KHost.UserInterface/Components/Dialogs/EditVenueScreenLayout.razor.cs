@@ -2,13 +2,10 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using KHost.Abstractions.Models;
 using KHost.Common.Display;
-using KHost.Domain.Services;
 using KHost.Domain.Services.Displays;
-using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
-using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components.Dialogs;
@@ -43,8 +40,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         (ScreenItemSize.ExtraLarge, "XL", "Extra large"),
     ];
 
-    // What the preview page last got, by message key, so an edit sends only what it changed.
-    private readonly Dictionary<string, string> _sent = [];
+    private readonly ScreenPreviewFrame<EditVenueScreenLayout> _preview = new();
 
     private ScreenMoments _moment = ScreenMoments.Singing;
     private ScreenMoments? _sentMoment;
@@ -56,10 +52,6 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     private bool _topOverflow;
     private bool _bottomOverflow;
 
-    private ElementReference _frameRef;
-    private IJSObjectReference? _module;
-    private DotNetObjectReference<EditVenueScreenLayout>? _self;
-    private bool _disposed;
     private EditContext? _watched;
 
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
@@ -84,15 +76,10 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private ILogger<EditVenueScreenLayout> Logger { get; set; } = default!;
 
-    /// <summary>Where the preview page is fetched from: the host's own web address, as the screen's
-    /// media is. The console window itself is served on Riftway's app:// scheme, which answers every
-    /// path it does not know with the console's own page, so a relative address would load the
-    /// console inside the frame. Relative only when the address is not known (tests).</summary>
-    private string PreviewSrc =>
-        Services.GetService<IOptionsMonitor<HlsMediaStreamService.ServiceOptions>>()?.CurrentValue.BaseAddress is { Length: > 0 } address
-            ? $"{address.TrimEnd('/')}{ScreenPreviewEndpoints.Path}"
-            : ScreenPreviewEndpoints.Path;
+    /// <inheritdoc cref="ScreenPreviewFrame.SourceFor"/>
+    private string PreviewSrc => ScreenPreviewFrame.SourceFor(Services);
 
     private bool IsDirty => !Model.Layout.SameAs(_saved) || !Model.Layout.SameMarginsAs(_saved);
 
@@ -114,8 +101,6 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
                 yield return $"{RowName(ScreenSlot.Bottom)} is too full to fit";
         }
     }
-
-    private string? LogoUrl => Model.BrandingImageMediaId is { } id ? MediaImageEndpoints.PathFor(id) : null;
 
     private double MarginOf(ScreenEdge edge) => edge switch
     {
@@ -163,25 +148,10 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        _disposed = true;
-
         if (_watched is not null)
             _watched.OnFieldChanged -= OnFieldChanged;
 
-        try
-        {
-            if (_module is not null)
-            {
-                await _module.InvokeVoidAsync("detach", _frameRef);
-                await _module.DisposeAsync();
-            }
-        }
-        catch (JSDisconnectedException)
-        {
-            // The window went first; nothing is left to stop.
-        }
-
-        _self?.Dispose();
+        await _preview.DisposeAsync();
         GC.SuppressFinalize(this);
     }
 
@@ -382,25 +352,8 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     {
         try
         {
-            if (firstRender)
-            {
-                var module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/screen-preview.js");
-                if (module is null) return;
-
-                // Closed while the script loaded: DisposeAsync found nothing to detach, so hooking
-                // the frame up now would leave this closed section listening to it.
-                if (_disposed)
-                {
-                    await module.DisposeAsync();
-                    return;
-                }
-
-                _module = module;
-
-                _self = DotNetObjectReference.Create(this);
-                await _module.InvokeVoidAsync("attach", _frameRef, _self, nameof(OnPreviewPostAsync));
-                await _module.InvokeVoidAsync("post", _frameRef, new JsonObject { ["khostPreview"] = "editable", ["on"] = true });
-            }
+            if (firstRender && await _preview.AttachAsync(JS, this, nameof(OnPreviewPostAsync)))
+                await _preview.PostAsync(new JsonObject { ["khostPreview"] = "editable", ["on"] = true });
 
             await SyncPreviewAsync();
         }
@@ -413,31 +366,18 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     /// <summary>Sends the preview what changed since it was last sent, and the moment to show.</summary>
     private async Task SyncPreviewAsync()
     {
-        if (_module is null || _disposed) return;
+        if (!_preview.IsAttached) return;
 
-        var changed = new JsonArray();
-        foreach (var message in ScreenPreviewMessages.Build(Model, LogoUrl))
-        {
-            var key = ScreenPreviewMessages.KeyOf(message);
-            var json = message.ToJsonString();
-            if (_sent.TryGetValue(key, out var last) && last == json) continue;
-
-            _sent[key] = json;
-            changed.Add(message);
-        }
-
-        if (changed.Count > 0)
-            await _module.InvokeVoidAsync("post", _frameRef, new JsonObject { ["khostPreview"] = "messages", ["messages"] = changed });
+        await _preview.SyncAsync(Model);
 
         if (_sentMoment != _moment)
         {
             _sentMoment = _moment;
-            await _module.InvokeVoidAsync("post", _frameRef,
-                new JsonObject { ["khostPreview"] = "moment", ["moment"] = ScreenPreviewMessages.MomentKey(_moment) });
+            await _preview.PostAsync(new JsonObject { ["khostPreview"] = "moment", ["moment"] = ScreenPreviewMessages.MomentKey(_moment) });
         }
     }
 
-    private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => _ = InvokeAsync(async () =>
+    private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => InvokeAsync(async () =>
     {
         try
         {
@@ -447,7 +387,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
         {
             // Closed meanwhile; nothing to redraw.
         }
-    });
+    }).LogFailures(Logger);
 
     /// <summary>The table's lines: each row's heading, then its components left to right (left side,
     /// bands, right side); then the components that are off. Each component's place and count are

@@ -1,6 +1,6 @@
 @using KHost.Abstractions.Models
 
-<Dialog IsOpen="IsOpen" Class="kh-playlist-dialog" OnClose="OnClose">
+<Dialog IsOpen="IsOpen" Class="kh-playlist-dialog" OnClose="OnClose" OnEscape="EscapeAsync">
     <Header>
         <Icon Name="collection-play" /> @(_isNew ? "Add Playlist" : "Edit Playlist")
     </Header>

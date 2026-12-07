@@ -62,6 +62,9 @@ public class VisualisationsManagerPageTests : BunitContext
 
         _media.ReadAllByTypesAsync(Arg.Any<MediaType[]>()).Returns(new List<Media> { _waves });
         _media.ReadAsync(_waves.Id).Returns(_waves);
+        // Rows by id in one read, as the library answers it: an id with no row is simply absent.
+        _media.ReadManyAsync(Arg.Any<IEnumerable<Guid>>())
+            .Returns(call => (IReadOnlyList<Media>)[.. call.Arg<IEnumerable<Guid>>().Where(id => id == _waves.Id).Select(_ => _waves)]);
         _uploader.ExtensionsFor(Arg.Any<IReadOnlyList<MediaType>>()).Returns([]);
         _backdrops.DirectUrlForAsync(_waves, Arg.Any<CancellationToken>()).Returns("http://host:5251/media/backdrops/abc");
         Services.AddSingleton(_uploader);
@@ -633,6 +636,25 @@ public class VisualisationsManagerPageTests : BunitContext
         var cut = Render<VisualisationsManagerPage>();
 
         Assert.Equal("Video not found", cut.Find(".kh-visualisations__entry-name").TextContent);
+    }
+
+    /// <summary>One read for every video the lists name, not one per video.</summary>
+    [Fact]
+    public async Task TheListsVideos_AreReadTogether()
+    {
+        var gone = Guid.NewGuid();
+        var playlist = await _playlists.CreateAsync(new VisualisationPlaylist { Name = "Night" });
+        await _playlists.ReplaceEntriesAsync(playlist.Id,
+        [
+            new VisualisationEntry { PresetSource = VisualiserPresetSource.Video, VideoMediaId = _waves.Id },
+            new VisualisationEntry { PresetSource = VisualiserPresetSource.Video, VideoMediaId = gone },
+        ]);
+
+        var cut = Render<VisualisationsManagerPage>();
+
+        Assert.Equal(["Waves", "Video not found"], cut.FindAll(".kh-visualisations__entry-name").Select(n => n.TextContent));
+        await _media.Received().ReadManyAsync(Arg.Is<IEnumerable<Guid>>(ids => ids.Contains(_waves.Id) && ids.Contains(gone)));
+        await _media.DidNotReceive().ReadAsync(gone);
     }
 
     // --- held until Save ---

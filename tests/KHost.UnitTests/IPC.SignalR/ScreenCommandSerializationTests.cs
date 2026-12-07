@@ -16,7 +16,7 @@ public class ScreenCommandSerializationTests
     // drifts from the [JsonDerivedType] list.
     private static readonly Dictionary<string, ScreenCommandBase> Samples = new()
     {
-        [nameof(LoadMediaCommand)] = new LoadMediaCommand { StreamUrl = "/music/x.mp4" },
+        [nameof(LoadMediaCommand)] = new LoadMediaCommand { StreamUrl = "/music/x.mp4", Reload = true },
         [nameof(PlayCommand)] = new PlayCommand(),
         [nameof(PauseCommand)] = new PauseCommand(),
         [nameof(StopCommand)] = new StopCommand { FadeDuration = TimeSpan.FromSeconds(2) },

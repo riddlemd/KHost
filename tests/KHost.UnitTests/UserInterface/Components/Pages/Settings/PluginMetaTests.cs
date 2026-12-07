@@ -74,10 +74,8 @@ public class PluginMetaTests
         Assert.Equal(["by KHost"], PluginMeta.ForAvailable(entry, new PluginCatalogRelease { Version = "1.0.0" }).Select(i => i.Text));
     }
 
-    [Theory]
-    [InlineData(512, "512 B")]
-    [InlineData(36_864, "36 KB")]
-    [InlineData(2_936_013, "2.8 MB")]
-    public void FormatSize_UsesTheLargestWholeUnit(long bytes, string expected)
-        => Assert.Equal(expected, PluginMeta.FormatSize(bytes));
+    /// <summary>Midday UTC, so the local date is the same in any time zone within eleven hours.</summary>
+    [Fact]
+    public void ReleaseDate_IsDayShortMonthYear()
+        => Assert.Equal("21 Nov 2026", PluginMeta.ReleaseDate(new DateTimeOffset(2026, 11, 21, 12, 0, 0, TimeSpan.Zero)));
 }

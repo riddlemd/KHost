@@ -1,6 +1,7 @@
 using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.ShortMode;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -472,6 +473,44 @@ public class SongControlsTests : BunitContext
     }
 
     /// <summary>Renders with a song loaded and the panel open, which is where the sliders live.</summary>
+    /// <summary>Playback refuses key and tempo while a short version plays, so the sliders hold
+    /// still rather than show a change that never happened.</summary>
+    [Fact]
+    public void DuringAShortVersion_KeyAndTempoAreLocked()
+    {
+        PlayingShort();
+
+        var cut = Open();
+        var sliders = cut.FindAll(Sliders);
+
+        Assert.True(sliders[0].HasAttribute("disabled"));
+        Assert.True(sliders[1].HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void AShortVersionEndingMidPanel_FreesKeyAndTempo()
+    {
+        PlayingShort();
+        var cut = Open();
+
+        Services.GetRequiredService<IShortPlayback>().Set(null, null);
+
+        cut.WaitForAssertion(() => Assert.False(cut.FindAll(Sliders)[0].HasAttribute("disabled")));
+    }
+
+    [Fact]
+    public void ASongInFull_KeyAndTempoMove()
+        => Assert.False(Open().FindAll(Sliders)[0].HasAttribute("disabled"));
+
+    private Media PlayingShort()
+    {
+        var media = new Media { Id = Guid.NewGuid(), Title = "War Pigs", FilePath = "/karafun/17570.kit" };
+        _playback.CurrentMedia.Returns(media);
+        var plan = new ShortPlan { RulesVersion = 1, AudioHash = "x", DurationSeconds = 100, Cuts = [new ShortCut(40, 60, 0.9, 0)] };
+        Services.GetRequiredService<IShortPlayback>().Set(media.Id, plan.Timeline());
+        return media;
+    }
+
     private IRenderedComponent<SongControls> Open()
     {
         _playback.CurrentPerformance.Returns(new Performance { SingerId = Guid.NewGuid() });

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Forms;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
@@ -25,5 +26,15 @@ public partial class ThemedColourRow
 
     [Parameter] public string ClearTitle { get; set; } = "Clear this venue's colour";
 
+    /// <summary>The form around the row, told of each pick: the owner's callback writes the model
+    /// where the form never sees it.</summary>
+    [CascadingParameter] public EditContext? EditContext { get; set; }
+
     private string Note => Value is null ? FallbackNote : OwnNote;
+
+    private async Task ChangedAsync(string? value)
+    {
+        await ValueChanged.InvokeAsync(value);
+        EditContext.NotifyChanged(Id);
+    }
 }

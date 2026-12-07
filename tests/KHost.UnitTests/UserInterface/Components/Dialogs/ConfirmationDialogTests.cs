@@ -22,6 +22,15 @@ public class ConfirmationDialogTests : BunitContext
         JSInterop.VerifyInvoke("focusFirstInput");
     }
 
+    /// <summary>The header draws a warning triangle.</summary>
+    [Fact]
+    public void TheHeader_DrawsTheWarningIcon()
+    {
+        var cut = Render<ConfirmationDialog>(p => p.Add(d => d.IsOpen, true));
+
+        Assert.Single(cut.FindAll(".kh-dialog__header i.bi-exclamation-triangle-fill"));
+    }
+
     [Fact]
     public void Escape_Cancels()
     {

@@ -411,6 +411,84 @@ public class PluginsManagerPageTests : BunitContext
     }
 
     [Fact]
+    public void AvailableRow_Install_Confirmed_SwitchesTheNewPluginOn()
+    {
+        // The host asked for it by installing it, so it runs once the payload lands.
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        ConfirmDialogs();
+        var fresh = Guid.NewGuid();
+        var release = CatalogRelease("1.0.0");
+        var entry = CatalogEntry(fresh, "Fresh", release);
+        _installer.InstallAsync(entry, release).Returns(new PluginInstallInfo { PluginId = fresh, Name = "Fresh", Version = "1.0.0", StartedUtc = DateTime.UtcNow, State = PluginInstallState.Staged });
+
+        var cut = RenderAvailable(entry);
+        cut.FindAll($"{AvailableRowSelector} button").Single(b => b.TextContent.Contains("Install")).Click();
+
+        _installer.Received(1).InstallAsync(entry, release);
+        _pluginsService.Received(1).SetEnabledAsync(fresh.ToString(), true);
+    }
+
+    [Fact]
+    public void AvailableRow_Update_Confirmed_LeavesASwitchedOffPluginOff()
+    {
+        // The same update from the Installed tab leaves the switch alone; this tab must agree, or
+        // the update quietly turns on a plugin the host switched off (and Undo leaves it on).
+        Arrange(Plugin(PluginStatus.Disabled), enabled: false);
+        ConfirmDialogs();
+        var release = CatalogRelease("2.0.0");
+        var entry = CatalogEntry(PluginId, "Test Plugin", release);
+        _installer.InstallAsync(entry, release).Returns(new PluginInstallInfo { PluginId = PluginId, Name = "Test Plugin", Version = "2.0.0", StartedUtc = DateTime.UtcNow, State = PluginInstallState.Staged });
+
+        var cut = RenderAvailable(entry);
+        cut.FindAll($"{AvailableRowSelector} button").Single(b => b.TextContent.Contains("Update")).Click();
+
+        _installer.Received(1).InstallAsync(entry, release);
+        _pluginsService.DidNotReceive().SetEnabledAsync(Arg.Any<string>(), Arg.Any<bool>());
+    }
+
+    /// <summary>Update says the same thing on both tabs: when it installs, and whom to trust.</summary>
+    [Fact]
+    public void AvailableRow_Update_AsksAsTheInstalledTabDoes()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        string? message = null;
+        _dialogs.ShowConfirmationAsync(Arg.Do<string>(m => message = m), Arg.Any<Func<Task>>(), Arg.Any<string>(),
+                Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
+            .Returns(Task.CompletedTask);
+
+        var cut = RenderAvailable(CatalogEntry(PluginId, "Test Plugin", CatalogRelease("2.0.0")));
+        cut.FindAll($"{AvailableRowSelector} button").Single(b => b.TextContent.Contains("Update")).Click();
+
+        Assert.Equal(PluginUpdates.ConfirmationMessage([("Test Plugin", "2.0.0", null)], update: true), message);
+    }
+
+    [Fact]
+    public void AvailableRow_AWebRepository_GetsASourceButtonThatOpensIt()
+    {
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        var entry = CatalogEntry(Guid.NewGuid(), "Fresh", CatalogRelease("1.0.0"));
+        entry.Repository = " https://github.com/janedoe/fresh ";
+
+        var cut = RenderAvailable(entry);
+        cut.Find("button[title='Open the source repository']").Click();
+
+        _externalLinks.Received(1).Open("https://github.com/janedoe/fresh");
+    }
+
+    [Fact]
+    public void AvailableRow_ARepositoryThatIsNotAWebAddress_GetsNoSourceButton()
+    {
+        // A button that does nothing when clicked reads as broken; a git address has no page to open.
+        Arrange(Plugin(PluginStatus.Loaded), enabled: true);
+        var entry = CatalogEntry(Guid.NewGuid(), "Fresh", CatalogRelease("1.0.0"));
+        entry.Repository = "git@github.com:janedoe/fresh.git";
+
+        var cut = RenderAvailable(entry);
+
+        Assert.Empty(cut.FindAll("button[title='Open the source repository']"));
+    }
+
+    [Fact]
     public void Undo_APendingRemovalOnALoadedPlugin_EnablesItAgain()
     {
         Arrange(Plugin(PluginStatus.Loaded), enabled: false);

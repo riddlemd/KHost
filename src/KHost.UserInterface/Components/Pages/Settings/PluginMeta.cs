@@ -1,5 +1,6 @@
 using System.Globalization;
 using KHost.Abstractions.Models.Plugins;
+using KHost.UserInterface.Models;
 
 namespace KHost.UserInterface.Components.Pages.Settings;
 
@@ -36,12 +37,12 @@ internal static class PluginMeta
 
         if (release?.Released is { } released)
         {
-            items.Add(new("calendar3", $"Released {released.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture)}",
+            items.Add(new("calendar3", $"Released {ReleaseDate(released)}",
                 "When this version was published"));
         }
 
         if (release?.SizeBytes is { } size and > 0)
-            items.Add(new("download", FormatSize(size), "Download size"));
+            items.Add(new("download", ByteSizeText.Format(size), "Download size"));
 
         AddLink(items, "globe2", entry.Homepage, url => HostOf(url), "Website: opens in your browser");
 
@@ -57,27 +58,16 @@ internal static class PluginMeta
             ? uri.ToString()
             : null;
 
+    /// <summary>A release's date as both Plugins tabs write it: "4 Mar 2026", in this machine's time zone.</summary>
+    internal static string ReleaseDate(DateTimeOffset released)
+        => released.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
     /// <summary>The site's name without "www.", which is what a host recognises at a glance.</summary>
     internal static string HostOf(string url)
     {
         var host = new Uri(url).Host;
 
         return host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? host[4..] : host;
-    }
-
-    internal static string FormatSize(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB"];
-        double value = bytes;
-        var unit = 0;
-
-        while (value >= 1024 && unit < units.Length - 1)
-        {
-            value /= 1024;
-            unit++;
-        }
-
-        return $"{value.ToString(unit == 0 ? "0" : "0.#", CultureInfo.CurrentCulture)} {units[unit]}";
     }
 
     private static void AddAuthorAndLicense(List<PluginMetaItem> items, string? author, string? license)

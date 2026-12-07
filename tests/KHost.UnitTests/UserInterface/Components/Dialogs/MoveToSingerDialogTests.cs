@@ -1,8 +1,11 @@
 using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.Displays;
 using KHost.UserInterface.Components.Dialogs;
+using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
@@ -51,15 +54,36 @@ public class MoveToSingerDialogTests : BunitContext
         Assert.Contains("2 queued", rows[1].TextContent);
     }
 
+    /// <summary>A pick is the dialog's answer; closing is DialogHost's, since a close is a dismissal.</summary>
     [Fact]
-    public async Task PickingOne_HandsItOver_AndCloses()
+    public async Task PickingOne_HandsItOver_WithoutReportingAClose()
     {
         var dialog = Open();
 
         await dialog.FindAll(".kh-move-to-singer__singer")[1].ClickAsync(new());
 
         Assert.Equal([_sam.Id], _picked);
-        Assert.True(_closed);
+        Assert.False(_closed);
+    }
+
+    /// <summary>Through DialogHost: the pick moves the song and closes the dialog, and the caller
+    /// hears no "closed without an answer" after a move that happened.</summary>
+    [Fact]
+    public async Task PickingOne_ThroughTheHost_Closes_WithoutADismissal()
+    {
+        var dialogs = new DialogService(NullLogger<DialogService>.Instance, Substitute.For<IDisplaySwitcher>());
+        Services.AddSingleton<IDialogService>(dialogs);
+        var dismissed = 0;
+        var host = Render<DialogHost>();
+        await dialogs.RequestMoveToSingerAsync("War Pigs", _alex.Id,
+            id => { _picked.Add(id); return Task.CompletedTask; }, onClose: () => dismissed++);
+        host.WaitForElement(".kh-move-to-singer__singer");
+
+        await host.Find(".kh-move-to-singer__singer").ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-move-to-singer__singer")));
+        Assert.Equal([_dana.Id], _picked);
+        Assert.Equal(0, dismissed);
     }
 
     [Fact]

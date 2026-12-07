@@ -18,6 +18,9 @@ public class SoundBoardDialogTests : BunitContext
 {
     private readonly ISoundBoardService _boards = Substitute.For<ISoundBoardService>();
     private readonly IMediaService _media;
+
+    /// <summary>The library rows the board reads, by id; a pad's clip with no row here is gone.</summary>
+    private readonly Dictionary<Guid, Media> _rows = [];
     private static readonly string ClipFile = WriteClip();
     private readonly Media _clip = new() { Id = Guid.NewGuid(), FilePath = ClipFile, Title = "Airhorn", Type = MediaType.Audio };
     private readonly IPluginsService _plugins = Substitute.For<IPluginsService>();
@@ -36,6 +39,8 @@ public class SoundBoardDialogTests : BunitContext
         _media = this.AddKHostTestDefaults().Media;
         _media.ReadAllByTypesAsync(Arg.Any<MediaType[]>()).Returns(new List<Media> { _clip });
         _media.ReadAsync(_clip.Id).Returns(_clip);
+        _rows[_clip.Id] = _clip;
+        _media.ReadsMany(_rows.GetValueOrDefault);
         _boards.LoadAsync().Returns(_ => _board);
 
         var uploader = Substitute.For<IMediaUploader>();
@@ -507,7 +512,7 @@ public class SoundBoardDialogTests : BunitContext
     public void ALibraryPad_WhoseFileIsGone_IsDisabled_NotCleared()
     {
         var gone = new Media { Id = Guid.NewGuid(), FilePath = Path.Combine(Path.GetTempPath(), $"gone-{Guid.NewGuid():N}.mp3"), Title = "Gone", Type = MediaType.Audio };
-        _media.ReadAsync(gone.Id).Returns(gone);
+        _rows[gone.Id] = gone;
         _board = new Board { Pads = [new SoundBoardPad { Slot = 3, Name = "Gone", MediaId = gone.Id }] };
 
         var pad = Open().Find("[data-slot='3']");
@@ -516,6 +521,52 @@ public class SoundBoardDialogTests : BunitContext
         Assert.Contains("kh-sound-board__pad--off", pad.ClassList);
         Assert.Contains("Gone", pad.TextContent);
         Assert.Contains("missing", pad.GetAttribute("title"));
+    }
+
+    /// <summary>A clip removed from the library, and one on a song row, are read with the rest.</summary>
+    [Fact]
+    public void LibraryPads_WhoseRowIsGone_AreDisabled_OnTheBoardAndTheSongRow()
+    {
+        _song.Is(WarPigs);
+        _board = new Board
+        {
+            Pads = [new SoundBoardPad { Slot = 3, Name = "Removed", MediaId = Guid.NewGuid() }, new SoundBoardPad { Slot = 4, Name = "Airhorn", MediaId = _clip.Id }],
+            Songs = [new SongPads { MediaId = WarPigs.MediaId, Pads = [new SoundBoardPad { Slot = 1, Name = "Removed too", MediaId = Guid.NewGuid() }] }],
+        };
+
+        var board = Open();
+
+        Assert.Contains("kh-sound-board__pad--off", board.Find("[data-slot='3']").ClassList);
+        Assert.Contains("kh-sound-board__pad--off", board.Find("[data-song-slot='1']").ClassList);
+        Assert.NotNull(board.Find("[data-slot='4']").GetAttribute("data-url"));
+    }
+
+    /// <summary>A .wma is a library audio row, so the picker offers it, but the console's browser has no decoder
+    /// for it: pressed, it would play nothing and say nothing.</summary>
+    [Fact]
+    public void ALibraryPad_InAFormatTheConsoleCannotPlay_IsDisabled_AndSaysSo()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"khost-sound-board-{Guid.NewGuid():N}.wma");
+        File.WriteAllBytes(path, [0x30, 0x26]);
+        try
+        {
+            var wma = new Media { Id = Guid.NewGuid(), FilePath = path, Title = "Old jingle", Type = MediaType.Audio };
+            _media.ReadAsync(wma.Id).Returns(wma);
+            _rows[wma.Id] = wma;
+            _board = new Board { Pads = [new SoundBoardPad { Slot = 4, Name = "Old jingle", MediaId = wma.Id }] };
+
+            var pad = Open().Find("[data-slot='4']");
+
+            Assert.Null(pad.GetAttribute("data-url"));
+            Assert.Contains("kh-sound-board__pad--off", pad.ClassList);
+            Assert.Contains("Old jingle", pad.TextContent);
+            Assert.Contains(".wma", pad.GetAttribute("title"));
+            Assert.Contains("can't play", pad.GetAttribute("title"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

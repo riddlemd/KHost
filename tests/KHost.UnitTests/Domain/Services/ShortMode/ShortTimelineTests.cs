@@ -68,9 +68,9 @@ public class ShortTimelineTests
         => Assert.Equal(10, Plan().Timeline().ToSong(-3), 6);
 
     [Fact]
-    public void Full_MapsEveryTimeToItself()
+    public void EverySwitchOff_MapsEveryTimeToItself()
     {
-        var full = ShortTimeline.Full(100);
+        var full = Plan(introOn: false, firstCutOn: false).Timeline();
 
         Assert.Equal((42.5, 42.5), (full.ToShort(42.5), full.ToSong(42.5)));
     }
@@ -103,11 +103,11 @@ public class ShortTimelineTests
         => Assert.Equal([0.0, 2.0, 30.0, 32.0], Plan().Timeline().Remap(Lyrics()).Bars);
 
     [Fact]
-    public void Remap_Full_IsTheSameLyrics()
+    public void Remap_EverySwitchOff_IsTheSameLyrics()
     {
         var lyrics = Lyrics();
 
-        Assert.Same(lyrics, ShortTimeline.Full(100).Remap(lyrics));
+        Assert.Same(lyrics, Plan(introOn: false, firstCutOn: false).Timeline().Remap(lyrics));
     }
 
     private static TimedLyrics Lyrics() => new()

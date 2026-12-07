@@ -185,6 +185,40 @@ test('retime_TurningACutOn_SchedulesTheJumpAhead', async () => {
     assert.deepEqual(playing.gain.gain.calls.filter((c) => c[0] === 'curve').at(-1), ['curve', 'out', seam, page.fade]);
 });
 
+// The host greys a cut out only from its own clock, so a click in the last moment before a cut can
+// reach the page once it is already inside it. Two cuts: 40 -> 60 and 80 -> 90, switched on at song 45.
+test('retime_ACutSwitchedOnWhenThePageIsInsideIt_JumpsToItsSeamAsASeekDoes', async () => {
+    const page = shortPage([{ from: 10, to: 100 }]);
+    await page.mixer.play();
+    const now = 10 + page.lead + 35;             // short 35 = song 45, past the cut's start (40)
+    page.context.currentTime = now;
+    const [playing] = page.sources;
+    const edge = page.screen.$('EDGE_FADE_SECONDS');
+
+    page.mixer.retime([{ from: 10, to: 40 }, { from: 60, to: 80 }, { from: 90, to: 100 }]);
+
+    assert.ok(playing.stops.at(-1) <= now + edge, 'the cut stops sounding at once');
+    const restarted = page.sources.filter((s) => s !== playing && s.started).map((s) => [s.started.when, s.started.offset]);
+    assert.deepEqual(restarted, [[now + page.lead, 60], [now + page.lead + 20, 90]], 'the seam, then the next piece after it');
+    assert.equal(page.mixer.currentTime, 30, 'the seam, in short time');
+    assert.equal(page.mixer.duration, 60);
+});
+
+test('retime_TheOnlyCutSwitchedOnWhenThePageIsInsideIt_JumpsToItsSeam', async () => {
+    const page = shortPage([{ from: 10, to: 100 }]);
+    await page.mixer.play();
+    const now = 10 + page.lead + 35;             // song 45
+    page.context.currentTime = now;
+    const [playing] = page.sources;
+
+    page.mixer.retime(PIECES);
+
+    assert.ok(playing.stops.at(-1) <= now + page.screen.$('EDGE_FADE_SECONDS'), 'the cut is not played through');
+    assert.deepEqual(started(page).filter(([when]) => when > 10 + page.lead), [[now + page.lead, 60]]);
+    assert.equal(page.mixer.currentTime, 30);
+    assert.equal(page.mixer.duration, 70);
+});
+
 test('retime_Paused_MovesTheMark', () => {
     const page = shortPage(PIECES);
     page.mixer.currentTime = 5;    // song 15

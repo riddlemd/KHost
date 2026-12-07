@@ -3,23 +3,10 @@
 <span class="kh-theme-selector input">
     Theme
     <DropdownMenu Class="kh-theme-selector__dropdown" Title="Change the app theme">
-        <Trigger>@DisplayName(ThemeService.CurrentTheme)</Trigger>
+        <Trigger>@ThemeFlyout.NameOf(ThemeService, ThemeService.CurrentTheme)</Trigger>
         <Items>
-            @foreach (var theme in ThemeService.AvailableThemes)
-            {
-                var isCurrent = ThemeService.CurrentTheme == theme;
-
-                <button class="kh-dropdown__item @(isCurrent ? "kh-dropdown__item--selected" : "")"
-                        @onclick="() => SetThemeAsync(theme)">
-                    <span class="kh-dropdown__check">
-                        @if (isCurrent)
-                        {
-                            <Icon Name="check2" />
-                        }
-                    </span>
-                    @DisplayName(theme)
-                </button>
-            }
+            @* The settings menu's own list, so both menus offer the themes alike. *@
+            <ThemeFlyout />
         </Items>
     </DropdownMenu>
 </span>

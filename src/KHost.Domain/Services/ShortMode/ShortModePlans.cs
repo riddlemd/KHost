@@ -50,7 +50,12 @@ public interface IShortModePlans
     /// <summary>The song's plan as it stands, from memory or its file; null when there is none.</summary>
     ShortPlan? Read(Guid mediaId);
 
-    /// <summary>Whether the song can have a short version: its timing has bars. Read once, then remembered.</summary>
+    /// <summary>The song's plan when it was worked out from the backing track in <paramref name="stems"/>;
+    /// null when there is none or it came from another track (a single-use song fetched again).</summary>
+    Task<ShortPlan?> ReadForAsync(Media media, IReadOnlyList<StemSource> stems, CancellationToken cancellationToken = default);
+
+    /// <summary>Whether the song can have a short version: its timing has bars. Read once, then
+    /// remembered; a read that failed is asked again next time.</summary>
     Task<bool> IsOfferedAsync(Media media, CancellationToken cancellationToken = default);
 
     /// <summary>Starts working the song out in the background unless a current plan is already kept
@@ -88,6 +93,10 @@ public sealed class ShortModePlans : IShortModePlans
         public bool ShortMode { get; set; }
     }
 
+    /// <summary>How long one song may take to be worked out (its render, read and decode) before it
+    /// counts as failed, so a renderer or ffmpeg that hangs can't hold every later song.</summary>
+    internal static readonly TimeSpan WorkDeadline = TimeSpan.FromMinutes(2);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -96,13 +105,14 @@ public sealed class ShortModePlans : IShortModePlans
 
     private readonly ILogger<ShortModePlans> _logger;
     private readonly IOptionsMonitor<ServiceOptions> _options;
-    private readonly ITimedLyricsService _timedLyrics;
+    private readonly ISongTiming _timing;
     private readonly IMediaRendererService _renderers;
     private readonly IStemStreamService _stems;
     private readonly IMediaStreamService _streams;
     private readonly IBackingTrackDecoder _decoder;
+    private readonly IHttpClientFactory _http;
     private readonly IMessageBroker _broker;
-    private readonly string _directory;
+    private readonly MediaKeyedJsonFiles<ShortPlan> _files;
     private readonly TimeProvider _time;
 
     private readonly ConcurrentDictionary<Guid, ShortPlan> _plans = new();
@@ -119,24 +129,26 @@ public sealed class ShortModePlans : IShortModePlans
     public ShortModePlans(
         ILogger<ShortModePlans> logger,
         IOptionsMonitor<ServiceOptions> options,
-        ITimedLyricsService timedLyrics,
+        ISongTiming timing,
         IMediaRendererService renderers,
         IStemStreamService stems,
         IMediaStreamService streams,
         IBackingTrackDecoder decoder,
+        IHttpClientFactory http,
         IMessageBroker broker,
         string? directory = null,
         TimeProvider? time = null)
     {
         _logger = logger;
         _options = options;
-        _timedLyrics = timedLyrics;
+        _timing = timing;
         _renderers = renderers;
         _stems = stems;
         _streams = streams;
         _decoder = decoder;
+        _http = http;
         _broker = broker;
-        _directory = directory ?? Path.Combine(AppPaths.Cache, "short-mode");
+        _files = new(directory ?? Path.Combine(AppPaths.Cache, "short-mode"), Json, logger);
         _time = time ?? TimeProvider.System;
     }
 
@@ -150,26 +162,43 @@ public sealed class ShortModePlans : IShortModePlans
         return Read(mediaId) is not null ? ShortPlanStatus.Ready : ShortPlanStatus.Unknown;
     }
 
+    /// <remarks>A plan from other rules is not one: every caller then asks for a new one, which keeps
+    /// the old plan's off switches.</remarks>
     public ShortPlan? Read(Guid mediaId)
     {
         if (_plans.TryGetValue(mediaId, out var held)) return held;
 
-        var path = PathOf(mediaId);
-        if (!File.Exists(path)) return null;
+        if (_files.Read(mediaId) is not { RulesVersion: ShortModeRules.Version } plan) return null;
 
+        _plans[mediaId] = plan;
+        return plan;
+    }
+
+    public async Task<ShortPlan?> ReadForAsync(Media media, IReadOnlyList<StemSource> stems, CancellationToken cancellationToken = default)
+    {
+        if (Read(media.Id) is not { } plan) return null;
+        if (stems.FirstOrDefault(stem => stem.Role == AudioTrackRole.Music) is not { } music) return plan;
+
+        string hash;
         try
         {
-            if (JsonSerializer.Deserialize<ShortPlan>(File.ReadAllText(path), Json) is not { } plan) return null;
+            // Not fetched while the song loads: a track served over http is checked when worked out.
+            var input = _stems.ResolveStemInput(music.Url);
+            if (IsWebAddress(input)) return plan;
 
-            _plans[mediaId] = plan;
+            hash = await HashAsync(input, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Can't tell: played as kept, as before there was a check.
+            _logger.LogWarning(ex, "Could not check the backing track of '{Title}' against its short version", media.Title);
             return plan;
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            // A cache file: worked out again rather than trusted half-read.
-            _logger.LogWarning(ex, "Could not read the short version of media {MediaId}; it will be worked out again", mediaId);
-            return null;
-        }
+
+        if (hash == plan.AudioHash) return plan;
+
+        _logger.LogInformation("The backing track of '{Title}' changed since its short version was worked out", media.Title);
+        return null;
     }
 
     public async Task<bool> IsOfferedAsync(Media media, CancellationToken cancellationToken = default)
@@ -181,7 +210,7 @@ public sealed class ShortModePlans : IShortModePlans
         if (!File.Exists(media.FilePath)) return false;
 
         TimedLyrics? lyrics;
-        try { lyrics = await _timedLyrics.GetTimedLyricsAsync(media.FilePath, cancellationToken); }
+        try { lyrics = await _timing.GetTimingAsWrittenAsync(media.FilePath, cancellationToken); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogWarning(ex, "Could not read the timing of '{Title}' for its short version", media.Title);
@@ -228,7 +257,7 @@ public sealed class ShortModePlans : IShortModePlans
         {
             if (Read(mediaId) is not { } plan || change(plan) is not { } changed) return null;
 
-            await WriteAsync(mediaId, changed);
+            Write(mediaId, changed);
         }
         finally
         {
@@ -244,8 +273,16 @@ public sealed class ShortModePlans : IShortModePlans
         await _work.WaitAsync();
         try
         {
-            var plan = await PlanAsync(media);
+            // Waited on as well as told: a renderer may ignore the token. Work it carries on with
+            // stops at its next step, and closes its session as it goes.
+            using var deadline = new CancellationTokenSource(WorkDeadline, _time);
+            var plan = await PlanAsync(media, deadline.Token).WaitAsync(deadline.Token);
             _status[media.Id] = plan is null ? ShortPlanStatus.NotOffered : ShortPlanStatus.Ready;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogWarning("Gave up working out the short version of '{Title}' after {Deadline}; it plays in full", media.Title, WorkDeadline);
+            _status[media.Id] = ShortPlanStatus.Failed;
         }
         catch (Exception ex)
         {
@@ -263,31 +300,33 @@ public sealed class ShortModePlans : IShortModePlans
 
     /// <summary>The song's plan, kept as it is when still current, else worked out and written.
     /// Null when the song has no bars to cut on.</summary>
-    private async Task<ShortPlan?> PlanAsync(Media media)
+    private async Task<ShortPlan?> PlanAsync(Media media, CancellationToken cancellationToken)
     {
-        if (!await IsOfferedAsync(media)) return null;
+        if (!await IsOfferedAsync(media, cancellationToken)) return null;
 
-        var lyrics = await _timedLyrics.GetTimedLyricsAsync(media.FilePath)
+        // As written: the lyrics offset moves the words for a lagging display, while the cuts
+        // belong to the audio, on its bars.
+        var lyrics = await _timing.GetTimingAsWrittenAsync(media.FilePath, cancellationToken)
                      ?? throw new InvalidOperationException("The song's timing went away.");
 
         var rendition = await _renderers.RenderAsync(new MediaRenderRequest
         {
             FilePath = media.FilePath,
             Target = new RenderTarget { MixesStems = true },
-        });
+        }, cancellationToken);
 
         try
         {
             var music = rendition.Stems.FirstOrDefault(stem => stem.Role == AudioTrackRole.Music)
                         ?? throw new InvalidOperationException("The song has no separate backing track.");
             var input = _stems.ResolveStemInput(music.Url);
-            var hash = await HashAsync(input);
+            var hash = await HashAsync(input, cancellationToken);
 
             if (Read(media.Id) is { } kept && kept.RulesVersion == ShortModeRules.Version && kept.AudioHash == hash)
                 return kept;
 
             var started = _time.GetTimestamp();
-            var samples = await _decoder.DecodeAsync(input);
+            var samples = await _decoder.DecodeAsync(input, cancellationToken);
             var (intro, cuts, left) = ShortModeRules.Plan(lyrics.Bars, ShortModeRules.Sung(lyrics), BarAnalysis.Of(samples, lyrics.Bars));
 
             var plan = new ShortPlan
@@ -298,13 +337,14 @@ public sealed class ShortModePlans : IShortModePlans
                 DurationSeconds = lyrics.DurationSeconds,
                 Intro = intro,
                 Cuts = cuts,
-                LeftInFull = left,
             };
 
-            plan = CarrySwitches(Read(media.Id), plan, BarLength(lyrics.Bars));
+            // From the file, so a plan from older rules hands its switches on too.
+            plan = CarrySwitches(_files.Read(media.Id), plan, BarLength(lyrics.Bars));
 
-            await _write.WaitAsync();
-            try { await WriteAsync(media.Id, plan); }
+            // Work given up on writes nothing.
+            await _write.WaitAsync(cancellationToken);
+            try { Write(media.Id, plan); }
             finally { _write.Release(); }
 
             _logger.LogInformation(
@@ -352,25 +392,31 @@ public sealed class ShortModePlans : IShortModePlans
         return lengths[lengths.Count / 2];
     }
 
-    private static async Task<string> HashAsync(string path)
+    /// <remarks>A stem in a host session is a file; one a renderer serves itself is an http address,
+    /// read from there (ffmpeg decodes either).</remarks>
+    private async Task<string> HashAsync(string input, CancellationToken cancellationToken = default)
     {
-        await using var file = File.OpenRead(path);
-        return Convert.ToHexStringLower(await SHA256.HashDataAsync(file));
+        if (!IsWebAddress(input))
+        {
+            await using var file = File.OpenRead(input);
+            return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken));
+        }
+
+        using var client = _http.CreateClient();
+        using var response = await client.GetAsync(input, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+        return Convert.ToHexStringLower(await SHA256.HashDataAsync(body, cancellationToken));
     }
 
-    /// <summary>Atomic: written beside and moved over, so a reader never sees half a plan.</summary>
-    private async Task WriteAsync(Guid mediaId, ShortPlan plan)
+    private static bool IsWebAddress(string input)
+        => Uri.TryCreate(input, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    /// <summary>Kept in the song's file, and held for this run even when the file could not be written.</summary>
+    private void Write(Guid mediaId, ShortPlan plan)
     {
-        Directory.CreateDirectory(_directory);
-
-        var path = PathOf(mediaId);
-        var temporary = path + ".tmp";
-
-        await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(plan, Json));
-        File.Move(temporary, path, overwrite: true);
-
+        _files.Write(mediaId, plan);
         _plans[mediaId] = plan;
     }
-
-    private string PathOf(Guid mediaId) => Path.Combine(_directory, $"{mediaId:N}.json");
 }

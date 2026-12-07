@@ -97,6 +97,7 @@ jobs:
         run: |
           $tag = 'v${{ steps.version.outputs.version }}'
           $previous = gh release list --repo '${{ github.repository }}' --exclude-drafts --exclude-pre-releases --json tagName --jq "[.[] | select(.tagName != `"$tag`")][0].tagName"
+          if ($LASTEXITCODE -ne 0) { throw "listing releases failed ($LASTEXITCODE)" }
           if (-not $previous) { Write-Host '::notice::No previous release; nothing to chain'; exit 0 }
           python build/keep-delta-chain.py --repo '${{ github.repository }}' --tag $tag --previous $previous
           if ($LASTEXITCODE -ne 0) { throw "keeping the update chain failed ($LASTEXITCODE)" }

@@ -193,8 +193,11 @@ public partial class SettingsButton : IAsyncDisposable
         => live is null ? "None" : DeviceOf(live)?.Name ?? live.Name;
 
     private static DisplayDevice? DeviceOf(IDisplayProvider display)
-        => display.Devices.FirstOrDefault(device => device.Id == display.ConnectedDeviceId)
-            ?? display.Devices.FirstOrDefault(device => device.IsConnected);
+    {
+        var devices = DisplayFlyout.DevicesOf(display);
+        return devices.FirstOrDefault(device => device.Id == display.ConnectedDeviceId)
+            ?? devices.FirstOrDefault(device => device.IsConnected);
+    }
 
     /// <summary>Headless only, for now: the native window still has a close button of its own.</summary>
     private bool CanExit => !Configuration.GetValue<bool>(Program.NativeShellKey);

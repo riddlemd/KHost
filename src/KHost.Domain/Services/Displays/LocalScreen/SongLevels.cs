@@ -101,25 +101,9 @@ public static class SongLevels
 
         var arguments = new List<string> { "-hide_banner", "-nostdin", "-loglevel", "error", "-threads", "1" };
 
-        foreach (var input in inputs) arguments.AddRange(["-vn", "-i", input.Input]);
-
-        if (inputs.Count == 1 && inputs[0].Volume >= 100)
-        {
-            arguments.AddRange(["-map", "0:a:0"]);
-        }
-        else
-        {
-            // normalize=0, as the host's own mix: amix otherwise divides by the input count.
-            var stages = inputs.Select((input, index) => FormattableString.Invariant(
-                $"[{index}:a:0]volume={input.Volume / 100.0:F3}[s{index}]"));
-            var labels = string.Concat(inputs.Select((_, index) => $"[s{index}]"));
-
-            arguments.AddRange([
-                "-filter_complex",
-                string.Join(';', stages) + FormattableString.Invariant($";{labels}amix=inputs={inputs.Count}:normalize=0[x]"),
-                "-map", "[x]",
-            ]);
-        }
+        var (opened, mix) = Mixed(inputs);
+        arguments.AddRange(opened);
+        arguments.AddRange(mix is null ? new[] { "-map", "0:a:0" } : new[] { "-filter_complex", mix + "[x]", "-map", "[x]" });
 
         arguments.AddRange([
             "-ac", Channels.ToString(CultureInfo.InvariantCulture),
@@ -128,6 +112,24 @@ public static class SongLevels
         ]);
 
         return arguments;
+    }
+
+    /// <summary>The inputs opened, and the filter that mixes them as the room hears them: each at its
+    /// level, summed. The one place a background read builds the room's mix.</summary>
+    /// <returns><c>Mix</c> ends unlabelled, for the caller to label or chain on; null for one input at
+    /// full level, which is read as it is (<c>0:a:0</c>).</returns>
+    internal static (IReadOnlyList<string> Inputs, string? Mix) Mixed(IReadOnlyList<SongLevelsInput> inputs)
+    {
+        var opened = inputs.SelectMany(input => new[] { "-vn", "-i", input.Input }).ToList();
+
+        if (inputs.Count == 1 && inputs[0].Volume >= 100) return (opened, null);
+
+        // normalize=0, as the host's own mix: amix otherwise divides by the input count.
+        var stages = inputs.Select((input, index) => FormattableString.Invariant(
+            $"[{index}:a:0]volume={input.Volume / 100.0:F3}[s{index}]"));
+        var labels = string.Concat(inputs.Select((_, index) => $"[s{index}]"));
+
+        return (opened, string.Join(';', stages) + FormattableString.Invariant($";{labels}amix=inputs={inputs.Count}:normalize=0"));
     }
 
     /// <summary>Reads interleaved 16-bit stereo PCM at <see cref="SampleRate"/> to its end and

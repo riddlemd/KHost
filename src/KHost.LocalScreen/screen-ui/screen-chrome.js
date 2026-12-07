@@ -42,9 +42,16 @@ function createScreenChrome({
     // over the song, since the still sits above it.
     let songUp = false;
 
+    // The venue's own picture, as last shown, or null when it has none. An ad's still is drawn on the
+    // same element, so a song loaded straight over an ad puts this back at its end, not the ad.
+    let venueStill = null;
+    let adUp = false;
+
     /// A still from the host: the venue's card or an ad. Only sent while no song is on.
     function showStill(message) {
         songUp = false;
+        adUp = message.ad === true;
+        if (!adUp) venueStill = { url: message.url, scaling: message.scaling };
         // The placeholder is the 'nothing here' card, so it goes while a still is up.
         placeholder.hidden = true;
         still.style.objectFit = STILL_SCALING[message.scaling] || 'contain';
@@ -71,14 +78,12 @@ function createScreenChrome({
         if (message && message.forSong) return;
 
         songUp = false;
+        adUp = false;
+        venueStill = null;
         still.hidden = true;
         still.removeAttribute('src');
         placeholder.hidden = false;
         keepCardBackground();
-    }
-
-    /// A song is loading onto the screen. Whatever is up stays until it plays (songDrawing).
-    function songStarted() {
     }
 
     /// The song is playing, so it has the screen: the still sits above it and goes.
@@ -91,10 +96,25 @@ function createScreenChrome({
     /// A stop's fade has run out: the screen is the venue's again.
     function songEnded() {
         songUp = false;
+        if (adUp) putVenueStillBack();
         showIdlePicture();
     }
 
-    /// Names who is up, over the whole picture. Nothing here takes it down: the next thing drawn does.
+    /// The song was loaded over an ad's still, which it kept: the venue's picture goes back on the
+    /// element instead, or nothing when the venue has none.
+    function putVenueStillBack() {
+        adUp = false;
+        if (!venueStill) {
+            still.removeAttribute('src');
+            return;
+        }
+
+        still.style.objectFit = STILL_SCALING[venueStill.scaling] || 'contain';
+        still.setAttribute('src', venueStill.url);
+    }
+
+    /// Names who is up, over the whole picture. It stays until clearNextSinger: the host's
+    /// hide-next-singer or a new song's load (player.js), never a picture coming or going.
     function showNextSinger(message) {
         nextSinger.querySelector('.kh-next__singer').textContent = message.singer || '';
 
@@ -162,9 +182,9 @@ function createScreenChrome({
         if (cardVisualiser) visualiser.setAudio(elementAudioSource(background));
     });
 
-    /// Anything that redraws the picture clears the card. Deliberately not every command: a marquee or
-    /// a code update is not somebody taking the screen back, and would cancel an announcement the host
-    /// had only just made.
+    /// Takes the card down, for the host's hide-next-singer or a new song loading. Deliberately not
+    /// every command: a picture, a marquee or a code update is not somebody taking the screen back,
+    /// and would cancel an announcement the host had only just made.
     function clearNextSinger() {
         if (nextSinger.hidden) return;
 
@@ -239,10 +259,8 @@ function createScreenChrome({
         setScreenTheme,
         showNextSinger,
         clearNextSinger,
-        showIdlePicture,
         showStill,
         hideStill,
-        songStarted,
         songDrawing,
         songEnded,
     };

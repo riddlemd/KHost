@@ -1,4 +1,4 @@
-@using KHost.Common.Chronography
+@using KHost.UserInterface.Models
 @using KHost.Domain.Services.ShortMode
 
 @if (_offered)
@@ -23,8 +23,8 @@
                             <label class="kh-form-check">
                                 <input type="checkbox" class="kh-form-check-input" checked="@intro.On" disabled="@Disabled"
                                        @onchange="e => SetIntroAsync(e)" />
-                                <span class="kh-form-check-label">Start at @Clock(intro.StartAt)
-                                    <span class="kh-note">skips @Clock(intro.StartAt) of intro</span></span>
+                                <span class="kh-form-check-label">Start at @ShortVersionDisplay.Time(intro.StartAt)
+                                    <span class="kh-note">skips @ShortVersionDisplay.Time(intro.StartAt) of intro</span></span>
                             </label>
                         </li>
                     }
@@ -36,15 +36,15 @@
                             <label class="kh-form-check">
                                 <input type="checkbox" class="kh-form-check-input" checked="@cut.On" disabled="@Disabled"
                                        @onchange="e => SetCutAsync(index, e)" />
-                                <span class="kh-form-check-label">Jump @Clock(cut.From) → @Clock(cut.To)
-                                    <span class="kh-note">saves @Clock(cut.Saves)</span></span>
+                                <span class="kh-form-check-label">Jump @ShortVersionDisplay.Time(cut.From) → @ShortVersionDisplay.Time(cut.To)
+                                    <span class="kh-note">saves @ShortVersionDisplay.Time(cut.Saves)</span></span>
                             </label>
                         </li>
                     }
                 </ul>
 
                 var length = plan.Timeline().Length;
-                <p class="kh-short-version__total">@Clock(plan.DurationSeconds) → @Clock(length) · saves @Clock(plan.DurationSeconds - length)</p>
+                <p class="kh-short-version__total">@ShortVersionDisplay.Time(plan.DurationSeconds) → @ShortVersionDisplay.Time(length) · saves @ShortVersionDisplay.Time(plan.DurationSeconds - length)</p>
 
                 @if (!AllOn(plan) && !Disabled)
                 {

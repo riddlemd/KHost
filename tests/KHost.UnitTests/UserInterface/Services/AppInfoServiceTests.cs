@@ -86,6 +86,6 @@ public class AppInfoServiceTests
     [Fact]
     public void ContributingUrl_PointsAtCONTRIBUTINGOnTheDefaultBranch()
     {
-        Assert.Equal(_service.RepositoryUrl + "/blob/master/CONTRIBUTING.md", _service.ContributingUrl);
+        Assert.Equal(_service.RepositoryUrl + "/blob/main/CONTRIBUTING.md", _service.ContributingUrl);
     }
 }

@@ -61,6 +61,10 @@ public sealed class LoadMediaCommand : ScreenCommandBase
     /// own audio clock. Position, length and seeks are then short time, as are the words the host
     /// sends.</remarks>
     public IReadOnlyList<ShortPiece>? ShortPieces { get; init; }
+
+    /// <summary>The song already loaded, opened again: a key or tempo change, a play during a stop's
+    /// fade, or a screen that rejoined. Not a new song, so the "Up next" card stays up through it.</summary>
+    public bool Reload { get; init; }
 }
 
 /// <summary>Part of a song a short version keeps, in song seconds.</summary>
@@ -158,6 +162,10 @@ public sealed class ShowImageCommand : ScreenCommandBase
     /// <summary>How the image fills the screen.</summary>
     /// <remarks>Sent with the picture: the screen holds no library to look it up in.</remarks>
     public ImageScaling Scaling { get; init; }
+
+    /// <summary>An ad's still, not the venue's picture: a song loaded over it ends with the venue's
+    /// picture put back, never the ad.</summary>
+    public bool IsAd { get; init; }
 }
 
 /// <summary>Takes the still down.</summary>
@@ -172,9 +180,9 @@ public sealed class HideImageCommand : ScreenCommandBase
 /// stays up as a song ends and the venue's picture comes back under it.</summary>
 public sealed class HideNextSingerCommand : ScreenCommandBase { }
 
-/// <summary>Names who is up, put on the screens by a host between songs.</summary>
+/// <summary>Names who is up, put on the screens by a host, between songs or over one.</summary>
 /// <remarks>Finished strings, not ids: the screen holds no queue to look a singer up in. It stands
-/// until the next thing is drawn, so nothing here takes it down and no timer is needed.</remarks>
+/// until <see cref="HideNextSingerCommand"/> or a new song's load takes it down, so no timer is needed.</remarks>
 public sealed class ShowNextSingerCommand : ScreenCommandBase
 {
     /// <summary>The name the room should hear, which is the alias where the venue allows one.</summary>

@@ -10,7 +10,6 @@ public partial class ConfirmationDialog
 
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public string Title { get; set; } = "Confirm";
-    [Parameter] public string TitleIcon { get; set; } = "exclamation-triangle-fill";
     [Parameter] public string Message { get; set; } = "Are you sure?";
     [Parameter] public string ConfirmText { get; set; } = "Confirm";
 

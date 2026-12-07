@@ -65,6 +65,10 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         public bool MixerHelp { get; set; }
     }
 
+    /// <summary>How long one song's measurement may take before it counts as failed, so a renderer
+    /// or ffmpeg that hangs can't hold every later song.</summary>
+    internal static readonly TimeSpan MeasureDeadline = TimeSpan.FromMinutes(2);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     private readonly ILogger<MixerHelpService> _logger;
@@ -73,13 +77,13 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
     private readonly IMessageBroker _broker;
     private readonly IShowNightClock _night;
     private readonly TimeProvider _time;
-    private readonly string _directory;
+    private readonly MediaKeyedJsonFiles<Kept> _files;
 
     // Resolved on use: playback is built from the display providers, and asking for it in the
     // constructor closes a ring.
     private readonly IServiceProvider _services;
 
-    private readonly IDisposable _subscription;
+    private readonly SubscriptionSet _subscriptions = new();
     private readonly IDisposable? _optionsSubscription;
 
     private readonly ConcurrentDictionary<Guid, MixerHelpStatus> _status = new();
@@ -109,14 +113,23 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         _night = night;
         _services = services;
         _time = time;
-        _directory = directory ?? Path.Combine(AppPaths.Cache, "mixer-help");
+        _files = new(directory ?? Path.Combine(AppPaths.Cache, "mixer-help"), Json, logger);
 
-        _subscription = broker.Subscribe<PlaybackChanged>(_ => OnPlayback());
+        _subscriptions.Add(broker.Subscribe<PlaybackChanged>(_ => OnPlayback()));
+
+        // FFmpeg found or installed: what it was missing for is measured, the song on now at once.
+        _subscriptions.Add(broker.Subscribe<FFmpegChanged>(_ =>
+        {
+            ForgetUnavailable();
+            OnPlayback();
+        }));
 
         // Switched on or off: the button shows or goes, and the song on now is measured without
-        // waiting for the next.
+        // waiting for the next. Switching it back on is the host asking again, so a song that
+        // could not be measured is tried again too.
         _optionsSubscription = options.OnChange((_, _) =>
         {
+            ForgetUnavailable();
             _broker.Announce(new MixerHelpChanged(Guid.Empty));
             OnPlayback();
         });
@@ -178,6 +191,17 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         Request(media);
     }
 
+    /// <summary>Lets every song that could not be measured be tried again when it is next on.</summary>
+    /// <remarks>Unavailable otherwise holds for the run, so a pause or seek never starts another read.</remarks>
+    private void ForgetUnavailable()
+    {
+        foreach (var entry in _status)
+        {
+            if (entry.Value == MixerHelpStatus.Unavailable)
+                _status.TryRemove(entry);
+        }
+    }
+
     private void Request(Media media)
     {
         var status = StatusOf(media.Id);
@@ -203,7 +227,10 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
         try
         {
             var started = _time.GetTimestamp();
-            var tone = await _reader.MeasureAsync(media);
+
+            // Waited on as well as told: a renderer may ignore the token.
+            using var deadline = new CancellationTokenSource(MeasureDeadline, _time);
+            var tone = await _reader.MeasureAsync(media, deadline.Token).WaitAsync(deadline.Token);
 
             if (tone is null)
             {
@@ -239,64 +266,35 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
     {
         if (_kept.TryGetValue(mediaId, out var held)) return held;
 
-        var kept = ReadFile(PathOf(mediaId));
+        var kept = ReadFile(mediaId);
         if (kept is not null) _kept[mediaId] = kept;
 
         return kept;
     }
 
-    private Kept? ReadFile(string path)
-    {
-        if (!File.Exists(path)) return null;
-
-        try
-        {
-            // A measurement taken by older rules is taken again.
-            return JsonSerializer.Deserialize<Kept>(File.ReadAllText(path), Json) is { Version: MixerHelpRules.Version } kept
-                ? kept
-                : null;
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            _logger.LogWarning(ex, "Could not read the mixer help kept at {Path}; the song will be measured again", path);
-            return null;
-        }
-    }
+    /// <summary>A measurement taken by older rules is taken again.</summary>
+    private Kept? ReadFile(Guid mediaId) => _files.Read(mediaId) is { Version: MixerHelpRules.Version } kept ? kept : null;
 
     /// <summary>Every song measured so far, for the gain before tonight's first song.</summary>
     private void LoadAll()
     {
-        if (_loadedAll || !Directory.Exists(_directory)) return;
+        if (_loadedAll) return;
 
-        foreach (var path in Directory.EnumerateFiles(_directory, "*.json"))
+        foreach (var id in _files.Songs())
         {
-            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var id) || _kept.ContainsKey(id)) continue;
-            if (ReadFile(path) is { } kept) _kept[id] = kept;
+            if (_kept.ContainsKey(id)) continue;
+            if (ReadFile(id) is { } kept) _kept[id] = kept;
         }
 
         _loadedAll = true;
     }
 
+    /// <summary>Held for this run even when the file could not be written; measured again next time.</summary>
     private void Write(Guid mediaId, Kept kept)
     {
         _kept[mediaId] = kept;
-
-        try
-        {
-            Directory.CreateDirectory(_directory);
-            var path = PathOf(mediaId);
-            var temporary = path + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(kept, Json));
-            File.Move(temporary, path, overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Still held for this run; measured again next time.
-            _logger.LogWarning(ex, "Could not keep the mixer help for media {MediaId}", mediaId);
-        }
+        _files.Write(mediaId, kept);
     }
-
-    private string PathOf(Guid mediaId) => Path.Combine(_directory, $"{mediaId:N}.json");
 
     private static long LengthOf(string path)
     {
@@ -306,7 +304,7 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
 
     public void Dispose()
     {
-        _subscription.Dispose();
+        _subscriptions.Dispose();
         _optionsSubscription?.Dispose();
     }
 

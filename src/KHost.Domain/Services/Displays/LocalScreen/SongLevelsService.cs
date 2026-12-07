@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.VideoEncoding;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -86,38 +87,17 @@ public sealed class FfmpegSongLevelsService(
             return null;
         }
 
-        var start = new ProcessStartInfo(ffmpegPath)
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        foreach (var argument in SongLevels.BuildArguments(inputs)) start.ArgumentList.Add(argument);
-
         try
         {
-            using var process = Process.Start(start)
-                ?? throw new InvalidOperationException("ffmpeg did not start.");
-
             // Behind the song's own encode and the screen for the CPU: the visualiser can wait.
-            try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
-            catch { /* not every platform lets a process lower another */ }
+            var run = await FfmpegProcessRunner.RunInBackgroundAsync(
+                ffmpegPath, SongLevels.BuildArguments(inputs), SongLevels.AnalyseAsync, cancellationToken);
+            var track = run.Output;
 
-            await using var kill = cancellationToken.Register(() =>
-            {
-                try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-                catch { /* already gone */ }
-            });
-
-            var errors = process.StandardError.ReadToEndAsync(CancellationToken.None);
-            var track = await SongLevels.AnalyseAsync(process.StandardOutput.BaseStream, cancellationToken);
-            await process.WaitForExitAsync(cancellationToken);
-
-            if (process.ExitCode != 0)
+            if (run.ExitCode != 0)
             {
                 logger.LogWarning("Could not read the levels of {Input}: {Error}",
-                    inputs[0].Input, (await errors).Trim());
+                    inputs[0].Input, run.Error.Trim());
                 return null;
             }
 

@@ -5,7 +5,7 @@
     @* Stacked, not a row: the preview and picker need the dialog's whole width. *@
     <div class="kh-venue-settings__field">
         <PlaceholderImageEditor IdPrefix="venue-branding"
-                                MediaId="Model.BrandingImageMediaId" MediaIdChanged="id => Model.BrandingImageMediaId = id"
-                                Scaling="Model.BrandingImageScaling" ScalingChanged="s => Model.BrandingImageScaling = s" />
+                                MediaId="Model.BrandingImageMediaId" MediaIdChanged="PickImage"
+                                Scaling="Model.BrandingImageScaling" ScalingChanged="PickScaling" />
     </div>
 </VenueSettingsSection>

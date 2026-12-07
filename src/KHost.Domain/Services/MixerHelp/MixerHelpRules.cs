@@ -50,7 +50,7 @@ public sealed record MixerAdvice(
 /// <remarks>Measured over the whole track; the bands are judged against the track's own loudness, so a
 /// loud song isn't called bright just for being loud. Bump <see cref="Version"/> on any change to
 /// the measurement, so kept measurements are taken again.</remarks>
-public static class MixerHelpRules
+public static partial class MixerHelpRules
 {
     public const int Version = 1;
 
@@ -102,21 +102,10 @@ public static class MixerHelpRules
 
         var arguments = new List<string> { "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-threads", "1" };
 
-        foreach (var input in inputs) arguments.AddRange(["-vn", "-i", input.Input]);
-
-        string mix;
-        if (inputs.Count == 1 && inputs[0].Volume >= 100)
-        {
-            mix = "[0:a:0]";
-        }
-        else
-        {
-            // normalize=0, as the host's own mix: amix otherwise divides by the input count.
-            var stages = inputs.Select((input, index) => FormattableString.Invariant(
-                $"[{index}:a:0]volume={input.Volume / 100.0:F3}[s{index}];"));
-            var labels = string.Concat(inputs.Select((_, index) => $"[s{index}]"));
-            mix = string.Concat(stages) + FormattableString.Invariant($"{labels}amix=inputs={inputs.Count}:normalize=0,");
-        }
+        // The room's mix, built as the screen's levels reader builds it, chained straight into the split.
+        var (opened, mixed) = SongLevels.Mixed(inputs);
+        arguments.AddRange(opened);
+        var mix = mixed is null ? "[0:a:0]" : mixed + ",";
 
         // Each filter twice: a 24 dB/octave edge, so a band isn't mostly its neighbour's spill.
         const string Stats = "astats=measure_perchannel=none:measure_overall=RMS_level";
@@ -135,17 +124,14 @@ public static class MixerHelpRules
         return arguments;
     }
 
-    private static readonly Regex Integrated = new(@"^\s*I:\s+(-?[\d.]+|-inf) LUFS", RegexOptions.Multiline);
-    private static readonly Regex BandRms = new(@"\[Parsed_astats_(\d+) @ [^\]]+\] RMS level dB: (-?[\d.]+|-?inf)");
-
     /// <summary>Reads the tone from ffmpeg's log; null when it doesn't hold all four figures or the
     /// track is silent.</summary>
     /// <remarks>The three band summaries come out in any order; their filter numbers follow the graph,
     /// so sorted they are low, mid, high.</remarks>
     public static SongTone? Parse(string log)
     {
-        var lufs = Integrated.Matches(log).LastOrDefault();
-        var bands = BandRms.Matches(log)
+        var lufs = Integrated().Matches(log).LastOrDefault();
+        var bands = BandRms().Matches(log)
             .Select(m => (Index: int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), Value: m.Groups[2].Value))
             .DistinctBy(b => b.Index)
             .OrderBy(b => b.Index)
@@ -160,6 +146,12 @@ public static class MixerHelpRules
 
         return new SongTone(integrated, levels[0], levels[1], levels[2]);
     }
+
+    [GeneratedRegex(@"^\s*I:\s+(-?[\d.]+|-inf) LUFS", RegexOptions.Multiline)]
+    private static partial Regex Integrated();
+
+    [GeneratedRegex(@"\[Parsed_astats_(\d+) @ [^\]]+\] RMS level dB: (-?[\d.]+|-?inf)")]
+    private static partial Regex BandRms();
 
     private static bool TryNumber(string text, out double value)
         => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);

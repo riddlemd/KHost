@@ -27,22 +27,22 @@ public class LocalScreenMarqueeRedrawTests : IDisposable
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly UpNextService _upNext;
     private readonly LocalScreenDisplayProvider _provider;
+    private readonly Venue.VenueSettings _settings = new() { MarqueeEnabled = true, MarqueeSingerCount = 3 };
 
     private volatile List<KHostUser> _singers = [Singer("Ada"), Singer("Bo")];
+    private volatile List<Performance> _queued = [];
 
     public LocalScreenMarqueeRedrawTests()
     {
         _queue.Users.Returns(_ => _singers);
-        _performances.ReadQueuedAsync().Returns([]);
-        _venues.ReadSelectedVenueAsync().Returns(new Venue
-        {
-            Name = "The Bar",
-            Settings = new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 3 },
-        });
+        _performances.ReadQueuedAsync().Returns(_ => _queued);
+        _venues.ReadSelectedVenueAsync().Returns(_ => new Venue { Name = "The Bar", Settings = _settings });
 
         var services = new ServiceCollection();
         services.AddSingleton(Substitute.For<IPlaybackService>());
         services.AddSingleton<IUpNextService>(_ => _upNext!);
+        services.AddSingleton(_queue);
+        services.AddSingleton(_performances);
         var provider = services.BuildServiceProvider();
 
         _upNext = new UpNextService(
@@ -82,8 +82,37 @@ public class LocalScreenMarqueeRedrawTests : IDisposable
         Assert.Empty(Sent());
     }
 
+    /// <summary>The message counts the whole queue: a singer joining past the names the band shows
+    /// moves no one in it, and the count still follows (through who-is-next's own announcement).</summary>
+    [Fact]
+    public async Task SingerQueueChanged_ASingerJoiningPastTheNamesShown_StillCountsThem()
+    {
+        _settings.MarqueeSingerCount = 1;
+        _settings.MarqueeMessage = "{singers-count} singing";
+        await JoinAsync("Ada");
+
+        _singers = [.. _singers, Singer("Cy")];
+        _broker.Announce(new SingerQueueChanged());
+
+        Assert.True(await _time.AdvanceUntilAsync(Settle, () => Sent().Any(m => m.Message == "3 singing")));
+    }
+
+    /// <summary>A song added behind someone's next moves no one in the band; the song count still follows.</summary>
+    [Fact]
+    public async Task PerformancesChanged_ASongAddedBehindTheNext_StillCountsIt()
+    {
+        _settings.MarqueeSingerCount = 1;
+        _settings.MarqueeMessage = "{songs-count} songs";
+        await JoinAsync("Ada");
+
+        _queued = [new Performance { SingerId = _singers[1].Id, MediaId = Guid.NewGuid() }];
+        _broker.Announce(new PerformancesChanged());
+
+        Assert.True(await _time.AdvanceUntilAsync(Settle, () => Sent().Any(m => m.Message == "1 songs")));
+    }
+
     /// <summary>Joins a screen and waits out the full draw a join sends, then forgets it.</summary>
-    private async Task JoinAsync()
+    private async Task JoinAsync(string named = "Ada, Bo")
     {
         var connection = Substitute.For<IScreenConnection>();
         connection.ScreenId.Returns(LocalScreenDisplayProvider.LocalScreenId);
@@ -92,7 +121,7 @@ public class LocalScreenMarqueeRedrawTests : IDisposable
         _screenServer.ScreenConnected += Raise.EventWith(
             _screenServer, new ScreenConnectionEventArgs { Connection = connection });
 
-        Assert.True(await _time.AdvanceUntilAsync(Settle, () => Sent().Any(m => Named(m) == "Ada, Bo")));
+        Assert.True(await _time.AdvanceUntilAsync(Settle, () => Sent().Any(m => Named(m) == named)));
         _time.Advance(Settle, steps: 4);
         _screenServer.ClearReceivedCalls();
     }

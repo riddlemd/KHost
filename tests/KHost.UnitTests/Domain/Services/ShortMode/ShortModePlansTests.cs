@@ -1,9 +1,12 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.ShortMode;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.Domain.Services.ShortMode;
 
@@ -15,11 +18,12 @@ public sealed class ShortModePlansTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"khost-short-plans-{Guid.NewGuid():N}");
     private readonly string _stem;
     private readonly TestOptionsMonitor<ShortModePlans.ServiceOptions> _options = new(new() { ShortMode = true });
-    private readonly ITimedLyricsService _timedLyrics = Substitute.For<ITimedLyricsService>();
+    private readonly ISongTiming _timedLyrics = Substitute.For<ISongTiming>();
     private readonly IMediaRendererService _renderers = Substitute.For<IMediaRendererService>();
     private readonly IStemStreamService _stems = Substitute.For<IStemStreamService>();
     private readonly IMediaStreamService _streams = Substitute.For<IMediaStreamService>();
     private readonly IBackingTrackDecoder _decoder = Substitute.For<IBackingTrackDecoder>();
+    private readonly IHttpClientFactory _http = Substitute.For<IHttpClientFactory>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Media _media;
 
@@ -35,12 +39,8 @@ public sealed class ShortModePlansTests : IDisposable
         File.WriteAllBytes(song, [0]);
         _media = new Media { Id = Guid.NewGuid(), FilePath = song, Title = "War Pigs" };
 
-        _timedLyrics.GetTimedLyricsAsync(song, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
-        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(new MediaRendition
-        {
-            Stems = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)],
-            Session = new MediaStreamSession { Id = "s1", SourcePath = song, StartOffset = TimeSpan.Zero, Pitch = 0, Tempo = 0 },
-        });
+        _timedLyrics.GetTimingAsWrittenAsync(song, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
+        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(Rendition());
         _stems.ResolveStemInput("http://host/media/s1/ins.ogg").Returns(_stem);
         _decoder.DecodeAsync(_stem, Arg.Any<CancellationToken>()).Returns(LikeBars(100));
     }
@@ -51,8 +51,14 @@ public sealed class ShortModePlansTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    private MediaRendition Rendition() => new()
+    {
+        Stems = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)],
+        Session = new MediaStreamSession { Id = "s1", SourcePath = _media.FilePath, StartOffset = TimeSpan.Zero, Pitch = 0, Tempo = 0 },
+    };
+
     private ShortModePlans Plans() => new(
-        NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _broker, _directory);
+        NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
 
     private async Task<ShortModePlans> WorkedOutAsync(ShortModePlans? plans = null)
     {
@@ -109,6 +115,20 @@ public sealed class ShortModePlansTests : IDisposable
     }
 
     /// <summary>The same rules and the same backing track: nothing to listen to again.</summary>
+    /// <summary>Files kept by earlier builds still read: a field no longer kept is passed over.</summary>
+    [Fact]
+    public void Read_AFileWithTheStretchesLeftInFull_StillReads()
+    {
+        File.WriteAllText(Path.Combine(_directory, $"{_media.Id:N}.json"), $$"""
+            { "rulesVersion": {{ShortModeRules.Version}}, "audioHash": "x", "durationSeconds": 100,
+              "cuts": [ { "from": 21, "to": 56, "match": 0.9, "loudnessDb": 0, "on": true } ],
+              "leftInFull": [ { "from": 70, "to": 95 } ] }
+            """);
+
+        var cut = Assert.Single(Plans().Read(_media.Id)!.Cuts);
+        Assert.Equal((21.0, 56.0), (cut.From, cut.To));
+    }
+
     [Fact]
     public async Task Request_ACurrentPlan_IsNotWorkedOutAgain()
     {
@@ -131,6 +151,147 @@ public sealed class ShortModePlansTests : IDisposable
         Assert.False(Assert.Single(Plans().Read(_media.Id)!.Cuts).On);
     }
 
+    /// <summary>A rules bump: the kept plan is not used, so every caller asks for a new one, and the
+    /// new one keeps the host's off switches.</summary>
+    [Fact]
+    public async Task Read_APlanFromOlderRules_IsWorkedOutAgain_KeepingTheHostsOffSwitches()
+    {
+        var plans = await WorkedOutAsync();
+        await plans.SetCutAsync(_media.Id, 0, false);
+        var stale = plans.Read(_media.Id)! with { RulesVersion = ShortModeRules.Version - 1 };
+        File.WriteAllText(Path.Combine(_directory, $"{_media.Id:N}.json"), JsonSerializer.Serialize(stale, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+
+        var afterRestart = Plans();
+
+        Assert.Null(afterRestart.Read(_media.Id));
+        Assert.NotEqual(ShortPlanStatus.Ready, afterRestart.StatusOf(_media.Id));
+        Assert.Null(afterRestart.TimelineFor(new Performance { MediaId = _media.Id, Short = true }));
+
+        await WorkedOutAsync(afterRestart);
+
+        await _decoder.Received(2).DecodeAsync(_stem, Arg.Any<CancellationToken>());
+        var replanned = afterRestart.Read(_media.Id)!;
+        Assert.Equal(ShortModeRules.Version, replanned.RulesVersion);
+        Assert.False(Assert.Single(replanned.Cuts).On);
+    }
+
+    /// <summary>A song that came back with a different backing track: the kept plan is not played.</summary>
+    [Fact]
+    public async Task ReadFor_ADifferentBackingTrack_IsNull()
+    {
+        var plans = await WorkedOutAsync();
+        File.WriteAllBytes(_stem, [9, 9, 9]);
+
+        Assert.Null(await plans.ReadForAsync(_media, MusicStem));
+    }
+
+    [Fact]
+    public async Task ReadFor_TheBackingTrackItWasWorkedOutFrom_IsThePlan()
+    {
+        var plans = await WorkedOutAsync();
+
+        Assert.Same(plans.Read(_media.Id), await plans.ReadForAsync(_media, MusicStem));
+    }
+
+    [Fact]
+    public async Task ReadFor_NoPlanYet_IsNull()
+        => Assert.Null(await Plans().ReadForAsync(_media, MusicStem));
+
+    private static readonly StemSource[] MusicStem = [new StemSource(1, AudioTrackRole.Music, "http://host/media/s1/ins.ogg", 100)];
+
+    /// <summary>The lyrics offset moves the words for a lagging display; the cuts belong to the
+    /// audio, so they are worked out from the words where the song has them.</summary>
+    [Fact]
+    public async Task Request_WithALyricsOffset_CutsWhereTheSongHasItsWords()
+    {
+        var provider = Substitute.For<ITimedLyricsProvider>();
+        provider.CanProvide(_media.FilePath).Returns(true);
+        provider.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
+        using var timing = new TimedLyricsService(
+            NullLogger<TimedLyricsService>.Instance, [provider],
+            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new() { LyricsOffsetMilliseconds = -2000 }), _broker);
+        var plans = new ShortModePlans(
+            NullLogger<ShortModePlans>.Instance, _options, timing, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
+
+        await WorkedOutAsync(plans);
+
+        var cut = Assert.Single(plans.Read(_media.Id)!.Cuts);
+        Assert.Equal((21.0, 56.0), (cut.From, cut.To));
+    }
+
+    /// <summary>A provider having a bad moment is not a song without bars: asked again next time.</summary>
+    [Fact]
+    public async Task IsOffered_AfterTheProviderFailedOnce_AsksAgain()
+    {
+        var provider = Substitute.For<ITimedLyricsProvider>();
+        provider.CanProvide(_media.FilePath).Returns(true);
+        provider.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>())
+            .Returns(_ => throw new IOException("busy"), _ => Task.FromResult<TimedLyrics?>(Lyrics(Bars)));
+        using var timing = new TimedLyricsService(
+            NullLogger<TimedLyricsService>.Instance, [provider],
+            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new()), _broker);
+        var plans = new ShortModePlans(
+            NullLogger<ShortModePlans>.Instance, _options, timing, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
+
+        Assert.False(await plans.IsOfferedAsync(_media));
+        Assert.NotEqual(ShortPlanStatus.NotOffered, plans.StatusOf(_media.Id));
+        Assert.True(await plans.IsOfferedAsync(_media));
+    }
+
+    /// <summary>A renderer that serves its stems itself, over http: read from there.</summary>
+    [Fact]
+    public async Task Request_ABackingTrackServedOverHttp_IsWorkedOut()
+    {
+        const string url = "http://plugin/stems/ins.ogg";
+        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(new MediaRendition
+        {
+            Stems = [new StemSource(1, AudioTrackRole.Music, url, 100)],
+        });
+        _stems.ResolveStemInput(url).Returns(url);
+        _http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new Serving([1, 2, 3])));
+        _decoder.DecodeAsync(url, Arg.Any<CancellationToken>()).Returns(LikeBars(100));
+
+        var plans = await WorkedOutAsync();
+
+        Assert.Equal(ShortPlanStatus.Ready, plans.StatusOf(_media.Id));
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData([1, 2, 3])), plans.Read(_media.Id)!.AudioHash);
+    }
+
+    private sealed class Serving(byte[] body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+    }
+
+    /// <summary>A renderer that never answers costs that song only: it fails at the deadline, and
+    /// the next song waiting is worked out.</summary>
+    [Fact]
+    public async Task Request_ARendererThatNeverAnswers_FailsAtTheDeadline_AndFreesTheWorkForTheNextSong()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.Parse("2026-12-05T20:00:00Z"));
+        var hung = new TaskCompletionSource<MediaRendition>();
+        var answer = Rendition();
+        _renderers.RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Any<CancellationToken>()).Returns(hung.Task, Task.FromResult(answer));
+        var plans = new ShortModePlans(
+            NullLogger<ShortModePlans>.Instance, _options, _timedLyrics, _renderers, _stems, _streams, _decoder, _http, _broker, _directory, clock);
+        var other = new Media { Id = Guid.NewGuid(), FilePath = _media.FilePath, Title = "Tom Sawyer" };
+        var otherDone = new TaskCompletionSource();
+        using var subscription = _broker.Subscribe<ShortPlansChanged>(changed =>
+        {
+            if (changed.MediaId == other.Id && plans.StatusOf(other.Id) != ShortPlanStatus.Working) otherDone.TrySetResult();
+        });
+
+        plans.Request(_media);
+        plans.Request(other);
+        for (var i = 0; i < 500 && !_renderers.ReceivedCalls().Any(); i++) await Task.Delay(10);
+        clock.Advance(ShortModePlans.WorkDeadline);
+        await otherDone.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(ShortPlanStatus.Failed, plans.StatusOf(_media.Id));
+        Assert.Equal(ShortPlanStatus.Ready, plans.StatusOf(other.Id));
+        await _renderers.Received(1).RenderAsync(Arg.Any<MediaRenderRequest>(), Arg.Is<CancellationToken>(t => t.CanBeCanceled && t.IsCancellationRequested));
+    }
+
     [Fact]
     public async Task Request_AFailure_PlaysInFullAndStillClosesTheSession()
     {
@@ -146,7 +307,7 @@ public sealed class ShortModePlansTests : IDisposable
     [Fact]
     public async Task Request_ASongWithoutBars_IsNotOffered()
     {
-        _timedLyrics.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Lyrics([]));
+        _timedLyrics.GetTimingAsWrittenAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Lyrics([]));
 
         var plans = await WorkedOutAsync();
 
@@ -189,6 +350,23 @@ public sealed class ShortModePlansTests : IDisposable
 
         Assert.False(Assert.Single(Plans().Read(_media.Id)!.Cuts).On);
         Assert.Equal(1, announced);
+    }
+
+    /// <summary>A disk that refuses the write costs the file, not the switch: it holds for tonight,
+    /// and no half-written file is left behind.</summary>
+    [Fact]
+    public async Task SetCut_AFileThatCannotBeWritten_StillSwitchesForTonight()
+    {
+        var plans = await WorkedOutAsync();
+        var path = Path.Combine(_directory, $"{_media.Id:N}.json");
+        File.Delete(path);
+        Directory.CreateDirectory(path);   // where the file goes, so the move over it fails
+
+        var changed = await plans.SetCutAsync(_media.Id, 0, false);
+
+        Assert.False(Assert.Single(changed!.Cuts).On);
+        Assert.False(Assert.Single(plans.Read(_media.Id)!.Cuts).On);
+        Assert.False(File.Exists(path + ".tmp"));
     }
 
     [Fact]

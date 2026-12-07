@@ -139,6 +139,33 @@ public class SingerQueueServiceTests : IDisposable
         Assert.Equal("Bob", _service.SelectedUser!.Name);
     }
 
+    /// <summary>The idle-singer rule spares only a singer the host chose: the queue's own pick of
+    /// its first singer after a song is not one, until the host clicks or moves them.</summary>
+    [Fact]
+    public async Task HostSelectedUserId_IsTheHostsChoice_NotTheQueuesPickAfterASong()
+    {
+        var alice = await EnqueueAsync("Alice");
+        var bob = await EnqueueAsync("Bob");
+
+        await _service.SelectUserAsync(bob.Id);
+        Assert.Equal(bob.Id, _service.HostSelectedUserId);
+
+        await _service.RotateQueueAsync(bob.Id);
+        Assert.Equal(alice.Id, _service.SelectedUserId);
+        Assert.Null(_service.HostSelectedUserId);
+
+        await _service.SelectUserAsync(alice.Id);
+        Assert.Equal(alice.Id, _service.HostSelectedUserId);
+
+        await _service.RotateQueueAsync(bob.Id);
+        await _service.MoveUserUpAsync(bob.Id);
+        Assert.Equal(bob.Id, _service.HostSelectedUserId);
+
+        await _service.RotateQueueAsync(bob.Id);
+        await _service.MoveUserDownAsync(alice.Id);
+        Assert.Equal(alice.Id, _service.HostSelectedUserId);
+    }
+
     [Fact]
     public async Task MoveUserUpAsync_SwapsWithPrevious()
     {

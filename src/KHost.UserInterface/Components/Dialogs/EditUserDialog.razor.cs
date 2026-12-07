@@ -84,13 +84,14 @@ public partial class EditUserDialog
         var performances = await PerformanceService.ReadBySingerIdAsync(
             User.Id, pageNumber: 1, pageSize: StatsCount, PerformanceFilter.UnQueued);
 
-        var media = await Task.WhenAll(performances.Items.Select(p => MediaService.ReadAsync(p.MediaId)));
+        // One query for the lot, in no order: each turn finds its song by id.
+        var media = (await MediaService.ReadManyAsync(performances.Items.Select(p => p.MediaId).Distinct())).ToDictionary(m => m.Id);
 
         // A performance outlives the song being removed from the library, so the row stays and
         // says so rather than vanishing from the singer's history.
-        _recentSongs = [.. performances.Items.Select((p, i) => new RecentSong(
-            media[i]?.Title ?? "Song no longer in library",
-            media[i]?.Artist ?? "",
+        _recentSongs = [.. performances.Items.Select(p => new RecentSong(
+            media.GetValueOrDefault(p.MediaId)?.Title ?? "Song no longer in library",
+            media.GetValueOrDefault(p.MediaId)?.Artist ?? "",
             p.CreatedDate))];
     }
 

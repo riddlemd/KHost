@@ -242,4 +242,52 @@ public class LocalScreenNextSingerCardTests
         Assert.Null(cards[0].Visualiser);
         Assert.Equal("_Mig_049", cards[1].Visualiser?.PresetName);
     }
+
+    /// <summary>A screen that relaunches or reconnects is given the card the host still has up, as it
+    /// was sent: the console's button would otherwise say up over a screen showing none. Sent again
+    /// whole, so a card's visualisation does not take another turn in the rotation.</summary>
+    [Fact]
+    public async Task ScreenConnected_WithTheCardUp_SendsTheSameCardAgain()
+    {
+        _settings.NextSingerBackground = NextSingerBackground.Visualisation;
+        using var provider = Provider();
+        await AnnounceAsync();
+        _screenServer.ClearReceivedCalls();
+
+        RaiseConnected();
+
+        Assert.True(await WaitForAsync(() => Cards().Count > 0));
+        var card = Assert.Single(Cards());
+        Assert.Equal(("Ada", "Today"), (card.Singer, card.Song));
+        Assert.Equal("Rovastar - Oozing Resistance", card.Visualiser?.PresetName);
+    }
+
+    [Fact]
+    public async Task ScreenConnected_AfterTheCardWasWithdrawn_SendsNoCard()
+    {
+        using var provider = Provider();
+        await AnnounceAsync();
+        await _broker.PublishAsync(new NextSingerWithdrawn());
+        _screenServer.ClearReceivedCalls();
+
+        RaiseConnected();
+
+        Assert.True(await WaitForAsync(() => Commands().OfType<SetScreenLayoutCommand>().Any()));
+        Assert.Empty(Cards());
+    }
+
+    private void RaiseConnected()
+    {
+        var connection = Substitute.For<IScreenConnection>();
+        connection.ScreenId.Returns(LocalScreenDisplayProvider.LocalScreenId);
+        connection.ConnectionId.Returns("conn-a");
+        _screenServer.ScreenConnected += Raise.EventWith(_screenServer, new ScreenConnectionEventArgs { Connection = connection });
+    }
+
+    // A connect redraws on a pool thread.
+    private static async Task<bool> WaitForAsync(Func<bool> done)
+    {
+        for (var i = 0; i < 200 && !done(); i++) await Task.Delay(10);
+        return done();
+    }
 }

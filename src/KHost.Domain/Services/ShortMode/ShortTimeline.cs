@@ -40,14 +40,14 @@ public sealed class ShortTimeline
         return new ShortTimeline(pieces);
     }
 
-    /// <summary>The whole song, nothing cut.</summary>
-    public static ShortTimeline Full(double durationSeconds) => new([new ShortStretch(0, durationSeconds)]);
-
     /// <summary>True when nothing is cut: short time is song time.</summary>
     public bool IsFull => Pieces.Count == 1 && Pieces[0].From <= 0;
 
     /// <summary>How long the short version runs.</summary>
     public double Length => _starts[^1] + (Pieces[^1].To - Pieces[^1].From);
+
+    /// <summary><see cref="Length"/>, for a song's played length.</summary>
+    public TimeSpan Duration => TimeSpan.FromSeconds(Length);
 
     /// <summary>Where song time <paramref name="songSeconds"/> sits in short time. Inside a cut (or
     /// before a trimmed intro) it is the seam the cut became; past the end it runs on.</summary>

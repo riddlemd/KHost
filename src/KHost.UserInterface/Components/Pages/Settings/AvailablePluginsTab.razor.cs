@@ -1,4 +1,3 @@
-using System.Net;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Common.Plugins;
 using KHost.Domain.Services.Plugins;
@@ -113,22 +112,18 @@ public partial class AvailablePluginsTab
 
         if (installed is null) return AvailableState.Installable;
 
-        return PluginVersion.IsNewer(release.Version, installed) ? AvailableState.UpdateAvailable : AvailableState.Installed;
+        return PluginUpdates.NewerRelease(entry, installed) is not null ? AvailableState.UpdateAvailable : AvailableState.Installed;
     }
 
     private async Task ConfirmInstallAsync(PluginCatalogEntry entry)
     {
         if (entry.LatestCompatibleRelease() is not { } release) return;
 
-        var name = WebUtility.HtmlEncode(entry.Name);
-        var author = WebUtility.HtmlEncode(entry.Author ?? "an unnamed publisher");
-        var installed = GetInstalledVersion(entry.Id);
-        var verb = installed is null ? "Install" : "Update";
+        var update = GetInstalledVersion(entry.Id) is not null;
+        var verb = update ? "Update" : "Install";
 
         await Dialogs.ShowConfirmationAsync(
-            $"<p>{name} {WebUtility.HtmlEncode(release.Version)} is published by {author}.</p>"
-            + "<p>A plugin runs inside KHost with the same access to this machine as KHost itself. "
-            + "Install it only if you trust its publisher.</p>",
+            PluginUpdates.ConfirmationMessage([(entry.Name, release.Version, entry.Author)], update),
             onConfirm: () =>
             {
                 // Not awaited: the confirmation dialog closes on its callback returning, and a
@@ -143,11 +138,14 @@ public partial class AvailablePluginsTab
 
     private async Task InstallAsync(PluginCatalogEntry entry, PluginCatalogRelease release)
     {
+        // Read before the install: an update replaces the files, not the choice to run them, so
+        // only a first install switches the plugin on (the Installed tab's Update does the same).
+        var firstInstall = GetInstalledVersion(entry.Id) is null;
         var result = await Installer.InstallAsync(entry, release);
 
         // Enabling is the Plugins service's to record, not the installer's. The host asked for
         // this plugin by installing it, so it should be on when the payload lands.
-        if (result.State == PluginInstallState.Staged)
+        if (firstInstall && result.State == PluginInstallState.Staged)
         {
             var id = entry.Id.ToString();
 
@@ -192,15 +190,6 @@ public partial class AvailablePluginsTab
         var removals = (staging ?? Staging).Removals;
 
         return Plugins.Any(p => p.Manifest?.Id == pluginId && removals.Contains(PluginsManagerPage.FolderNameOf(p)));
-    }
-
-    private void OpenRepository(string? url)
-    {
-        if (!string.IsNullOrWhiteSpace(url) && Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            && uri.Scheme is "https" or "http")
-        {
-            ExternalLinks.Open(uri.ToString());
-        }
     }
 
     /// <summary>Why nothing is installable, for the badge's tooltip: the two causes ask different

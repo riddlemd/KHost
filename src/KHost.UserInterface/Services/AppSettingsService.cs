@@ -11,6 +11,12 @@ using KHost.UserInterface.Models;
 using Microsoft.Extensions.Primitives;
 using KHost.Common.Media;
 using KHost.Common.Storage;
+using AdOptions = KHost.Domain.Services.Ads.AdService.ServiceOptions;
+using MixerHelpOptions = KHost.Domain.Services.MixerHelp.MixerHelpService.ServiceOptions;
+using PlaybackOptions = KHost.Domain.Services.PlaybackService.ServiceOptions;
+using PluginsOptions = KHost.Domain.Services.MediaAcquisitionService.ServiceOptions;
+using ShortModeOptions = KHost.Domain.Services.ShortMode.ShortModePlans.ServiceOptions;
+using StreamOptions = KHost.Domain.Services.HlsMediaStreamService.ServiceOptions;
 
 namespace KHost.UserInterface.Services;
 
@@ -27,17 +33,21 @@ internal sealed class AppSettingsService : IAppSettingsService
     private readonly IBreakMusicService _breakMusic;
     private readonly string _overlayPath;
 
+    // Every save reads, changes and rewrites the one file: two at once would each write what they read,
+    // losing the other's key (or, interleaved, leaving JSON KHost cannot start with).
+    private readonly SemaphoreSlim _overlayLock = new(1, 1);
+
     private const string NewVenueBackgroundsSection = "Venues";
 
     private static readonly AppSettingDescriptor BreakMusicProvider = Text(
         BreakMusicService.ServiceOptions.SectionName, "Provider", s => s.BreakMusicProvider, Blank);
 
     private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
-        "Playback", "ColorBlindFriendlyLyrics", s => s.ColorBlindFriendlyLyrics);
+        PlaybackOptions.SectionName, nameof(PlaybackOptions.ColorBlindFriendlyLyrics), s => s.ColorBlindFriendlyLyrics);
 
     // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
     private static readonly AppSettingDescriptor LyricsOffsetMilliseconds = Int(
-        "Playback", "LyricsOffsetMilliseconds", s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
+        PlaybackOptions.SectionName, nameof(PlaybackOptions.LyricsOffsetMilliseconds), s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
 
     private static readonly AppSettingDescriptor NewVenueBackgrounds = Choice(
         NewVenueBackgroundsSection, "NewVenueBackgrounds", s => s.NewVenueBackgrounds, VenueBackgrounds.Basic);
@@ -59,23 +69,26 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <remarks>The order is the saved file's shape: sections appear as their first setting does.</remarks>
     private static readonly IReadOnlyList<AppSettingDescriptor> Settings =
     [
-        Duration("Playback", "StopFadeDuration", s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
-        Int("Playback", "OutroStopSeconds", s => s.OutroStopSeconds, 0, OutroStopChoice),
+        // Section and key from each feature's own options class where it has one, so renaming a setting there
+        // cannot quietly disconnect its row here. Sections with no options class (Console, Search, page sizes)
+        // are read only through these rows, so their names live here alone.
+        Duration(PlaybackOptions.SectionName, nameof(PlaybackOptions.StopFadeDuration), s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.OutroStopSeconds), s => s.OutroStopSeconds, 0, OutroStopChoice),
         // Clamped on read as well as on save: a hand-edited value outside a fader's range would
         // otherwise reach ffmpeg as a volume multiplier nobody can undo from the console.
-        Int("Playback", "DefaultBackingVolume", s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
-        Int("Playback", "LeadInGraceSeconds", s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
-        Flag("Playback", "DynamicLeadIns", s => s.DynamicLeadIns),
-        Int("Playback", "DynamicLeadInPauseSeconds", s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DefaultBackingVolume), s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.LeadInGraceSeconds), s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
+        Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
+        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
         ColorBlindFriendlyLyrics,
         LyricsOffsetMilliseconds,
 
-        Int("MediaStream", "SegmentSeconds", s => s.SegmentSeconds, 2, SegmentClamp),
-        Int("MediaStream", "GraphicsScaleHeight", s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
+        Int(StreamOptions.SectionName, nameof(StreamOptions.SegmentSeconds), s => s.SegmentSeconds, 2, SegmentClamp),
+        Int(StreamOptions.SectionName, nameof(StreamOptions.GraphicsScaleHeight), s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
         // Parsed rather than bound: a hand-edited word that names no choice reads as Auto.
-        Choice("MediaStream", "Encoder", s => s.VideoEncoder, VideoEncoderPreference.Auto),
+        Choice(StreamOptions.SectionName, nameof(StreamOptions.Encoder), s => s.VideoEncoder, VideoEncoderPreference.Auto),
 
-        Duration("Ads", "DefaultDuration", s => s.AdDefaultDurationSeconds,
+        Duration(AdOptions.SectionName, nameof(AdOptions.DefaultDuration), s => s.AdDefaultDurationSeconds,
             TimeSpan.FromSeconds(AppSettings.DefaultAdDurationSeconds), AdDurationChoice),
 
         PageSize("Media", s => s.MediaPageSize),
@@ -114,17 +127,17 @@ internal sealed class AppSettingsService : IAppSettingsService
         Flag("LocalScreen", "LaunchOnStartup", s => s.LaunchScreenOnStartup),
 
         // On unless turned off; read once at launch (AppUpdateService.AutomaticAtStartup).
-        Flag("Updates", "Automatic", s => s.AutomaticUpdates, fallback: true),
+        Flag(AppUpdateService.SectionName, AppUpdateService.AutomaticName, s => s.AutomaticUpdates, fallback: true),
 
         // Off unless turned on: a feature still being tried out.
-        Flag("Beta", "MixerHelp", s => s.MixerHelp),
-        Flag("Beta", "ShortMode", s => s.ShortMode),
+        Flag(MixerHelpOptions.SectionName, nameof(MixerHelpOptions.MixerHelp), s => s.MixerHelp),
+        Flag(ShortModeOptions.SectionName, nameof(ShortModeOptions.ShortMode), s => s.ShortMode),
 
         // Written even when blank: clearing it must reach the overlay.
         Text(null, FFmpegService.ConfigurationKey, s => s.FFmpegPath, Blank),
 
         // Left out when blank, so the deployment's own folder (or the default) applies.
-        Text("Plugins", "MediaDirectory", s => s.MediaDirectory, Blank, omitWhenNull: true),
+        Text(PluginsOptions.SectionName, nameof(PluginsOptions.MediaDirectory), s => s.MediaDirectory, Blank, omitWhenNull: true),
     ];
 
     private ConfiguredRead? _read;
@@ -269,6 +282,42 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         // Merged into what the overlay holds: it also carries keys put there by hand (a log level,
         // a secret store), which the page does not edit and must not drop.
+        await _overlayLock.WaitAsync();
+        try
+        {
+            await WriteSettingsAsync(settings);
+        }
+        finally
+        {
+            _overlayLock.Release();
+        }
+
+        // Read once, on the way up: turning it on now would not open a screen, and turning it
+        // off would not close the one already running.
+        if (settings.LaunchScreenOnStartup != before.LaunchScreenOnStartup
+            || settings.AutomaticUpdates != before.AutomaticUpdates)
+            RestartRequired = true;
+
+        if (Blank(settings.FFmpegPath) != before.FFmpegPath)
+        {
+            // Reloaded now rather than when the file watcher gets round to it, so the check below
+            // looks in the folder just saved and the next song uses what it finds.
+            if (_configuration is IConfigurationRoot root)
+                root.Reload();
+
+            await _ffmpeg.CheckAsync();
+        }
+
+        // Switched now rather than on the next start: the room should hear the change at once.
+        if (Blank(settings.BreakMusicProvider) is { } provider && provider != before.BreakMusicProvider)
+            await _breakMusic.SetActiveProviderAsync(provider);
+
+        return new AppSettingsSaveResult(true);
+    }
+
+    /// <summary>Puts every setting the page edits into the overlay. Called under the overlay lock.</summary>
+    private async Task WriteSettingsAsync(AppSettings settings)
+    {
         var overlay = await ReadOverlayAsync();
         foreach (var setting in Settings)
         {
@@ -294,28 +343,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         }
 
         await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
-
-        // Read once, on the way up: turning it on now would not open a screen, and turning it
-        // off would not close the one already running.
-        if (settings.LaunchScreenOnStartup != before.LaunchScreenOnStartup
-            || settings.AutomaticUpdates != before.AutomaticUpdates)
-            RestartRequired = true;
-
-        if (Blank(settings.FFmpegPath) != before.FFmpegPath)
-        {
-            // Reloaded now rather than when the file watcher gets round to it, so the check below
-            // looks in the folder just saved and the next song uses what it finds.
-            if (_configuration is IConfigurationRoot root)
-                root.Reload();
-
-            await _ffmpeg.CheckAsync();
-        }
-
-        // Switched now rather than on the next start: the room should hear the change at once.
-        if (Blank(settings.BreakMusicProvider) is { } provider && provider != before.BreakMusicProvider)
-            await _breakMusic.SetActiveProviderAsync(provider);
-
-        return new AppSettingsSaveResult(true);
     }
 
     /// <summary>Saves the break music mode alone, keeping every other key in the overlay as it is.</summary>
@@ -341,18 +368,26 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// defaults into the overlay of a host who never opened the page.</remarks>
     private async Task SaveOneAsync(params (AppSettingDescriptor Setting, JsonNode? Value)[] values)
     {
-        var overlay = await ReadOverlayAsync();
-
-        foreach (var (setting, value) in values)
+        await _overlayLock.WaitAsync();
+        try
         {
-            var sectionName = setting.Section!;
-            if (overlay[sectionName] is not JsonObject section)
-                overlay[sectionName] = section = new JsonObject();
+            var overlay = await ReadOverlayAsync();
 
-            section[setting.Key] = value;
+            foreach (var (setting, value) in values)
+            {
+                var sectionName = setting.Section!;
+                if (overlay[sectionName] is not JsonObject section)
+                    overlay[sectionName] = section = new JsonObject();
+
+                section[setting.Key] = value;
+            }
+
+            await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
         }
-
-        await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
+        finally
+        {
+            _overlayLock.Release();
+        }
     }
 
     private async Task<JsonObject> ReadOverlayAsync()
@@ -363,7 +398,12 @@ internal sealed class AppSettingsService : IAppSettingsService
     private async Task WriteOverlayAsync(string json)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_overlayPath)!);
-        await File.WriteAllTextAsync(_overlayPath, json);
+
+        // Written whole beside it, then moved over it: a crash or a power cut mid-write leaves the old file or
+        // the new one, never half of one, which configuration would refuse to load at the next start.
+        var temporary = _overlayPath + ".tmp";
+        await File.WriteAllTextAsync(temporary, json);
+        File.Move(temporary, _overlayPath, overwrite: true);
 
         // Not left to reloadOnChange: its watcher never fires on some filesystems (WSL's /mnt/c,
         // network shares), and Current would read the old file until a restart.

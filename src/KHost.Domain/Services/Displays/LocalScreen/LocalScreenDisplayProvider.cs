@@ -128,6 +128,13 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
     /// screen's reports spell it. An end reported against any other is the old stream's.</summary>
     private volatile string _loadedStreamUrl = string.Empty;
 
+    /// <summary>The program the last load was for, so the same one opened again is sent as a reload.</summary>
+    private volatile PlaybackProgram? _loadedProgram;
+
+    /// <summary>The "Up next" card as last sent while the host has it up, null once withdrawn: a screen
+    /// that joins is given it again, or the console says up over a screen showing none.</summary>
+    private volatile ShowNextSingerCommand? _card;
+
     public LocalScreenDisplayProvider(
         ILogger<LocalScreenDisplayProvider> logger,
         IScreenServer screenServer,
@@ -190,6 +197,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         // Awaited, so the host's button settles once the card is down.
         _subscriptions.Add(broker.Subscribe<NextSingerWithdrawn>(async (_, _) =>
         {
+            _card = null;
             await SendAsync(new HideNextSingerCommand());
             await DrawPictureAsync(PictureCause.CardWithdrawn, new VenueRead(ReadSelectedVenueAsync));
         }));
@@ -376,7 +384,13 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         await DrawPictureAsync(PictureCause.ProgramMoved, venue);
         _loadedStreamUrl = load.StreamUrl ?? string.Empty;
         var program = _services?.GetService<IPlaybackService>()?.CurrentProgram;
-        await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program)));
+
+        // By identity, as the words are: a key change, a play during a stop's fade and a screen
+        // rejoining reopen the same program, and only a new one takes the "Up next" card down.
+        var reload = program is not null && ReferenceEquals(program, _loadedProgram);
+        _loadedProgram = program;
+
+        await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program), reload));
 
         // After the load and before play, which every caller sends after this returns: a screen
         // holds the words until the next load, and one given them mid-song would light every
@@ -418,7 +432,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     // --- plumbing ---
 
-    internal static LoadMediaCommand ToCommand(DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null) => new()
+    internal static LoadMediaCommand ToCommand(
+        DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null, bool reload = false) => new()
     {
         StreamUrl = load.StreamUrl,
         StreamStartOffset = load.StartOffset,
@@ -427,13 +442,12 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         IsGraphicsOnly = isGraphicsOnly,
         // Only with stems: the page jumps between pieces in its own mix, and has nothing to jump in a stream.
         ShortPieces = load.Stems.Count > 0 ? shortPieces : null,
+        Reload = reload,
     };
 
     /// <summary>The loaded song's short timeline, when it plays one (Beta: short mode); never another song's.</summary>
     private ShortTimeline? ShortTimelineFor(Media media)
-        => _services?.GetService<IShortPlayback>() is { Current: { } timeline } shortPlayback && shortPlayback.MediaId == media.Id
-            ? timeline
-            : null;
+        => _services?.GetService<IShortPlayback>()?.TimelineFor(media.Id);
 
     private IReadOnlyList<ShortPiece>? ShortPiecesFor(PlaybackProgram? program)
         => program is PlaybackProgram.Playing { Media: { } media } && ShortTimelineFor(media) is { } timeline
@@ -656,14 +670,17 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             if (visualiser is null) background = NextSingerBackground.Over;
         }
 
-        await SendAsync(new ShowNextSingerCommand
+        var command = new ShowNextSingerCommand
         {
             Singer = card.Singer,
             Song = card.Song,
             Artist = card.Artist,
             Background = background,
             Visualiser = visualiser,
-        });
+        };
+
+        _card = command;
+        await SendAsync(command);
     }
 
     /// <summary>The venue's lyric progress for these words, read on every send: a venue edit reaches
@@ -744,6 +761,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             try { await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenTheme(await venue.SettingsAsync())); }
             catch (Exception ex) { _logger.LogWarning(ex, "Could not send the venue's colours to the screen"); }
         }
+
+        // After the picture and the colours it sits on and is drawn in. Sent as it was, so a card's
+        // visualisation does not take another turn in the rotation.
+        if (overlays.HasFlag(Overlay.Connected) && _card is { } card)
+            await SendAsync(card);
 
         if (overlays.HasFlag(Overlay.Visualiser))
             await _visualiser.SendAsync(load: null, venue.SettingsAsync);
@@ -867,7 +889,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
             {
                 case PlaybackProgram.AdStill still:
                     await _visualiser.TakeDownAsync();
-                    await SendAsync(new ShowImageCommand { Url = still.ImageUrl, Scaling = still.Scaling });
+                    await SendAsync(new ShowImageCommand { Url = still.ImageUrl, Scaling = still.Scaling, IsAd = true });
                     break;
 
                 case PlaybackProgram.Playing:
@@ -1031,7 +1053,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
         /// <summary>Where every component goes on the screen.</summary>
         Layout = 64,
 
-        /// <summary>Whether someone is singing and whether break music plays, for the screen's moments.</summary>
+        /// <summary>Whether someone is singing, for the screen's moments.</summary>
         State = 128,
     }
 

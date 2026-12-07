@@ -131,7 +131,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         switch (command)
         {
             case LoadMediaCommand cmd:
-                _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces);
+                _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces, cmd.Reload);
                 break;
             case SetStemVolumeCommand cmd:
                 _player.SetStemVolume(cmd.Role, cmd.Voice, cmd.Volume);
@@ -152,7 +152,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 _player.Seek(cmd.Position);
                 break;
             case SetVolumeCommand cmd:
-                _player.Volume = cmd.Volume;
+                _player.SetVolume(cmd.Volume);
                 break;
             case LoadBackgroundCommand cmd:
                 _player.LoadBackground(cmd.StreamUrl, cmd.AutoPlay);
@@ -167,10 +167,10 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 _player.StopBackground(cmd.FadeDuration);
                 break;
             case SetBackgroundVolumeCommand cmd:
-                _player.BackgroundVolume = cmd.Volume;
+                _player.SetBackgroundVolume(cmd.Volume);
                 break;
             case ShowImageCommand cmd:
-                _player.ShowImage(cmd.Url, cmd.Scaling);
+                _player.ShowImage(cmd.Url, cmd.Scaling, cmd.IsAd);
                 break;
             case HideImageCommand cmd:
                 _player.HideImage(cmd.ForSong);

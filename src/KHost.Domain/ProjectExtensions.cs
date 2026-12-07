@@ -120,6 +120,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IMediaImportService, MediaImportService>();
             serviceCollection.AddSingleton<ICacheService, JsonFileCacheService>();
             serviceCollection.AddSingleton<ISingerQueueService, SingerQueueService>();
+            serviceCollection.AddSingleton<IHostSelectedSinger>(sp => (SingerQueueService)sp.GetRequiredService<ISingerQueueService>());
             serviceCollection.AddSingleton<IFfmpegProcessRunner, FfmpegProcessRunner>();
             serviceCollection.AddSingleton<IVideoEncoderSelector, VideoEncoderSelector>();
             serviceCollection.AddSingleton<IDisplayCodecs, ConnectedDisplayCodecs>();
@@ -151,6 +152,7 @@ namespace KHost.Domain
             // It hears the options in its constructor, so it must exist before a setting is saved.
             serviceCollection.AddSingleton<IStartsWithTheHost>(
                 sp => (IStartsWithTheHost)sp.GetRequiredService<ITimedLyricsService>());
+            serviceCollection.AddSingleton<ISongTiming>(sp => (ISongTiming)sp.GetRequiredService<ITimedLyricsService>());
             serviceCollection.AddSingleton<IAudioTrackService, AudioTrackService>();
             serviceCollection.AddSingleton<IMediaTagReader, MediaTagReader>();
             serviceCollection.AddSingleton<IMediaGateService, MediaGateService>();
@@ -164,11 +166,12 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IShortModePlans>(services => new ShortModePlans(
                 services.GetRequiredService<ILogger<ShortModePlans>>(),
                 services.GetRequiredService<IOptionsMonitor<ShortModePlans.ServiceOptions>>(),
-                services.GetRequiredService<ITimedLyricsService>(),
+                services.GetRequiredService<ISongTiming>(),
                 services.GetRequiredService<IMediaRendererService>(),
                 services.GetRequiredService<IStemStreamService>(),
                 services.GetRequiredService<IMediaStreamService>(),
                 services.GetRequiredService<IBackingTrackDecoder>(),
+                services.GetRequiredService<IHttpClientFactory>(),
                 services.GetRequiredService<KHost.Abstractions.Messaging.IMessageBroker>()));
             serviceCollection.AddSingleton<IShortPlayback, ShortPlayback>();
             serviceCollection.AddSingleton<IVideoBackdropProbe, FfprobeVideoBackdropProbe>();

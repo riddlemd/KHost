@@ -95,7 +95,7 @@
 
             case MoveToSingerDialog.DialogRequest r:
                 <MoveToSingerDialog @key="r.Id" IsOpen="true" SongTitle="@r.SongTitle" FromSingerId="@r.FromSingerId"
-                    OnPick="@r.OnPick" OnClose="@(() => Dismiss(r))" />
+                    OnPick="@(async id => { await r.OnPick(id); Close(r); })" OnClose="@(() => Dismiss(r))" />
                 break;
 
             case MixerHelpDialog.DialogRequest r:

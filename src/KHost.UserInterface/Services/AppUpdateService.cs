@@ -15,11 +15,17 @@ namespace KHost.UserInterface.Services;
 /// </remarks>
 public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUpdateService> logger) : BackgroundService
 {
+    /// <summary>The configuration section the update settings sit in.</summary>
+    public const string SectionName = "Updates";
+
     /// <summary>The feed: a folder, an http(s) URL or a GitHub repository URL. Empty turns update checks off.</summary>
-    public const string FeedUrlKey = "Updates:FeedUrl";
+    public const string FeedUrlKey = SectionName + ":FeedUrl";
+
+    /// <summary>The App Setting's key within <see cref="SectionName"/>: download and install updates by themselves.</summary>
+    public const string AutomaticName = "Automatic";
 
     /// <summary>The App Setting: download and install updates by themselves. On when unset.</summary>
-    public const string AutomaticKey = "Updates:Automatic";
+    public const string AutomaticKey = SectionName + ":" + AutomaticName;
 
     /// <summary>A newer release the host has been told about, with automatic updates off; else null.</summary>
     public string? AvailableVersion { get; private set; }
@@ -74,6 +80,12 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
     private readonly Lock _gate = new();
     private Task? _manual;
 
+    // The launch check, so the button can join its download rather than start a second one beside it.
+    private Task? _launch;
+    private string? _launchDownloading;
+    private string? _launchDownloaded;
+    private volatile bool _joinedLaunch;
+
     /// <summary>Whether this run checks the feed.</summary>
     internal static bool ShouldCheck(string? feedUrl, bool isInstalled) => isInstalled && !string.IsNullOrWhiteSpace(feedUrl);
 
@@ -86,7 +98,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         {
             if (!File.Exists(overlayPath)) return true;
 
-            var automatic = JsonNode.Parse(File.ReadAllText(overlayPath))?["Updates"]?["Automatic"];
+            var automatic = JsonNode.Parse(File.ReadAllText(overlayPath))?[SectionName]?[AutomaticName];
             return automatic is null || automatic.GetValue<bool>();
         }
         catch (Exception)
@@ -159,6 +171,15 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             return;
         }
 
+        if (await JoinLaunchCheckAsync() is { } downloaded)
+        {
+            StatusVersion = downloaded;
+            InstallsOnClose = !automatic;
+            logger.LogInformation("Update {Version} downloaded by the launch check", downloaded);
+            SetStatus(UpdateStatus.Ready, 100);
+            return;
+        }
+
         try
         {
             SetStatus(UpdateStatus.Checking);
@@ -184,6 +205,36 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             StatusMessage = ex.Message;
             SetStatus(UpdateStatus.Failed);
         }
+    }
+
+    /// <summary>Waits out a launch check still running, showing its download as the button's own (two downloads
+    /// of one package side by side fight over the same partial file). The version it downloaded, or null when
+    /// none was running or it downloaded nothing, so the button checks for itself.</summary>
+    private async Task<string?> JoinLaunchCheckAsync()
+    {
+        Task? launch;
+        lock (_gate)
+        {
+            launch = _launch;
+            if (launch is not { IsCompleted: false })
+                return null;
+
+            _joinedLaunch = true;
+            if (_launchDownloading is { } version)
+            {
+                StatusVersion = version;
+                SetStatus(UpdateStatus.Downloading, 0);
+            }
+            else
+            {
+                SetStatus(UpdateStatus.Checking);
+            }
+        }
+
+        // Never throws: the launch check logs its own failures.
+        await launch;
+
+        return _launchDownloaded;
     }
 
     /// <inheritdoc />
@@ -221,7 +272,13 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
 
     /// <summary>The one check a run makes: download what is newer, or with <paramref name="automatic"/> off only
     /// say it exists.</summary>
-    internal async Task CheckAsync(IUpdateFeed feed, bool automatic)
+    internal Task CheckAsync(IUpdateFeed feed, bool automatic)
+    {
+        lock (_gate)
+            return _launch = RunLaunchCheckAsync(feed, automatic);
+    }
+
+    private async Task RunLaunchCheckAsync(IUpdateFeed feed, bool automatic)
     {
         try
         {
@@ -238,7 +295,23 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
                 return;
             }
 
-            await feed.DownloadAsync();
+            lock (_gate)
+            {
+                _launchDownloading = version;
+                if (_joinedLaunch)
+                {
+                    StatusVersion = version;
+                    SetStatus(UpdateStatus.Downloading, 0);
+                }
+            }
+
+            // Progress shows only once the button has joined; until then nothing shows mid-show.
+            await feed.DownloadAsync(percent =>
+            {
+                if (_joinedLaunch)
+                    SetStatus(UpdateStatus.Downloading, percent);
+            });
+            _launchDownloaded = version;
             logger.LogInformation("Update {Version} downloaded; it installs when KHost next starts", version);
         }
         catch (Exception ex)

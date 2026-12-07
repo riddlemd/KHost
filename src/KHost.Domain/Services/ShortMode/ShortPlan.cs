@@ -28,9 +28,6 @@ public sealed record ShortPlan
     /// <summary>The jumps, in song order.</summary>
     public IReadOnlyList<ShortCut> Cuts { get; init; } = [];
 
-    /// <summary>Long no-singing stretches with no good jump, played in full. Shown, never switchable.</summary>
-    public IReadOnlyList<ShortStretch> LeftInFull { get; init; } = [];
-
     /// <summary>Whether anything at all would make it shorter: an intro trim or a cut, on or off.</summary>
     public bool HasEdits => Intro is not null || Cuts.Count > 0;
 

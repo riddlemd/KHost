@@ -23,7 +23,8 @@ public sealed record TipMove(int Places, int AmountInCents, DateTimeOffset TipAt
 
 /// <summary>Marks a singer "moved up for a tip" when the host moves them up and a tip for them is
 /// entered within <see cref="TipMoves.Window"/> of each other, in either order. Tonight only: the
-/// mark goes when they start singing, leave the queue, or the host clears it.</summary>
+/// mark goes when they start singing, leave the queue, the host clears it, or the night ends
+/// (<see cref="IShowNightClock"/>).</summary>
 public interface ITipMoves
 {
     TipMove? For(Guid singerId);
@@ -38,6 +39,7 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
 
     private readonly IMessageBroker _broker;
     private readonly ISingerQueueService _queue;
+    private readonly IShowNightClock _showNight;
     private readonly TimeProvider _time;
     private readonly SubscriptionSet _subscriptions = new();
     private readonly object _gate = new();
@@ -52,10 +54,12 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
     private readonly IServiceProvider _services;
     private IPlaybackService? Playback => _services.GetService<IPlaybackService>();
 
-    public TipMoves(IMessageBroker broker, ISingerQueueService queue, IServiceProvider services, TimeProvider time)
+    public TipMoves(IMessageBroker broker, ISingerQueueService queue, IShowNightClock showNight,
+        IServiceProvider services, TimeProvider time)
     {
         _broker = broker;
         _queue = queue;
+        _showNight = showNight;
         _services = services;
         _time = time;
 
@@ -65,9 +69,13 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
         _subscriptions.Add(broker.Subscribe<SingerQueueChanged>(_ => Tidy()));
     }
 
+    /// <summary>Null for a mark from a past night too, before the next tidy takes it off.</summary>
     public TipMove? For(Guid singerId)
     {
-        lock (_gate) return _marks.GetValueOrDefault(singerId);
+        TipMove? mark;
+        lock (_gate) mark = _marks.GetValueOrDefault(singerId);
+
+        return mark is not null && Tonight(mark.TipAt) ? mark : null;
     }
 
     /// <summary>Takes the mark off, and forgets the move and tip behind it so they can't pair again.</summary>
@@ -94,6 +102,8 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
 
     private void Note(Dictionary<Guid, Recent> runs, Guid singerId, int amount)
     {
+        var onTheMic = OnTheMic(singerId);
+
         bool marked;
         lock (_gate)
         {
@@ -102,7 +112,9 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
                 ? new Recent(run.Total + amount, now)
                 : new Recent(amount, now);
 
-            marked = _moves.TryGetValue(singerId, out var move) && Fresh(move, now)
+            // Still noted, so a tip mid-song can pair with a move up after it.
+            marked = !onTheMic
+                  && _moves.TryGetValue(singerId, out var move) && Fresh(move, now)
                   && _tips.TryGetValue(singerId, out var tip) && Fresh(tip, now);
 
             if (marked)
@@ -112,9 +124,22 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
         if (marked) Announce();
     }
 
-    private static bool Fresh(Recent run, DateTimeOffset now) => now - run.At <= Window;
+    /// <summary>Within the window, and on tonight's side of the cut-off.</summary>
+    private bool Fresh(Recent run, DateTimeOffset now) => now - run.At <= Window && Tonight(run.At);
 
-    /// <summary>Takes the mark off anyone now singing or no longer in the queue.</summary>
+    private bool Tonight(DateTimeOffset at) => _showNight.IsTonight(at.UtcDateTime);
+
+    /// <summary>Whether their song has started and not ended (playing, paused or fading out). The mark
+    /// goes when they start singing, so a singer on the mic never gains one: it would outlive the song.</summary>
+    private bool OnTheMic(Guid singerId)
+    {
+        var playback = Playback;
+
+        return playback?.CurrentPerformance?.SingerId == singerId
+            && playback.State is PlaybackState.Playing or PlaybackState.Paused or PlaybackState.Stopping;
+    }
+
+    /// <summary>Takes the mark off anyone now singing or no longer in the queue, and any from a past night.</summary>
     internal void Tidy()
     {
         var playback = Playback;
@@ -124,7 +149,8 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
         List<Guid> gone;
         lock (_gate)
         {
-            gone = [.. _marks.Keys.Where(id => id == singing || !waiting.Contains(id))];
+            gone = [.. _marks.Where(m => m.Key == singing || !waiting.Contains(m.Key) || !Tonight(m.Value.TipAt))
+                .Select(m => m.Key)];
             foreach (var id in gone)
             {
                 _marks.Remove(id);

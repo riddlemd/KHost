@@ -108,17 +108,27 @@ public class ThemeService : IThemeService
                                              && string.Equals(p.Theme.Id, themeId, StringComparison.Ordinal))
             is { Theme: not null } found ? found.Theme.Path : null;
 
-    /// <summary>Each loaded plugin's themes, less any whose id a built-in or an earlier plugin already has: a
-    /// plugin adds themes, it never replaces one.</summary>
-    private List<(PluginThemeFile, string, string)> ReadPluginThemes()
+    /// <summary>Each loaded plugin's themes, less any whose id a built-in, one of the host's own themes or an
+    /// earlier plugin already has: a plugin adds themes, it never replaces one. The host's own theme wins
+    /// because its stylesheet is looked up by that id, so a plugin row in front of it would leave the
+    /// console with no theme at all.</summary>
+    private List<(PluginThemeFile, string, string)> ReadPluginThemes(ThemeStore store)
     {
         var found = new List<(PluginThemeFile, string, string)>();
         var taken = new HashSet<string>(_builtInIds, StringComparer.OrdinalIgnoreCase);
+        var custom = store.Custom.Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         foreach (var plugin in _plugins?.Plugins.Where(p => p.Status == PluginStatus.Loaded) ?? [])
         {
             foreach (var theme in plugin.Themes)
             {
+                if (custom.Contains(theme.Id))
+                {
+                    plugin.Warnings.Add($"Theme '{theme.Id}' is not offered: one of your own themes already has that name.");
+                    _logger.LogWarning("Plugin {Plugin} theme {ThemeId} skipped: a custom theme has the id", plugin.DisplayName, theme.Id);
+                    continue;
+                }
+
                 if (!taken.Add(theme.Id))
                 {
                     plugin.Warnings.Add($"Theme '{theme.Id}' is not offered: another theme already has that name.");
@@ -150,9 +160,10 @@ public class ThemeService : IThemeService
                 .OrderBy(t => t, StringComparer.OrdinalIgnoreCase)];
         }
 
-        _pluginThemes = ReadPluginThemes();
-
+        // The store first: a plugin theme is checked against the host's own themes.
         _store = await _cacheService.LoadAsync<ThemeStore>(StoreCacheKey) ?? new ThemeStore();
+
+        _pluginThemes = ReadPluginThemes(_store);
 
         var saved = await _cacheService.LoadAsync<string>(CacheKey);
         var available = AvailableThemes;

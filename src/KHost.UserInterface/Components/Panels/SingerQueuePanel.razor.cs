@@ -40,6 +40,9 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     private const int SingerSuggestionLimit = 20;
 
+    /// <summary>The selected row's class: the row draws with it and the scroll finds the row by it.</summary>
+    private const string SelectedRowClass = "kh-singer-queue-panel__singer-queue__singer--selected";
+
     /// <summary>Where singers go when no performance of theirs carries a venue at all.</summary>
     private const string NoVenueGroup = "Not sung here before";
 
@@ -224,11 +227,11 @@ public partial class SingerQueuePanel : IAsyncDisposable
     /// <summary>Each singer's estimated wait, in queue order: the length of the next song of
     /// everyone above them, plus the App Setting's changeover for each of those who has one.
     /// One pass per render, not one per row.</summary>
-    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users)
+    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users, AppSettings settings)
     {
         var waits = new TimeSpan[users.Count];
         var total = TimeSpan.Zero;
-        var changeover = TimeSpan.FromSeconds(AppSettings.Current.EstimatedWaitGapSeconds);
+        var changeover = TimeSpan.FromSeconds(settings.EstimatedWaitGapSeconds);
 
         for (var i = 0; i < users.Count; i++)
         {
@@ -246,7 +249,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     {
         try
         {
-            await JS.InvokeVoidAsync("scrollIntoViewSmooth", ".kh-singer-queue-panel--selected");
+            await JS.InvokeVoidAsync("scrollIntoViewSmooth", $".{SelectedRowClass}");
         }
         catch { }
     }
@@ -326,7 +329,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
         var classes = new List<string> { "kh-singer-queue-panel__singer-queue__singer" };
 
         if (SingerQueueService.SelectedUserId == userId)
-            classes.Add("kh-singer-queue-panel__singer-queue__singer--selected");
+            classes.Add(SelectedRowClass);
 
         if (isFirst && SingerQueueService.IsTopSlotLocked)
             classes.Add("kh-singer-queue-panel__singer-queue__singer--locked");
@@ -359,7 +362,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
             .Where(p => media.GetValueOrDefault(p.MediaId)?.Duration is not null)
             .ToDictionary(p => p.SingerId, p => ShortPlans.TimelineFor(p) is { } timeline
                 // A turn marked Short holds the room for its short length (Beta: short mode).
-                ? TimeSpan.FromSeconds(timeline.Length)
+                ? timeline.Duration
                 : media[p.MediaId]!.Duration!.Value);
     }
 

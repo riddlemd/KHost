@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using KHost.Abstractions.Models.Plugins;
 using KHost.UnitTests.Domain.Services.Visualisations;
 
@@ -49,5 +50,19 @@ public class PluginManifestSchemaTests
 
         Assert.Equal(["file"], item["required"]!.AsArray().Select(r => r!.GetValue<string>()));
         Assert.Equal(["file", "name"], item["properties"]!.AsObject().Select(p => p.Key).Order());
+    }
+
+    /// <summary>The schema can't read the loader's list, so this keeps the two the same: an author's
+    /// editor must accept exactly the clips the loader keeps.</summary>
+    [Fact]
+    public void Sounds_FileTypes_AreTheOnesTheLoaderKeeps()
+    {
+        var pattern = Schema()["properties"]!["sounds"]!["items"]!["properties"]!["file"]!["pattern"]!.GetValue<string>();
+        var alternation = Regex.Match(pattern, @"\\\.\(([a-z0-9|]+)\)\$$");
+
+        Assert.True(alternation.Success, $"No extension list at the end of the sounds file pattern: {pattern}");
+        Assert.Equal(
+            PluginSoundFile.ContentTypes.Keys.Select(k => k.TrimStart('.')).Order(),
+            alternation.Groups[1].Value.Split('|').Order());
     }
 }

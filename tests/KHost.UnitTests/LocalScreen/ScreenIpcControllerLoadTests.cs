@@ -36,5 +36,22 @@ public class ScreenIpcControllerLoadTests : IAsyncDisposable
         Assert.Equal(graphicsOnly, load.GetProperty("pixelated").GetBoolean());
     }
 
+    /// <summary>The page takes the "Up next" card down for a new song only, never for the same one opened again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALoad_TellsThePageWhetherItReopensTheSameSong(bool reload)
+    {
+        _client.CommandReceived += Raise.EventWith(_client, new ScreenCommandReceivedEventArgs
+        {
+            Command = new LoadMediaCommand { StreamUrl = "http://host/s.m3u8", Reload = reload },
+        });
+
+        for (var i = 0; i < 100 && !_sentToPage.Any(m => m.Contains("\"load\"")); i++) await Task.Delay(10);
+
+        var load = JsonDocument.Parse(Assert.Single(_sentToPage, m => m.Contains("\"load\""))).RootElement;
+        Assert.Equal(reload, load.GetProperty("reload").GetBoolean());
+    }
+
     public async ValueTask DisposeAsync() => await _controller.DisposeAsync();
 }

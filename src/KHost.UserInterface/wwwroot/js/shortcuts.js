@@ -75,10 +75,10 @@
         return null;
     }
 
+    // browser-keys.js loads before this script in both host pages (native.html, App.razor), so the one
+    // rule is always there; ConsoleScriptOrderTests holds that order.
     function isTextEntry(element) {
-        return window.KHostBrowserKeys
-            ? window.KHostBrowserKeys.isTextEntry(element)
-            : element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.isContentEditable;
+        return window.KHostBrowserKeys.isTextEntry(element);
     }
 
     document.addEventListener('keydown', function (event) {
@@ -149,6 +149,14 @@
         if (!escape) return;
 
         event.preventDefault();
+
+        // A text box still being typed in tells .NET only on blur (its change event), and click()
+        // moves no focus: blur it first, or the dialog sees no change and closes on the edit.
+        const dialog = escape.closest('.kh-dialog');
+        const active = document.activeElement;
+        if (dialog && active && active !== dialog && dialog.contains(active) && typeof active.blur === 'function')
+            active.blur();
+
         escape.click();
     });
 })();
@@ -181,6 +189,7 @@
         pressed = null;
         if (!scrim || scrim !== began) return;
 
+        // A press outside already took focus from any text box, so its change has gone ahead.
         const escape = scrim.querySelector(':scope > .kh-dialog > [data-kh-escape]');
         if (escape) escape.click();
     });

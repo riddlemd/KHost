@@ -1,3 +1,4 @@
+using System.Text.Json;
 using KHost.IPC.SignalR.Contracts;
 using KHost.LocalScreen;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -49,11 +50,10 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
     [Fact]
     public void BackgroundVolume_IsSentSeparatelyFromTheSongVolume()
     {
-        _player.BackgroundVolume = 0.25f;
+        _player.SetBackgroundVolume(0.25f);
 
         Assert.Contains(_sentToPage, m => m.Contains("bg-volume"));
         Assert.DoesNotContain(_sentToPage, m => m.Contains("\"volume\""));
-        Assert.Equal(1f, _player.Volume);
     }
 
     [Fact]
@@ -62,8 +62,7 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
         _player.LoadBackground("http://host/media/bed/stream.m3u8", autoPlay: true);
         _player.StopBackground(TimeSpan.FromSeconds(2));
 
-        Assert.Null(_player.BackgroundUrl);
-        Assert.False(_player.IsBackgroundPlaying);
+        Assert.Equal(2000, PageMessage("bg-stop").GetProperty("fadeMs").GetDouble());
         Assert.DoesNotContain(_sentToPage, m => m.Contains("\"stop\""));
     }
 
@@ -127,7 +126,7 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
     {
         Receive(new LoadBackgroundCommand { StreamUrl = "http://host/media/bed/stream.m3u8" });
 
-        Assert.Equal("http://host/media/bed/stream.m3u8", _player.BackgroundUrl);
+        Assert.Equal("http://host/media/bed/stream.m3u8", PageMessage("bg-load").GetProperty("url").GetString());
     }
 
     [Fact]
@@ -135,7 +134,7 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
     {
         Receive(new SetBackgroundVolumeCommand { Volume = 0.3f });
 
-        Assert.Equal(0.3f, _player.BackgroundVolume);
+        Assert.Equal(0.3f, PageMessage("bg-volume").GetProperty("value").GetSingle());
     }
 
     // Nothing on this screen can pick the next bed track or stop this one while the host is away,
@@ -150,6 +149,9 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
 
         Assert.Contains(_sentToPage, m => m.Contains("bg-pause"));
         Assert.Contains(_sentToPage, m => m.Contains("\"pause\""));
-        Assert.False(_player.IsBackgroundPlaying);
     }
+
+    /// <summary>The one message of a type the page was sent.</summary>
+    private JsonElement PageMessage(string type)
+        => JsonDocument.Parse(Assert.Single(_sentToPage, m => JsonDocument.Parse(m).RootElement.GetProperty("type").GetString() == type)).RootElement;
 }

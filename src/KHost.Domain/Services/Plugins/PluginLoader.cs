@@ -34,6 +34,20 @@ public static partial class PluginLoader
         .Select(pair => (pair.Type, pair.Point.Capability!))
         .ToArray();
 
+    private static readonly DeclaredFileRules ThemeFiles = new(
+        "Theme",
+        extension => string.Equals(extension, ".css", StringComparison.OrdinalIgnoreCase),
+        "is not a .css file",
+        PluginThemeFile.MaxBytes,
+        $"{PluginThemeFile.MaxBytes / 1024} KB");
+
+    private static readonly DeclaredFileRules SoundFiles = new(
+        "Sound",
+        PluginSoundFile.ContentTypes.ContainsKey,
+        $"is not an audio file the Sound Board can play ({string.Join(", ", PluginSoundFile.ContentTypes.Keys)})",
+        PluginSoundFile.MaxBytes,
+        $"{PluginSoundFile.MaxBytes / (1024 * 1024)} MB");
+
     public static PluginsState ReadState(string cacheDirectory)
     {
         var filePath = JsonFileCacheService.PathFor(cacheDirectory, PluginsState.CacheKey);
@@ -124,9 +138,6 @@ public static partial class PluginLoader
         return plugins;
     }
 
-    public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginsState state)
-        => LoadAndRegister(services, plugins, new PluginSettingsConfiguration(state.Settings));
-
     public static void LoadAndRegister(IServiceCollection services, IEnumerable<DiscoveredPlugin> plugins, PluginSettingsConfiguration settings)
     {
         var configuration = new ConfigurationBuilder().Add(settings).Build();
@@ -216,57 +227,8 @@ public static partial class PluginLoader
     /// cap, with a usable id; each one refused is told to the author in Warnings.</summary>
     private static void ApplyThemes(DiscoveredPlugin plugin, string directory, PluginManifest manifest)
     {
-        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
-
-        foreach (var declared in manifest.Themes)
-        {
-            var file = declared.File ?? "";
-            var path = Path.GetFullPath(Path.Combine(directory, file));
-
-            // The host serves this path, so a name that steps out of the folder would serve any file.
-            if (Path.IsPathRooted(file) || !path.StartsWith(root, StringComparison.Ordinal))
-            {
-                plugin.Warnings.Add($"Theme '{file}' points outside the plugin folder.");
-                continue;
-            }
-
-            if (!string.Equals(Path.GetExtension(path), ".css", StringComparison.OrdinalIgnoreCase))
-            {
-                plugin.Warnings.Add($"Theme '{file}' is not a .css file.");
-                continue;
-            }
-
-            var id = Path.GetFileNameWithoutExtension(path);
-
-            if (!ThemeIdPattern().IsMatch(id))
-            {
-                plugin.Warnings.Add($"Theme '{file}': a theme's file name may hold only lowercase letters, digits and dashes.");
-                continue;
-            }
-
-            var info = new FileInfo(path);
-
-            if (!info.Exists)
-            {
-                plugin.Warnings.Add($"Theme '{file}' is missing.");
-                continue;
-            }
-
-            if (info.Length > PluginThemeFile.MaxBytes)
-            {
-                plugin.Warnings.Add($"Theme '{file}' is larger than {PluginThemeFile.MaxBytes / 1024} KB.");
-                continue;
-            }
-
-            if (plugin.Themes.Any(t => t.Id == id))
-            {
-                plugin.Warnings.Add($"Theme '{id}' is declared twice; the first is kept.");
-                continue;
-            }
-
-            var name = string.IsNullOrWhiteSpace(declared.Name) ? TitleCase(id) : declared.Name.Trim();
+        foreach (var (id, name, path) in KeepDeclaredFiles(plugin, directory, manifest.Themes.Select(t => (t.File, t.Name)), ThemeFiles))
             plugin.Themes.Add(new PluginThemeFile(id, name, path));
-        }
     }
 
     /// <summary>Keeps each declared sound that is an audio file the console can play, inside the plugin's
@@ -274,9 +236,19 @@ public static partial class PluginLoader
     /// <remarks>Read whether or not the plugin is enabled: a pad pointing at a pack that is off names it.</remarks>
     private static void ApplySounds(DiscoveredPlugin plugin, string directory, PluginManifest manifest)
     {
-        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
+        foreach (var (id, name, path) in KeepDeclaredFiles(plugin, directory, manifest.Sounds.Select(s => (s.File, s.Name)), SoundFiles))
+            plugin.Sounds.Add(new PluginSoundFile(id, name, path));
+    }
 
-        foreach (var declared in manifest.Sounds)
+    /// <summary>The one check every file a plugin declares for the host to serve goes through, in order:
+    /// inside the folder, the right type, a usable id, there, under the cap, and declared once.</summary>
+    private static List<(string Id, string Name, string Path)> KeepDeclaredFiles(
+        DiscoveredPlugin plugin, string directory, IEnumerable<(string File, string? Name)> declaredFiles, DeclaredFileRules rules)
+    {
+        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
+        var kept = new List<(string Id, string Name, string Path)>();
+
+        foreach (var declared in declaredFiles)
         {
             var file = declared.File ?? "";
             var path = Path.GetFullPath(Path.Combine(directory, file));
@@ -284,13 +256,13 @@ public static partial class PluginLoader
             // The host serves this path, so a name that steps out of the folder would serve any file.
             if (Path.IsPathRooted(file) || !path.StartsWith(root, StringComparison.Ordinal))
             {
-                plugin.Warnings.Add($"Sound '{file}' points outside the plugin folder.");
+                plugin.Warnings.Add($"{rules.Kind} '{file}' points outside the plugin folder.");
                 continue;
             }
 
-            if (!PluginSoundFile.ContentTypes.ContainsKey(Path.GetExtension(path)))
+            if (!rules.AllowsExtension(Path.GetExtension(path)))
             {
-                plugin.Warnings.Add($"Sound '{file}' is not an audio file the Sound Board can play ({string.Join(", ", PluginSoundFile.ContentTypes.Keys)}).");
+                plugin.Warnings.Add($"{rules.Kind} '{file}' {rules.NotThisType}.");
                 continue;
             }
 
@@ -298,7 +270,7 @@ public static partial class PluginLoader
 
             if (!ThemeIdPattern().IsMatch(id))
             {
-                plugin.Warnings.Add($"Sound '{file}': a sound's file name may hold only lowercase letters, digits and dashes.");
+                plugin.Warnings.Add($"{rules.Kind} '{file}': a {rules.Kind.ToLowerInvariant()}'s file name may hold only lowercase letters, digits and dashes.");
                 continue;
             }
 
@@ -306,25 +278,27 @@ public static partial class PluginLoader
 
             if (!info.Exists)
             {
-                plugin.Warnings.Add($"Sound '{file}' is missing.");
+                plugin.Warnings.Add($"{rules.Kind} '{file}' is missing.");
                 continue;
             }
 
-            if (info.Length > PluginSoundFile.MaxBytes)
+            if (info.Length > rules.MaxBytes)
             {
-                plugin.Warnings.Add($"Sound '{file}' is larger than {PluginSoundFile.MaxBytes / (1024 * 1024)} MB.");
+                plugin.Warnings.Add($"{rules.Kind} '{file}' is larger than {rules.MaxSize}.");
                 continue;
             }
 
-            if (plugin.Sounds.Any(t => t.Id == id))
+            if (kept.Any(k => k.Id == id))
             {
-                plugin.Warnings.Add($"Sound '{id}' is declared twice; the first is kept.");
+                plugin.Warnings.Add($"{rules.Kind} '{id}' is declared twice; the first is kept.");
                 continue;
             }
 
             var name = string.IsNullOrWhiteSpace(declared.Name) ? TitleCase(id) : declared.Name.Trim();
-            plugin.Sounds.Add(new PluginSoundFile(id, name, path));
+            kept.Add((id, name, path));
         }
+
+        return kept;
     }
 
     private static string TitleCase(string id)
@@ -552,4 +526,10 @@ public static partial class PluginLoader
         Status = PluginStatus.Incompatible,
         Error = reason,
     };
+
+    /// <summary>What one kind of file a plugin declares for the host to serve (a theme, a sound) may be.</summary>
+    /// <param name="Kind">How the warnings name it: "Theme", "Sound".</param>
+    /// <param name="NotThisType">The end of the warning for a file of the wrong type.</param>
+    /// <param name="MaxSize">The size cap as the warning words it.</param>
+    private sealed record DeclaredFileRules(string Kind, Func<string, bool> AllowsExtension, string NotThisType, long MaxBytes, string MaxSize);
 }

@@ -471,10 +471,11 @@ public class MarqueeSourceTests
         Assert.Equal("Ada ({songs-count})", string.Concat(band.Entries.Select(e => e.Text)));
     }
 
-    /// <summary>A singer joining at the back, or a song added behind someone's next, moves nobody
-    /// who is next but changes a count.</summary>
+    /// <summary>Who is next alone: UpNextService announces it after every queue and performance change,
+    /// a count's included (LocalScreenMarqueeRedrawTests follows that path end to end), so hearing the
+    /// queue and the songs as well only drew the band twice per change.</summary>
     [Fact]
-    public void Watch_HearsTheQueueAndSongChanges_NotOnlyWhoIsNext()
+    public void Watch_HearsWhoIsNextAlone()
     {
         var broker = new KHost.Domain.Services.Messaging.MessageBroker(NullLogger<KHost.Domain.Services.Messaging.MessageBroker>.Instance);
         var heard = 0;
@@ -484,7 +485,7 @@ public class MarqueeSourceTests
         broker.Announce(new KHost.Abstractions.Messaging.Messages.UpNextChanged());
         broker.Announce(new KHost.Abstractions.Messaging.Messages.PerformancesChanged());
 
-        Assert.Equal(3, heard);
+        Assert.Equal(1, heard);
     }
 
     private void Arrange(Venue.VenueSettings settings, params KHostUser[] queued)

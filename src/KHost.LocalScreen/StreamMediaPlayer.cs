@@ -20,10 +20,8 @@ internal sealed class StreamMediaPlayer
 
     private MediaInfo? _info;
     private TimeSpan _position;
-    private TimeSpan _duration;
     private bool _isPlaying;
     private bool _isHolding;
-    private float _volume = 1.0f;
 
     /// <summary>How a payload is spelled for the page, which reads camelCase throughout.</summary>
     /// <remarks>Every hand-written payload here already spells its keys that way; a model sent
@@ -45,10 +43,6 @@ internal sealed class StreamMediaPlayer
 
     /// <summary>This machine's clock plus this equals the host's. Near zero on the host's own box.</summary>
     private TimeSpan _clockOffset;
-
-    private string? _backgroundUrl;
-    private bool _backgroundPlaying;
-    private float _backgroundVolume = 1f;
 
     /// <summary>Host-clock instant <see cref="_position"/> was sampled at, per the page's stamp.</summary>
     private DateTime? _sampledAtUtc;
@@ -77,10 +71,6 @@ internal sealed class StreamMediaPlayer
     /// <summary>Current playback position in the song, as last reported while playing.</summary>
     public TimeSpan Position { get { lock (_lock) return _position; } }
 
-    /// <summary>Total duration of the loaded media; zero when nothing is loaded or the length is not
-    /// known yet.</summary>
-    public TimeSpan Duration { get { lock (_lock) return _duration; } }
-
     /// <summary>Whether the page is holding the song back before its start, as last reported.</summary>
     public bool IsHolding { get { lock (_lock) return _isHolding; } }
 
@@ -88,15 +78,7 @@ internal sealed class StreamMediaPlayer
     public DateTime? SampledAtUtc { get { lock (_lock) return _sampledAtUtc; } }
 
     /// <summary>Output level: 0.0 silent to 1.0 full.</summary>
-    public float Volume
-    {
-        get { lock (_lock) return _volume; }
-        set
-        {
-            lock (_lock) _volume = value;
-            Send(new { type = "volume", value });
-        }
-    }
+    public void SetVolume(float value) => Send(new { type = "volume", value });
 
     /// <summary>Points the page at a host stream rather than a file load: nothing local is opened.</summary>
     /// <remarks>Stems, when there are any, are what the page actually plays — the host has not mixed
@@ -109,7 +91,8 @@ internal sealed class StreamMediaPlayer
         int tempo = 0,
         IReadOnlyList<StemSource>? stems = null,
         bool pixelated = false,
-        IReadOnlyList<ShortPiece>? pieces = null)
+        IReadOnlyList<ShortPiece>? pieces = null,
+        bool reload = false)
     {
         var rate = StreamRate.FromTempo(tempo);
 
@@ -119,7 +102,6 @@ internal sealed class StreamMediaPlayer
             _streamStartOffset = streamStartOffset;
             _rate = rate;
             _position = streamStartOffset;
-            _duration = TimeSpan.Zero;
             _isPlaying = false;
             _isHolding = false;
         }
@@ -137,6 +119,8 @@ internal sealed class StreamMediaPlayer
             songOffsetSeconds = streamStartOffset.TotalSeconds,
             rate,
             pixelated,
+            // The same song opened again, which leaves the "Up next" card up; a new one takes it down.
+            reload,
             pieces = pieces?.Select(p => new { from = p.From, to = p.To }).ToArray(),
             stems = (stems ?? []).Select(s => new
             {
@@ -174,60 +158,30 @@ internal sealed class StreamMediaPlayer
     /// <summary>Points the second channel at a stream with no song position of its own.</summary>
     public void LoadBackground(string url, bool autoPlay)
     {
-        lock (_lock)
-        {
-            _backgroundUrl = url;
-            _backgroundPlaying = autoPlay;
-        }
-
         _logger.LogInformation("Loading background stream {Url}", url);
         Send(new { type = "bg-load", url, autoplay = autoPlay });
     }
 
-    public void PlayBackground()
-    {
-        lock (_lock) _backgroundPlaying = true;
-        Send(new { type = "bg-play" });
-    }
+    public void PlayBackground() => Send(new { type = "bg-play" });
 
-    public void PauseBackground()
-    {
-        lock (_lock) _backgroundPlaying = false;
-        Send(new { type = "bg-pause" });
-    }
+    public void PauseBackground() => Send(new { type = "bg-pause" });
 
     public void StopBackground(TimeSpan? fadeDuration = null)
-    {
-        lock (_lock)
-        {
-            _backgroundUrl = null;
-            _backgroundPlaying = false;
-        }
+        => Send(new { type = "bg-stop", fadeMs = fadeDuration?.TotalMilliseconds ?? 0 });
 
-        Send(new { type = "bg-stop", fadeMs = fadeDuration?.TotalMilliseconds ?? 0 });
-    }
-
-    public float BackgroundVolume
-    {
-        get { lock (_lock) return _backgroundVolume; }
-        set
-        {
-            lock (_lock) _backgroundVolume = value;
-            Send(new { type = "bg-volume", value });
-        }
-    }
-
-    public string? BackgroundUrl { get { lock (_lock) return _backgroundUrl; } }
-    public bool IsBackgroundPlaying { get { lock (_lock) return _backgroundPlaying; } }
+    /// <summary>The second channel's level, apart from the song's.</summary>
+    public void SetBackgroundVolume(float value) => Send(new { type = "bg-volume", value });
 
     /// <summary>Puts a still up: nothing opens or plays, so only the host clock takes it down.</summary>
-    public void ShowImage(string url, ImageScaling scaling)
+    /// <remarks>An ad's still is said to be one: the page puts the venue's picture back after a song,
+    /// never the ad the song was loaded over.</remarks>
+    public void ShowImage(string url, ImageScaling scaling, bool ad = false)
     {
-        _logger.LogInformation("Showing still {Url} scaled {Scaling}", url, scaling);
+        _logger.LogInformation("Showing {Kind} {Url} scaled {Scaling}", ad ? "ad still" : "still", url, scaling);
 
         // Lowercased here rather than in the page: the page should not have to know the enum's
         // spelling, only the CSS word it maps to.
-        Send(new { type = "show-image", url, scaling = scaling.ToString().ToLowerInvariant() });
+        Send(new { type = "show-image", url, scaling = scaling.ToString().ToLowerInvariant(), ad });
     }
 
     /// <summary>Takes the still down; for a song the page keeps it to put back when the song stops.</summary>
@@ -297,31 +251,7 @@ internal sealed class StreamMediaPlayer
         _logger.LogInformation("Screen theme: background {Background}, sung words {Sung}",
             command.Background ?? "own", command.LyricsSung ?? "own");
 
-        Send(new
-        {
-            type = "screen-theme",
-            background = command.Background,
-            lyricsSung = command.LyricsSung,
-            lyricsUnsung = command.LyricsUnsung,
-            lyricsOutline = command.LyricsOutline,
-            introText = command.IntroText,
-            introOutline = command.IntroOutline,
-            nextSingerText = command.NextSingerText,
-            nextSingerName = command.NextSingerName,
-            nextSingerPanel = command.NextSingerPanel,
-            nextSingerPanelEdgeColour = command.NextSingerPanelEdgeColour,
-            nextSingerWordEdgeColour = command.NextSingerWordEdgeColour,
-            nextSingerPanelOpacity = command.NextSingerPanelOpacity,
-            nextSingerPanelBlur = command.NextSingerPanelBlur,
-            nextSingerPanelEdge = command.NextSingerPanelEdge,
-            nextSingerWordEdge = command.NextSingerWordEdge,
-            nextSingerFullStrengthLines = command.NextSingerFullStrengthLines,
-            nextSingerNameSize = command.NextSingerNameSize,
-            breakMusicCardText = command.BreakMusicCardText,
-            breakMusicCardBackground = command.BreakMusicCardBackground,
-            qrCodeFrame = command.QrCodeFrame,
-            qrCodeCaption = command.QrCodeCaption,
-        });
+        Send(ScreenPageMessages.Theme(command));
     }
 
     /// <summary>Where every component goes, how big and when; the page decides the moment itself and
@@ -398,15 +328,16 @@ internal sealed class StreamMediaPlayer
     private static string WireWord<TEnum>(TEnum value) where TEnum : struct, Enum
         => JsonNamingPolicy.KebabCaseLower.ConvertName(value.ToString());
 
-    /// <summary>Puts who is up on the screen, in place of the venue's card.</summary>
-    /// <remarks>Nothing takes it down: the next thing drawn replaces it, which is how it survives
-    /// a host who announces and then waits.</remarks>
+    /// <summary>Takes the "Up next" card down: the host withdrew it.</summary>
     public void HideNextSinger()
     {
         _logger.LogInformation("Next singer card down");
         Send(new { type = "hide-next-singer" });
     }
 
+    /// <summary>Puts who is up on the screen, over what the venue chose to have behind it.</summary>
+    /// <remarks>It stays until the host withdraws it or a new song loads; a picture coming or going
+    /// leaves it up, which is how it survives a host who announces and then waits.</remarks>
     public void ShowNextSinger(ShowNextSingerCommand command)
     {
         _logger.LogInformation("Next singer card: {Singer}, over {Background}", command.Singer, command.Background);
@@ -500,10 +431,6 @@ internal sealed class StreamMediaPlayer
                     _sampledAtUtc = root.TryGetProperty("sampledAtEpochMs", out var stamp)
                         ? DateTime.UnixEpoch.AddMilliseconds(stamp.GetDouble()) + _clockOffset
                         : null;
-
-                    // Unknown until the playlist gains an ENDLIST, so zero means "not yet".
-                    if (root.TryGetProperty("duration", out var d) && d.GetDouble() > 0)
-                        _duration = ToSongTime(TimeSpan.FromSeconds(d.GetDouble()));
                 }
 
                 if (holdingMoved) HoldingChanged?.Invoke(this, EventArgs.Empty);
@@ -528,7 +455,6 @@ internal sealed class StreamMediaPlayer
             // Kept off the song's state on purpose: routing this through "ended" would run the
             // singer's performance to completion because a bed track finished.
             case "bg-ended":
-                lock (_lock) _backgroundPlaying = false;
                 BackgroundEnded?.Invoke(this, EventArgs.Empty);
                 return true;
 

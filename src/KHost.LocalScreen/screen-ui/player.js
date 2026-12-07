@@ -140,7 +140,6 @@ const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyric
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
-const placeholder = document.getElementById('placeholder');
 const hostLost = document.getElementById('hostlost');
 
 // Not `chrome`: a global lexical by that name shadows Chromium's own window.chrome.
@@ -576,7 +575,7 @@ async function fadeOutAndStop(fadeMs) {
     overlay.clear();
     showWords();
     screenChrome.songEnded();
-    send({ type: 'state', position: 0, duration: 0, playing: false });
+    send({ type: 'state', position: 0, playing: false });
 }
 
 // The second channel, for break music and an ad's bed. It has no song position of its own.
@@ -625,9 +624,8 @@ window.addEventListener('resize', () => {
 function onLoad(message) {
     playbackGeneration++;
     showWords();
-    // Whatever is up stays up until the song plays: the venue's picture, or the placeholder when
-    // the venue has none. Showing the placeholder here flashed "KHost" over the picture.
-    screenChrome.songStarted();
+    // The picture is left alone: whatever is up stays until the song plays (songDrawing), the venue's
+    // picture or the placeholder when it has none. Showing the placeholder here flashed "KHost".
     // Where this stream sits in the song. A rebuild after a seek sends new values, and the
     // words are drawn against the song, so they have to move with it.
     songOffsetSeconds = message.songOffsetSeconds || 0;
@@ -855,10 +853,12 @@ function handleCommand(raw) {
     let message;
     try { message = JSON.parse(raw); } catch { return; }
 
-    // Taking the screen back: a song starting. Not a stop or a picture: the host announces in the
-    // outro and the venue's picture comes back under the card; it says so outright to take the card
-    // down (hide-next-singer), and an ad still is preceded by that. Never a component's content.
-    if (['load', 'play'].includes(message.type)) screenChrome.clearNextSinger();
+    // Taking the screen back: a new song loading. Not a resume, nor the same song opened again (a key
+    // change, a play during a stop's fade): the host still has the card up then. Not a stop or a
+    // picture either: the host announces in the outro and the venue's picture comes back under the
+    // card; it says so outright to take the card down (hide-next-singer), and an ad still is preceded
+    // by that. Never a component's content.
+    if (message.type === 'load' && message.reload !== true) screenChrome.clearNextSinger();
 
     // Own keys only: a type such as 'constructor' would otherwise reach Object.prototype.
     if (Object.prototype.hasOwnProperty.call(commandHandlers, message.type)) commandHandlers[message.type](message);
@@ -872,7 +872,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 videos.forEach((v) => {
-    v.addEventListener('loadeddata', () => { placeholder.hidden = true; });
     // A capture has an audio track only once the element is playing something.
     v.addEventListener('playing', () => { if (v === current.el && !stemMixer) retapVisualiser(); });
     // Only from the player the room is hearing: the outgoing one runs out during a handover, and
@@ -971,7 +970,6 @@ function reportState() {
     send({
         type: 'state',
         position: holding ? 0 : Number.isFinite(player.currentTime) ? player.currentTime : 0,
-        duration: Number.isFinite(player.duration) ? player.duration : 0,
         playing: holding ? !leadIn.paused : !player.paused && !player.ended && player.readyState > 2,
         // Said outright rather than left to the zero: the host freezes its clock on it.
         holding,

@@ -3,7 +3,6 @@ using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Plugins;
-using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -31,6 +30,9 @@ public partial class SoundBoardDialog
     /// <summary>Library clips on the board whose file is gone: their pads are disabled, not cleared.</summary>
     private HashSet<Guid> _missingMedia = [];
 
+    /// <summary>Library clips on the board in a format the console cannot play, with that format's extension.</summary>
+    private Dictionary<Guid, string> _unplayableMedia = [];
+
     /// <summary>The song whose row holds the pad being edited, or null for a board pad. Kept from when
     /// the editor opened: the song may move on before Done, and the pad belongs to the one it was for.</summary>
     private SongOnBoard? _editingSong;
@@ -50,15 +52,17 @@ public partial class SoundBoardDialog
         _board = await SoundBoards.LoadAsync();
 
         // Read once per load, not per draw: the library is a database, the draw is many times a second
-        // while a clip plays.
-        var missing = new HashSet<Guid>();
-        foreach (var id in _board.Pads.Concat(_board.Songs.SelectMany(s => s.Pads)).Select(p => p.MediaId).OfType<Guid>().Distinct())
-        {
-            if (await Media.ReadAsync(id) is not { } row || !File.Exists(row.FilePath))
-                missing.Add(id);
-        }
+        // while a clip plays. One query for every clip on the board and its song rows.
+        var ids = _board.Pads.Concat(_board.Songs.SelectMany(s => s.Pads)).Select(p => p.MediaId).OfType<Guid>().Distinct().ToList();
+        var rows = ids.Count == 0
+            ? []
+            : (await Media.ReadManyAsync(ids)).Where(row => File.Exists(row.FilePath)).ToList();
+        var present = rows.Select(row => row.Id).ToHashSet();
 
-        _missingMedia = missing;
+        _missingMedia = [.. ids.Where(id => !present.Contains(id))];
+        _unplayableMedia = rows
+            .Where(row => !PluginSounds.CanPlay(row.FilePath))
+            .ToDictionary(row => row.Id, row => Path.GetExtension(row.FilePath).ToLowerInvariant());
     }
 
     private void OnSongChanged() => _ = InvokeAsync(StateHasChanged);
@@ -78,7 +82,17 @@ public partial class SoundBoardDialog
         }
 
         _module = module;
-        _handle = await module.InvokeAsync<IJSObjectReference>("init", _boardRef);
+        var handle = await module.InvokeAsync<IJSObjectReference>("init", _boardRef);
+
+        // Closed while init was answering: DisposeAsync found no handle to stop, so its key listener
+        // would go on playing this board's pads.
+        if (_disposed)
+        {
+            await DisposeHandleAsync(handle);
+            return;
+        }
+
+        _handle = handle;
     }
 
     private void Edit(int slot)
@@ -94,6 +108,12 @@ public partial class SoundBoardDialog
 
         _editing = _board.SongPadAt(song.MediaId, slot)?.Copy() ?? new SoundBoardPad { Slot = slot };
         _editingSong = song;
+    }
+
+    private void EditAt(int slot, bool song)
+    {
+        if (song) EditSong(slot);
+        else Edit(slot);
     }
 
     private void CancelEdit()
@@ -177,14 +197,10 @@ public partial class SoundBoardDialog
         return from != to && (!toSong || Song.Current is not null);
     }
 
-    private string? DragClass(int slot)
-        => !_dragFromSong && slot == _dragFrom ? $"{_rootClassName}__pad--dragging"
-            : !_dropInSong && slot == _dropAt && _dragFrom is { } from && CanDrop(from, _dragFromSong, slot, false) ? $"{_rootClassName}__pad--drop"
-            : null;
-
-    private string? SongDragClass(int slot)
-        => _dragFromSong && slot == _dragFrom ? $"{_rootClassName}__pad--dragging"
-            : _dropInSong && slot == _dropAt && _dragFrom is { } from && CanDrop(from, _dragFromSong, slot, true) ? $"{_rootClassName}__pad--drop"
+    /// <summary>How a slot looks mid-drag: the pad being dragged, or a slot it may land on.</summary>
+    private string? DragClass(int slot, bool song)
+        => _dragFromSong == song && slot == _dragFrom ? $"{_rootClassName}__pad--dragging"
+            : _dropInSong == song && slot == _dropAt && _dragFrom is { } from && CanDrop(from, _dragFromSong, slot, song) ? $"{_rootClassName}__pad--drop"
             : null;
 
     /// <summary>Esc shuts a pad's editor first, like a menu, without its changes; the board after.</summary>
@@ -250,7 +266,7 @@ public partial class SoundBoardDialog
     }
 
     /// <summary>Whether a pad can play now, from where, and if not why (<see cref="PluginSounds.Resolve"/>).</summary>
-    private PadSound SoundOf(SoundBoardPad pad) => PluginSounds.Resolve(pad, Plugins.Plugins, _missingMedia);
+    private PadSound SoundOf(SoundBoardPad pad) => PluginSounds.Resolve(pad, Plugins.Plugins, _missingMedia, _unplayableMedia);
 
     /// <summary>A pad's hover text: its name and key, then what it's for or why it can't play.</summary>
     private static string PadTitle(SoundBoardPad pad, string key, PadSound sound, string? forSong)
@@ -288,6 +304,7 @@ public partial class SoundBoardDialog
         PadSoundState.PackOff => $"{sound.PackName} is off or not installed. This pad keeps the sound and works again when the pack is back, or pick another sound.",
         PadSoundState.NotInPack => $"{pad.Name} is no longer in {sound.PackName}. Pick another sound.",
         PadSoundState.FileMissing => "The file for this sound is missing from the library. Pick another sound.",
+        PadSoundState.CantPlay => "The console can't play this file's format. Pick another sound.",
         _ => "",
     };
 
@@ -372,16 +389,27 @@ public partial class SoundBoardDialog
         _disposed = true;
         Song.Changed -= OnSongChanged;
 
+        if (_handle is not null)
+            await DisposeHandleAsync(_handle);
+
         try
         {
-            if (_handle is not null)
-            {
-                await _handle.InvokeVoidAsync("dispose");
-                await _handle.DisposeAsync();
-            }
-
             if (_module is not null)
                 await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page is gone, and the listeners with it.
+        }
+    }
+
+    /// <summary>Removes the handle's key listener, then lets it go.</summary>
+    private static async Task DisposeHandleAsync(IJSObjectReference handle)
+    {
+        try
+        {
+            await handle.InvokeVoidAsync("dispose");
+            await handle.DisposeAsync();
         }
         catch (JSDisconnectedException)
         {

@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using FFMpegCore;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.VideoEncoding;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services.Displays.LocalScreen;
@@ -69,34 +69,12 @@ public sealed class FfmpegVideoBackdropEncoder(ILogger<FfmpegVideoBackdropEncode
             return false;
         }
 
-        var start = new ProcessStartInfo(ffmpegPath)
-        {
-            UseShellExecute = false,
-            RedirectStandardError = true,
-            CreateNoWindow = true,
-        };
-        foreach (var argument in BuildArguments(source, output, openCodecs)) start.ArgumentList.Add(argument);
-
-        using var process = Process.Start(start)
-            ?? throw new InvalidOperationException("ffmpeg did not start.");
-
         // Behind the song's own encode and the screen for the CPU.
-        try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
-        catch { /* not every platform lets a process lower another */ }
+        var run = await FfmpegProcessRunner.RunInBackgroundAsync(ffmpegPath, BuildArguments(source, output, openCodecs), cancellationToken);
 
-        await using var kill = cancellationToken.Register(() =>
-        {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch { /* already gone */ }
-        });
+        if (run.ExitCode == 0) return true;
 
-        var errors = await process.StandardError.ReadToEndAsync(CancellationToken.None);
-        await process.WaitForExitAsync(CancellationToken.None);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        if (process.ExitCode == 0) return true;
-
-        logger.LogWarning("Could not encode '{FilePath}' for the screen: {Error}", source, errors.Trim());
+        logger.LogWarning("Could not encode '{FilePath}' for the screen: {Error}", source, run.Error.Trim());
         return false;
     }
 

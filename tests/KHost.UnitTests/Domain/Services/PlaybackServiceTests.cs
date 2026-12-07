@@ -3213,6 +3213,39 @@ public class PlaybackServiceTests : IDisposable
         });
     }
 
+    /// <summary>The host starts the next song while the last one is still being wrapped up (its
+    /// dequeue, rotation and gap all await). The new song's suspend finds the bed already down, so
+    /// the ended song's restore would bring it back under the new one.</summary>
+    [Fact]
+    public async Task PlaybackEnding_TheNextSongLoadedBeforeTheBedComesBack_LeavesTheBedDown()
+    {
+        var (first, firstMedia) = CreatePerformance();
+        firstMedia.Duration = TimeSpan.FromMilliseconds(1);
+        await _service.LoadAsync(first, firstMedia);
+        await _service.PlayAsync();
+        _breakMusic.ClearReceivedCalls();
+
+        var rotating = new TaskCompletionSource();
+        var rotationStarted = new TaskCompletionSource();
+        _queueService.RotateQueueAsync(first.SingerId).Returns(_ =>
+        {
+            rotationStarted.TrySetResult();
+            return rotating.Task;
+        });
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        var ending = _service.TickAsync();
+        await rotationStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var (next, nextMedia) = CreatePerformance();
+        await _service.LoadAsync(next, nextMedia);
+        rotating.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+        await _breakMusic.DidNotReceive().RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
     private static Media CreateAd(TimeSpan? duration = null) => new()
     {
         Id = Guid.NewGuid(),
@@ -5860,6 +5893,7 @@ public class PlaybackServiceTests : IDisposable
 
         _shortPlans.Enabled.Returns(true);
         _shortPlans.Read(media.Id).Returns(plan ?? ShortPlanFor100);
+        _shortPlans.ReadForAsync(media, Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns(plan ?? ShortPlanFor100);
         return (performance, media);
     }
 
@@ -5872,8 +5906,7 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load =>
             load.ShortPieces is [{ From: 10, To: 40 }, { From: 60, To: 100 }]));
-        Assert.Equal(70, _shortPlayback.Current!.Length, 6);
-        Assert.Equal(media.Id, _shortPlayback.MediaId);
+        Assert.Equal(70, _shortPlayback.TimelineFor(media.Id)!.Length, 6);
     }
 
     [Fact]
@@ -5884,7 +5917,7 @@ public class PlaybackServiceTests : IDisposable
         await _service.LoadAsync(performance, media);
 
         Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load => load.ShortPieces is null));
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
     }
 
     [Fact]
@@ -5895,7 +5928,7 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.LoadAsync(performance, media);
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
     }
 
     /// <summary>Not worked out yet: the song plays in full, the host is told, and it is worked out
@@ -5905,12 +5938,29 @@ public class PlaybackServiceTests : IDisposable
     {
         var (performance, media) = ShortTurn();
         _shortPlans.Read(media.Id).Returns((ShortPlan?)null);
+        _shortPlans.ReadForAsync(media, Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns((ShortPlan?)null);
 
         await _service.LoadAsync(performance, media);
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
         _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
         _shortPlans.Received(1).Request(media);
+    }
+
+    /// <summary>A song fetched again with another backing track: the kept cuts would land in the
+    /// wrong places, so it plays in full and is worked out again.</summary>
+    [Fact]
+    public async Task Load_AShortTurnWhosePlanIsForAnotherBackingTrack_PlaysInFullAndAsksForANewOne()
+    {
+        var (performance, media) = ShortTurn();
+        _shortPlans.ReadForAsync(media, Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns((ShortPlan?)null);
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
+        _shortPlans.Received(1).Request(media);
+        await _shortPlans.Received(1).ReadForAsync(media,
+            Arg.Is<IReadOnlyList<StemSource>>(stems => stems.Any(stem => stem.Url == "http://host/media/stems/stem0.ogg")), Arg.Any<CancellationToken>());
     }
 
     /// <summary>The page plays stems only at the written key; anything else is a stream it cannot jump in.</summary>
@@ -5921,8 +5971,45 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.LoadAsync(performance, media);
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
         _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("in full")), FlashType.Warning);
+    }
+
+    /// <summary>Let play out, the page's own end report ends it.</summary>
+    [Fact]
+    public async Task AShortSong_EndReportedAfterTheSettle_Concludes()
+    {
+        var (performance, media) = ShortTurn();          // 100 s song, short version 70 s
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+        _clock.Advance(TimeSpan.FromMilliseconds(1300));
+        await _service.SeekAsync(TimeSpan.FromSeconds(90));   // clamped to 70
+
+        RaiseScreenEnded(sampledAfterNow: TimeSpan.FromSeconds(2));
+        await ConclusionsAsync();
+
+        Assert.Null(_service.CurrentPerformance);
+    }
+
+    /// <summary>Dragged to its very end, the page's one end report falls inside the settle and is
+    /// dropped: the clock ends it at the short length, not the full song's.</summary>
+    [Fact]
+    public async Task AShortSong_SeekedToItsEnd_TheClockEndsItAtTheShortLength()
+    {
+        var (performance, media) = ShortTurn();          // 100 s song, short version 70 s
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+        _clock.Advance(TimeSpan.FromMilliseconds(1300));
+
+        await _service.SeekAsync(TimeSpan.FromSeconds(90));   // clamped to 70, the short end
+        RaiseScreenEnded(sampledAfterNow: TimeSpan.FromMilliseconds(250));   // next 250 ms report
+        Assert.Equal(0, ConclusionsDeferred());              // dropped by EndedSettle
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await _service.TickAsync();
+        for (var i = 0; i < 50 && _service.CurrentPerformance is not null; i++) await Task.Delay(10);
+
+        Assert.Null(_service.CurrentPerformance);
     }
 
     [Fact]
@@ -5964,7 +6051,7 @@ public class PlaybackServiceTests : IDisposable
         _broker.Announce(new ShortPlansChanged(media.Id));
 
         Assert.Equal(15, _service.Position.TotalSeconds, 3);
-        Assert.Equal(80, _shortPlayback.Current!.Length, 6);
+        Assert.Equal(80, _shortPlayback.TimelineFor(media.Id)!.Length, 6);
     }
 
     [Fact]
@@ -5972,11 +6059,11 @@ public class PlaybackServiceTests : IDisposable
     {
         var (performance, media) = ShortTurn();
         await _service.LoadAsync(performance, media);
-        var timeline = _shortPlayback.Current;
+        var timeline = _shortPlayback.TimelineFor(media.Id);
 
         _broker.Announce(new ShortPlansChanged(Guid.NewGuid()));
 
-        Assert.Same(timeline, _shortPlayback.Current);
+        Assert.Same(timeline, _shortPlayback.TimelineFor(media.Id));
     }
 
     [Fact]
@@ -5988,6 +6075,6 @@ public class PlaybackServiceTests : IDisposable
 
         await _service.StopAsync();
 
-        Assert.Null(_shortPlayback.Current);
+        Assert.Null(_shortPlayback.TimelineFor(media.Id));
     }
 }

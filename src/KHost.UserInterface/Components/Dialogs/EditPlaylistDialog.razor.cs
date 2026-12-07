@@ -13,6 +13,9 @@ public partial class EditPlaylistDialog
     [Inject] private IMediaService Media { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
 
+    // Resolved only when Esc needs it, as EditDialogBase does.
+    [Inject] private IServiceProvider Services { get; set; } = default!;
+
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public MediaPool? Pool { get; set; }
 
@@ -38,6 +41,9 @@ public partial class EditPlaylistDialog
     private int _adTriggerInterval = 4;
 
     private List<MediaPoolEntry> _entries = [];
+
+    /// <summary>The playlist as it opened; Esc compares against it.</summary>
+    private string _opened = "";
     private IReadOnlyList<MediaPool> _poolChoices = [];
 
     /// <summary>The media behind the entries already in the list, so a row can name what it plays,
@@ -53,6 +59,9 @@ public partial class EditPlaylistDialog
     private AddChoice? _addChoice;
     private string _addText = "";
     private ComboBox<AddChoice>? _addPicker;
+
+    /// <summary>Everything Save stores.</summary>
+    private object Draft => new { _name, _selectionMode, _noRepeatCount, _adTrigger, _adTriggerInterval, _entries };
 
     protected override async Task OnParametersSetAsync()
     {
@@ -71,11 +80,25 @@ public partial class EditPlaylistDialog
             _entries = [.. (Pool?.Entries ?? []).OrderBy(e => e.Position).Select(Copy)];
 
             ResetAdd();
+            _opened = DraftSnapshot.Of(Draft);
 
             await LoadChoicesAsync();
         }
 
         _prevIsOpen = IsOpen;
+    }
+
+    /// <summary>Esc: closes when nothing was changed, else asks (save, discard, or stay), as an edit
+    /// dialog does. The header X and Cancel still close outright.</summary>
+    private async Task EscapeAsync()
+    {
+        if (DraftSnapshot.Of(Draft) == _opened || Services.GetService<IDialogService>() is not { } dialogs)
+        {
+            await OnClose.InvokeAsync();
+            return;
+        }
+
+        await dialogs.ShowUnsavedChangesAsync(onSave: SaveAsync, onDiscard: () => OnClose.InvokeAsync());
     }
 
     private static MediaPoolEntry Copy(MediaPoolEntry entry) => new()

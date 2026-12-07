@@ -672,10 +672,10 @@ public class LocalScreenDisplayProviderTests
         { new ScreenLayoutDraftChanged(),        [.. ScreenLayouts.Items],                                      true  },
         { new UpNextChanged(),                   [ScreenItem.Marquee, ScreenItem.UpNext],                       false },
 
-        // Who is next reaches the components through UpNextChanged; the marquee hears the queue too,
-        // and the songs, since its {singers-count} and {songs-count} count changes that move no one who is next.
-        { new SingerQueueChanged(),              [ScreenItem.Marquee],                                          false },
-        { new PerformancesChanged(),             [ScreenItem.Marquee],                                          false },
+        // Who is next, and the marquee's {singers-count} and {songs-count}, reach the components through
+        // UpNextChanged alone, which UpNextService announces after every queue and performance change.
+        { new SingerQueueChanged(),              [],                                                            false },
+        { new PerformancesChanged(),             [],                                                            false },
         { new PlaybackChanged(),                 [ScreenItem.GuestQrCode, ScreenItem.SongTitle, ScreenItem.SingerName], false },
         { new BreakMusicChanged(),               [ScreenItem.BreakMusicCard],                                   false },
         { new BreakMusicTrackChanged("Library"), [ScreenItem.BreakMusicCard],                                   false },
@@ -1126,6 +1126,19 @@ public class LocalScreenDisplayProviderTests
             image => image.Url == Still.ImageUrl && image.Scaling == ImageScaling.Fill));
     }
 
+    /// <summary>The screen puts the venue's picture back after a song, never an ad's still the song
+    /// was loaded over, so it is told which is which.</summary>
+    [Fact]
+    public async Task PlaybackChanged_ToAStill_SaysItIsAnAd()
+    {
+        using var provider = DrawingProvider();
+        _playback.CurrentProgram.Returns(Still);
+
+        _realBroker.Announce(new PlaybackChanged());
+
+        Assert.True(await WaitForSentAsync<ShowImageCommand>(image => image.Url == Still.ImageUrl && image.IsAd));
+    }
+
     /// <summary>PlaybackChanged is also a seek or a pause; the picture moves only with the program.</summary>
     [Fact]
     public async Task PlaybackChanged_ProgramUnmoved_RedrawsNothing()
@@ -1170,7 +1183,7 @@ public class LocalScreenDisplayProviderTests
         _realBroker.Announce(new PlaybackChanged());
 
         Assert.True(await WaitForSentAsync<ShowImageCommand>(
-            image => image.Url.Contains(card.ToString()) && image.Scaling == ImageScaling.Stretch));
+            image => image.Url.Contains(card.ToString()) && image.Scaling == ImageScaling.Stretch && !image.IsAd));
     }
 
     [Fact]
@@ -1319,6 +1332,23 @@ public class LocalScreenDisplayProviderTests
         Assert.Equal(TimeSpan.FromSeconds(42), load.StreamStartOffset);
         Assert.Equal(-20, load.Tempo);
         Assert.Equal(stems, load.Stems);
+    }
+
+    /// <summary>A key change, a play during a stop's fade and a screen rejoining reopen the same
+    /// program; the screen leaves the "Up next" card up for those and takes it down for a new song.</summary>
+    [Fact]
+    public async Task LoadAsync_TheSameProgramAgain_IsSentAsAReload()
+    {
+        var song = Song();
+        _playback.CurrentProgram.Returns(song);
+        using var provider = DrawingProvider();
+
+        await provider.LoadAsync(new DisplayLoad { StreamUrl = "http://host/s.m3u8" });
+        await provider.LoadAsync(new DisplayLoad { StreamUrl = "http://host/s-plus-one.m3u8", StartOffset = TimeSpan.FromSeconds(60) });
+        _playback.CurrentProgram.Returns(Song());
+        await provider.LoadAsync(new DisplayLoad { StreamUrl = "http://host/next.m3u8" });
+
+        Assert.Equal([false, true, false], Sent<LoadMediaCommand>().Select(load => load.Reload));
     }
 
     /// <summary>Block graphics are scaled unsmoothed on the screen; a video must never be.</summary>

@@ -3,6 +3,7 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Visualisations;
+using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
@@ -347,12 +348,11 @@ public partial class VisualisationsManagerPage : IDisposable
     /// <remarks>The draft too: a video picked but not yet saved is named in the list all the same.</remarks>
     private async Task ReadVideosAsync()
     {
-        var ids = _playlists.Append(_draft).OfType<VisualisationPlaylist>().SelectMany(p => p.Entries).Select(e => e.VideoMediaId).OfType<Guid>().Distinct();
-        var videos = new Dictionary<Guid, Media>();
-        foreach (var id in ids)
-            if (await Media.ReadAsync(id) is { } row) videos[id] = row;
+        var ids = _playlists.Append(_draft).OfType<VisualisationPlaylist>().SelectMany(p => p.Entries).Select(e => e.VideoMediaId).OfType<Guid>();
+        var read = await MediaCacheLoader.ReadByIdAsync(Media, ids);
 
-        _videos = videos;
+        // A deleted video maps to null there; left out here, it reads as "Video not found".
+        _videos = read.Where(pair => pair.Value is not null).ToDictionary(pair => pair.Key, pair => pair.Value!);
     }
 
     private string DescribePreset(VisualisationEntry entry)

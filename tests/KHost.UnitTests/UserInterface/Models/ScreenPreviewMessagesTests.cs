@@ -258,4 +258,35 @@ public class ScreenPreviewMessagesTests
 
     private static EditVenueModel Model()
         => EditVenueModel.From(new Venue { Name = "The Lounge" }, new NewVenueDefaults(Guid.NewGuid(), null));
+
+    /// <summary>The preview's theme is the screen's own message for the same venue, field for field,
+    /// so the editor never shows colours or a card the room would not get.</summary>
+    [Fact]
+    public void Theme_IsWhatTheScreenAppSendsThePageForTheSameVenue()
+    {
+        var model = Model();
+        model.ThemePrimaryColor = "#111111";
+        model.ThemeHighlightColor = "#aabbcc";
+        model.ThemeTextColor = "#eeeeee";
+        model.ThemeShadowColor = "#010203";
+        model.NextSingerPanelEdgeColor = "#ffff00";
+        model.NextSingerWordEdgeColor = "#000001";
+        model.NextSingerPanelOpacity = 90;
+        model.NextSingerPanelBlur = NextSingerPanelBlur.Strong;
+        model.NextSingerPanelEdge = NextSingerPanelEdge.Thick;
+        model.NextSingerWordEdge = NextSingerWordEdge.Glow;
+        model.NextSingerFullStrengthLines = true;
+        model.NextSingerNameSize = NextSingerNameSize.Large;
+        var venue = new Venue { Name = model.Name };
+        model.ApplyTo(venue);
+
+        var sent = new List<string>();
+        var player = new KHost.LocalScreen.StreamMediaPlayer(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<KHost.LocalScreen.StreamMediaPlayer>.Instance) { SendToBrowser = sent.Add };
+        player.SetScreenTheme(KHost.Domain.Services.Displays.LocalScreen.ScreenOverlayBuilders.BuildScreenTheme(venue.Settings));
+
+        var preview = ScreenPreviewMessages.Build(model)[0];
+        var screen = JsonNode.Parse(Assert.Single(sent));
+        Assert.True(JsonNode.DeepEquals(screen, preview), $"screen {screen!.ToJsonString()}\npreview {preview.ToJsonString()}");
+    }
 }

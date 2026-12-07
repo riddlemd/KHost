@@ -229,7 +229,6 @@ test('songEnded_AfterTheHostHidThePictureForTheSong_PutsTheVenuesPictureBack', (
 
     chrome.showStill({ url: 'venue.png', scaling: 'fill' });
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     chrome.songDrawing();
     assert.equal(elements.still.hidden, true, 'the song has the screen');
 
@@ -240,6 +239,37 @@ test('songEnded_AfterTheHostHidThePictureForTheSong_PutsTheVenuesPictureBack', (
         [false, 'venue.png', true]);
 });
 
+// A song loaded straight over an ad's still keeps the ad hidden through the song, but what comes back
+// at its end is the venue's picture, never the ad (it flashed until the host's own copy landed).
+test('songEnded_AfterASongLoadedOverAnAdStill_PutsTheVenuesPictureBack', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+
+    chrome.hideStill({ forSong: true });
+    assert.equal(elements.still.getAttribute('src'), 'ad.png', 'the ad stays up until the song plays');
+    chrome.songDrawing();
+    chrome.songEnded();
+
+    assert.deepEqual(
+        [elements.still.hidden, elements.still.getAttribute('src'), elements.still.style.objectFit, elements.placeholder.hidden],
+        [false, 'venue.png', 'cover', true]);
+});
+
+// The same at a venue with no picture (any more): the empty screen is the placeholder, not the ad.
+test('songEnded_AfterASongLoadedOverAnAdStill_NoVenuePicture_PutsThePlaceholderBack', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.hideStill({});
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+
+    chrome.hideStill({ forSong: true });
+    chrome.songDrawing();
+    chrome.songEnded();
+
+    assert.deepEqual([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden], [true, null, false]);
+});
+
 test('hideStill_PictureGone_ForgetsItSoTheEmptyScreenIsThePlaceholder', () => {
     const { chrome, elements } = chromePage();
 
@@ -248,7 +278,6 @@ test('hideStill_PictureGone_ForgetsItSoTheEmptyScreenIsThePlaceholder', () => {
 
     assert.deepEqual([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden], [true, null, false]);
 
-    chrome.songStarted();
     chrome.songEnded();
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, false], 'nothing to put back');
 });
@@ -270,7 +299,6 @@ test('hideStill_ForASong_KeepsThePictureUpUntilTheSongDraws', () => {
     chrome.showStill({ url: 'venue.png', scaling: 'fit' });
 
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true], 'picture, never "KHost"');
 
     chrome.songDrawing();
@@ -282,7 +310,6 @@ test('nextSinger_DuringASong_NeverPutsTheHeldPictureOverTheSong', () => {
     const { chrome, elements } = chromePage();
     chrome.showStill({ url: 'venue.png', scaling: 'contain' });
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     chrome.songDrawing();
 
     chrome.showNextSinger({ singer: 'Ana', background: 'over' });
@@ -295,7 +322,6 @@ test('nextSinger_DuringASong_NeverPutsTheHeldPictureOverTheSong', () => {
 // A song that runs to its end has no fade to finish, so the host's picture is what ends it.
 test('showStill_AfterASongEndedOnItsOwn_IsTheIdlePictureAgain', () => {
     const { chrome, elements } = chromePage();
-    chrome.songStarted();
 
     chrome.showStill({ url: 'venue.png', scaling: 'contain' });
     chrome.showNextSinger({ singer: 'Ana', background: 'over' });
@@ -344,7 +370,6 @@ test('clearNextSinger_AsTheNextSongLoads_LeavesThePictureUpUntilItPlays', () => 
     chrome.showNextSinger({ singer: 'Ana', background: 'over' });
 
     chrome.hideStill({ forSong: true });
-    chrome.songStarted();
     chrome.clearNextSinger();
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
 

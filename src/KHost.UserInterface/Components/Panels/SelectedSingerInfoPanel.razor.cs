@@ -9,7 +9,6 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Domain.Services;
 using KHost.UserInterface.Services;
-using KHost.Common.Chronography;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -137,7 +136,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         if (!_mediaCache.TryGetValue(performance.MediaId, out var media) || media is null)
             return Task.CompletedTask;
 
-        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: () => LoadAndPlayAsync(performance));
+        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: () => LoadAndPlayAsync(performance), Logger);
     }
 
     private async Task OpenPerformanceHistoryDialogAsync()
@@ -402,5 +401,5 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
 
     /// <summary>How long a turn marked Short plays; null for one that plays in full (Beta: short mode).</summary>
     private TimeSpan? ShortPlays(Performance performance)
-        => ShortPlans.TimelineFor(performance) is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : null;
+        => ShortPlans.TimelineFor(performance)?.Duration;
 }

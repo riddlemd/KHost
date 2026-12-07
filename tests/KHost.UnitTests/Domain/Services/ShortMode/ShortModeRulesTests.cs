@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using KHost.Domain.Services.ShortMode;
+using KHost.UnitTests.Domain.Services.Visualisations;
 
 namespace KHost.UnitTests.Domain.Services.ShortMode;
 
@@ -97,5 +100,19 @@ public class ShortModeRulesTests
         Assert.Null(intro);
         Assert.Empty(cuts);
         Assert.Empty(left);
+    }
+
+    /// <summary>The page makes the fades; the rules were approved by ear with these numbers, so the
+    /// two copies must not drift apart.</summary>
+    [Theory]
+    [InlineData("SHORT_CROSSFADE_SECONDS", ShortModeRules.CrossfadeSeconds)]
+    [InlineData("SHORT_INTRO_FADE_SECONDS", ShortModeRules.IntroFadeSeconds)]
+    public void TheFades_AreTheScreenMixersOwn(string name, double seconds)
+    {
+        var script = File.ReadAllText(Path.Combine(
+            VisualiserPresetServiceTests.RepositoryRoot(), "src", "KHost.LocalScreen", "screen-ui", "stem-mixer.js"));
+        var value = Regex.Match(script, $@"const {name} = ([\d.]+);").Groups[1].Value;
+
+        Assert.Equal(seconds, double.Parse(value, CultureInfo.InvariantCulture));
     }
 }

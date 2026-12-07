@@ -261,18 +261,18 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     }
 
     /// <summary>The loaded song's short timeline; null when it plays in full.</summary>
-    private ShortTimeline? ShortTimeline => _shortPlayback?.Current is { } timeline && _shortPlayback.MediaId == CurrentMedia?.Id ? timeline : null;
+    private ShortTimeline? ShortTimeline => CurrentMedia is { } media ? _shortPlayback?.TimelineFor(media.Id) : null;
 
     /// <summary>How long the loaded song plays: its short version's length when it has one.</summary>
     private TimeSpan? PlayedDuration(Media media)
-        => ShortTimeline is { } timeline ? TimeSpan.FromSeconds(timeline.Length) : media.Duration;
+        => _shortPlayback is { } shortPlayback ? shortPlayback.PlayedDuration(media) : media.Duration;
 
     /// <summary>Decides at load whether the song plays its short version, and tells the host when a
     /// turn marked Short cannot (Beta: short mode).</summary>
     /// <remarks>Only where the page mixes the stems itself — the written key and tempo on KHost's
     /// own screen — since that is where the jumps are made. A plan with every switch off still
     /// loads as pieces, so a cut switched back on mid-song can still be honoured.</remarks>
-    private void TakeShortVersion(Media media, DisplayLoad load)
+    private async Task TakeShortVersionAsync(Media media, DisplayLoad load)
     {
         if (_shortPlayback is null) return;
 
@@ -281,7 +281,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (_shortPlans is { Enabled: true } plans && CurrentPerformance is { Short: true })
         {
             var pageMixes = load.StreamUrl is null && load.Stems.Count > 0;
-            var plan = plans.Read(media.Id);
+
+            // Checked against the backing track it loaded with: one fetched again may differ, and
+            // the old cuts would land in the wrong places.
+            var plan = pageMixes ? await plans.ReadForAsync(media, load.Stems) : plans.Read(media.Id);
 
             if (plan is null)
             {
@@ -1020,7 +1023,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             var changes = _sound.Changes;
 
             var load = await BuildLoadAsync(media, TimeSpan.Zero);
-            TakeShortVersion(media, load);
+            await TakeShortVersionAsync(media, load);
             await LoadOntoDisplayAsync(load);
 
             // A key, tempo or mix change made while the song was opening found no stream to
@@ -1237,6 +1240,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         PerformanceEnded?.Invoke(this, gap);
         await gap.WhenFilledAsync();
 
+        // The host may have loaded the next song while this one was being wrapped up above. Its
+        // suspend found the bed already down, so it stays down for that song, whose own end
+        // brings it back.
+        if (_program is PlaybackProgram.Playing { Performance: not null })
+        {
+            Logger.LogInformation("Break music left down: the next song was loaded before it came back");
+            return;
+        }
+
         // The ad the gap started, not the one that ended: it was cleared above.
         if (_ads.Current is { } next)
         {
@@ -1372,8 +1384,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private bool HasPlaybackEnded()
     {
         // An ad runs for the length its playlist entry gave it, which is not any one file's: a
-        // still has a default, and a voiceover may be a clip out of something far longer.
-        var duration = _ads.Current is { } ad ? ad.Duration : CurrentMedia?.Duration;
+        // still has a default, and a voiceover may be a clip out of something far longer. A short
+        // version ends at its own length: the position is short time.
+        var duration = _ads.Current is { } ad ? ad.Duration
+            : CurrentMedia is { } media ? PlayedDuration(media)
+            : null;
 
         return duration is { } d && Position >= d;
     }

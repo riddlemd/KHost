@@ -18,6 +18,7 @@ public partial class MixerHelpDialog : IDisposable
     [Inject] private IMixerHelp MixerHelp { get; set; } = default!;
     [Inject] private IPlaybackService Playback { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<MixerHelpDialog> Logger { get; set; } = default!;
 
     [Parameter] public Guid MediaId { get; set; }
     [Parameter] public Guid PerformanceId { get; set; }
@@ -43,9 +44,9 @@ public partial class MixerHelpDialog : IDisposable
         {
             Refresh();
             StateHasChanged();
-        })));
+        }).LogFailures(Logger)));
 
-        _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(CloseIfAnotherSongAsync)));
+        _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(CloseIfAnotherSongAsync).LogFailures(Logger)));
     }
 
     /// <summary>The footer: the figures only, and none until the song is measured. The dialog is closed
