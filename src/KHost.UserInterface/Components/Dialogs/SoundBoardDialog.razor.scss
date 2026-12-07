@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 // Square pads, 8 to a row, in the dialog's usual width.
 .kh-sound-board {
     &__board {
@@ -146,11 +148,7 @@
         line-height: 1.2;
         color: #fff;
         text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-        overflow: hidden;
-        display: -webkit-box;
-        -webkit-line-clamp: 3;
-        -webkit-box-orient: vertical;
-        word-break: break-word;
+        @include truncate.lines(3);
     }
 
     &__key {
@@ -225,12 +223,9 @@
     }
 
     &__song-title {
-        min-width: 0;
-        overflow: hidden;
+        @include truncate.one-line;
         font-weight: 600;
         color: var(--kh-text);
-        white-space: nowrap;
-        text-overflow: ellipsis;
 
         &--none {
             font-weight: 400;

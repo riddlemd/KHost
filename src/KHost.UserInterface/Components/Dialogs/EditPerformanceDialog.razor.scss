@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-edit-performance-dialog {
     &__song {
         display: grid;
@@ -29,9 +31,7 @@
     }
 
     &__title {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        @include truncate.one-line;
         font-size: 1.05rem;
         font-weight: 600;
         color: var(--kh-text);

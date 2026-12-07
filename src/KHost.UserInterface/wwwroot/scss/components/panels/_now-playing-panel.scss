@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-now-playing-panel {
     // The band's full height, border included: one number, used here and by the band itself, so
     // the room made for it cannot drift from what it takes.
@@ -53,9 +55,13 @@
 
     // Pushed to the far end of the empty row and stacked, so the two read as the things to do here
     // rather than as part of the sentence explaining that nothing is loaded.
+    // Capped, so a long singer name cuts off with "…" instead of pushing the buttons past the panel
+    // and squeezing the sentence beside them into a column a word wide. The hover text keeps the name.
     &__empty-actions {
         margin-left: auto;
-        flex-shrink: 0;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 18rem;
         display: flex;
         flex-direction: column;
         gap: 8px;
@@ -64,6 +70,12 @@
     &__announce,
     &__play-next {
         white-space: nowrap;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    &__play-next-label {
+        @include truncate.one-line;
     }
 
     &__empty-icon {
@@ -93,26 +105,20 @@
         font-size: 1rem;
         font-weight: 600;
         color: var(--kh-text);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        @include truncate.one-line;
     }
 
     &__artist {
         font-size: 0.8rem;
         color: var(--kh-text-muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        @include truncate.one-line;
     }
 
     // Truncates like the title and artist above it. The card clips, so a long name left to wrap
     // takes the seek bar out of the box rather than growing it.
     &__singer-name {
         color: var(--kh-text-secondary);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        @include truncate.one-line;
 
         i {
             font-size: 0.65rem;

@@ -1,4 +1,5 @@
 @use 'label';
+@use 'shared/truncate';
 
 // Trigger + anchored menu for DropdownMenu.razor. Global rather than co-located because consumers
 // supply the menu items, so the item classes are theirs to use.
@@ -33,10 +34,7 @@
         margin-right: auto;
         // The trigger is a fixed-height control, so a name long enough to wrap grows out of it
         // rather than inside it.
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        @include truncate.one-line;
     }
 
     &__caret {

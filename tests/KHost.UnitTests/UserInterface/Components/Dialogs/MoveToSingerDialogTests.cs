@@ -41,6 +41,22 @@ public class MoveToSingerDialogTests : BunitContext
         .Add(d => d.OnPick, id => { _picked.Add(id); return Task.CompletedTask; })
         .Add(d => d.OnClose, () => _closed = true));
 
+    /// <summary>The song's title is cut short with "…" on one line, keeping "to…" after it, rather
+    /// than wrapping the header onto several; its hover text keeps the whole title.</summary>
+    [Fact]
+    public void TheHeader_PutsTheTitleInItsOwnCutShortPart_WithTheWholeTitleOnHover()
+    {
+        var header = Open().Find(".kh-dialog__header");
+
+        var heading = header.QuerySelector(".kh-move-to-singer__heading");
+        Assert.NotNull(heading);
+        var song = heading!.QuerySelector(".kh-move-to-singer__song");
+        Assert.NotNull(song);
+        Assert.Equal("War Pigs", song!.TextContent.Trim());
+        Assert.Equal("War Pigs", song.GetAttribute("title"));
+        Assert.EndsWith("to…", heading.TextContent.Trim());
+    }
+
     [Fact]
     public void ListsTonightsQueue_WithoutTheSingerWhoHasIt()
     {

@@ -1,0 +1,24 @@
+// Text cut short with "…": a singer's name, a song's title or artist, a path, can be any length,
+// and a box it would otherwise widen or spill out of keeps its size instead. Mixins only, so a
+// scoped stylesheet can @use this without repeating any rule. Put the whole text in the element's
+// title (hover) whenever it can be cut.
+
+// One line, ending in "…". min-width: 0 lets it shrink inside a flex row; a table cell also needs
+// width and max-width set (see .kh-table__cell--fill), or it widens its column instead.
+@mixin one-line {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+// Up to $count lines, the last ending in "…". A word longer than the line breaks rather than
+// spilling sideways.
+@mixin lines($count) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: $count;
+    line-clamp: $count;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}

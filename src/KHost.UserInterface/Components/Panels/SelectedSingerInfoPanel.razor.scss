@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-selected-singer-info-panel {
     // Keyed to the panel: the splitter sets its width independently of the window's.
     container: kh-singer-info / inline-size;
@@ -79,9 +81,7 @@
     }
 
     &__title {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @include truncate.one-line;
     }
 
     &__pitch,
@@ -101,9 +101,7 @@
         margin-top: 0.1rem;
         font-size: 0.7rem;
         color: var(--kh-text-muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @include truncate.one-line;
     }
 
     &__singer-notes {

@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-downloads-manager {
     &__section-title {
         margin: 20px 12px 8px;
@@ -18,17 +20,13 @@
 
     &__title {
         font-weight: 600;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @include truncate.one-line;
     }
 
     &__meta {
         font-size: 0.85em;
         color: var(--kh-text-muted);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @include truncate.one-line;
     }
 
     // Under the bar, naming which half of the acquisition it measures. A note's type and colour,
@@ -44,11 +42,8 @@
     // A failure's reason has no length it can be trusted to keep, and the row must not grow a
     // second line mid-table: it truncates and the title attribute carries the whole of it.
     &__detail {
-        min-width: 0;
+        @include truncate.one-line;
         max-width: 22rem;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
         color: var(--kh-text-secondary);
     }
 

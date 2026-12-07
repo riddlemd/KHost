@@ -1,4 +1,5 @@
 @use 'label';
+@use 'shared/truncate';
 
 .kh-table {
     --bs-table-color: var(--kh-text);
@@ -43,8 +44,7 @@
             // max-width with width:100% is what makes a cell in an auto-layout table shrink; on
             // its own it only overflows.
             max-width: 1px;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            @include truncate.one-line;
         }
 
         &--centered {
@@ -84,7 +84,6 @@
 
     tbody tr:has(> .kh-table__cell--fill ~ .kh-table__cell--fill) > .kh-table__cell--fill {
         width: 50%;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @include truncate.one-line;
     }
 }

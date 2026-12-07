@@ -2,7 +2,9 @@
 
 <Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
     <Header>
-        <Icon Name="arrow-left-right" /> Move @SongTitle to…
+        <span class="@(_rootClassName)__heading">
+            <Icon Name="arrow-left-right" /> Move <span class="@(_rootClassName)__song" title="@SongTitle">@SongTitle</span> to…
+        </span>
     </Header>
     <Body>
         <input class="kh-form-control @(_rootClassName)__search" type="search" placeholder="Find a singer"

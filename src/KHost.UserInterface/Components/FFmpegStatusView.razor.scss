@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-ffmpeg-status {
     display: flex;
     flex-direction: column;
@@ -58,10 +60,7 @@
 
     // A path has no length it can be trusted to keep; the title attribute carries the whole of it.
     &__path {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        @include truncate.one-line;
         font-size: 0.8rem;
         color: var(--kh-text-muted);
     }

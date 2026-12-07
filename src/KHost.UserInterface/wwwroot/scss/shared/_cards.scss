@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-card {
     background: linear-gradient(160deg, var(--kh-bg-card) 0%, var(--kh-bg-card-dark) 100%);
     border: 1px solid var(--kh-border);
@@ -19,10 +21,7 @@
 
         .kh-card__title {
             // Without these it cannot shrink, so it pushes whatever shares the header row instead.
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
+            @include truncate.one-line;
             color: var(--kh-text-secondary);
             margin: 0 0 0 1em;
             font-size: inherit;

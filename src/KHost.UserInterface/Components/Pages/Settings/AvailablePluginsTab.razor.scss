@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 // A plugin row's chrome (row/head/glyph/identity/title/name/chip/sub/aside/notice) is shared with
 // the Installed tab's own row, rendered by a different component. Owner ruled scoped-per-child CSS
 // over a shared partial, so this is a deliberate duplicate of InstalledPluginRow.razor.scss rather
@@ -69,12 +71,9 @@
 // Truncates rather than wrapping, so a long description cannot make one row twice the height
 // of its neighbours and break the scan down the list.
 .kh-plugins-manager__sub {
-    min-width: 0;
+    @include truncate.one-line;
     font-size: 0.85rem;
     color: var(--kh-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .kh-plugins-manager__aside {
@@ -118,12 +117,9 @@
     display: inline-flex;
     align-items: center;
     gap: 0.5em;
-    min-width: 0;
+    @include truncate.one-line;
     font-size: 0.85rem;
     color: var(--kh-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 // The browse row has no disclosure button to carry the padding the installed row gets from it.

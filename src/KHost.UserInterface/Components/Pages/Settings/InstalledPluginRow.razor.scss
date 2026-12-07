@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 // The row/head/glyph/identity/title/name/chip/sub/aside/notice rules are shared with
 // AvailablePluginsTab's own row, rendered by a different component. Owner ruled scoped-per-child
 // CSS over a shared partial, so this duplicates AvailablePluginsTab.razor.scss rather than
@@ -73,12 +75,9 @@
 // Truncates rather than wrapping, so a long description cannot make one row twice the height
 // of its neighbours and break the scan down the list.
 .kh-plugins-manager__sub {
-    min-width: 0;
+    @include truncate.one-line;
     font-size: 0.85rem;
     color: var(--kh-text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .kh-plugins-manager__aside {
