@@ -132,6 +132,8 @@ public class EditVenueModel
 
     public NextSingerBackground NextSingerBackground { get; set; }
 
+    public bool AutoAnnounceNextSinger { get; set; }
+
     /// <summary>The "Up next" card's panel opacity, 0–100; the card's own 62 when never set.</summary>
     public int NextSingerPanelOpacity { get; set; } = NextSingerCardLook.DefaultPanelOpacity;
     public NextSingerPanelBlur NextSingerPanelBlur { get; set; }
@@ -253,6 +255,7 @@ public class EditVenueModel
             QrCodeSource = settings.QrCodeSource,
             BrandingImageScaling = settings.BrandingImageScaling,
             NextSingerBackground = settings.NextSingerBackground,
+            AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
             NextSingerPanelOpacity = NextSingerCardPresets.OpacityChoices.MinBy(choice =>
                 Math.Abs(choice - (settings.NextSingerPanelOpacity ?? NextSingerCardLook.DefaultPanelOpacity))),
@@ -328,6 +331,7 @@ public class EditVenueModel
         venue.Settings.QrCodeSource = QrCodeSource;
         venue.Settings.BrandingImageScaling = BrandingImageScaling;
         venue.Settings.NextSingerBackground = NextSingerBackground;
+        venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.
         venue.Settings.NextSingerPanelOpacity = NextSingerPanelOpacity == NextSingerCardLook.DefaultPanelOpacity
             ? null

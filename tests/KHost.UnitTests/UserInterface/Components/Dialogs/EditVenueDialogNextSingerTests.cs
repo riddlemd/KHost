@@ -92,6 +92,27 @@ public class EditVenueDialogNextSingerTests : BunitContext
         Assert.Equal(NextSingerBackground.Over, saved!.Settings.NextSingerBackground);
     }
 
+    private const string AutoAnnounceSelector = "#venue-auto-announce-next-singer";
+
+    [Fact]
+    public void PuttingWhoIsUpOnByItself_IsOffUntilTurnedOn()
+        => Assert.False(Render(new Venue.VenueSettings()).Find(AutoAnnounceSelector).HasAttribute("checked"));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PuttingWhoIsUpOnByItself_ReachesTheSavedVenue(bool on)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { AutoAnnounceNextSinger = !on }, venue => saved = venue);
+
+        cut.Find(AutoAnnounceSelector).Change(on);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.NotNull(saved);
+        Assert.Equal(on, saved!.Settings.AutoAnnounceNextSinger);
+    }
+
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps
             .Add(p => p.IsOpen, true)

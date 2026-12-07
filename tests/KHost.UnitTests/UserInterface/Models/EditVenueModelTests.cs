@@ -345,6 +345,7 @@ public class EditVenueModelTests
         MarqueeHideDuringSong = true,
         VisualisationPlaylistId = Guid.NewGuid(),
         NextSingerBackground = NextSingerBackground.Visualisation,
+        AutoAnnounceNextSinger = true,
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,
