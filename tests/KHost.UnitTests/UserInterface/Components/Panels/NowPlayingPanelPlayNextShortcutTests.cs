@@ -89,6 +89,45 @@ public class NowPlayingPanelPlayNextShortcutTests : BunitContext
         });
     }
 
+    /// <summary>The button goes grey the moment it is pressed and stays so until the start is done:
+    /// the bed fading out takes a second or two, and a button that still looks live then invites the
+    /// second press that used to leave the screen silent.</summary>
+    [Fact]
+    public async Task Pressed_IsDisabledUntilTheStartIsDone()
+    {
+        var loading = new TaskCompletionSource();
+        _playback.LoadAsync(_performance, _media).Returns(loading.Task);
+
+        var panel = Render<NowPlayingPanel>();
+        panel.WaitForAssertion(() => Assert.False(panel.Find(PlayNextSelector).HasAttribute("disabled")));
+
+        var click = panel.InvokeAsync(() => panel.Find(PlayNextSelector).ClickAsync(new()));
+        panel.WaitForAssertion(() => Assert.True(panel.Find(PlayNextSelector).HasAttribute("disabled")));
+
+        loading.SetResult();
+        await click;
+        panel.WaitForAssertion(() => Assert.False(panel.Find(PlayNextSelector).HasAttribute("disabled")));
+    }
+
+    /// <summary>A second click while the first start runs (the shortcut clicks the button too, and
+    /// Blazor may not have redrawn it disabled yet) starts nothing more.</summary>
+    [Fact]
+    public async Task PressedTwiceWhileStarting_StartsOnce()
+    {
+        var loading = new TaskCompletionSource();
+        _playback.LoadAsync(_performance, _media).Returns(loading.Task);
+
+        var panel = Render<NowPlayingPanel>();
+        var button = panel.Find(PlayNextSelector);
+        var first = panel.InvokeAsync(() => button.ClickAsync(new()));
+        var second = panel.InvokeAsync(() => button.ClickAsync(new()));
+
+        loading.SetResult();
+        await Task.WhenAll(first, second);
+
+        await _playback.Received(1).LoadAsync(_performance, _media);
+    }
+
     [Fact]
     public void RendersUnderTheAnnounceButtonAndCarriesTheShortcutTarget()
     {

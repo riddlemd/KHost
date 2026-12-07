@@ -72,7 +72,11 @@ public partial class NowPlayingPanel : IAsyncDisposable
     private Performance? _playNextPerformance;
     private Media? _playNextMedia;
 
-    private bool _canPlayNext => _playNextMedia?.Status == MediaStatus.Ready;
+    // Set from the press until the start is done. Fading the bed out takes a second or two, and a
+    // button still looking live meanwhile invites the second press.
+    private bool _startingNext;
+
+    private bool _canPlayNext => _playNextMedia?.Status == MediaStatus.Ready && !_startingNext;
 
     private string PlayNextLabel => _topSinger is { } singer ? $"Play {singer.Name}'s song" : "Play next";
 
@@ -132,12 +136,23 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     /// <summary>Same load-then-play path the queue's own ▶ button uses
     /// (<see cref="PlaybackStarts.LoadAndPlayAsync"/>): do nothing while a song is loaded.</summary>
-    private Task PlayNextAsync()
+    private async Task PlayNextAsync()
     {
-        if (PlaybackService.CurrentPerformance is not null) return Task.CompletedTask;
-        if (_playNextPerformance is not { } performance || _playNextMedia is not { } media) return Task.CompletedTask;
+        if (_startingNext || PlaybackService.CurrentPerformance is not null) return;
+        if (_playNextPerformance is not { } performance || _playNextMedia is not { } media) return;
 
-        return PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: PlayNextAsync, Logger);
+        _startingNext = true;
+        StateHasChanged();
+
+        try
+        {
+            await PlaybackService.LoadAndPlayAsync(DialogService, performance, media, retry: PlayNextAsync, Logger);
+        }
+        finally
+        {
+            _startingNext = false;
+            StateHasChanged();
+        }
     }
 
     private void RequestPlayNext() => InvokeAsync(() => _playNextRefresh.RequestAsync(Stale.PlayNext)).LogFailures(Logger);

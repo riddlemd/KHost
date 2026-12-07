@@ -83,6 +83,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // Not re-entrant: nothing that holds it may reach LoadFromStartAsync or PlayAsync.
     private readonly SemaphoreSlim _reloadLock = new(1, 1);
 
+    // Load and Play take turns. A play checked against the state and then sent after a newer load
+    // went out told the screen to play the old song, and the newer load then left it holding a
+    // stopped one, with the console reading Playing and skipping the play that load was owed.
+    // Taken before _reloadLock, never while holding it.
+    private readonly SemaphoreSlim _startLock = new(1, 1);
+
     private readonly PlaybackClock _clock;
     private readonly DisplayLink _link;
     private readonly AdChannels _ads;
@@ -345,6 +351,19 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     public async Task LoadAsync(Performance performance, Media media)
     {
+        await _startLock.WaitAsync();
+        try
+        {
+            await LoadInTurnAsync(performance, media);
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
+    private async Task LoadInTurnAsync(Performance performance, Media media)
+    {
         // Broken was already unplayable in spirit; a download still in flight is the same refusal
         // for a different reason, so the check is against Ready rather than either status by name.
         if (media.Status != MediaStatus.Ready)
@@ -554,6 +573,19 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     }
 
     public async Task PlayAsync()
+    {
+        await _startLock.WaitAsync();
+        try
+        {
+            await PlayInTurnAsync();
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
+    private async Task PlayInTurnAsync()
     {
         // Media rather than performance: an ad is loaded the same way and has no singer.
         if (CurrentMedia is null || State == PlaybackState.Playing) return;
@@ -1333,9 +1365,48 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _broker.Announce(new PlaybackChanged());
     }
 
+    /// <summary>The display was told to play and has said nothing since: its start may have been
+    /// lost (a refused play, an output that stalled), so it is told again. Skipped while a start is
+    /// under way, since that start sends its own play.</summary>
+    private async Task AskTheDisplayToPlayAgainAsync()
+    {
+        if (State != PlaybackState.Playing || !await _startLock.WaitAsync(0))
+            return;
+
+        try
+        {
+            if (State != PlaybackState.Playing)
+                return;
+
+            Logger.LogWarning(
+                "The screen hasn't said '{Title}' is playing {Seconds}s after Play; asking it to play again",
+                CurrentMedia?.Title, (Options.DisplayStartTimeout / 2).TotalSeconds);
+
+            await _link.SendAsync(display => display.PlayAsync());
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to ask the screen to play again");
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
     internal async Task TickAsync()
     {
-        if (!_clock.TryAdvance(out var generation)) return;
+        if (!_clock.TryAdvance(out var generation, out var wait)) return;
+
+        if (wait.HasFlag(DisplayStartWait.AskAgain))
+            await AskTheDisplayToPlayAgainAsync();
+
+        if (wait.HasFlag(DisplayStartWait.GaveUp))
+        {
+            Logger.LogWarning(
+                "The screen still hasn't said '{Title}' is playing after {Seconds}s; running the clock without it",
+                CurrentMedia?.Title, Options.DisplayStartTimeout.TotalSeconds);
+        }
 
         if (HasPlaybackEnded())
         {

@@ -66,7 +66,7 @@ const outroLayer = document.getElementById('lyric-outro');
 // Runs out into the song: the element or the mix is started only once the hold is over.
 // Reported at once either way, so the host's clock holds with it rather than a report later.
 const leadIn = createLeadInHold(() => {
-    target().play().catch((e) => reportError(`play: ${e}`));
+    startPlayback();
     reportState();
 });
 
@@ -522,6 +522,35 @@ function reveal(el) {
 // Bumped on every (re)start, so a running fade knows not to tear down what just started.
 let playbackGeneration = 0;
 
+// Bumped by every transport command the host sends (load, play, pause, stop, seek), so a retry
+// knows whether the host has moved on since the play it is retrying.
+let transportMoves = 0;
+
+/// How long a refused play waits before its one retry: long enough for a stalled audio output or a
+/// stream still opening to come right, short enough that the room hardly notices.
+const PLAY_RETRY_MS = 1000;
+
+/// Starts whatever holds the song. A start the engine refuses (a stream still opening, an audio
+/// output that hasn't come up) used to leave the song silent while the host's console ran on; it is
+/// tried once more after a moment, unless the host has moved the transport since or it has started.
+function startPlayback(retries = 1) {
+    const move = transportMoves;
+
+    target().play().catch((e) => {
+        reportError(`play: ${e}`);
+        if (retries <= 0) return;
+
+        setTimeout(() => {
+            if (move !== transportMoves) return;
+
+            const player = target();
+            if (!player.paused && !player.ended) return;
+
+            startPlayback(retries - 1);
+        }, PLAY_RETRY_MS);
+    });
+}
+
 async function fadeOutAndStop(fadeMs) {
     const generation = playbackGeneration;
 
@@ -622,6 +651,7 @@ window.addEventListener('resize', () => {
 });
 
 function onLoad(message) {
+    transportMoves++;
     playbackGeneration++;
     showWords();
     // The picture is left alone: whatever is up stays until the song plays (songDrawing), the venue's
@@ -721,6 +751,7 @@ function onScreenComponent(message) {
 }
 
 function onPlay() {
+    transportMoves++;
     playbackGeneration++;
     showWords();
     screenChrome.songDrawing();
@@ -744,16 +775,18 @@ function onPlay() {
 
     // Once only: a later resume from the top is not a song starting.
     leadIn.cancel();
-    target().play().catch((e) => reportError(`play: ${e}`));
+    startPlayback();
 }
 
 function onPause() {
+    transportMoves++;
     leadIn.pause();
     target().pause();
     visualiser.freeze(true);
 }
 
 function onStop(message) {
+    transportMoves++;
     // Paused rather than dropped: a play superseding the fade picks it back up, and a
     // fade that completes cancels it with everything else.
     leadIn.pause();
@@ -761,6 +794,7 @@ function onStop(message) {
 }
 
 function onSeek(message) {
+    transportMoves++;
     // The host chose a place in the song, so the rest of any hold goes and the song
     // starts there, running if the hold was.
     const holdWasRunning = leadIn.active && !leadIn.paused;
@@ -770,7 +804,7 @@ function onSeek(message) {
     // Seeking within a stream the page already holds, rather than restarting an encode.
     try { target().currentTime = message.position || 0; } catch (e) { reportError(`seek: ${e}`); }
 
-    if (holdWasRunning) target().play().catch((e) => reportError(`play: ${e}`));
+    if (holdWasRunning) startPlayback();
 }
 
 function onHostLost(message) {

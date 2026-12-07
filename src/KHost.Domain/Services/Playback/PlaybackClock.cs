@@ -51,6 +51,9 @@ internal sealed class PlaybackClock
     // still fetching the song plays nothing, and a clock running meanwhile jumps back when it starts.
     private DateTime? _awaitingDisplaySince;
 
+    // Whether this wait has already asked the display to play again: once per play.
+    private bool _askedAgain;
+
     /// <param name="displayStartTimeout">Read per use: the App Settings page writes it live.</param>
     /// <param name="rate">Song seconds per wall-clock second of the open stream.</param>
     /// <param name="tick">Run on each timer tick, never two at once.</param>
@@ -117,7 +120,11 @@ internal sealed class PlaybackClock
     {
         if (_displayStartTimeout() <= TimeSpan.Zero) return;
 
-        lock (_lock) _awaitingDisplaySince = UtcNow;
+        lock (_lock)
+        {
+            _awaitingDisplaySince = UtcNow;
+            _askedAgain = false;
+        }
     }
 
     /// <summary>The screen drops the rest of a hold on a seek and starts the song there.</summary>
@@ -151,6 +158,11 @@ internal sealed class PlaybackClock
     {
         lock (_lock)
         {
+            // Holding a lead-in on purpose is the display answering the play, however long the
+            // grace runs. One sampled before the play went out is the last song, not this answer.
+            if (_awaitingDisplaySince is { } since && status.SampledAtUtc >= since)
+                _awaitingDisplaySince = null;
+
             _holding = true;
             Position = status.Position;
             _lastTick = UtcNow;
@@ -196,8 +208,11 @@ internal sealed class PlaybackClock
 
     /// <summary>Moves the playhead on by the wall time since the last tick.</summary>
     /// <returns>False when the clock was stopped under a tick already running.</returns>
-    public bool TryAdvance(out long generation)
+    public bool TryAdvance(out long generation) => TryAdvance(out generation, out _);
+
+    public bool TryAdvance(out long generation, out DisplayStartWait wait)
     {
+        wait = DisplayStartWait.None;
         lock (_lock)
         {
             generation = 0;
@@ -208,12 +223,30 @@ internal sealed class PlaybackClock
 
             var now = UtcNow;
 
+            if (_awaitingDisplaySince is { } since)
+            {
+                var timeout = _displayStartTimeout();
+                var waited = now - since;
+
+                // Halfway with no word: its start may have been lost (a refused play, an output
+                // that stalled), and a second play costs a display that is merely slow nothing.
+                if (timeout > TimeSpan.Zero && !_askedAgain && waited >= timeout / 2)
+                {
+                    _askedAgain = true;
+                    wait |= DisplayStartWait.AskAgain;
+                }
+
+                // Timed out: a display that never reports must still run the song out, from here.
+                // A wait turned off while one was running lets go at once, as it always did.
+                if (waited >= timeout)
+                {
+                    _awaitingDisplaySince = null;
+                    if (timeout > TimeSpan.Zero) wait |= DisplayStartWait.GaveUp;
+                }
+            }
+
             // Position is song time and the clock is wall time, so a retimed song covers more or
             // less of itself per tick. A hold is the song not yet started, so it covers none.
-            // Timed out: a display that never reports must still run the song out, from here.
-            if (_awaitingDisplaySince is { } since && now - since >= _displayStartTimeout())
-                _awaitingDisplaySince = null;
-
             if (!_holding && _awaitingDisplaySince is null)
                 Position += (now - _lastTick) * _rate();
             _lastTick = now;
@@ -241,4 +274,17 @@ internal sealed class PlaybackClock
             Interlocked.Exchange(ref _ticking, 0);
         }
     }
+}
+
+/// <summary>What the wait for the display to start did on a tick.</summary>
+[Flags]
+internal enum DisplayStartWait
+{
+    None = 0,
+
+    /// <summary>Halfway through the wait with no word: the play should go out again.</summary>
+    AskAgain = 1,
+
+    /// <summary>The wait ran out with no word: the clock runs without the display.</summary>
+    GaveUp = 2,
 }

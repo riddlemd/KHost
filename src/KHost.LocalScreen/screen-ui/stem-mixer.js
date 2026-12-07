@@ -122,6 +122,10 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
     let startedAt = null;
     let decoded = false;
 
+    // Whether the host's last word was play or pause, and the start a play is waiting on, if any.
+    let wanted = false;
+    let starting = null;
+
     // The short version's pieces and where each starts in short time; null plays the song as it is.
     // In that mode `position` is short time, and `groups` are the sources of each scheduled piece.
     let shortStarts = null;
@@ -410,19 +414,33 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
         set playbackRate(_) { /* the stems play at written speed; the host retimes with ffmpeg */ },
 
         async play() {
-            // Started but not sounding: the host's play is the only retry a stopped context gets.
+            wanted = true;
+
+            // Started but not sounding: a retry or the host's next play resumes the context.
             if (startedAt !== null) {
                 await ctx.resume();
                 return;
             }
 
-            await ready;
-            await ctx.resume();
+            // One start however many plays arrive while the stems load: each would otherwise start
+            // the song again on top of itself once they landed.
+            starting ??= (async () => {
+                try {
+                    await ready;
+                    await ctx.resume();
 
-            startSources(position);
+                    // A pause landing while the stems loaded wins: the host asked for silence last.
+                    if (wanted && startedAt === null) startSources(position);
+                } finally {
+                    starting = null;
+                }
+            })();
+
+            await starting;
         },
 
         pause() {
+            wanted = false;
             if (startedAt === null) return;
 
             const at = songTime();
