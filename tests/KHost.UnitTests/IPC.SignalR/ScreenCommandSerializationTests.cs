@@ -32,6 +32,7 @@ public class ScreenCommandSerializationTests
         [nameof(PlayBackgroundCommand)] = new PlayBackgroundCommand(),
         [nameof(PauseBackgroundCommand)] = new PauseBackgroundCommand(),
         [nameof(StopBackgroundCommand)] = new StopBackgroundCommand { FadeDuration = TimeSpan.FromSeconds(2) },
+        [nameof(MuteBackgroundCommand)] = new MuteBackgroundCommand { Muted = true, Fade = TimeSpan.FromSeconds(1.5) },
         [nameof(SetBackgroundVolumeCommand)] = new SetBackgroundVolumeCommand { Volume = 0.4f },
         [nameof(ShowImageCommand)] = new ShowImageCommand { Url = "http://host/media/image/abc", Scaling = ImageScaling.Fill },
         [nameof(HideImageCommand)] = new HideImageCommand { ForSong = true },

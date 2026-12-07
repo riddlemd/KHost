@@ -1,5 +1,6 @@
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
+using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.MediaLifetime;
 using KHost.Domain.Services.Plugins;
@@ -88,6 +89,18 @@ internal static class HostLifetime
             catch (Exception ex)
             {
                 Log.Warning(ex, "Could not cancel in-progress downloads while shutting down");
+            }
+
+            // Before the streams close: a bed kept silent under a singer is stopped, so the provider
+            // puts its level back rather than leaving another app turned down to nothing.
+            try
+            {
+                if (app.Services.GetRequiredService<IBreakMusicService>() is BreakMusicService breakMusic)
+                    breakMusic.StopIfSilencedAsync().GetAwaiter().GetResult();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Could not stop break music kept silent under a song while shutting down");
             }
 
             // Segments outlive the process, so sweep them on the way down.

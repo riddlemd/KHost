@@ -32,7 +32,7 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// <para>Discovery here is not a sweep. There is nothing to find on a machine: starting discovery
 /// launches a screen and it registers back, which is why <see cref="IsDiscovering"/> reports the
 /// launch rather than a search.</para></remarks>
-public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackground, IStartsWithTheHost, IDisposable
+public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackground, IMutesBackground, IStartsWithTheHost, IDisposable
 {
     /// <summary>The id a launched screen is given. One at a time, so one name is enough.</summary>
     internal const string LocalScreenId = "Screen 1";
@@ -438,6 +438,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
 
     public Task StopBackgroundAsync(TimeSpan? fade = null, CancellationToken cancellationToken = default)
         => SendAsync(new StopBackgroundCommand { FadeDuration = fade });
+
+    public Task MuteBackgroundAsync(bool muted, TimeSpan fade, CancellationToken cancellationToken = default)
+        => SendAsync(new MuteBackgroundCommand { Muted = muted, Fade = fade > TimeSpan.Zero ? fade : TimeSpan.Zero });
 
     // --- plumbing ---
 

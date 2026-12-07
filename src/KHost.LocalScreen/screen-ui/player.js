@@ -610,15 +610,17 @@ async function fadeOutAndStop(fadeMs) {
 // The second channel, for break music and an ad's bed. It has no song position of its own.
 let backgroundVolume = 1;
 let backgroundGeneration = 0;
+// Kept playing under a singer, unheard: every way the channel's level is set honours it until unmuted.
+let backgroundMuted = false;
 
 /// Starts the second channel on a stream. A bed that starts playing with a fade rises from silence
 /// to the host's level over it; a stop or another track during the rise takes the channel over.
 function loadBackground(url, autoplay, fadeInMs = 0) {
     backgroundGeneration++;
     const generation = backgroundGeneration;
-    const rises = autoplay && fadeInMs > 0;
+    const rises = autoplay && fadeInMs > 0 && !backgroundMuted;
 
-    background.volume = rises ? 0 : backgroundVolume;
+    background.volume = rises || backgroundMuted ? 0 : backgroundVolume;
     background.src = url;
     if (!autoplay) return;
 
@@ -629,6 +631,23 @@ function loadBackground(url, autoplay, fadeInMs = 0) {
 function teardownBackground() {
     try { background.pause(); } catch { /* ignore */ }
     try { background.removeAttribute('src'); background.load(); } catch { /* ignore */ }
+}
+
+/// Takes the second channel down to silence over the fade and keeps it playing, unheard; unmuted, it
+/// comes back up to the host's level from wherever the track has got to. A newer level change takes
+/// the channel over from a ramp still running.
+function muteBackground(muted, fadeMs) {
+    backgroundGeneration++;
+    const generation = backgroundGeneration;
+    backgroundMuted = muted;
+
+    const target = muted ? 0 : backgroundVolume;
+    if (fadeMs <= 0) {
+        background.volume = target;
+        return;
+    }
+
+    rampVolume(background, background.volume, target, fadeMs, () => generation === backgroundGeneration);
 }
 
 async function fadeOutBackground(fadeMs) {
@@ -845,7 +864,7 @@ function onBgLoad(message) {
 
 function onBgPlay() {
     backgroundGeneration++;
-    background.volume = backgroundVolume;
+    background.volume = backgroundMuted ? 0 : backgroundVolume;
     background.play().catch((e) => reportError(`bg play: ${e}`));
 }
 
@@ -855,12 +874,17 @@ function onBgPause() {
 
 function onBgStop(message) {
     backgroundGeneration++;
+    backgroundMuted = false;
     fadeOutBackground(Math.max(0, message.fadeMs || 0));
 }
 
 function onBgVolume(message) {
     backgroundVolume = Math.max(0, Math.min(1, message.value));
-    background.volume = backgroundVolume;
+    if (!backgroundMuted) background.volume = backgroundVolume;
+}
+
+function onBgMute(message) {
+    muteBackground(message.muted === true, Math.max(0, message.fadeMs || 0));
 }
 
 const commandHandlers = {
@@ -889,6 +913,7 @@ const commandHandlers = {
     'bg-pause': onBgPause,
     'bg-stop': onBgStop,
     'bg-volume': onBgVolume,
+    'bg-mute': onBgMute,
 };
 
 function handleCommand(raw) {

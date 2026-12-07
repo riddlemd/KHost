@@ -1443,6 +1443,18 @@ public class LocalScreenDisplayProviderTests
         Assert.Null(Assert.Single(Sent<LoadBackgroundCommand>()).FadeIn);
     }
 
+    /// <summary>Break music kept running under a singer goes silent over the fade asked for.</summary>
+    [Fact]
+    public async Task MuteBackgroundAsync_HandsTheScreenTheSilenceAndItsFade()
+    {
+        IMutesBackground screens = _provider;
+        await screens.MuteBackgroundAsync(true, TimeSpan.FromSeconds(2));
+        await screens.MuteBackgroundAsync(false, TimeSpan.FromSeconds(3));
+
+        var sent = Sent<MuteBackgroundCommand>().Select(c => (c.Muted, c.Fade)).ToList();
+        Assert.Equal([(true, TimeSpan.FromSeconds(2)), (false, TimeSpan.FromSeconds(3))], sent);
+    }
+
     /// <summary>The card comes down ahead of the song's first frame, not after it.</summary>
     [Fact]
     public async Task LoadAsync_ANewProgram_TakesThePictureDownBeforeTheLoad()

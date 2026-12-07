@@ -115,7 +115,7 @@ internal sealed class AppSettingsService : IAppSettingsService
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
             BreakMusicService.ServiceOptions.DefaultFadeDuration, BreakMusicFadeChoice),
-        Flag(BreakMusicService.ServiceOptions.SectionName, nameof(BreakMusicService.ServiceOptions.SkipAfterSong), s => s.BreakMusicSkipAfterSong),
+        Choice(BreakMusicService.ServiceOptions.SectionName, nameof(BreakMusicService.ServiceOptions.DuringSong), s => s.BreakMusicDuringSong, BreakMusicDuringSong.SameTrack),
 
         NewVenueBackgrounds,
         NewVenuePlaceholderImageId,

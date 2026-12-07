@@ -166,6 +166,9 @@ internal sealed class ScreenIpcController : IAsyncDisposable
             case StopBackgroundCommand cmd:
                 _player.StopBackground(cmd.FadeDuration);
                 break;
+            case MuteBackgroundCommand cmd:
+                _player.MuteBackground(cmd.Muted, cmd.Fade);
+                break;
             case SetBackgroundVolumeCommand cmd:
                 _player.SetBackgroundVolume(cmd.Volume);
                 break;
