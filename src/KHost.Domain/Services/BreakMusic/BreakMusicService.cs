@@ -285,7 +285,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         if (State != BreakMusicState.Suspended)
             return;
 
-        if (_options.CurrentValue.SkipAfterSong && await SkipToNextTrackAsync(cancellationToken))
+        if (_options.CurrentValue.DuringSong == BreakMusicDuringSong.NewTrack && await SkipToNextTrackAsync(cancellationToken))
             return;
 
         // Started rather than resumed: the suspend stopped the provider outright, because a bed
@@ -405,9 +405,8 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
 
         public static readonly TimeSpan DefaultFadeDuration = TimeSpan.FromSeconds(1.5);
 
-        /// <summary>Brings the bed back after a song or an ad on the next track, rather than the one
-        /// it left. The library provider moves on either way.</summary>
-        public bool SkipAfterSong { get; set; }
+        /// <summary>What a song or an ad with its own audio does to the bed, and what comes back after.</summary>
+        public BreakMusicDuringSong DuringSong { get; set; }
 
         // A hand-edited negative reaches providers as zero: the contract promises never negative.
         internal TimeSpan Fade => FadeDuration < TimeSpan.Zero ? TimeSpan.Zero : FadeDuration;

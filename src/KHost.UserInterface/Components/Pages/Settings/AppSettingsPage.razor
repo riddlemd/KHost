@@ -1,6 +1,7 @@
 @using KHost.UserInterface.Models
 @using KHost.Domain.Services
 @using KHost.Domain.Services.VideoEncoding
+@using KHost.Domain.Services.BreakMusic
 @page "/settings/app-settings"
 
 <PageTitle>KHost: App Settings</PageTitle>
@@ -233,15 +234,17 @@
                                                   Label="BreakMusicFadeLabel" />
                                 </ChildContent>
                             </SettingRow>
-                            <SettingRow Label="New track after each singer" Applies="takes effect on save" IsCheckbox="true">
+                            <SettingRow Label="During a singer's song" Applies="takes effect on save">
                                 <Note>
                                     <span class="kh-note">
-                                        On, break music comes back after a song on the next track. Off, it carries on
-                                        with the track the singer interrupted. This host's own playlists always move on.
+                                        What break music does while a singer has the room, and what comes back after.
+                                        This host's own playlists always move on to a new track when stopped.
                                     </span>
                                 </Note>
                                 <ChildContent>
-                                    <InputCheckbox id="break-music-skip-after-song" class="kh-form-check-input" @bind-Value="_model.BreakMusicSkipAfterSong" />
+                                    <ChoiceSelect TValue="BreakMusicDuringSong" Id="break-music-during-song" Choices="BreakMusicDuringSongChoices.Choices"
+                                                  Value="_model.BreakMusicDuringSong" ValueChanged="v => _model.BreakMusicDuringSong = v"
+                                                  Label="BreakMusicDuringSongChoices.Label" />
                                 </ChildContent>
                             </SettingRow>
                             <SettingRow Label="Fade in under the singer's ending" Applies="takes effect on save" IsCheckbox="true">
