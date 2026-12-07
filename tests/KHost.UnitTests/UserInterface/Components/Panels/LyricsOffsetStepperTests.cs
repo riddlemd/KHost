@@ -11,7 +11,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>The header's shortcut to the lyrics offset: it shows what is saved and saves what it shows.</summary>
+/// <summary>The header's shortcut to the selected venue's lyrics offset: it shows what the venue
+/// holds and saves what it shows there.</summary>
 public class LyricsOffsetStepperTests : BunitContext
 {
     private const string Stepper = ".kh-lyrics-offset";
@@ -22,20 +23,34 @@ public class LyricsOffsetStepperTests : BunitContext
     private readonly IAppSettingsService _appSettings = Substitute.For<IAppSettingsService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private AppSettings _saved = new() { ShowLyricsOffsetControl = true };
+
+    // What the database holds: read as a copy, as the real service hands out, and replaced by a save.
+    private Venue? _venue = new() { Id = Guid.NewGuid(), Name = "Bar" };
+
+    private int SavedOffset
+    {
+        get => _venue!.Settings.LyricsOffsetMilliseconds;
+        set => _venue!.Settings.LyricsOffsetMilliseconds = value;
+    }
 
     public LyricsOffsetStepperTests()
     {
         // A fresh snapshot per read, as the real service builds one, so a click cannot edit the saved one.
         _appSettings.Current.Returns(_ => _saved with { });
-        _appSettings.SaveLyricsOffsetAsync(Arg.Any<int>()).Returns(call =>
+        _venues.ReadSelectedVenueAsync().Returns(_ => _venue is null
+            ? null
+            : new Venue { Id = _venue.Id, Name = _venue.Name, Settings = _venue.Settings.Clone() });
+        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(call =>
         {
-            _saved = _saved with { LyricsOffsetMilliseconds = call.Arg<int>() };
+            _venue = call.Arg<Venue>();
             return Task.CompletedTask;
         });
 
         Services.AddSingleton(_appSettings);
         Services.AddSingleton(_flash);
+        Services.AddSingleton(_venues);
         Services.AddSingleton<IMessageBroker>(_broker);
     }
 
@@ -45,7 +60,8 @@ public class LyricsOffsetStepperTests : BunitContext
     [Fact]
     public void Render_TurnedOff_DrawsNothing()
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = false, LyricsOffsetMilliseconds = -120 };
+        _saved = new AppSettings { ShowLyricsOffsetControl = false };
+        SavedOffset = -120;
 
         Assert.Empty(RenderStepper().FindAll(Stepper));
     }
@@ -62,7 +78,7 @@ public class LyricsOffsetStepperTests : BunitContext
     [InlineData(0, "0 ms", false)]
     public void Render_ShowsTheSavedOffset(int offset, string label, bool set)
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = offset };
+        SavedOffset = offset;
 
         var value = RenderStepper().Find(Value);
 
@@ -75,13 +91,14 @@ public class LyricsOffsetStepperTests : BunitContext
     [InlineData(Later, -110, "−110 ms")]
     public async Task Click_AStep_SavesTheOffsetMovedTenMilliseconds_AndShowsIt(string button, int expected, string label)
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = -120, SegmentSeconds = 4 };
+        SavedOffset = -120;
+        _venue!.Settings.MarqueeMessage = "Two for one";
         var cut = RenderStepper();
 
         await cut.Find(button).ClickAsync(new());
 
-        // That one key alone: a whole-snapshot save would pin every default into the overlay.
-        await _appSettings.Received(1).SaveLyricsOffsetAsync(expected);
+        // On the venue, with the rest of it as it was; App Settings is not written at all.
+        await _venues.Received(1).UpdateAsync(Arg.Is<Venue>(v => v.Settings.LyricsOffsetMilliseconds == expected && v.Settings.MarqueeMessage == "Two for one"));
         await _appSettings.DidNotReceive().SaveAsync(Arg.Any<AppSettings>());
         Assert.Equal(label, cut.Find(Value).TextContent.Trim());
     }
@@ -95,7 +112,7 @@ public class LyricsOffsetStepperTests : BunitContext
         await cut.Find(Later).ClickAsync(new());
         await cut.Find(Later).ClickAsync(new());
 
-        Assert.Equal(30, _saved.LyricsOffsetMilliseconds);
+        Assert.Equal(30, SavedOffset);
         Assert.Equal("+30 ms", cut.Find(Value).TextContent.Trim());
     }
 
@@ -104,7 +121,7 @@ public class LyricsOffsetStepperTests : BunitContext
     [InlineData(2000, Later, Earlier)]
     public void Render_AtTheLimit_DisablesTheStepPastIt(int offset, string disabled, string enabled)
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = offset };
+        SavedOffset = offset;
 
         var cut = RenderStepper();
 
@@ -116,23 +133,23 @@ public class LyricsOffsetStepperTests : BunitContext
     [Fact]
     public async Task Click_AStepThatWouldPassTheLimit_StopsAtIt()
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = -1995 };
+        SavedOffset = -1995;
         var cut = RenderStepper();
 
         await cut.Find(Earlier).ClickAsync(new());
 
-        Assert.Equal(-2000, _saved.LyricsOffsetMilliseconds);
+        Assert.Equal(-2000, SavedOffset);
     }
 
     [Fact]
     public async Task Click_TheValue_SetsTheOffsetBackToZero()
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = -120 };
+        SavedOffset = -120;
         var cut = RenderStepper();
 
         await cut.Find(Value).ClickAsync(new());
 
-        await _appSettings.Received(1).SaveLyricsOffsetAsync(0);
+        await _venues.Received(1).UpdateAsync(Arg.Is<Venue>(v => v.Settings.LyricsOffsetMilliseconds == 0));
         Assert.Equal("0 ms", cut.Find(Value).TextContent.Trim());
     }
 
@@ -143,14 +160,14 @@ public class LyricsOffsetStepperTests : BunitContext
 
         await cut.Find(Value).ClickAsync(new());
 
-        await _appSettings.DidNotReceive().SaveLyricsOffsetAsync(Arg.Any<int>());
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
     }
 
     [Fact]
     public async Task Click_TheSaveFails_GoesBackToTheSavedOffset_AndSaysSo()
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = -120 };
-        _appSettings.SaveLyricsOffsetAsync(Arg.Any<int>()).Returns(Task.FromException(new IOException("Disk full")));
+        SavedOffset = -120;
+        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(Task.FromException(new InvalidOperationException("database is locked")));
         var cut = RenderStepper();
 
         await cut.Find(Later).ClickAsync(new());
@@ -159,15 +176,37 @@ public class LyricsOffsetStepperTests : BunitContext
         _flash.Received(1).Show("The lyrics offset could not be saved.", FlashType.Warning);
     }
 
-    /// <summary>Another console, or the App Settings page, saved it: this one follows.</summary>
+    /// <summary>Another console, or Edit Venue, saved it: this one follows.</summary>
     [Fact]
     public void TheAdjustmentsChange_ReadsTheOffsetAgain()
     {
         var cut = RenderStepper();
 
-        _saved = new AppSettings { ShowLyricsOffsetControl = true, LyricsOffsetMilliseconds = 90 };
+        SavedOffset = 90;
         _broker.Announce(new TimedLyricsSettingsChanged());
 
         cut.WaitForAssertion(() => Assert.Equal("+90 ms", cut.Find(Value).TextContent.Trim()));
+    }
+
+    /// <summary>The offset is the room's: another venue selected shows that venue's.</summary>
+    [Fact]
+    public void AnotherVenueSelected_ShowsItsOffset()
+    {
+        SavedOffset = -120;
+        var cut = RenderStepper();
+
+        _venue = new Venue { Id = Guid.NewGuid(), Name = "Club", Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = 40 } };
+        _broker.Announce(new SelectedVenueChanged());
+
+        cut.WaitForAssertion(() => Assert.Equal("+40 ms", cut.Find(Value).TextContent.Trim()));
+    }
+
+    /// <summary>With no venue there is nowhere to keep an offset.</summary>
+    [Fact]
+    public void Render_WithNoVenueSelected_DrawsNothing()
+    {
+        _venue = null;
+
+        Assert.Empty(RenderStepper().FindAll(Stepper));
     }
 }

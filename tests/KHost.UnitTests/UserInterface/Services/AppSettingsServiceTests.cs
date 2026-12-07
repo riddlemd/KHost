@@ -281,23 +281,6 @@ public class AppSettingsServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(-120, -120)]
-    [InlineData(350, 350)]
-    [InlineData(9000, 2000)]
-    [InlineData(-9000, -2000)]
-    public async Task LyricsOffsetMilliseconds_IsClampedOnReadAsWellAsOnSave(int typed, int expected)
-    {
-        var service = Service(new KeyValuePair<string, string?>("Playback:LyricsOffsetMilliseconds", typed.ToString()));
-
-        Assert.Equal(expected, service.Current.LyricsOffsetMilliseconds);
-
-        await service.SaveAsync(new AppSettings { LyricsOffsetMilliseconds = typed });
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(expected, overlay.RootElement.GetProperty("Playback").GetProperty("LyricsOffsetMilliseconds").GetInt32());
-    }
-
-    [Theory]
     [InlineData(-3, 0)]
     [InlineData(1.4, 1.5)]
     [InlineData(0.6, 0.5)]
@@ -545,18 +528,6 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(["MediaStream", "Playback"], overlay.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["ColorBlindFriendlyLyrics"], overlay.RootElement.GetProperty("Playback").EnumerateObject().Select(p => p.Name));
         Assert.True(FromOverlay().Current.ColorBlindFriendlyLyrics);
-    }
-
-    [Fact]
-    public async Task SaveLyricsOffsetAsync_WritesThatKeyAlone_Clamped()
-    {
-        await Service().SaveLyricsOffsetAsync(LyricsOffset.MaxMilliseconds + 500);
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(["Playback"], overlay.RootElement.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(["LyricsOffsetMilliseconds"], overlay.RootElement.GetProperty("Playback").EnumerateObject().Select(p => p.Name));
-        Assert.Equal(LyricsOffset.MaxMilliseconds, FromOverlay().Current.LyricsOffsetMilliseconds);
     }
 
     [Fact]

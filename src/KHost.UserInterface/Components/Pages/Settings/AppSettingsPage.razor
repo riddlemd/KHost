@@ -36,6 +36,14 @@
                                                    @bind-Value="_model.CloseDialogsOnOutsideClick" />
                                 </ChildContent>
                             </SettingRow>
+                            <SettingRow Label="Ask before removing a singer from the queue" Applies="takes effect on save" IsCheckbox="true">
+                                <InputCheckbox id="prompt-before-removing-singer" class="kh-form-check-input"
+                                               @bind-Value="_model.PromptBeforeRemovingSinger" />
+                            </SettingRow>
+                            <SettingRow Label="Ask before removing a song from the queue" Applies="takes effect on save" IsCheckbox="true">
+                                <InputCheckbox id="prompt-before-removing-song" class="kh-form-check-input"
+                                               @bind-Value="_model.PromptBeforeRemovingPerformance" />
+                            </SettingRow>
                         </div>
                     </section>
 
@@ -178,27 +186,12 @@
                                     <InputCheckbox id="colour-blind-lyrics" class="kh-form-check-input" @bind-Value="_model.ColorBlindFriendlyLyrics" />
                                 </ChildContent>
                             </SettingRow>
-                            <SettingRow Label="Lyrics offset" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        Moves the words against the music, for a screen whose picture runs ahead of or
-                                        behind its sound, as some wireless displays do. Positive shows them later,
-                                        negative earlier.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputAffix Suffix="ms">
-                                        <InputNumber id="lyrics-offset" class="kh-form-control kh-app-settings__number"
-                                                     @bind-Value="_model.LyricsOffsetMilliseconds"
-                                                     min="@(-LyricsOffset.MaxMilliseconds)" max="@LyricsOffset.MaxMilliseconds" step="10" />
-                                    </InputAffix>
-                                </ChildContent>
-                            </SettingRow>
                             <SettingRow Label="Show the offset on Now Playing" Applies="takes effect on save" IsCheckbox="true">
                                 <Note>
                                     <span class="kh-note">
-                                        Puts the offset in the Now Playing header with buttons that move it 10 ms at a
-                                        time, so it can be tuned by eye during a song. Click the value to set it back to 0.
+                                        Puts the venue's lyrics offset (Edit Venue &rsaquo; General) in the Now Playing header
+                                        with buttons that move it 10 ms at a time, so it can be tuned by eye during a song.
+                                        Click the value to set it back to 0.
                                     </span>
                                 </Note>
                                 <ChildContent>
@@ -359,28 +352,6 @@
                                     <ChoiceSelect TValue="string" Id="default-search-mode" Choices="SearchModeChoices"
                                                   Value="_model.DefaultSearchMode" ValueChanged="v => _model.DefaultSearchMode = v"
                                                   Label="SearchModeLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
-
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="moon-stars" />
-                            <span class="kh-card__title">Tonight</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Night ends at" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        "Tonight" counts from this time: tips, songs sung tonight and the
-                                        first-time boost. Default 4:00 am.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="int" Id="night-ends-at" Choices="NightEndsAtChoices"
-                                                  Value="NightEndsAtMinutes" ValueChanged="SetNightEndsAt"
-                                                  Label="NightEndsAtLabel" />
                                 </ChildContent>
                             </SettingRow>
                         </div>

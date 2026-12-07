@@ -68,6 +68,14 @@ internal static class HostInitialization
         InitializeOrExit("Venue initialization",
             () => app.Services.GetRequiredService<IVenuesService>().InitializeAsync());
 
+        // Before the queue, which counts tonight's songs: the night is the selected venue's.
+        InitializeOrWarn("Night ends at migration",
+            () => ActivatorUtilities.CreateInstance<NightEndsAtMigration>(app.Services).RunAsync());
+        InitializeOrWarn("Lyrics offset migration",
+            () => ActivatorUtilities.CreateInstance<LyricsOffsetMigration>(app.Services).RunAsync());
+        InitializeOrWarn("Show night initialization",
+            () => app.Services.GetRequiredService<KHost.Domain.Services.ShowNightClock>().RefreshAsync());
+
         InitializeOrExit("Singer queue initialization",
             () => app.Services.GetRequiredService<ISingerQueueService>().InitializeAsync());
 
@@ -96,6 +104,9 @@ internal static class HostInitialization
 
         CheckForFFmpeg(app.Services);
         WarmVideoEncoderProbe(app.Services);
+
+        InitializeOrWarn("Removal prompts migration",
+            () => ActivatorUtilities.CreateInstance<RemovalPromptsMigration>(app.Services).RunAsync());
 
         // Before break music resolves its provider, which reads only App Settings.
         InitializeOrWarn("Break music mode migration",

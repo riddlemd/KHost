@@ -52,8 +52,7 @@ public class SelectedSingerInfoPanelRemoveConfirmTests : BunitContext
     [Fact]
     public void PromptOff_RemovesWithNoDialog()
     {
-        _venues.ReadSelectedVenueAsync().Returns(new Venue
-        { Id = Guid.NewGuid(), Name = "Bar", Settings = new Venue.VenueSettings { PromptBeforeRemovingPerformance = false } });
+        this.UseAppSettings(new AppSettings { PromptBeforeRemovingPerformance = false });
 
         var dialogShown = false;
         _dialogs.ShowRequested += (_, _) => dialogShown = true;
@@ -68,8 +67,7 @@ public class SelectedSingerInfoPanelRemoveConfirmTests : BunitContext
     [Fact]
     public void PromptOn_AsksBeforeRemoving()
     {
-        _venues.ReadSelectedVenueAsync().Returns(new Venue
-        { Id = Guid.NewGuid(), Name = "Bar", Settings = new Venue.VenueSettings { PromptBeforeRemovingPerformance = true } });
+        this.UseAppSettings(new AppSettings { PromptBeforeRemovingPerformance = true });
 
         var dialogShown = false;
         _dialogs.ShowRequested += (_, _) => dialogShown = true;

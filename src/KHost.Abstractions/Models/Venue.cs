@@ -50,6 +50,17 @@ public class Venue : RepositoryModel
 
         /// <summary>Whether tipping is offered at this venue at all.</summary>
         public bool TippingEnabled { get; set; } = true;
+
+        /// <summary>The local time of day one show night ends and the next begins at this venue: tips,
+        /// songs sung tonight and the first-time boost count from it. Null is 4:00 am, so a show
+        /// running past midnight stays one night.</summary>
+        public TimeOnly? NightEndsAt { get; set; }
+
+        /// <summary>How far the words are moved against the music at this venue, in milliseconds;
+        /// positive shows them later. For a room whose screen runs ahead of or behind its sound, as
+        /// some wireless displays do.</summary>
+        /// <remarks>Honoured up to two seconds either way. A change reaches the song already up.</remarks>
+        public int LyricsOffsetMilliseconds { get; set; }
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>
@@ -80,10 +91,14 @@ public class Venue : RepositoryModel
         /// their history stay.</remarks>
         public int RemoveIdleSingersAfterMinutes { get; set; }
 
-        /// <summary>Asks for confirmation before a singer is removed from the queue.</summary>
+        /// <summary>No longer read: asking before a singer is removed is the host's own setting now
+        /// (App Settings → Interface), one answer for every venue.</summary>
+        /// <remarks>Kept so a venue saved before the move still says what it said, which is carried
+        /// into App Settings once, and so a plugin built against it still loads.</remarks>
         public bool PromptBeforeRemovingSinger { get; set; } = true;
 
-        /// <summary>Asks for confirmation before a performance is removed.</summary>
+        /// <summary>No longer read, as <see cref="PromptBeforeRemovingSinger"/>: asking before a queued
+        /// song is removed.</summary>
         public bool PromptBeforeRemovingPerformance { get; set; } = true;
 
         /// <summary>Whether the queue is emptied automatically when the venue's show is closed.</summary>

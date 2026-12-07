@@ -8,9 +8,10 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>The lyrics offset App Setting in the Now Playing header, tuned 10 ms a click while a song
-/// plays, shown only when App Settings turns it on and the song has timed words.</summary>
-/// <remarks>Saved through the same settings as the App Settings page, so the two never disagree.
+/// <summary>The selected venue's lyrics offset in the Now Playing header, tuned 10 ms a click while a
+/// song plays, shown only when App Settings turns it on, a venue is selected and the song has timed
+/// words.</summary>
+/// <remarks>Saved on the venue, where Edit Venue keeps it, so the two never disagree.
 /// Clicks are not held back for their saves: each moves the value at once, and the saves run one at
 /// a time with whatever value is newest, so a burst ends on the last click.</remarks>
 public partial class LyricsOffsetStepper : IDisposable
@@ -23,6 +24,7 @@ public partial class LyricsOffsetStepper : IDisposable
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private IVenuesService Venues { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
     private readonly SemaphoreSlim _saveLock = new(1, 1);
@@ -44,25 +46,31 @@ public partial class LyricsOffsetStepper : IDisposable
         _ => $"Words shown {-_offset} ms earlier than the music — click to set back to 0",
     };
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        ReadSaved();
+        // The offset moved, by a save here or in Edit Venue, or another venue was selected.
+        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync)));
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync)));
 
-        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() =>
-        {
-            // A burst still saving keeps its own newest value rather than jumping back to an older save.
-            if (_saveLock.CurrentCount == 0) return;
-
-            ReadSaved();
-            StateHasChanged();
-        })));
+        await ReadSavedAsync();
     }
 
-    private void ReadSaved()
+    private async Task RereadAsync()
     {
-        var settings = AppSettings.Current;
-        _shown = settings?.ShowLyricsOffsetControl ?? false;
-        _offset = LyricsOffset.ClampMilliseconds(settings?.LyricsOffsetMilliseconds ?? 0);
+        // A burst still saving keeps its own newest value rather than jumping back to an older save.
+        if (_saveLock.CurrentCount == 0) return;
+
+        await ReadSavedAsync();
+        StateHasChanged();
+    }
+
+    private async Task ReadSavedAsync()
+    {
+        var venue = await Venues.ReadSelectedVenueAsync();
+
+        // With no venue there is nowhere to keep an offset.
+        _shown = venue is not null && (AppSettings.Current?.ShowLyricsOffsetControl ?? false);
+        _offset = LyricsOffset.ClampMilliseconds(venue?.Settings.LyricsOffsetMilliseconds ?? 0);
     }
 
     private Task MoveAsync(int by)
@@ -82,18 +90,20 @@ public partial class LyricsOffsetStepper : IDisposable
         await _saveLock.WaitAsync();
         try
         {
-            if (AppSettings.Current?.LyricsOffsetMilliseconds == _offset) return;
-
             try
             {
-                // This one key alone: the whole snapshot would pin every default into the overlay
-                // of a host who never opened App Settings.
-                await AppSettings.SaveLyricsOffsetAsync(_offset);
+                // Read again rather than kept from the last render: the venue may have been edited since,
+                // and only the offset is this control's to change.
+                if (await Venues.ReadSelectedVenueAsync() is not { } venue) return;
+                if (venue.Settings.LyricsOffsetMilliseconds == _offset) return;
+
+                venue.Settings.LyricsOffsetMilliseconds = _offset;
+                await Venues.UpdateAsync(venue);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Flash.Show("The lyrics offset could not be saved.", FlashType.Warning);
-                ReadSaved();
+                await ReadSavedAsync();
             }
         }
         finally

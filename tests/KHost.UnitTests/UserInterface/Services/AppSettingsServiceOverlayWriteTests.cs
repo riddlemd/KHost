@@ -1,3 +1,4 @@
+using KHost.UserInterface.Models;
 using System.Text.Json;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -40,13 +41,14 @@ public sealed class AppSettingsServiceOverlayWriteTests : IDisposable
             try
             {
                 await Task.WhenAll(
-                    Task.Run(() => service.SaveLyricsOffsetAsync(100)),
+                    Task.Run(() => service.SaveNewVenueBackgroundsAsync(VenueBackgrounds.Advanced)),
                     Task.Run(() => service.SaveColorBlindFriendlyLyricsAsync(true)));
 
                 using var overlay = JsonDocument.Parse(
                     await File.ReadAllTextAsync(Path.Combine(directory, AppSettingsService.OverlayFileName)));
-                var playback = overlay.RootElement.GetProperty("Playback");
-                if (!playback.TryGetProperty("LyricsOffsetMilliseconds", out _) || !playback.TryGetProperty("ColorBlindFriendlyLyrics", out _))
+                var root = overlay.RootElement;
+                if (!root.TryGetProperty("Venues", out var venues) || !venues.TryGetProperty("NewVenueBackgrounds", out _)
+                    || !root.TryGetProperty("Playback", out var playback) || !playback.TryGetProperty("ColorBlindFriendlyLyrics", out _))
                     failures.Add($"round {round}: a key was lost");
             }
             catch (Exception ex)
@@ -65,7 +67,7 @@ public sealed class AppSettingsServiceOverlayWriteTests : IDisposable
         Directory.CreateDirectory(_directory);
         var service = Service(_directory);
 
-        await service.SaveLyricsOffsetAsync(100);
+        await service.SaveNewVenueBackgroundsAsync(VenueBackgrounds.Advanced);
         await service.SaveAsync(new AppSettings { SegmentSeconds = 4 });
 
         Assert.Equal([AppSettingsService.OverlayFileName], Directory.GetFiles(_directory).Select(Path.GetFileName));

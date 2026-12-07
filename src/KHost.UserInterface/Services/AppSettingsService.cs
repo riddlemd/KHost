@@ -45,9 +45,11 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
         PlaybackOptions.SectionName, nameof(PlaybackOptions.ColorBlindFriendlyLyrics), s => s.ColorBlindFriendlyLyrics);
 
-    // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
-    private static readonly AppSettingDescriptor LyricsOffsetMilliseconds = Int(
-        PlaybackOptions.SectionName, nameof(PlaybackOptions.LyricsOffsetMilliseconds), s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
+    private static readonly AppSettingDescriptor PromptBeforeRemovingSinger = Flag(
+        "Interface", "PromptBeforeRemovingSinger", s => s.PromptBeforeRemovingSinger, fallback: true);
+
+    private static readonly AppSettingDescriptor PromptBeforeRemovingPerformance = Flag(
+        "Interface", "PromptBeforeRemovingPerformance", s => s.PromptBeforeRemovingPerformance, fallback: true);
 
     private static readonly AppSettingDescriptor NewVenueBackgrounds = Choice(
         NewVenueBackgroundsSection, "NewVenueBackgrounds", s => s.NewVenueBackgrounds, VenueBackgrounds.Basic);
@@ -81,7 +83,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
         ColorBlindFriendlyLyrics,
-        LyricsOffsetMilliseconds,
 
         Int(StreamOptions.SectionName, nameof(StreamOptions.SegmentSeconds), s => s.SegmentSeconds, 2, SegmentClamp),
         Int(StreamOptions.SectionName, nameof(StreamOptions.GraphicsScaleHeight), s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
@@ -105,15 +106,10 @@ internal sealed class AppSettingsService : IAppSettingsService
         Int("Console", "EstimatedWaitGapSeconds", s => s.EstimatedWaitGapSeconds, 0, EstimatedWaitGapChoice),
 
         Flag("Interface", "CloseDialogsOnOutsideClick", s => s.CloseDialogsOnOutsideClick),
+        PromptBeforeRemovingSinger,
+        PromptBeforeRemovingPerformance,
 
         Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
-
-        // Read through the clock's own parse, so the page shows the cut-off the host actually counts
-        // from: a hand-edited value that names no time is 4:00 am to both.
-        new AppSettingDescriptor<TimeOnly>(
-            ShowNightClock.ServiceOptions.SectionName, nameof(ShowNightClock.ServiceOptions.NightEndsAt), s => s.NightEndsAt,
-            (configuration, path) => ShowNightClock.ReadNightEndsAt(configuration[path]),
-            ShowNightClock.WriteNightEndsAt),
 
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
@@ -170,6 +166,11 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Whether the overlay names a break music mode; <see cref="Current"/> cannot say, since it
     /// falls back to whichever provider is active.</summary>
     internal bool BreakMusicProviderSaved => ReadConfigured().BreakMusicProvider is not null;
+
+    /// <summary>Whether the overlay holds the "ask before removing" ticks; <see cref="Current"/> cannot
+    /// say, since unset reads as on.</summary>
+    internal bool RemovalPromptsSaved =>
+        _configuration[PromptBeforeRemovingSinger.Path] is not null;
 
     /// <summary>The configured values as last read, re-read only once the configuration reloads.</summary>
     /// <remarks>Break music's fallback to the active provider is left unapplied: that moves without
@@ -349,11 +350,12 @@ internal sealed class AppSettingsService : IAppSettingsService
     internal Task SaveBreakMusicProviderAsync(string provider)
         => SaveOneAsync((BreakMusicProvider, provider.Trim()));
 
+    /// <summary>Saves the two "ask before removing" ticks alone, keeping every other key in the overlay as it is.</summary>
+    internal Task SaveRemovalPromptsAsync(bool singer, bool song)
+        => SaveOneAsync((PromptBeforeRemovingSinger, singer), (PromptBeforeRemovingPerformance, song));
+
     public Task SaveColorBlindFriendlyLyricsAsync(bool on)
         => SaveOneAsync((ColorBlindFriendlyLyrics, on));
-
-    public Task SaveLyricsOffsetAsync(int milliseconds)
-        => SaveOneAsync((LyricsOffsetMilliseconds, LyricsOffset.ClampMilliseconds(milliseconds)));
 
     public Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds)
         => SaveOneAsync((NewVenueBackgrounds, backgrounds.ToString()));
@@ -381,6 +383,31 @@ internal sealed class AppSettingsService : IAppSettingsService
 
                 section[setting.Key] = value;
             }
+
+            await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
+        }
+        finally
+        {
+            _overlayLock.Release();
+        }
+    }
+
+    /// <summary>What the overlay holds under a key no setting reads any more, because it moved to the
+    /// venue; null when it holds none.</summary>
+    internal string? ReadRetired(string section, string key) => _configuration[$"{section}:{key}"];
+
+    /// <summary>Takes a retired key out of the overlay, and its section with it once empty, keeping
+    /// every other key as it is.</summary>
+    internal async Task RemoveRetiredAsync(string section, string key)
+    {
+        await _overlayLock.WaitAsync();
+        try
+        {
+            var overlay = await ReadOverlayAsync();
+            if (overlay[section] is not JsonObject holder || !holder.Remove(key))
+                return;
+
+            if (holder.Count == 0) overlay.Remove(section);
 
             await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
         }

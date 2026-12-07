@@ -57,7 +57,8 @@ public partial class SingerQueuePanel : IAsyncDisposable
     private Dictionary<Guid, RecentVenueVisit> _lastVenues = [];
     private Dictionary<Guid, string> _venueNames = [];
     private bool _showEwt = true;
-    private bool _promptBeforeRemovingSinger;
+    // App Settings → Interface, read at the click so a save applies at once.
+    private bool PromptBeforeRemovingSinger => AppSettings.Current.PromptBeforeRemovingSinger;
     private Guid? _lastScrolledSingerId;
     private SortableBinding _sortable = default!;
 
@@ -260,10 +261,10 @@ public partial class SingerQueuePanel : IAsyncDisposable
     {
         if (_removePending) return Task.CompletedTask;
 
-        _removePending = _promptBeforeRemovingSinger;
+        _removePending = PromptBeforeRemovingSinger;
 
         return DialogService.ConfirmIfAsync(
-            _promptBeforeRemovingSinger,
+            PromptBeforeRemovingSinger,
             async () =>
             {
                 try
@@ -313,7 +314,6 @@ public partial class SingerQueuePanel : IAsyncDisposable
         var venue = await VenuesService.ReadSelectedVenueAsync();
 
         _showEwt = venue?.Settings.ShowEstimatedWaitTime ?? true;
-        _promptBeforeRemovingSinger = venue?.Settings.PromptBeforeRemovingSinger ?? false;
 
         var venues = await VenuesService.ReadAllAsync(pageSize: 0);
         _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
@@ -352,7 +352,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
             .OfType<Performance>()
             .ToList();
 
-        // Songs sung tonight, from the show night's start (App Settings → Tonight), in one query.
+        // Songs sung tonight, from the show night's start (the venue's Night ends at), in one query.
         _sungTonight = await PerformanceService.CountSungSinceAsync(
             SingerQueueService.Users.Select(u => u.Id), ShowNight.TonightStartedAtUtc());
 

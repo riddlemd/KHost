@@ -1,5 +1,4 @@
 using KHost.Abstractions.Models;
-using KHost.Common.Chronography;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays.LocalScreen;
@@ -64,13 +63,10 @@ public sealed record AppSettings
     /// <remarks>Off by default: it changes how some songs' colours look to everyone.</remarks>
     public bool ColorBlindFriendlyLyrics { get; set; }
 
-    /// <summary>How far the words are moved against the music, in milliseconds; positive shows them later.</summary>
-    /// <remarks>For a display whose picture and sound arrive out of step. Within
-    /// <see cref="LyricsOffset.MaxMilliseconds"/> either way.</remarks>
-    public int LyricsOffsetMilliseconds { get; set; }
-
-    /// <summary>Whether Now Playing shows the lyrics offset with buttons to tune it during a song.</summary>
-    /// <remarks>Off by default: most rooms never need an offset, and the header has little room.</remarks>
+    /// <summary>Whether Now Playing shows the selected venue's lyrics offset with buttons to tune it
+    /// during a song.</summary>
+    /// <remarks>Off by default: most rooms never need an offset, and the header has little room.
+    /// The offset itself is the venue's (Edit Venue → General).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
 
     /// <summary>Which shape the key, tempo and vocal controls take. Presentation only.</summary>
@@ -91,6 +87,14 @@ public sealed record AppSettings
     /// An edit dialog with changes still asks first, as it does on Esc.</remarks>
     public bool CloseDialogsOnOutsideClick { get; set; }
 
+    /// <summary>Asks for confirmation before a singer is removed from the queue.</summary>
+    /// <remarks>On by default. The host's own habit at the console, so one answer for every venue.</remarks>
+    public bool PromptBeforeRemovingSinger { get; set; } = true;
+
+    /// <summary>Asks for confirmation before a queued song is removed.</summary>
+    /// <remarks>On by default, as <see cref="PromptBeforeRemovingSinger"/>.</remarks>
+    public bool PromptBeforeRemovingPerformance { get; set; } = true;
+
     /// <summary>Opens a screen at startup, for a host running the same room nightly.</summary>
     /// <remarks>Off by default: a machine with no second display puts the screen over the console.</remarks>
     public bool LaunchScreenOnStartup { get; set; }
@@ -107,11 +111,6 @@ public sealed record AppSettings
     /// <summary>Beta: lets a host mark a queued KaraFun song to play its short version.</summary>
     /// <remarks>Off by default. Off hides every short-version control and works out no plans.</remarks>
     public bool ShortMode { get; set; }
-
-    /// <summary>The local time of day one show night ends and the next begins: tips, songs sung
-    /// tonight and the first-time boost count from it.</summary>
-    /// <remarks>4:00 am by default, so a show running past midnight stays one night.</remarks>
-    public TimeOnly NightEndsAt { get; set; } = ShowNight.DefaultEndsAt;
 
     /// <summary>Which mode Song Search starts in: a loaded provider's <c>SourceName</c> (Local
     /// included, via <see cref="LocalSearchMode"/>), or <see cref="RememberLastSearchMode"/> to
@@ -216,10 +215,6 @@ public interface IAppSettingsService
     /// <summary>Saves <see cref="AppSettings.ColorBlindFriendlyLyrics"/> alone, keeping every other
     /// key in the overlay as it is: a one-click toggle must not pin every default with it.</summary>
     Task SaveColorBlindFriendlyLyricsAsync(bool on);
-
-    /// <summary>Saves <see cref="AppSettings.LyricsOffsetMilliseconds"/> alone, clamped, as
-    /// <see cref="SaveColorBlindFriendlyLyricsAsync"/> does.</summary>
-    Task SaveLyricsOffsetAsync(int milliseconds);
 
     /// <summary>Saves <see cref="AppSettings.NewVenueBackgrounds"/> alone, keeping every other key in
     /// the overlay as it is.</summary>

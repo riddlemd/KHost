@@ -54,8 +54,7 @@ public class SelectedSingerInfoPanelRemoveKeyTests : BunitContext
     }
 
     private void PromptBeforeRemoving(bool prompt)
-        => _venues.ReadSelectedVenueAsync().Returns(new Venue
-        { Id = Guid.NewGuid(), Name = "Bar", Settings = new Venue.VenueSettings { PromptBeforeRemovingPerformance = prompt } });
+        => this.UseAppSettings(new AppSettings { PromptBeforeRemovingPerformance = prompt });
 
     private (IRenderedComponent<SelectedSingerInfoPanel> Panel, IElement Body) RenderAndSelectFirstSong()
     {

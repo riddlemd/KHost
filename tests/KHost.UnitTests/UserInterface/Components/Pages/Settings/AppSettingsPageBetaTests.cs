@@ -41,6 +41,31 @@ public class AppSettingsPageBetaTests : BunitContext
         await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.CloseDialogsOnOutsideClick));
     }
 
+    /// <summary>The two "ask before removing" ticks are the host's own habit at the console, so they
+    /// sit with the other Interface settings rather than on a venue.</summary>
+    [Theory]
+    [InlineData("input#prompt-before-removing-singer")]
+    [InlineData("input#prompt-before-removing-song")]
+    public void AskBeforeRemoving_IsOnUntilTurnedOff_AndSitsInInterface(string selector)
+    {
+        var tick = Render<AppSettingsPage>().Find(selector);
+
+        Assert.True(tick.HasAttribute("checked"));
+        Assert.Equal("Interface", tick.Closest(".kh-app-settings__panel")!.QuerySelector(".kh-card__title")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task AskBeforeRemoving_TurnedOff_IsWhatSaveWrites()
+    {
+        var page = Render<AppSettingsPage>();
+
+        page.Find("input#prompt-before-removing-singer").Change(false);
+        page.Find("input#prompt-before-removing-song").Change(false);
+        await page.Find(".kh-app-settings__actions button").ClickAsync(new());
+
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => !s.PromptBeforeRemovingSinger && !s.PromptBeforeRemovingPerformance));
+    }
+
     [Fact]
     public void MixerHelp_IsOffUntilTurnedOn()
         => Assert.False(Render<AppSettingsPage>().Find("input#beta-mixer-help").HasAttribute("checked"));

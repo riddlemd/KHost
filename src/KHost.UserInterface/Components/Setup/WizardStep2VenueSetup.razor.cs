@@ -39,8 +39,6 @@ public partial class WizardStep2VenueSetup
                 Enabled = true,
                 Settings = new()
                 {
-                    PromptBeforeRemovingSinger = _model.PromptBeforeRemovingSinger,
-                    PromptBeforeRemovingPerformance = _model.PromptBeforeRemovingPerformance,
                     ClearQueueOnClose = _model.ClearQueueOnClose,
                     VisualisationPlaylistId = defaults.VisualisationPlaylistId,
                     BrandingImageMediaId = defaults.PlaceholderImageMediaId,

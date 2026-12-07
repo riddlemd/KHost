@@ -4,8 +4,9 @@ namespace KHost.Domain.Services;
 
 /// <summary>Moves a song's words against its music, for a display whose picture runs ahead of or
 /// behind its sound (some wireless screens do).</summary>
-/// <remarks>Domain, not Common: the offset is this host's own setting, applied once where the screen
-/// and the burn-in both read the words, so no display needs to know it exists.</remarks>
+/// <remarks>The offset is the selected venue's (<see cref="Venue.VenueSettings.LyricsOffsetMilliseconds"/>),
+/// applied once where the screen and the burn-in both read the words, so no display needs to know it
+/// exists.</remarks>
 public static class LyricsOffset
 {
     /// <summary>The largest offset honoured either way, whatever a hand-edited setting says.</summary>

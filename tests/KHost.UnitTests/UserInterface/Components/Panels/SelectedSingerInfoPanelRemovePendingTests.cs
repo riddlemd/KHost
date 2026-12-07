@@ -41,8 +41,7 @@ public class SelectedSingerInfoPanelRemovePendingTests : BunitContext
         _performances.ReadQueuedAsync().Returns(_ => _queued.ToList());
         _performances.When(p => p.DeleteAsync(Arg.Any<Guid>()))
             .Do(call => _queued.RemoveAll(p => p.Id == call.Arg<Guid>()));
-        _venues.ReadSelectedVenueAsync().Returns(new Venue
-        { Id = Guid.NewGuid(), Name = "Bar", Settings = new Venue.VenueSettings { PromptBeforeRemovingPerformance = true } });
+        this.UseAppSettings(new AppSettings { PromptBeforeRemovingPerformance = true });
 
         var media = Substitute.For<IMediaService>();
         var africa = new Media { Id = _first.MediaId, FilePath = "/music/africa.mp4", Title = "Africa", Status = MediaStatus.Ready };

@@ -24,7 +24,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
         { "Playback:DynamicLeadInPauseSeconds", "4", nameof(AppSettings.DynamicLeadInPauseSeconds), "4" },
         { "Playback:ColorBlindFriendlyLyrics", "True", nameof(AppSettings.ColorBlindFriendlyLyrics), "True" },
-        { "Playback:LyricsOffsetMilliseconds", "-250", nameof(AppSettings.LyricsOffsetMilliseconds), "-250" },
         { "MediaStream:SegmentSeconds", "4", nameof(AppSettings.SegmentSeconds), "4" },
         { "MediaStream:GraphicsScaleHeight", "1080", nameof(AppSettings.GraphicsScaleHeight), "1080" },
         { "MediaStream:Encoder", "Software", nameof(AppSettings.VideoEncoder), "Software" },
@@ -38,10 +37,11 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Console:SongControlStyle", "Dials", nameof(AppSettings.SongControlStyle), "Dials" },
         { "Console:ShowLyricsOffsetControl", "True", nameof(AppSettings.ShowLyricsOffsetControl), "True" },
         { "Interface:CloseDialogsOnOutsideClick", "True", nameof(AppSettings.CloseDialogsOnOutsideClick), "True" },
+        { "Interface:PromptBeforeRemovingSinger", "False", nameof(AppSettings.PromptBeforeRemovingSinger), "False" },
+        { "Interface:PromptBeforeRemovingPerformance", "False", nameof(AppSettings.PromptBeforeRemovingPerformance), "False" },
         { "Console:EstimatedWaitRounding", "TenMinutes", nameof(AppSettings.EstimatedWaitRounding), "TenMinutes" },
         { "Console:EstimatedWaitGapSeconds", "90", nameof(AppSettings.EstimatedWaitGapSeconds), "90" },
         { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
-        { "Show:NightEndsAt", "06:00", nameof(AppSettings.NightEndsAt), new TimeOnly(6, 0).ToString() },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
         { "BreakMusic:SkipAfterSong", "True", nameof(AppSettings.BreakMusicSkipAfterSong), "True" },
@@ -155,8 +155,7 @@ public AppSettingsServiceRoundTripTests()
                 "LeadInGraceSeconds": 0,
                 "DynamicLeadIns": false,
                 "DynamicLeadInPauseSeconds": 3,
-                "ColorBlindFriendlyLyrics": false,
-                "LyricsOffsetMilliseconds": 0
+                "ColorBlindFriendlyLyrics": false
               },
               "MediaStream": {
                 "SegmentSeconds": 2,
@@ -181,13 +180,12 @@ public AppSettingsServiceRoundTripTests()
                 "EstimatedWaitGapSeconds": 0
               },
               "Interface": {
-                "CloseDialogsOnOutsideClick": false
+                "CloseDialogsOnOutsideClick": false,
+                "PromptBeforeRemovingSinger": true,
+                "PromptBeforeRemovingPerformance": true
               },
               "Search": {
                 "DefaultMode": "LocalMediaProvider"
-              },
-              "Show": {
-                "NightEndsAt": "04:00"
               },
               "BreakMusic": {
                 "Provider": null,

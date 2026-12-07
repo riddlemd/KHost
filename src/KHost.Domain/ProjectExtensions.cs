@@ -78,9 +78,6 @@ namespace KHost.Domain
             serviceCollection.AddOptions<AdService.ServiceOptions>()
                 .BindConfiguration(AdService.ServiceOptions.SectionName);
 
-            serviceCollection.AddOptions<ShowNightClock.ServiceOptions>()
-                .BindConfiguration(ShowNightClock.ServiceOptions.SectionName);
-
             serviceCollection.AddOptions<MixerHelpService.ServiceOptions>()
                 .BindConfiguration(MixerHelpService.ServiceOptions.SectionName);
 
@@ -110,7 +107,8 @@ namespace KHost.Domain
             });
 
             serviceCollection.AddSingleton(TimeProvider.System);
-            serviceCollection.AddSingleton<IShowNightClock, ShowNightClock>();
+            serviceCollection.AddSingleton<ShowNightClock>();
+            serviceCollection.AddSingleton<IShowNightClock>(sp => sp.GetRequiredService<ShowNightClock>());
             serviceCollection.AddSingleton<IHostDirectories>(new HostDirectories());
             serviceCollection.AddSingleton<IFFmpegService, FFmpegService>();
             serviceCollection.AddSingleton<IMessageBroker, MessageBroker>();

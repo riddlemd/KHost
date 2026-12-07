@@ -650,6 +650,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int?>("LyricProgressSize");
 
+                            b1.Property<int>("LyricsOffsetMilliseconds");
+
                             b1.Property<string>("LyricsOutlineColor");
 
                             b1.Property<string>("LyricsSungColor");
@@ -711,6 +713,8 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<int>("NextSingerWordEdge");
 
                             b1.Property<string>("NextSingerWordEdgeColor");
+
+                            b1.Property<TimeOnly?>("NightEndsAt");
 
                             b1.Property<bool>("PromptBeforeRemovingPerformance");
 

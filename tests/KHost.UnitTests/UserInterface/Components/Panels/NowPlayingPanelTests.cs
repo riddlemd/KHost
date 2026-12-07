@@ -23,6 +23,8 @@ public class NowPlayingPanelTests : BunitContext
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
     private AppSettings _settings = new();
 
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+
     public NowPlayingPanelTests()
     {
         this.AddKHostTestDefaults(broker: _broker, dialogs: _dialogs);
@@ -37,11 +39,9 @@ public class NowPlayingPanelTests : BunitContext
 
         // The panel reads the venue's say on whether a name queued with a song is honoured.
 
-        var venues = Substitute.For<IVenuesService>();
+        _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
 
-        venues.ReadSelectedVenueAsync().Returns((Venue?)null);
-
-        Services.AddSingleton(venues);
+        Services.AddSingleton(_venues);
 
         Services.AddSingleton(_playback);
 
@@ -320,6 +320,8 @@ public class NowPlayingPanelTests : BunitContext
     [InlineData(false, true, false)]
     public void LyricsOffset_ShownOnlyWhenTurnedOnAndTheSongHasTimedWords(bool turnedOn, bool timedWords, bool shown)
     {
+        // The offset is the selected venue's, so the control needs one.
+        _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Bar" });
         _settings = new AppSettings { ShowLyricsOffsetControl = turnedOn };
         var media = Song("song.mp4");
         _lyrics.GetTimedLyricsAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns(timedWords ? Duet() : null);
@@ -333,6 +335,8 @@ public class NowPlayingPanelTests : BunitContext
     [Fact]
     public void LyricsOffset_TheNextSongHasNoTimedWords_TakesTheControlDown()
     {
+        // The offset is the selected venue's, so the control needs one.
+        _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Bar" });
         _settings = new AppSettings { ShowLyricsOffsetControl = true };
         var first = Song("duet.mp4");
         var second = Song("song.cdg");
@@ -352,6 +356,8 @@ public class NowPlayingPanelTests : BunitContext
     [Fact]
     public void LyricsOffset_TheNextSongsWordsCannotBeRead_TakesTheControlDown()
     {
+        // The offset is the selected venue's, so the control needs one.
+        _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Bar" });
         _settings = new AppSettings { ShowLyricsOffsetControl = true };
         var first = Song("duet.mp4");
         var second = Song("broken.mp4");

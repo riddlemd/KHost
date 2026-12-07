@@ -289,8 +289,6 @@ public class EditVenueModelTests
         DuplicateSongWindowHours = 8,
         RefuseSongQueuedForAnotherSinger = true,
         RemoteSongLimit = 3,
-        PromptBeforeRemovingSinger = false,
-        PromptBeforeRemovingPerformance = false,
         ClearQueueOnClose = false,
         // Opposite to the queue setting, so a mapping that copied one into the other shows.
         ClearQueuedSongsOnClose = true,
@@ -346,6 +344,8 @@ public class EditVenueModelTests
         VisualisationPlaylistId = Guid.NewGuid(),
         NextSingerBackground = NextSingerBackground.Visualisation,
         AutoAnnounceNextSinger = true,
+        NightEndsAt = new TimeOnly(2, 0),
+        LyricsOffsetMilliseconds = -120,
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,
