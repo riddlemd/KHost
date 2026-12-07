@@ -30,6 +30,10 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private ILogger<SingerQueuePanel> Logger { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private ITipMoves TipMoves { get; set; } = default!;
+    [Inject] private IPinnedSingers Pins { get; set; } = default!;
+
+    private const string UnpinnedTitle = "Pin: keep in the queue if they run out of songs";
+    private const string PinnedTitle = "Pinned: stays in the queue with no songs · click to unpin";
     [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
 
     /// <summary>Fired when the add-singer target is queued, not a click on an existing singer.</summary>
@@ -85,6 +89,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
         // Rows read who is singing off the service as they draw; nothing loaded here goes stale.
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
         _subscriptions.Add(Broker.Subscribe<TipMovesChanged>(_ => InvokeAsync(StateHasChanged)));
+        _subscriptions.Add(Broker.Subscribe<SingerPinsChanged>(_ => InvokeAsync(StateHasChanged)));
     }
 
     protected override Task OnParametersSetAsync() => _refresh.RequestAsync(Stale.All);

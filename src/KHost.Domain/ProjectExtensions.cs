@@ -201,6 +201,10 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<ITipMoves>(sp => sp.GetRequiredService<TipMoves>());
             serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<TipMoves>());
 
+            serviceCollection.AddSingleton<PinnedSingers>();
+            serviceCollection.AddSingleton<IPinnedSingers>(sp => sp.GetRequiredService<PinnedSingers>());
+            serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<PinnedSingers>());
+
             // Beta: mixer help. Built at start so it hears each singer's song load.
             serviceCollection.AddSingleton<ISongToneReader, FfmpegSongToneReader>();
             serviceCollection.AddSingleton(sp => new MixerHelpService(

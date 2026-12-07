@@ -66,7 +66,7 @@ public sealed class IdleSingerRemoverQueueTests : IDisposable
         });
 
     private IdleSingerRemover Remover() => _remover ??= new IdleSingerRemover(NullLogger<IdleSingerRemover>.Instance,
-        _broker, _venues, _queue, _queue, _performances, _services, _time);
+        _broker, _venues, _queue, _queue, _performances, new PinnedSingers(_broker, _queue), _services, _time);
 
     private async Task<Guid> JoinAsync(string name, bool songs)
     {
