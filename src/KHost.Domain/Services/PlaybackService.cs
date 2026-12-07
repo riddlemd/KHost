@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using KHost.Common.Media;
 using KHost.Domain.Services.Playback;
+using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.ShortMode;
 
 namespace KHost.Domain.Services;
@@ -31,6 +32,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         /// the next song; a new number of seconds applies to the song already playing. Songs with no
         /// timed words are never cut short. Clamped to <see cref="OutroStop.MaxSeconds"/>.</remarks>
         public int OutroStopSeconds { get; set; }
+
+        /// <summary>Brings break music in under a singer's song as it fades out, rather than after.</summary>
+        /// <remarks>Read when each song starts to end. Never into an ad's gap: the bed waits for the ad
+        /// as before. Off by default.</remarks>
+        public bool CrossfadeIntoBreakMusic { get; set; }
 
         /// <summary>Collapses a burst of key, tempo, mix or lyric-setting changes into one stream
         /// rebuild, each a hole in the song.</summary>
@@ -88,6 +94,13 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // stopped one, with the console reading Playing and skipping the play that load was owed.
     // Taken before _reloadLock, never while holding it.
     private readonly SemaphoreSlim _startLock = new(1, 1);
+
+    private readonly AdGapForecast _adForecast;
+
+    // Break music brought in under a singer's song as it ends, when crossfading; true once it was
+    // asked back. Settled before anything else moves the bed, so the song's own end never starts it
+    // a second time and the next song never finds it still starting underneath.
+    private Task<bool>? _bedComingIn;
 
     private readonly PlaybackClock _clock;
     private readonly DisplayLink _link;
@@ -210,9 +223,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         IMessageBroker broker,
         TimeProvider time,
         IShortModePlans? shortPlans = null,
-        IShortPlayback? shortPlayback = null)
+        IShortPlayback? shortPlayback = null,
+        AdGapForecast? adForecast = null)
         : base(logger)
     {
+        _adForecast = adForecast ?? new AdGapForecast();
         _shortPlans = shortPlans;
         _shortPlayback = shortPlayback;
         _time = time;
@@ -399,6 +414,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             // On load rather than on play: the host lines the next singer up while the room is still
             // listening to the bed, and a song that starts over the top of it is two songs at once.
+            // A bed still coming in under the last song's ending lands first, or this suspend would
+            // find it not yet playing and the bed would start under the new song.
+            await SettleBedComingInAsync();
             await _breakMusic.SuspendAsync();
 
             CurrentPerformance = performance;
@@ -629,6 +647,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             {
                 _reloadLock.Release();
             }
+
+            // The song is kept, so the bed that came in under its fade goes back down.
+            await CallBedBackAsync();
         }
         else
         {
@@ -646,6 +667,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             return;
 
         var target = Clamp(position, PlayedDuration(media));
+
+        // Scrubbed back out of the ending: the song goes on, and the bed comes in again when the
+        // ending is reached a second time. A seek within the ending leaves it coming in.
+        if (State == PlaybackState.Playing && !IsInTheEnding(target))
+            await CallBedBackAsync();
 
         // A stream opened part-way through a song holds nothing before its own zero (a rate or mix change
         // rebuilds it at the playhead). Seeking back past that point clamps there, not to the true target.
@@ -776,6 +802,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         await _link.SendAsync(display => display.PauseAsync());
 
+        // Paused in the song's ending: the room waits on the song, not into the break.
+        await CallBedBackAsync();
+
         _broker.Announce(new PlaybackChanged());
     }
 
@@ -804,6 +833,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         var stop = Interlocked.Increment(ref _stopGeneration);
 
         Logger.LogInformation("Playback stopping (fade={Fade})", fade);
+
+        // Only a stop that fades has anything to cross: an instant one ends where the bed starts.
+        if (fade > TimeSpan.Zero)
+            BringBedInUnderTheEnding("the song was stopped");
 
         _broker.Announce(new PlaybackChanged());
 
@@ -1221,6 +1254,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     private async Task EndedAsync()
     {
+        // The bed may already be coming in under the ending; let it arrive before the restores
+        // below, which then find it playing and leave it be.
+        await SettleBedComingInAsync();
+
         // Every path that finishes a performance runs through here, so it is the one place the
         // encode has to stop. An orphaned ffmpeg would keep burning CPU for a song nobody plays.
         await CloseStreamAsync();
@@ -1433,9 +1470,74 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             });
         }
 
+        if (IsInTheEnding(Position))
+            BringBedInUnderTheEnding("the song is ending");
+
         // Not PlaybackChanged: the queue panels answer that one with a queue read and a media read
         // per singer, and at twice a second for a whole night that is the console's entire load.
         PositionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Whether a singer's song is within one stop fade of its end, when the bed comes in
+    /// under it.</summary>
+    private bool IsInTheEnding(TimeSpan position)
+        => Options.CrossfadeIntoBreakMusic
+            && State == PlaybackState.Playing
+            && CurrentPerformance is not null
+            && Options.StopFadeDuration > TimeSpan.Zero
+            && CurrentMedia is { } media
+            && PlayedDuration(media) is { } length
+            && position >= length - Options.StopFadeDuration;
+
+    /// <summary>Brings break music in under a singer's song as it starts to end, when the host
+    /// crossfades: once per ending, never into an ad's gap.</summary>
+    private void BringBedInUnderTheEnding(string why)
+    {
+        if (!Options.CrossfadeIntoBreakMusic || _bedComingIn is not null) return;
+        // An ad never carries a performance, so this is a singer's song.
+        if (CurrentPerformance is not { } performance) return;
+
+        _bedComingIn = BringBedInAsync(performance.Id, why);
+    }
+
+    private async Task<bool> BringBedInAsync(Guid performanceId, string why)
+    {
+        try
+        {
+            // An ad in the gap keeps the order it always had: the ad, then the bed after it.
+            if (await _adForecast.IsAdDueAfterAsync(performanceId))
+            {
+                Logger.LogInformation("Break music waits for the ad due after this song");
+                return false;
+            }
+
+            Logger.LogInformation("Bringing break music in under the song's ending: {Why}", why);
+            await _breakMusic.RestoreAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to bring break music in under the song's ending");
+            return false;
+        }
+    }
+
+    /// <summary>Waits for a bed coming in under the ending, if one is.</summary>
+    /// <returns>Whether it was asked back.</returns>
+    private async Task<bool> SettleBedComingInAsync()
+    {
+        var coming = Interlocked.Exchange(ref _bedComingIn, null);
+        return coming is not null && await coming;
+    }
+
+    /// <summary>The song carries on after all (played again, paused, scrubbed back): the bed that
+    /// came in under its ending goes back down.</summary>
+    private async Task CallBedBackAsync()
+    {
+        if (!await SettleBedComingInAsync()) return;
+
+        Logger.LogInformation("Break music back down: the song carries on");
+        await _breakMusic.SuspendAsync();
     }
 
     /// <summary>Whether a singer's song has played the set time past its last word.</summary>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -28,6 +29,9 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
     private readonly IReadOnlyList<LocalScreenDisplayProvider> _screens;
     private readonly IVenuesService _venues;
 
+    // Read per start: the fade is an App Setting a host can change mid-shift. Null rises over none.
+    private readonly IOptionsMonitor<BreakMusicService.ServiceOptions>? _options;
+
     private MediaStreamSession? _stream;
     // Volatile, not locked, for the readers outside _lock (CurrentTrack, ReadPlaybackAsync): a
     // SemaphoreSlim cannot be taken by a plain lock, and one reference read needs no more.
@@ -43,9 +47,11 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         IMediaStreamService streams,
         IEnumerable<IDisplayProvider> displays,
         IVenuesService venues,
-        IMessageBroker broker)
+        IMessageBroker broker,
+        IOptionsMonitor<BreakMusicService.ServiceOptions>? options = null)
         : base(logger)
     {
+        _options = options;
         _broker = broker;
         _pools = pools;
         _media = media;
@@ -75,7 +81,9 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            return await PlayNextAsync(cancellationToken);
+            // Rises over the break music fade, as every other provider's start does; a track
+            // following another, or a skip, needs no rise.
+            return await PlayNextAsync(cancellationToken, _options?.CurrentValue.Fade ?? TimeSpan.Zero);
         }
         finally
         {
@@ -180,7 +188,7 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
     }
 
     /// <summary>Caller holds the lock.</summary>
-    private async Task<bool> PlayNextAsync(CancellationToken cancellationToken)
+    private async Task<bool> PlayNextAsync(CancellationToken cancellationToken, TimeSpan fadeIn = default)
     {
         var venue = await _venues.ReadSelectedVenueAsync();
 
@@ -200,7 +208,9 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         _stream = await _streams.OpenAsync(media.FilePath, cancellationToken: cancellationToken);
 
         var track = new BackgroundLoad { StreamUrl = _stream.PlaylistUrl!, AutoPlay = true };
-        var sent = await SendToDisplaysAsync(display => display.LoadBackgroundAsync(track));
+        var sent = await SendToDisplaysAsync(display => fadeIn > TimeSpan.Zero && display is IFadesInBackground fades
+            ? fades.LoadBackgroundAsync(track, fadeIn)
+            : display.LoadBackgroundAsync(track));
 
         if (!sent)
         {

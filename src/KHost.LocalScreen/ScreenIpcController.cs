@@ -155,7 +155,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 _player.SetVolume(cmd.Volume);
                 break;
             case LoadBackgroundCommand cmd:
-                _player.LoadBackground(cmd.StreamUrl, cmd.AutoPlay);
+                _player.LoadBackground(cmd.StreamUrl, cmd.AutoPlay, cmd.FadeIn);
                 break;
             case PlayBackgroundCommand:
                 _player.PlayBackground();

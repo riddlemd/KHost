@@ -85,6 +85,74 @@ public class LibraryBreakMusicProviderTests : IDisposable
         return false;
     }
 
+    // --- rising in rather than arriving at full ---
+
+    /// <summary>A display that can fade a bed in (the screens), with the break music fade set to 2 s.</summary>
+    private (LibraryBreakMusicProvider Provider, IDisplayProvider Display) FadingSetup()
+    {
+        var display = Substitute.For<IDisplayProvider, IFadesInBackground>();
+        display.Name.Returns("Fading display");
+        display.ConnectedDeviceId.Returns(AudioScreenId);
+
+        var options = Substitute.For<Microsoft.Extensions.Options.IOptionsMonitor<BreakMusicService.ServiceOptions>>();
+        options.CurrentValue.Returns(new BreakMusicService.ServiceOptions { FadeDuration = TimeSpan.FromSeconds(2) });
+
+        var provider = new LibraryBreakMusicProvider(
+            NullLogger<LibraryBreakMusicProvider>.Instance,
+            _pools, _media, _streams, [display, _screens], _venues, _broker, options);
+        return (provider, display);
+    }
+
+    /// <summary>Starting (the host's play, or the bed coming back after a song) rises over the break
+    /// music fade, as every other provider's start does.</summary>
+    [Fact]
+    public async Task Start_OnADisplayThatFadesIn_RisesOverTheBreakMusicFade()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        var (provider, display) = FadingSetup();
+        using var _ = provider;
+
+        Assert.True(await provider.StartAsync());
+
+        await ((IFadesInBackground)display).Received(1).LoadBackgroundAsync(
+            Arg.Is<BackgroundLoad>(b => b.AutoPlay), TimeSpan.FromSeconds(2), Arg.Any<CancellationToken>());
+        await display.DidNotReceive().LoadBackgroundAsync(Arg.Any<BackgroundLoad>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>One track following another needs no rise: the last one ran out on its own.</summary>
+    [Fact]
+    public async Task TheNextTrack_AfterOneRanOut_StartsWithoutAFade()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        var (provider, display) = FadingSetup();
+        using var _ = provider;
+        await provider.StartAsync();
+
+        RaiseBackgroundEnded();
+
+        for (var i = 0; i < 100 && !display.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IDisplayProvider.LoadBackgroundAsync) && c.GetArguments().Length == 2); i++)
+            await Task.Delay(10);
+        await display.Received(1).LoadBackgroundAsync(Arg.Any<BackgroundLoad>(), Arg.Any<CancellationToken>());
+        await ((IFadesInBackground)display).Received(1).LoadBackgroundAsync(Arg.Any<BackgroundLoad>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A host's skip is a jump to the next track, not a start.</summary>
+    [Fact]
+    public async Task Skip_StartsTheNextTrackWithoutAFade()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        var (provider, display) = FadingSetup();
+        using var _ = provider;
+        await provider.StartAsync();
+
+        await provider.SkipAsync();
+
+        await display.Received(1).LoadBackgroundAsync(Arg.Any<BackgroundLoad>(), Arg.Any<CancellationToken>());
+    }
+
     /// <summary>The pool owes another track once the screen says the last one played out.</summary>
     [Fact]
     public async Task TheScreenSaysTheBedEnded_PlaysTheNextTrack()

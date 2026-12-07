@@ -39,7 +39,8 @@ public class AdService : BaseService, IAdService, IDisposable
         IPerformanceService performances,
         TimeProvider time,
         IOptions<ServiceOptions> options,
-        IMessageBroker broker)
+        IMessageBroker broker,
+        AdGapForecast? forecast = null)
         : base(logger)
     {
         _broker = broker;
@@ -52,6 +53,7 @@ public class AdService : BaseService, IAdService, IDisposable
         _options = options.Value;
 
         _playback.PerformanceEnded += OnPerformanceEnded;
+        forecast?.AnswerWith(IsDueAfterSongAsync);
 
         // A venue's ad playlist can be chosen mid-shift; without this the play button stays hidden until
         // a song ends, which is the one moment a host is not looking for it.
@@ -142,6 +144,32 @@ public class AdService : BaseService, IAdService, IDisposable
         {
             // Never fatal: a broken ad must not stop the queue moving on to the next singer.
             Logger.LogError(ex, "Failed to play an ad after a performance");
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>Whether the gap after the song now ending will take an ad, asked as it starts to end.</summary>
+    /// <remarks>The same rules as <see cref="IsDueAsync"/>, read as they will stand once the song is
+    /// over: it counts as sung, and it leaves the queue. Moves nothing.</remarks>
+    internal async Task<bool> IsDueAfterSongAsync(Guid? endingPerformanceId)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            var (venue, pool) = await ReadActiveAsync();
+            if (venue is null || pool is null)
+                return false;
+
+            return pool.AdTrigger switch
+            {
+                AdTriggerMode.EveryNPerformances => PerformancesSinceLastAd + 1 >= Interval(pool),
+                AdTriggerMode.EveryNMinutes => await IsDueAsync(pool),
+                AdTriggerMode.OnIdle => (await _performances.ReadQueuedAsync()).All(p => p.Id == endingPerformanceId),
+                _ => false,
+            };
         }
         finally
         {

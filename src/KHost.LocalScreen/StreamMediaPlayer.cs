@@ -156,10 +156,10 @@ internal sealed class StreamMediaPlayer
     }
 
     /// <summary>Points the second channel at a stream with no song position of its own.</summary>
-    public void LoadBackground(string url, bool autoPlay)
+    public void LoadBackground(string url, bool autoPlay, TimeSpan? fadeIn = null)
     {
         _logger.LogInformation("Loading background stream {Url}", url);
-        Send(new { type = "bg-load", url, autoplay = autoPlay });
+        Send(new { type = "bg-load", url, autoplay = autoPlay, fadeInMs = (int)Math.Max(0, (fadeIn ?? TimeSpan.Zero).TotalMilliseconds) });
     }
 
     public void PlayBackground() => Send(new { type = "bg-play" });
