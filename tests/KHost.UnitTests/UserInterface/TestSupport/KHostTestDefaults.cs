@@ -66,7 +66,7 @@ internal static class KHostTestDefaults
         // The real clock at its default cut-off: a panel counting tonight's tips needs one, and a
         // fixture testing that registers its own over a fake time.
         context.Services.AddSingleton<IShowNightClock>(
-            new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), TimeProvider.System));
+            new ShowNightClock(TimeProvider.System));
 
         // Every setting at its default; a fixture that needs one set registers its own after this.
         var held = new AppSettingsHolder();

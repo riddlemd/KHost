@@ -5,7 +5,8 @@ using Microsoft.AspNetCore.Components.Forms;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
-/// <summary>The venue dialog's "General" section: the placeholder image.</summary>
+/// <summary>The venue dialog's "General" section: the placeholder image, and what is true of the
+/// room rather than of the computer.</summary>
 public partial class EditVenueGeneral
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
@@ -23,5 +24,39 @@ public partial class EditVenueGeneral
     {
         Model.BrandingImageScaling = scaling;
         EditContext.NotifyChanged(nameof(EditVenueModel.BrandingImageScaling));
+    }
+
+    // Fixed when the dialog opens: the venue's own cut-off, kept on offer whatever is picked since.
+    private int? _storedMinutes;
+
+    /// <summary>Every whole hour from midnight, plus the venue's cut-off when it sits between hours
+    /// (carried from a hand-edited App Setting): an unmatched select value renders blank, and saving
+    /// that would move it.</summary>
+    private IReadOnlyList<int> NightEndsAtChoices
+    {
+        get
+        {
+            var hours = Enumerable.Range(0, 24).Select(hour => hour * 60).ToList();
+            var stored = _storedMinutes ??= NightEndsAtMinutes;
+
+            return hours.Contains(stored) ? hours : [.. hours.Append(stored).Order()];
+        }
+    }
+
+    // In minutes from midnight: the select's values go through Convert.ChangeType, which has no TimeOnly.
+    private int NightEndsAtMinutes => Model.NightEndsAt.Hour * 60 + Model.NightEndsAt.Minute;
+
+    private void SetNightEndsAt(int minutes)
+    {
+        Model.NightEndsAt = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minutes));
+        EditContext.NotifyChanged(nameof(EditVenueModel.NightEndsAt));
+    }
+
+    private static string NightEndsAtLabel(int minutes)
+    {
+        var (hour, minute) = (minutes / 60, minutes % 60);
+        var twelveHour = hour % 12 == 0 ? 12 : hour % 12;
+
+        return $"{twelveHour}:{minute:00} {(hour < 12 ? "am" : "pm")}";
     }
 }

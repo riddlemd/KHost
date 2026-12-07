@@ -352,7 +352,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
             .OfType<Performance>()
             .ToList();
 
-        // Songs sung tonight, from the show night's start (App Settings → Tonight), in one query.
+        // Songs sung tonight, from the show night's start (the venue's Night ends at), in one query.
         _sungTonight = await PerformanceService.CountSungSinceAsync(
             SingerQueueService.Users.Select(u => u.Id), ShowNight.TonightStartedAtUtc());
 

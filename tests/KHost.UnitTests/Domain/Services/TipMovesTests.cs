@@ -32,7 +32,7 @@ public class TipMovesTests : IDisposable
         _queue.Users.Returns(_ => _waiting.ToList());
         _time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(-6), "Test", "Test"));
         _moves = new TipMoves(_broker, _queue,
-            new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), _time),
+            new ShowNightClock(_time),
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), _time);
     }
 

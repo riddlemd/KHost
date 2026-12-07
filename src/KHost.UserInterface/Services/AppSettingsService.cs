@@ -116,13 +116,6 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
 
-        // Read through the clock's own parse, so the page shows the cut-off the host actually counts
-        // from: a hand-edited value that names no time is 4:00 am to both.
-        new AppSettingDescriptor<TimeOnly>(
-            ShowNightClock.ServiceOptions.SectionName, nameof(ShowNightClock.ServiceOptions.NightEndsAt), s => s.NightEndsAt,
-            (configuration, path) => ShowNightClock.ReadNightEndsAt(configuration[path]),
-            ShowNightClock.WriteNightEndsAt),
-
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
             BreakMusicService.ServiceOptions.DefaultFadeDuration, BreakMusicFadeChoice),
@@ -398,6 +391,31 @@ internal sealed class AppSettingsService : IAppSettingsService
 
                 section[setting.Key] = value;
             }
+
+            await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
+        }
+        finally
+        {
+            _overlayLock.Release();
+        }
+    }
+
+    /// <summary>What the overlay holds under a key no setting reads any more, because it moved to the
+    /// venue; null when it holds none.</summary>
+    internal string? ReadRetired(string section, string key) => _configuration[$"{section}:{key}"];
+
+    /// <summary>Takes a retired key out of the overlay, and its section with it once empty, keeping
+    /// every other key as it is.</summary>
+    internal async Task RemoveRetiredAsync(string section, string key)
+    {
+        await _overlayLock.WaitAsync();
+        try
+        {
+            var overlay = await ReadOverlayAsync();
+            if (overlay[section] is not JsonObject holder || !holder.Remove(key))
+                return;
+
+            if (holder.Count == 0) overlay.Remove(section);
 
             await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
         }

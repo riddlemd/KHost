@@ -712,6 +712,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<string>("NextSingerWordEdgeColor");
 
+                            b1.Property<TimeOnly?>("NightEndsAt");
+
                             b1.Property<bool>("PromptBeforeRemovingPerformance");
 
                             b1.Property<bool>("PromptBeforeRemovingSinger");

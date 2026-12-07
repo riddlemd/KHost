@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.QueueRotation;
+using KHost.Common.Chronography;
 using KHost.Common.Display;
 
 namespace KHost.UserInterface.Models;
@@ -143,6 +144,9 @@ public class EditVenueModel
     /// <summary>Null takes the image's own answer, which is what a venue that never asks gets.</summary>
     public ImageScaling? BrandingImageScaling { get; set; }
 
+    /// <summary>When this venue's night ends; shown as 4:00 am for a venue that never chose.</summary>
+    public TimeOnly NightEndsAt { get; set; } = ShowNight.DefaultEndsAt;
+
     /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
@@ -250,6 +254,7 @@ public class EditVenueModel
             // anyway, and saving that back changes nothing.
             QrCodeSource = settings.QrCodeSource,
             BrandingImageScaling = settings.BrandingImageScaling,
+            NightEndsAt = settings.NightEndsAt ?? ShowNight.DefaultEndsAt,
             NextSingerBackground = settings.NextSingerBackground,
             AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
@@ -324,6 +329,7 @@ public class EditVenueModel
         venue.Settings.MarqueeDividerShape = MarqueeDividerShape;
         venue.Settings.QrCodeSource = QrCodeSource;
         venue.Settings.BrandingImageScaling = BrandingImageScaling;
+        venue.Settings.NightEndsAt = NightEndsAt;
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.

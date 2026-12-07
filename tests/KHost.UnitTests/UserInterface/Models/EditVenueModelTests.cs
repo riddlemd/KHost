@@ -344,6 +344,7 @@ public class EditVenueModelTests
         VisualisationPlaylistId = Guid.NewGuid(),
         NextSingerBackground = NextSingerBackground.Visualisation,
         AutoAnnounceNextSinger = true,
+        NightEndsAt = new TimeOnly(2, 0),
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,

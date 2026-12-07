@@ -50,6 +50,11 @@ public class Venue : RepositoryModel
 
         /// <summary>Whether tipping is offered at this venue at all.</summary>
         public bool TippingEnabled { get; set; } = true;
+
+        /// <summary>The local time of day one show night ends and the next begins at this venue: tips,
+        /// songs sung tonight and the first-time boost count from it. Null is 4:00 am, so a show
+        /// running past midnight stays one night.</summary>
+        public TimeOnly? NightEndsAt { get; set; }
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

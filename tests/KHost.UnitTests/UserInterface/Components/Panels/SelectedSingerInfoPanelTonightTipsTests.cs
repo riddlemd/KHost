@@ -19,7 +19,7 @@ public class SelectedSingerInfoPanelTonightTipsTests : BunitContext
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly ITipsService _tips = Substitute.For<ITipsService>();
     private readonly FakeTimeProvider _time = new();
-    private readonly TestOptionsMonitor<ShowNightClock.ServiceOptions> _night = new(new());
+    private readonly ShowNightClock _clock;
     private readonly KHostUser _singer = new() { Id = Guid.NewGuid(), Name = "Ann" };
 
     public SelectedSingerInfoPanelTonightTipsTests()
@@ -45,7 +45,8 @@ public class SelectedSingerInfoPanelTonightTipsTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaSearchService>());
         Services.AddSingleton(Substitute.For<IUserGroupsService>());
         Services.AddSingleton(_tips);
-        Services.AddSingleton<IShowNightClock>(new ShowNightClock(_night, _time));
+        _clock = new ShowNightClock(_time, _venues);
+        Services.AddSingleton<IShowNightClock>(_clock);
     }
 
     private Tip TipAt(int day, int hour, int cents)
@@ -67,10 +68,12 @@ public class SelectedSingerInfoPanelTonightTipsTests : BunitContext
     }
 
     [Fact]
-    public void TonightsTips_CountFromTheCutOffTheHostSet()
+    public async Task TonightsTips_CountFromTheVenuesCutOff()
     {
         // Ending the night at midnight puts Friday 10 pm in the night before.
-        _night.Set(new() { NightEndsAt = "00:00" });
+        _venues.ReadSelectedVenueAsync().Returns(new Venue
+        { Id = Guid.NewGuid(), Name = "Bar", Settings = new Venue.VenueSettings { NightEndsAt = TimeOnly.MinValue } });
+        await _clock.RefreshAsync();
         _tips.GetByUserIdAsync(_singer.Id).Returns([TipAt(16, 4, 500), TipAt(16, 7, 200)]);
 
         var panel = Render<SelectedSingerInfoPanel>();

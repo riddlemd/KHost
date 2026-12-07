@@ -48,7 +48,7 @@ public sealed class TipMovesWithTheQueueTests : IDisposable
             _users, _performancesRepository, venues, Substitute.For<IAnalyticsService>(),
             new QueueRotationStrategyFactory([new FifoStrategy()]), Substitute.For<IShowNightClock>(), _broker);
         _tipMoves = new TipMoves(_broker, _queue,
-            new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), _time),
+            new ShowNightClock(_time),
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), _time);
     }
 

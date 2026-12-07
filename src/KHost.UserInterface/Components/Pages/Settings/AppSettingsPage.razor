@@ -374,28 +374,6 @@
 
                     <section class="kh-app-settings__panel kh-card">
                         <div class="kh-card__header">
-                            <Icon Name="moon-stars" />
-                            <span class="kh-card__title">Tonight</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Night ends at" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        "Tonight" counts from this time: tips, songs sung tonight and the
-                                        first-time boost. Default 4:00 am.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="int" Id="night-ends-at" Choices="NightEndsAtChoices"
-                                                  Value="NightEndsAtMinutes" ValueChanged="SetNightEndsAt"
-                                                  Label="NightEndsAtLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
-
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
                             <Icon Name="list-ol" />
                             <span class="kh-card__title">Pagination</span>
                         </div>

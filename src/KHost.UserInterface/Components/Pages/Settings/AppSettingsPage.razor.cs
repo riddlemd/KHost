@@ -259,34 +259,6 @@ public partial class AppSettingsPage : IDisposable
 
     private static string VenueBackgroundsLabel(VenueBackgrounds backgrounds) => $"{backgrounds} Backgrounds";
 
-    /// <summary>Every whole hour from midnight, plus the stored cut-off when a hand edit put it
-    /// between hours: an unmatched select value renders blank, and saving that would move it.</summary>
-    private IReadOnlyList<int> NightEndsAtChoices
-    {
-        get
-        {
-            var hours = Enumerable.Range(0, 24).Select(hour => hour * 60).ToList();
-            var stored = MinutesOf(AppSettings.Current.NightEndsAt);
-
-            return hours.Contains(stored) ? hours : [.. hours.Append(stored).Order()];
-        }
-    }
-
-    // In minutes from midnight: the select's values go through Convert.ChangeType, which has no TimeOnly.
-    private int NightEndsAtMinutes => MinutesOf(_model.NightEndsAt);
-
-    private void SetNightEndsAt(int minutes) => _model.NightEndsAt = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minutes));
-
-    private static int MinutesOf(TimeOnly time) => time.Hour * 60 + time.Minute;
-
-    private static string NightEndsAtLabel(int minutes)
-    {
-        var (hour, minute) = (minutes / 60, minutes % 60);
-        var twelveHour = hour % 12 == 0 ? 12 : hour % 12;
-
-        return $"{twelveHour}:{minute:00} {(hour < 12 ? "am" : "pm")}";
-    }
-
     private static string GraphicsScaleLabel(int height) => height switch
     {
         GraphicsScaling.Off => "Off",

@@ -1,13 +1,17 @@
 using System.Globalization;
+using KHost.Abstractions.Messaging;
+using KHost.Abstractions.Messaging.Messages;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Services;
 using KHost.Common.Chronography;
-using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
 
-/// <summary>When tonight began, by the host's own cut-off (App Settings → Tonight, 4:00 am unless
-/// changed): what "tonight" means for tips, songs sung tonight and the first-time boost.</summary>
-/// <remarks>Domain, not Abstractions: the cut-off is this machine's setting. The rule itself is
-/// <see cref="ShowNight"/>.</remarks>
+/// <summary>When tonight began, by the selected venue's own cut-off (Edit Venue → General → Night
+/// ends at, 4:00 am unless changed): what "tonight" means for tips, songs sung tonight and the
+/// first-time boost.</summary>
+/// <remarks>The rule itself is <see cref="ShowNight"/>.</remarks>
 public interface IShowNightClock
 {
     /// <summary>When the current night began, in UTC.</summary>
@@ -19,37 +23,57 @@ public interface IShowNightClock
 }
 
 /// <inheritdoc />
-/// <remarks>Reads the setting and the clock on every call, so a save applies at once and a night
-/// ends while KHost runs.</remarks>
-public sealed class ShowNightClock : IShowNightClock
+/// <remarks>Reads the clock on every call, so a night ends while KHost runs. The cut-off is kept
+/// from the selected venue as last read (<see cref="Venue.VenueSettings.NightEndsAt"/>): the answers
+/// here are asked for where nothing can wait on the database. It is read again on every
+/// <see cref="SelectedVenueChanged"/>, so another venue selected, or the selected one saved, counts at
+/// once; <see cref="RefreshAsync"/> reads it at startup, once the venue is restored.</remarks>
+public sealed class ShowNightClock : IShowNightClock, IDisposable
 {
-    public sealed class ServiceOptions
-    {
-        public const string SectionName = "Show";
-
-        /// <summary>The local time of day the night ends and the next begins, as <c>HH:mm</c>.</summary>
-        /// <remarks>Text rather than a <see cref="TimeOnly"/>: a hand-edited value that names no time
-        /// reads as the default instead of failing the bind.</remarks>
-        public string? NightEndsAt { get; set; }
-    }
-
-    private readonly IOptionsMonitor<ServiceOptions> _options;
     private readonly TimeProvider _time;
+    private readonly IVenuesService? _venues;
+    private readonly ILogger<ShowNightClock>? _logger;
+    private readonly IDisposable? _subscription;
 
-    public ShowNightClock(IOptionsMonitor<ServiceOptions> options, TimeProvider time)
+    // Minutes from midnight: one word, so a reader never sees half of a change.
+    private volatile int _endsAtMinutes = MinutesOf(ShowNight.DefaultEndsAt);
+
+    /// <param name="venues">Left out, the cut-off stays 4:00 am.</param>
+    public ShowNightClock(
+        TimeProvider time, IVenuesService? venues = null, IMessageBroker? broker = null, ILogger<ShowNightClock>? logger = null)
     {
-        _options = options;
         _time = time;
+        _venues = venues;
+        _logger = logger;
+        _subscription = broker?.Subscribe<SelectedVenueChanged>((_, _) => RefreshAsync());
     }
 
-    private TimeOnly NightEndsAt => ReadNightEndsAt(_options.CurrentValue.NightEndsAt);
+    private TimeOnly NightEndsAt => TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(_endsAtMinutes));
 
-    /// <summary>The cut-off as configured; <see cref="ShowNight.DefaultEndsAt"/> when unset or unreadable.</summary>
+    /// <summary>Takes the cut-off from the selected venue as stored now; 4:00 am when none is selected
+    /// or it names none.</summary>
+    /// <remarks>Never throws: a venue that cannot be read keeps the cut-off already held.</remarks>
+    public async Task RefreshAsync()
+    {
+        if (_venues is null) return;
+
+        try
+        {
+            var venue = await _venues.ReadSelectedVenueAsync();
+            _endsAtMinutes = MinutesOf(venue?.Settings.NightEndsAt ?? ShowNight.DefaultEndsAt);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Counting tonight from {NightEndsAt} still: the selected venue could not be read", NightEndsAt);
+        }
+    }
+
+    private static int MinutesOf(TimeOnly time) => time.Hour * 60 + time.Minute;
+
+    /// <summary>A cut-off as App Settings kept it before it moved to the venue (<c>HH:mm</c>);
+    /// <see cref="ShowNight.DefaultEndsAt"/> when unset or unreadable.</summary>
     public static TimeOnly ReadNightEndsAt(string? configured)
         => TimeOnly.TryParse(configured, CultureInfo.InvariantCulture, out var endsAt) ? endsAt : ShowNight.DefaultEndsAt;
-
-    /// <summary>How a cut-off is written to configuration, read back by <see cref="ReadNightEndsAt"/>.</summary>
-    public static string WriteNightEndsAt(TimeOnly endsAt) => endsAt.ToString("HH:mm", CultureInfo.InvariantCulture);
 
     public DateTime TonightStartedAtUtc()
         => ShowNight.StartUtc(_time.GetUtcNow().UtcDateTime, NightEndsAt, _time.LocalTimeZone);
@@ -62,4 +86,6 @@ public sealed class ShowNightClock : IShowNightClock
         return utc >= ShowNight.StartUtc(now, endsAt, _time.LocalTimeZone)
             && utc < ShowNight.EndUtc(now, endsAt, _time.LocalTimeZone);
     }
+
+    public void Dispose() => _subscription?.Dispose();
 }

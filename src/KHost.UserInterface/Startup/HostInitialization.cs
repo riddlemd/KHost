@@ -68,6 +68,12 @@ internal static class HostInitialization
         InitializeOrExit("Venue initialization",
             () => app.Services.GetRequiredService<IVenuesService>().InitializeAsync());
 
+        // Before the queue, which counts tonight's songs: the night is the selected venue's.
+        InitializeOrWarn("Night ends at migration",
+            () => ActivatorUtilities.CreateInstance<NightEndsAtMigration>(app.Services).RunAsync());
+        InitializeOrWarn("Show night initialization",
+            () => app.Services.GetRequiredService<KHost.Domain.Services.ShowNightClock>().RefreshAsync());
+
         InitializeOrExit("Singer queue initialization",
             () => app.Services.GetRequiredService<ISingerQueueService>().InitializeAsync());
 

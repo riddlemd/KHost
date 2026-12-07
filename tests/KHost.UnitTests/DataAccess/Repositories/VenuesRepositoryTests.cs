@@ -43,6 +43,21 @@ public class VenuesRepositoryTests : IDisposable
         Assert.Equal("The Annex", (await _repository.ReadAsync(annex.Id))!.Name);
     }
 
+    /// <summary>What is true of the room rather than the computer is stored with the venue, and a venue
+    /// saved before they moved there reads as naming neither.</summary>
+    [Fact]
+    public async Task UpdateAsync_KeepsTheRoomsOwnSettings_AndAVenueSavedBeforeThemNamesNone()
+    {
+        var venue = await _repository.CreateAsync(new Venue { Name = "The Alley" });
+        Assert.Null((await _repository.ReadAsync(venue.Id))!.Settings.NightEndsAt);
+
+        var edited = (await _repository.ReadAsync(venue.Id))!;
+        edited.Settings.NightEndsAt = new TimeOnly(2, 30);
+        await _repository.UpdateAsync(edited);
+
+        Assert.Equal(new TimeOnly(2, 30), (await _repository.ReadAsync(venue.Id))!.Settings.NightEndsAt);
+    }
+
     [Fact]
     public async Task CreateAsync_AllowsDistinctNames()
     {
