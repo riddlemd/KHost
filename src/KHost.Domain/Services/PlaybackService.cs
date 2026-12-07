@@ -83,6 +83,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // Not re-entrant: nothing that holds it may reach LoadFromStartAsync or PlayAsync.
     private readonly SemaphoreSlim _reloadLock = new(1, 1);
 
+    // Load and Play take turns. A play checked against the state and then sent after a newer load
+    // went out told the screen to play the old song, and the newer load then left it holding a
+    // stopped one, with the console reading Playing and skipping the play that load was owed.
+    // Taken before _reloadLock, never while holding it.
+    private readonly SemaphoreSlim _startLock = new(1, 1);
+
     private readonly PlaybackClock _clock;
     private readonly DisplayLink _link;
     private readonly AdChannels _ads;
@@ -345,6 +351,19 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     public async Task LoadAsync(Performance performance, Media media)
     {
+        await _startLock.WaitAsync();
+        try
+        {
+            await LoadInTurnAsync(performance, media);
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
+    private async Task LoadInTurnAsync(Performance performance, Media media)
+    {
         // Broken was already unplayable in spirit; a download still in flight is the same refusal
         // for a different reason, so the check is against Ready rather than either status by name.
         if (media.Status != MediaStatus.Ready)
@@ -554,6 +573,19 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     }
 
     public async Task PlayAsync()
+    {
+        await _startLock.WaitAsync();
+        try
+        {
+            await PlayInTurnAsync();
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
+    private async Task PlayInTurnAsync()
     {
         // Media rather than performance: an ad is loaded the same way and has no singer.
         if (CurrentMedia is null || State == PlaybackState.Playing) return;

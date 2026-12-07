@@ -3194,6 +3194,103 @@ public class PlaybackServiceTests : IDisposable
         await _breakMusic.DidNotReceive().RestoreAsync(Arg.Any<CancellationToken>());
     }
 
+    /// <summary>A second start (a click again while the bed fades, a held Ctrl+Enter) lands while the
+    /// first is still loading. Whatever order they finish in, the screen's last load must be followed
+    /// by a play: a load after the last play leaves the screen holding a stopped song while the
+    /// console runs its playhead as if it were playing.</summary>
+    [Fact]
+    public async Task TwoStartsWhileTheBedFades_TheScreenIsToldToPlayAfterItsLastLoad()
+    {
+        var (performance, media) = DriveAReceiver();
+
+        // The bed takes its time going down for the second start, as it does when that start
+        // queues behind the first one's fade.
+        var firstBedDown = new TaskCompletionSource();
+        var secondBedDown = new TaskCompletionSource();
+        _breakMusic.SuspendAsync(Arg.Any<CancellationToken>()).Returns(_ => firstBedDown.Task, _ => secondBedDown.Task);
+
+        var first = LoadAndPlayAsync(performance, media);
+        var second = LoadAndPlayAsync(performance, media);
+        firstBedDown.SetResult();
+        await first;
+        secondBedDown.SetResult();
+        await second;
+
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        Assert.Equal([nameof(IDisplayProvider.LoadAsync), nameof(IDisplayProvider.PlayAsync)], TransportSent().TakeLast(2));
+    }
+
+    /// <summary>The same two starts with the bed down for both at once: the loads go out first and
+    /// a play still follows the last of them.</summary>
+    [Fact]
+    public async Task TwoStartsReleasedTogether_TheScreenIsToldToPlayAfterItsLastLoad()
+    {
+        var (performance, media) = DriveAReceiver();
+        var bedDown = new TaskCompletionSource();
+        _breakMusic.SuspendAsync(Arg.Any<CancellationToken>()).Returns(_ => bedDown.Task);
+
+        var first = LoadAndPlayAsync(performance, media);
+        var second = LoadAndPlayAsync(performance, media);
+        bedDown.SetResult();
+        await Task.WhenAll(first, second);
+
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        Assert.Equal(nameof(IDisplayProvider.PlayAsync), TransportSent()[^1]);
+    }
+
+    /// <summary>A start landing after the first song is already playing reloads it, and the reload
+    /// is played too: the console never reads Playing over a screen holding a stopped load.</summary>
+    [Fact]
+    public async Task AStartAfterTheFirstIsPlaying_IsPlayedAfterItsLoad()
+    {
+        var (performance, media) = DriveAReceiver();
+
+        await LoadAndPlayAsync(performance, media);
+        await LoadAndPlayAsync(performance, media);
+
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        Assert.Equal(
+            [nameof(IDisplayProvider.LoadAsync), nameof(IDisplayProvider.PlayAsync), nameof(IDisplayProvider.LoadAsync), nameof(IDisplayProvider.PlayAsync)],
+            TransportSent());
+    }
+
+    /// <summary>The host's Play pressed while a song is still loading waits for that load: the screen
+    /// gets the song before it is told to play it, never a play for nothing followed by a load.</summary>
+    [Fact]
+    public async Task PlayPressedWhileTheSongLoads_GoesOutAfterTheLoad()
+    {
+        var (performance, media) = DriveAReceiver();
+        var bedDown = new TaskCompletionSource();
+        _breakMusic.SuspendAsync(Arg.Any<CancellationToken>()).Returns(_ => bedDown.Task);
+
+        var load = _service.LoadAsync(performance, media);
+        var play = _service.PlayAsync();
+        bedDown.SetResult();
+        await Task.WhenAll(load, play);
+
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        Assert.Equal([nameof(IDisplayProvider.LoadAsync), nameof(IDisplayProvider.PlayAsync)], TransportSent());
+    }
+
+    private (Performance Performance, Media Media) DriveAReceiver()
+    {
+        ConnectScreens(0);
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        return CreatePerformance();
+    }
+
+    private async Task LoadAndPlayAsync(Performance performance, Media media)
+    {
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+    }
+
+    /// <summary>The loads and plays sent to the display, in the order they went.</summary>
+    private List<string> TransportSent() => _display.ReceivedCalls()
+        .Select(c => c.GetMethodInfo().Name)
+        .Where(n => n is nameof(IDisplayProvider.LoadAsync) or nameof(IDisplayProvider.PlayAsync))
+        .ToList();
+
     // Rotation is what the next singer is waiting on, so the bed must not come back ahead of it.
     [Fact]
     public async Task PlaybackEnding_RestoresBreakMusicAfterRotating()
