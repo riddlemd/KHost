@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 // Key and tempo, off the Now Playing header. The panel opens down into the card's own body rather
 // than floating over the page, so it needs no fixed positioning and the card's overflow bounds it.
 .kh-song-controls {
@@ -104,10 +106,8 @@
     // Capped, so a stems-only format with a very long singer name cannot push the panel off the card.
     .kh-song-control__label {
         max-width: 12rem;
-        overflow: hidden;
+        @include truncate.one-line;
         font-size: 0.66rem;
-        white-space: nowrap;
-        text-overflow: ellipsis;
     }
 
     .kh-song-control__value {

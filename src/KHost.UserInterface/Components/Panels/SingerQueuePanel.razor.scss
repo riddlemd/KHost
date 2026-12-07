@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-card__body.kh-singer-queue-panel__add {
     // Beats the queue column's blanket overflow on .kh-card__body, which would crop the picker's
     // menu to the height of the form.
@@ -114,9 +116,7 @@
             &__name {
                 font-weight: 600;
                 color: var(--kh-text);
-                overflow: hidden;
-                text-overflow: ellipsis;
-                white-space: nowrap;
+                @include truncate.one-line;
             }
 
             // Queued, wait and sung tonight on one line, each an icon and a figure; a narrow

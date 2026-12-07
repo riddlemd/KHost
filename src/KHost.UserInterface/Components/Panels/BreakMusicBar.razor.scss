@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-break-music-bar {
     display: flex;
     align-items: center;
@@ -53,9 +55,7 @@
         text-transform: none;
         letter-spacing: normal;
         font-weight: 400;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @include truncate.one-line;
 
         &--idle {
             color: var(--kh-text-muted);
@@ -68,9 +68,7 @@
         font-weight: 400;
         color: var(--kh-text-muted);
         font-size: 0.8125rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        @include truncate.one-line;
     }
 
     &__controls {

@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 // A short list of tonight's singers to hand a song to.
 .kh-move-to-singer {
     &__search {
@@ -43,11 +45,8 @@
 
     &__name {
         flex: 1;
-        min-width: 0;
-        overflow: hidden;
+        @include truncate.one-line;
         font-weight: 600;
-        white-space: nowrap;
-        text-overflow: ellipsis;
     }
 
     &__queued {
@@ -55,4 +54,16 @@
         color: var(--kh-text-muted);
         font-size: 0.8rem;
     }
+}
+
+// One line in the header: the title gives way with "…" and "to…" stays after it.
+.kh-move-to-singer__heading {
+    display: flex;
+    align-items: center;
+    gap: 0.35em;
+    min-width: 0;
+}
+
+.kh-move-to-singer__song {
+    @include truncate.one-line;
 }

@@ -4,5 +4,5 @@
   "Target": "wwwroot/css",
   "GenerateScopedCss": true,
   "ScopedCssFolders": [ "Components" ],
-  "Arguments": "--style=compressed --no-source-map"
+  "Arguments": "--style=compressed --no-source-map --load-path=wwwroot/scss"
 }

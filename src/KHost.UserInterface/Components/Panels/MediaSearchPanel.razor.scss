@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-media-search-panel {
     // Keyed to the panel: the splitter sets its width independently of the window's.
     container: kh-media-search / inline-size;
@@ -137,8 +139,7 @@
 .kh-media-search-panel__col--text {
     width: 50%;
     max-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    @include truncate.one-line;
 }
 
 
@@ -199,9 +200,7 @@
 // A label longer than the column gives way rather than spilling out of it: the icon and the
 // button's own tooltip still say which action it is.
 .kh-media-search-panel__action-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    @include truncate.one-line;
 }
 
 

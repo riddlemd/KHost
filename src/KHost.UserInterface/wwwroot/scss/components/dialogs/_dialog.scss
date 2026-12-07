@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-dialog {
     background: var(--kh-bg-card);
     border: 1px solid var(--kh-border-bright);
@@ -27,6 +29,15 @@
         border-bottom: 1px solid var(--kh-border);
         background: var(--kh-border);
         border-radius: var(--kh-radius-lg) var(--kh-radius-lg) 0 0;
+
+        // One line whatever the title holds (a song's name, a singer's); the close button keeps its place.
+        > span {
+            @include truncate.one-line;
+        }
+
+        > button {
+            flex-shrink: 0;
+        }
     }
 
     &__body {
