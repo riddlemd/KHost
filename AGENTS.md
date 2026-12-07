@@ -291,6 +291,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 
 - The break music card is presentation, not a service: the display provider applies these rules itself from `IBreakMusicService.State`, `CurrentTrack` and the venue's settings, and sends the card whole on every change, like the marquee (`LocalScreenDisplayProvider` for the local screen).
 - **The fade length is the host's**: `IBreakMusicSettings.FadeDuration` (App Settings → Break music → Fade, `BreakMusic:FadeDuration`), read live by every provider and passed as the suspend's `StopAsync` hint. A provider declares no fade setting of its own.
+- **What a song does to the bed is one choice**: App Settings → Break music → During a singer's song (`BreakMusic:DuringSong`): stop and carry on with the same track (default), stop and play a new track, or keep it playing silent. Silent asks the provider's optional `MuteAsync`/`UnmuteAsync` (contracts 1.4.0); a provider that says no is stopped as before. A provider's `StopAsync` while muted must put its level back, and KHost stops a muted bed on close.
 - **It shows what is *playing*, not what is cued.** A host's pause and the hand-off to a singer take it down. `Suspended` counts as not playing.
 - Off for a venue that has never set it (missing key reads as off; no backfill).
 - No title → no card. No artist → no second line.

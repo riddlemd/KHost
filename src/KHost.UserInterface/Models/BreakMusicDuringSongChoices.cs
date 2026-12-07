@@ -10,6 +10,7 @@ public static class BreakMusicDuringSongChoices
     public static string Label(BreakMusicDuringSong choice) => choice switch
     {
         BreakMusicDuringSong.NewTrack => "Stop it, then play a new track",
+        BreakMusicDuringSong.KeepPlayingSilent => "Keep it playing, silent",
         _ => "Stop it, then carry on with the same track",
     };
 }

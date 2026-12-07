@@ -42,6 +42,10 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
     /// <summary>True while a song or an ad holds the room, kept here not asked of playback.</summary>
     private bool _roomTaken;
 
+    /// <summary>True while the bed is suspended by silencing it rather than stopping it, so the
+    /// restore brings back what was actually done, whatever the setting says by then.</summary>
+    private bool _muted;
+
     public BreakMusicState State { get; private set; } = BreakMusicState.Stopped;
 
     public BreakMusicTrack? CurrentTrack => _activeProvider?.CurrentTrack;
@@ -174,6 +178,8 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
 
         await RunLockedAsync(async () =>
         {
+            // A silenced bed is stopped like any other: the provider puts its level back.
+            _muted = false;
             await provider.StopAsync(cancellationToken: cancellationToken);
             State = BreakMusicState.Stopped;
         }, cancellationToken);
@@ -260,7 +266,11 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
             if (State != BreakMusicState.Playing)
                 return false;
 
-            await provider.StopAsync(_options.CurrentValue.Fade, cancellationToken);
+            _muted = _options.CurrentValue.DuringSong == BreakMusicDuringSong.KeepPlayingSilent
+                && await TryMuteAsync(provider, cancellationToken);
+
+            if (!_muted)
+                await provider.StopAsync(_options.CurrentValue.Fade, cancellationToken);
 
             State = BreakMusicState.Suspended;
             return true;
@@ -269,7 +279,9 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         if (!suspended)
             return;
 
-        Logger.LogInformation("Break music suspended for something with its own audio");
+        Logger.LogInformation(_muted
+            ? "Break music silenced, still playing, for something with its own audio"
+            : "Break music suspended for something with its own audio");
 
         _broker.Announce(new BreakMusicChanged());
     }
@@ -283,6 +295,9 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         // Suspended is only ever reached from Playing, so this one check carries the whole rule:
         // a bed the host paused or stopped never entered this state and is left where they put it.
         if (State != BreakMusicState.Suspended)
+            return;
+
+        if (_muted && await UnmuteAsync(cancellationToken))
             return;
 
         if (_options.CurrentValue.DuringSong == BreakMusicDuringSong.NewTrack && await SkipToNextTrackAsync(cancellationToken))
@@ -335,6 +350,82 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
             return false;
 
         Logger.LogInformation("Break music back on a new track after the song");
+
+        _broker.Announce(new BreakMusicChanged());
+        return true;
+    }
+
+    /// <summary>Called as KHost closes: a bed kept silent under a singer is stopped, so another app is
+    /// never left playing turned down to nothing. Anything else is left as it is: break music may
+    /// outlive KHost on purpose.</summary>
+    public async Task StopIfSilencedAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_muted)
+            return;
+
+        Logger.LogInformation("Stopping break music kept silent under a song, as KHost closes");
+
+        await StopAsync(cancellationToken);
+    }
+
+    /// <summary>Caller holds the lock. False sends the suspend down the ordinary stop.</summary>
+    private async Task<bool> TryMuteAsync(IBreakMusicProvider provider, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await provider.MuteAsync(_options.CurrentValue.Fade, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "{Provider} could not go silent for the song; stopping it instead", provider.SourceName);
+            return false;
+        }
+    }
+
+    /// <summary>Brings a silenced bed back up from wherever it has got to.</summary>
+    /// <returns>False when it is not plainly playing afterwards, so the caller starts it as usual. A
+    /// failed unmute stops the provider first, which puts its level back.</returns>
+    private async Task<bool> UnmuteAsync(CancellationToken cancellationToken)
+    {
+        if (_activeProvider is not { } provider)
+            return false;
+
+        var unmuted = await RunLockedAsync(async () =>
+        {
+            _muted = false;
+
+            try
+            {
+                await provider.UnmuteAsync(_options.CurrentValue.Fade, cancellationToken);
+
+                // A playlist that ran out under the singer has nothing left to bring up.
+                if (await provider.ReadPlaybackAsync(cancellationToken) is BreakMusicPlayback.Stopped or BreakMusicPlayback.Paused)
+                    return false;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Logger.LogWarning(ex, "{Provider} could not come back up after the song; starting it afresh", provider.SourceName);
+
+                try
+                {
+                    await provider.StopAsync(cancellationToken: cancellationToken);
+                }
+                catch (Exception stopError) when (stopError is not OperationCanceledException)
+                {
+                    Logger.LogWarning(stopError, "{Provider} could not be stopped either", provider.SourceName);
+                }
+
+                return false;
+            }
+
+            State = BreakMusicState.Playing;
+            return true;
+        }, cancellationToken);
+
+        if (!unmuted)
+            return false;
+
+        Logger.LogInformation("Break music back up after the song, where it had got to");
 
         _broker.Announce(new BreakMusicChanged());
         return true;

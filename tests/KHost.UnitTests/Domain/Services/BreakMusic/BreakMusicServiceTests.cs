@@ -621,6 +621,217 @@ public class BreakMusicServiceTests : IDisposable
         Assert.Equal(BreakMusicState.Playing, _service.State);
     }
 
+    // --- kept playing silently through a song (BreakMusic:DuringSong = KeepPlayingSilent) ---
+
+    private static readonly TimeSpan Fade = BreakMusicService.ServiceOptions.DefaultFadeDuration;
+
+    private void Silent(bool providerCan = true)
+    {
+        _appSettings.DuringSong = BreakMusicDuringSong.KeepPlayingSilent;
+        _provider.MuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(providerCan));
+    }
+
+    [Fact]
+    public async Task SuspendAsync_KeepPlayingSilent_MutesRatherThanStops()
+    {
+        Silent();
+        await PlayingAsync();
+
+        await _service.SuspendAsync();
+
+        await _provider.Received(1).MuteAsync(Fade, Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Suspended, _service.State);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_KeepPlayingSilent_ProviderCannot_StopsItAsBefore()
+    {
+        Silent(providerCan: false);
+        await PlayingAsync();
+
+        await _service.SuspendAsync();
+
+        await _provider.Received(1).StopAsync(Fade, Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Suspended, _service.State);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_KeepPlayingSilent_MuteThrows_StopsItAsBefore()
+    {
+        Silent();
+        _provider.MuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(new InvalidOperationException("no level control")));
+        await PlayingAsync();
+
+        await _service.SuspendAsync();
+
+        await _provider.Received(1).StopAsync(Fade, Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Suspended, _service.State);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_KeepPlayingSilent_APausedBed_IsLeftPaused()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.PauseAsync();
+
+        await _service.SuspendAsync();
+
+        await _provider.DidNotReceive().MuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Paused, _service.State);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_AfterAMute_BringsItBackUpWhereItGotTo()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).UnmuteAsync(Fade, Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().SkipAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, _service.State);
+    }
+
+    /// <summary>What came down is what goes back up: a setting changed mid-song must not leave the
+    /// bed silent with the console showing it playing.</summary>
+    [Fact]
+    public async Task RestoreAsync_AfterAMute_SettingChangedDuringTheSong_StillUnmutes()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _appSettings.DuringSong = BreakMusicDuringSong.NewTrack;
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).UnmuteAsync(Fade, Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().SkipAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RestoreAsync_StoppedForTheSong_SettingTurnedOnMeanwhile_StartsItAsBefore()
+    {
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        Silent();
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().UnmuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A bed that could not come back up is stopped (putting its level back) and started
+    /// afresh, rather than left silent while the console says Playing.</summary>
+    [Fact]
+    public async Task RestoreAsync_AfterAMute_UnmuteThrows_StopsAndStartsItAfresh()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.UnmuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("app gone")));
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        Received.InOrder(() =>
+        {
+            _provider.StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+            _provider.StartAsync(Arg.Any<CancellationToken>());
+        });
+        Assert.Equal(BreakMusicState.Playing, _service.State);
+    }
+
+    /// <summary>The playlist ran out under the singer: there is nothing to bring back up.</summary>
+    [Fact]
+    public async Task RestoreAsync_AfterAMute_NothingLeftPlaying_StartsItInstead()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.ReadPlaybackAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<BreakMusicPlayback?>(BreakMusicPlayback.Stopped));
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, _service.State);
+    }
+
+    [Fact]
+    public async Task StopAsync_WhileMuted_ThenRestore_StaysStopped()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+
+        await _service.StopAsync();
+        await _service.RestoreAsync();
+
+        await _provider.DidNotReceive().UnmuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Stopped, _service.State);
+    }
+
+    /// <summary>A bed the host stopped while silenced, then started again, is playing out loud: KHost
+    /// closing must leave it alone like any other.</summary>
+    [Fact]
+    public async Task StopIfSilencedAsync_StoppedWhileMutedThenStartedAgain_LeavesItAlone()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        await _service.StopAsync();
+        await _service.RestoreAsync();
+        await _service.StartAsync();
+        _provider.ClearReceivedCalls();
+
+        await _service.StopIfSilencedAsync();
+
+        await _provider.DidNotReceive().StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>KHost closing under a singer must not leave another app playing turned down to nothing.</summary>
+    [Fact]
+    public async Task StopIfSilencedAsync_WhileMuted_StopsIt()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        _provider.ClearReceivedCalls();
+
+        await _service.StopIfSilencedAsync();
+
+        await _provider.Received(1).StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Stopped, _service.State);
+    }
+
+    /// <summary>Break music can outlive KHost on purpose; only a silenced one is touched on close.</summary>
+    [Theory]
+    [InlineData(BreakMusicDuringSong.KeepPlayingSilent, false)]
+    [InlineData(BreakMusicDuringSong.SameTrack, true)]
+    public async Task StopIfSilencedAsync_NotMuted_LeavesItAlone(BreakMusicDuringSong duringSong, bool suspended)
+    {
+        Silent();
+        _appSettings.DuringSong = duringSong;
+        await PlayingAsync();
+        if (suspended) await _service.SuspendAsync();
+        _provider.ClearReceivedCalls();
+
+        await _service.StopIfSilencedAsync();
+
+        await _provider.DidNotReceive().StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task StopAsync_ThenRestore_DoesNotBringItBack()
     {

@@ -10,4 +10,8 @@ public enum BreakMusicDuringSong
 
     /// <summary>Stopped for the song, then back on the next track, from its beginning.</summary>
     NewTrack = 1,
+
+    /// <summary>Faded to silence and kept playing through the song, then faded back up from wherever
+    /// the track has got to. A provider that can't go silent is stopped instead.</summary>
+    KeepPlayingSilent = 2,
 }

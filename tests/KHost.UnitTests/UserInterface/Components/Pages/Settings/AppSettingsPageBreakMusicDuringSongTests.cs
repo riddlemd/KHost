@@ -58,6 +58,29 @@ public class AppSettingsPageBreakMusicDuringSongTests : BunitContext
     }
 
     [Fact]
+    public async Task DuringSong_KeepPlayingSilentChosen_IsWhatSaveWrites()
+    {
+        var page = Render<AppSettingsPage>();
+
+        page.Find("select#break-music-during-song").Change(nameof(BreakMusicDuringSong.KeepPlayingSilent));
+        await page.Find(".kh-app-settings__actions button").ClickAsync(new());
+
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.BreakMusicDuringSong == BreakMusicDuringSong.KeepPlayingSilent));
+    }
+
+    [Fact]
+    public void DuringSong_EachChoiceSaysWhatHappens()
+    {
+        var page = Render<AppSettingsPage>();
+
+        var labels = page.FindAll("select#break-music-during-song option").Select(o => o.TextContent.Trim()).ToList();
+
+        Assert.Equal(
+            ["Stop it, then carry on with the same track", "Stop it, then play a new track", "Keep it playing, silent"],
+            labels);
+    }
+
+    [Fact]
     public void TheOldNewTrackCheckbox_IsGone()
     {
         var page = Render<AppSettingsPage>();
