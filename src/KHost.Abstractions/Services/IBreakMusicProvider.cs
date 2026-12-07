@@ -75,6 +75,29 @@ public interface IBreakMusicProvider
     /// <remarks>The host treats a skip from pause as playing afterwards.</remarks>
     Task SkipAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Takes the music down to silence over <paramref name="fadeDuration"/> and keeps it
+    /// playing there, unheard, rather than stopping.</summary>
+    /// <returns>False when this provider cannot; the host then stops it with <see cref="StopAsync"/>
+    /// as it always has. Return false rather than throw for a plain "can't".</returns>
+    /// <remarks>Asked only while playing, when a song or an ad with its own audio takes the room and
+    /// the host has chosen to keep break music running silently through it. Until
+    /// <see cref="UnmuteAsync"/>, a track that ends moves on to the next one still silent.
+    /// <see cref="StopAsync"/> while muted ends the session and must leave the level where it was
+    /// before the mute: never leave another app turned down to nothing. The host calls that when it
+    /// closes with the music muted, or when the host stops it or switches provider.
+    ///
+    /// <para>Has a default body returning false, so a provider built before it keeps being stopped
+    /// for a song.</para></remarks>
+    Task<bool> MuteAsync(TimeSpan fadeDuration, CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
+
+    /// <summary>Brings muted music back up to its level over <paramref name="fadeDuration"/>, from
+    /// wherever it has got to.</summary>
+    /// <remarks>Asked only after a <see cref="MuteAsync"/> that returned true, when the room is free
+    /// again. A throw is logged, and the host then stops the provider and starts it afresh.</remarks>
+    Task UnmuteAsync(TimeSpan fadeDuration, CancellationToken cancellationToken = default)
+        => Task.CompletedTask;
+
     /// <summary>Sets the provider's level, 0 to 1.</summary>
     /// <remarks>The host does not call this; a provider plays at its own level. It stays on the
     /// contract so a provider built against it keeps loading.</remarks>
