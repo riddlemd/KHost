@@ -67,6 +67,26 @@ public class AppSettingsPageBetaTests : BunitContext
     }
 
     [Fact]
+    public void SkipASilentIntro_IsOnUntilTurnedOff_AndSitsInPlayback()
+    {
+        var tick = Render<AppSettingsPage>().Find("input#trim-silent-intros");
+
+        Assert.True(tick.HasAttribute("checked"));
+        Assert.Equal("Playback", tick.Closest(".kh-app-settings__panel")!.QuerySelector(".kh-card__title")!.TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task SkipASilentIntro_TurnedOff_IsWhatSaveWrites()
+    {
+        var page = Render<AppSettingsPage>();
+
+        page.Find("input#trim-silent-intros").Change(false);
+        await page.Find(".kh-app-settings__actions button").ClickAsync(new());
+
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => !s.TrimSilentIntros));
+    }
+
+    [Fact]
     public void MixerHelp_IsOffUntilTurnedOn()
         => Assert.False(Render<AppSettingsPage>().Find("input#beta-mixer-help").HasAttribute("checked"));
 

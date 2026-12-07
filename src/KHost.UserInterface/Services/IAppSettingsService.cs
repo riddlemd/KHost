@@ -24,6 +24,10 @@ public sealed record AppSettings
 
     /// <summary>Break music comes in under a singer's song as it ends, rather than after it.</summary>
     public bool CrossfadeIntoBreakMusic { get; set; }
+    /// <summary>Whether a song whose start is silent opens where its sound does, keeping the lead-in
+    /// grace (3 s with none set) before its first words.</summary>
+    /// <remarks>On by default.</remarks>
+    public bool TrimSilentIntros { get; set; } = true;
     public int SegmentSeconds { get; set; } = 2;
 
     /// <summary>The frame height a CD+G is scaled into; one of <see cref="GraphicsScaling.Heights"/>,

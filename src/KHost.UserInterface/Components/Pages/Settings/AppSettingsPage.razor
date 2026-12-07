@@ -137,6 +137,17 @@
                                                   Label="OutroStopLabel" />
                                 </ChildContent>
                             </SettingRow>
+                            <SettingRow Label="Skip a silent intro" Applies="takes effect from the next song" IsCheckbox="true">
+                                <Note>
+                                    <span class="kh-note">
+                                        A song that opens on silence starts where its music does, so the screen doesn't
+                                        look stuck. The lead-in grace below (3 s when it's off) is kept before the first words.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <InputCheckbox id="trim-silent-intros" class="kh-form-check-input" @bind-Value="_model.TrimSilentIntros" />
+                                </ChildContent>
+                            </SettingRow>
                             <SettingRow Label="Default backing vocals volume" Applies="takes effect on save">
                                 <InputAffix Suffix="%">
                                     <InputNumber id="backing-vocal-volume" class="kh-form-control kh-app-settings__number"
