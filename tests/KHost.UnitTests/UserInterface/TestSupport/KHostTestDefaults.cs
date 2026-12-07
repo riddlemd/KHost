@@ -88,6 +88,9 @@ internal static class KHostTestDefaults
         // Nobody moved up for a tip; a fixture testing the mark registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.ITipMoves>());
 
+        // Nobody pinned: a fixture testing pins registers its own.
+        context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.IPinnedSingers>());
+
         // Mixer help off, as it ships (Beta); a fixture testing it registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.MixerHelp.IMixerHelp>());
 

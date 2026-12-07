@@ -12,7 +12,8 @@ namespace KHost.Domain.Services;
 /// moment they have a song again, so it always counts from when they last ran out. A change to the
 /// queue or the songs is looked at straight away, so the wait starts on time; a clock checks the rest.
 /// The singer on the mic is never removed, even while their last song plays, nor the one the host
-/// selected, whom the host may be working with. The queue's own pick of its first singer after a song
+/// selected, whom the host may be working with, nor one the host pinned (<see cref="IPinnedSingers"/>).
+/// The queue's own pick of its first singer after a song
 /// is not the host choosing, so it spares nobody.</remarks>
 public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
 {
@@ -24,6 +25,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
     private readonly ISingerQueueService _queue;
     private readonly IHostSelectedSinger _hostSelection;
     private readonly IPerformanceService _performances;
+    private readonly IPinnedSingers _pins;
     private readonly TimeProvider _time;
     private readonly ITimer _clock;
     private readonly SubscriptionSet _subscriptions = new();
@@ -41,6 +43,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
         ISingerQueueService queue,
         IHostSelectedSinger hostSelection,
         IPerformanceService performances,
+        IPinnedSingers pins,
         IServiceProvider services,
         TimeProvider time)
     {
@@ -49,6 +52,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
         _queue = queue;
         _hostSelection = hostSelection;
         _performances = performances;
+        _pins = pins;
         _services = services;
         _time = time;
 
@@ -100,7 +104,9 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
 
             foreach (var singer in waiting)
             {
-                if (withSongs.Contains(singer.Id) || singer.Id == onTheMic || singer.Id == selected)
+                // Pinned by the host: kept however long they go without a song, and like the selected
+                // singer their wait starts from zero once unpinned.
+                if (withSongs.Contains(singer.Id) || singer.Id == onTheMic || singer.Id == selected || _pins.IsPinned(singer.Id))
                     continue;
 
                 idle.Add(singer.Id);

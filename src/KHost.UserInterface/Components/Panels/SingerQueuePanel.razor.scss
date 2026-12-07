@@ -70,6 +70,11 @@
                 flex-shrink: 0;
             }
 
+            // Pinned: kept in the queue with no songs. Coloured so a glance down the queue finds them.
+            &__pin-btn--pinned {
+                color: var(--kh-primary-bright);
+            }
+
             &__icon {
                 display: flex;
                 position: relative;

@@ -16,6 +16,7 @@ public class IdleSingerRemoverTests : IDisposable
     private readonly IHostSelectedSinger _hostSelection = Substitute.For<IHostSelectedSinger>();
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly IPinnedSingers _pins = Substitute.For<IPinnedSingers>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly FakeTimeProvider _time = new();
     private readonly List<Performance> _queued = [];
@@ -38,7 +39,7 @@ public class IdleSingerRemoverTests : IDisposable
 
     private IdleSingerRemover Remover()
         => _remover ??= new IdleSingerRemover(
-            NullLogger<IdleSingerRemover>.Instance, _broker, _venues, _queue, _hostSelection, _performances,
+            NullLogger<IdleSingerRemover>.Instance, _broker, _venues, _queue, _hostSelection, _performances, _pins,
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), _time);
 
     private void Minutes(int minutes)
@@ -138,6 +139,27 @@ public class IdleSingerRemoverTests : IDisposable
 
     /// <summary>A host with a singer selected may be picking their song; the wait counts from when
     /// the host moved on, not from before.</summary>
+    [Fact]
+    public async Task APinnedSinger_IsNeverRemoved_AndTheirWaitStartsOnceUnpinned()
+    {
+        var ada = Waiting("Ada");
+        var ben = Waiting("Ben");
+        _pins.IsPinned(ada.Id).Returns(true);
+
+        await Remover().SweepAsync();
+        await At(TimeSpan.FromHours(1));
+        await _queue.DidNotReceive().RemoveUserAsync(ada.Id);
+        await _queue.Received(1).RemoveUserAsync(ben.Id);
+
+        _pins.IsPinned(ada.Id).Returns(false);
+        await At(TimeSpan.Zero);
+        await At(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+        await _queue.DidNotReceive().RemoveUserAsync(ada.Id);
+
+        await At(TimeSpan.FromSeconds(1));
+        await _queue.Received(1).RemoveUserAsync(ada.Id);
+    }
+
     [Fact]
     public async Task TheSelectedSinger_IsNeverRemoved_AndTheirWaitStartsOnceDeselected()
     {
