@@ -65,6 +65,30 @@ public class NowPlayingPanelPlayNextShortcutTests : BunitContext
         Services.AddSingleton(Substitute.For<IAdService>());
     }
 
+    /// <summary>A long singer name is cut off with "…" rather than pushing the button past the panel:
+    /// the label sits in its own span, the part the stylesheet shortens, and the hover text keeps the
+    /// whole name.</summary>
+    [Fact]
+    public async Task ALongName_IsInALabelThatCanBeCutShort_AndTheHoverTextKeepsItWhole()
+    {
+        const string longName = "Billbo Bagins the famous Hobbit of the shire";
+        var hobbit = new KHostUser { Id = Guid.NewGuid(), Name = longName };
+        _queue.Users.Returns([hobbit]);
+        _performances.ReadSingersNextPerformanceAsync(hobbit.Id).Returns((Performance?)null);
+
+        var panel = Render<NowPlayingPanel>();
+        await _broker.PublishAsync(new SingerQueueChanged());
+
+        panel.WaitForAssertion(() =>
+        {
+            var button = panel.Find(PlayNextSelector);
+            var label = button.QuerySelector(".kh-now-playing__play-next-label");
+            Assert.NotNull(label);
+            Assert.Equal($"Play {longName}'s song", label!.TextContent.Trim());
+            Assert.Contains(longName, button.GetAttribute("title"));
+        });
+    }
+
     [Fact]
     public void RendersUnderTheAnnounceButtonAndCarriesTheShortcutTarget()
     {
