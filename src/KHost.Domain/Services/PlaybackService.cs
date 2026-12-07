@@ -1365,9 +1365,48 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _broker.Announce(new PlaybackChanged());
     }
 
+    /// <summary>The display was told to play and has said nothing since: its start may have been
+    /// lost (a refused play, an output that stalled), so it is told again. Skipped while a start is
+    /// under way, since that start sends its own play.</summary>
+    private async Task AskTheDisplayToPlayAgainAsync()
+    {
+        if (State != PlaybackState.Playing || !await _startLock.WaitAsync(0))
+            return;
+
+        try
+        {
+            if (State != PlaybackState.Playing)
+                return;
+
+            Logger.LogWarning(
+                "The screen hasn't said '{Title}' is playing {Seconds}s after Play; asking it to play again",
+                CurrentMedia?.Title, (Options.DisplayStartTimeout / 2).TotalSeconds);
+
+            await _link.SendAsync(display => display.PlayAsync());
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to ask the screen to play again");
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
     internal async Task TickAsync()
     {
-        if (!_clock.TryAdvance(out var generation)) return;
+        if (!_clock.TryAdvance(out var generation, out var wait)) return;
+
+        if (wait.HasFlag(DisplayStartWait.AskAgain))
+            await AskTheDisplayToPlayAgainAsync();
+
+        if (wait.HasFlag(DisplayStartWait.GaveUp))
+        {
+            Logger.LogWarning(
+                "The screen still hasn't said '{Title}' is playing after {Seconds}s; running the clock without it",
+                CurrentMedia?.Title, Options.DisplayStartTimeout.TotalSeconds);
+        }
 
         if (HasPlaybackEnded())
         {

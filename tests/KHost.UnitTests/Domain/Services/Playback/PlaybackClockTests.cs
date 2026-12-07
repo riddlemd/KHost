@@ -144,6 +144,141 @@ public class PlaybackClockTests
         Assert.Equal(TimeSpan.FromSeconds(1), _clock.Position);
     }
 
+    // --- asking a silent screen again ---
+
+    private DisplayStartWait Tick()
+    {
+        Assert.True(_clock.TryAdvance(out _, out var wait));
+        return wait;
+    }
+
+    /// <summary>Halfway through the wait with no word from the screen, the play is asked for again,
+    /// once; the playhead still holds, since the room has heard nothing yet.</summary>
+    [Fact]
+    public void AwaitingTheDisplay_HalfwayThroughTheWait_AsksAgainOnce()
+    {
+        _displayStartTimeout = TimeSpan.FromSeconds(10);
+        _clock.Start();
+        _clock.AwaitDisplayStart();
+
+        _time.Advance(TimeSpan.FromSeconds(4.5));
+        Assert.Equal(DisplayStartWait.None, Tick());
+
+        _time.Advance(TimeSpan.FromSeconds(0.5));
+        Assert.Equal(DisplayStartWait.AskAgain, Tick());
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(DisplayStartWait.None, Tick());
+        Assert.Equal(TimeSpan.Zero, _clock.Position);
+    }
+
+    /// <summary>The end of the wait is where it always was: the clock gives up on the screen and
+    /// runs, and says it did.</summary>
+    [Fact]
+    public void AwaitingTheDisplay_ToTheEndOfTheWait_GivesUpAndRuns()
+    {
+        _displayStartTimeout = TimeSpan.FromSeconds(10);
+        _clock.Start();
+        _clock.AwaitDisplayStart();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Tick();
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(DisplayStartWait.GaveUp, Tick());
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(DisplayStartWait.None, Tick());
+        // Credited from the tick before the wait ran out, as before: 5 s then, 1 s since.
+        Assert.Equal(TimeSpan.FromSeconds(6), _clock.Position);
+    }
+
+    /// <summary>A tick that lands past the whole wait at once (a stalled timer) both asks and gives up.</summary>
+    [Fact]
+    public void AwaitingTheDisplay_OneTickPastTheWholeWait_AsksAndGivesUp()
+    {
+        _displayStartTimeout = TimeSpan.FromSeconds(10);
+        _clock.Start();
+        _clock.AwaitDisplayStart();
+
+        _time.Advance(TimeSpan.FromSeconds(12));
+
+        Assert.Equal(DisplayStartWait.AskAgain | DisplayStartWait.GaveUp, Tick());
+    }
+
+    [Fact]
+    public void AwaitingTheDisplay_ThatReportsPlayingInTime_IsNeverAskedAgain()
+    {
+        _displayStartTimeout = TimeSpan.FromSeconds(10);
+        _clock.Start();
+        _clock.AwaitDisplayStart();
+        _time.Advance(TimeSpan.FromSeconds(2));
+        _clock.FollowReport(Report(TimeSpan.Zero, Now));
+
+        _time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(DisplayStartWait.None, Tick());
+    }
+
+    /// <summary>A lead-in hold is the screen answering: it is holding the song on purpose, and a
+    /// grace longer than half the wait must not be taken for a screen that never started.</summary>
+    [Fact]
+    public void AwaitingTheDisplay_ThatReportsHolding_IsNeverAskedAgain()
+    {
+        _displayStartTimeout = TimeSpan.FromSeconds(10);
+        _clock.Start();
+        _clock.AwaitDisplayStart();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        _clock.Hold(new DisplayPlaybackStatus { Position = TimeSpan.Zero, IsPlaying = true, SampledAtUtc = Now });
+
+        _time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(DisplayStartWait.None, Tick());
+        Assert.Equal(TimeSpan.Zero, _clock.Position);
+    }
+
+    /// <summary>A hold sampled before the play went out is the song before, not this one answering.</summary>
+    [Fact]
+    public void AwaitingTheDisplay_AHoldSampledBeforeThePlay_StillAsksAgain()
+    {
+        _displayStartTimeout = TimeSpan.FromSeconds(10);
+        _clock.Start();
+        var before = Now - TimeSpan.FromSeconds(1);
+        _clock.AwaitDisplayStart();
+        _clock.Hold(new DisplayPlaybackStatus { Position = TimeSpan.Zero, IsPlaying = true, SampledAtUtc = before });
+
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(DisplayStartWait.AskAgain, Tick());
+    }
+
+    /// <summary>Each play starts its own wait, with its own one ask.</summary>
+    [Fact]
+    public void AwaitingTheDisplay_AfterANewPlay_CanAskAgainOnceMore()
+    {
+        _displayStartTimeout = TimeSpan.FromSeconds(10);
+        _clock.Start();
+        _clock.AwaitDisplayStart();
+        _time.Advance(TimeSpan.FromSeconds(5));
+        Assert.Equal(DisplayStartWait.AskAgain, Tick());
+
+        _clock.AwaitDisplayStart();
+        _time.Advance(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(DisplayStartWait.AskAgain, Tick());
+    }
+
+    [Fact]
+    public void AwaitingTheDisplay_WithTheWaitTurnedOff_NeverAsks()
+    {
+        _displayStartTimeout = TimeSpan.Zero;
+        _clock.Start();
+        _clock.AwaitDisplayStart();
+
+        _time.Advance(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(DisplayStartWait.None, Tick());
+    }
+
     [Fact]
     public void FollowReport_SampledBeforeThePlayWentOut_IsIgnored()
     {

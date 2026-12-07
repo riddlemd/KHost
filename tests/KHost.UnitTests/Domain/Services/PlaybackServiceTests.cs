@@ -2570,6 +2570,154 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(TimeSpan.FromMilliseconds(40), service.Position);
     }
 
+    // --- asking a silent screen to play again ---
+
+    private int PlaysSent() => Broadcasts().OfType<PlayCommand>().Count();
+
+    private async Task<PlaybackService> PlayingWithNoWordFromTheScreenAsync(FakeTimeProvider time)
+    {
+        var service = MakeService(TimeSpan.Zero, displayStartTimeout: TimeSpan.FromSeconds(15), time: time);
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromHours(1);
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        return service;
+    }
+
+    /// <summary>The screen was told to play and has said nothing since: halfway through the wait it
+    /// is told again, once, and the log says so. A screen whose start was lost (a refused play, a
+    /// stalled output) starts on that second play rather than sitting silent under a running bar.</summary>
+    [Fact]
+    public async Task PlayAsync_TheScreenSaysNothingForHalfTheWait_IsAskedToPlayAgainOnce()
+    {
+        var time = new FakeTimeProvider();
+        using var service = await PlayingWithNoWordFromTheScreenAsync(time);
+        Assert.Equal(1, PlaysSent());
+
+        time.Advance(TimeSpan.FromSeconds(7));
+        await service.TickAsync();
+        Assert.Equal(1, PlaysSent());
+
+        time.Advance(TimeSpan.FromSeconds(0.5));
+        await service.TickAsync();
+        Assert.Equal(2, PlaysSent());
+        Assert.True(_logger.HasEntry(LogLevel.Warning, "asking it to play again"));
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        await service.TickAsync();
+        Assert.Equal(2, PlaysSent());
+        Assert.Equal(TimeSpan.Zero, service.Position);
+    }
+
+    [Fact]
+    public async Task PlayAsync_TheScreenStartsInTime_IsNeverAskedAgain()
+    {
+        var time = new FakeTimeProvider();
+        using var service = await PlayingWithNoWordFromTheScreenAsync(time);
+        time.Advance(TimeSpan.FromSeconds(1));
+        RaiseScreenReport(position: TimeSpan.Zero, sampledAtUtc: time.GetUtcNow().UtcDateTime);
+
+        time.Advance(TimeSpan.FromSeconds(20));
+        await service.TickAsync();
+
+        Assert.Equal(1, PlaysSent());
+        Assert.False(_logger.HasEntry(LogLevel.Warning, "asking it to play again"));
+    }
+
+    /// <summary>Holding the song in a lead-in is the screen answering, however long the grace.</summary>
+    [Fact]
+    public async Task PlayAsync_TheScreenHoldsALeadIn_IsNeverAskedAgain()
+    {
+        var time = new FakeTimeProvider();
+        using var service = await PlayingWithNoWordFromTheScreenAsync(time);
+        time.Advance(TimeSpan.FromSeconds(1));
+        RaiseScreenReport(isHolding: true, position: TimeSpan.Zero, sampledAtUtc: time.GetUtcNow().UtcDateTime);
+
+        time.Advance(TimeSpan.FromSeconds(20));
+        await service.TickAsync();
+
+        Assert.Equal(1, PlaysSent());
+        Assert.Equal(TimeSpan.Zero, service.Position);
+    }
+
+    /// <summary>Still nothing by the end of the wait: the clock runs as it always did, and now the log
+    /// says the screen never confirmed, which is what a host's stalled song looks like afterwards.</summary>
+    [Fact]
+    public async Task PlayAsync_TheScreenSaysNothingForTheWholeWait_RunsTheClockAndSaysSo()
+    {
+        var time = new FakeTimeProvider();
+        using var service = await PlayingWithNoWordFromTheScreenAsync(time);
+        time.Advance(TimeSpan.FromSeconds(7.5));
+        await service.TickAsync();
+
+        time.Advance(TimeSpan.FromSeconds(7.5));
+        await service.TickAsync();
+        Assert.True(_logger.HasEntry(LogLevel.Warning, "running the clock without it"));
+
+        time.Advance(TimeSpan.FromSeconds(2));
+        await service.TickAsync();
+        // Credited from the tick before the wait ran out, as it always was.
+        Assert.Equal(TimeSpan.FromSeconds(9.5), service.Position);
+        Assert.Equal(2, PlaysSent());
+    }
+
+    /// <summary>Paused before the screen answered: nothing ticks while paused, so nothing is resent
+    /// over the host's pause.</summary>
+    [Fact]
+    public async Task PlayAsync_PausedBeforeTheScreenAnswered_IsNotAskedAgain()
+    {
+        var time = new FakeTimeProvider();
+        using var service = await PlayingWithNoWordFromTheScreenAsync(time);
+        time.Advance(TimeSpan.FromSeconds(1));
+        await service.PauseAsync();
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        await service.TickAsync();
+
+        Assert.Equal(1, PlaysSent());
+    }
+
+    /// <summary>Stopped with a fade before the screen answered: the clock still ticks through the
+    /// fade, and a play sent then would bring back the song the host is fading out.</summary>
+    [Fact]
+    public async Task PlayAsync_StoppingBeforeTheScreenAnswered_IsNotAskedAgain()
+    {
+        var time = new FakeTimeProvider();
+        using var service = MakeService(TimeSpan.FromSeconds(30), displayStartTimeout: TimeSpan.FromSeconds(15), time: time);
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromHours(1);
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        time.Advance(TimeSpan.FromSeconds(1));
+
+        _ = service.StopAsync();
+        await WaitForAsync(() => service.State == PlaybackState.Stopping);
+        time.Advance(TimeSpan.FromSeconds(7));
+        await service.TickAsync();
+
+        Assert.Equal(1, PlaysSent());
+        Assert.False(_logger.HasEntry(LogLevel.Warning, "asking it to play again"));
+    }
+
+    /// <summary>A resume is a play of its own, with its own wait and its own one ask.</summary>
+    [Fact]
+    public async Task Resume_TheScreenSaysNothing_IsAskedAgainOnce()
+    {
+        var time = new FakeTimeProvider();
+        using var service = await PlayingWithNoWordFromTheScreenAsync(time);
+        RaiseScreenReport(position: TimeSpan.Zero, sampledAtUtc: time.GetUtcNow().UtcDateTime);
+        time.Advance(TimeSpan.FromSeconds(3));
+        await service.PauseAsync();
+        time.Advance(TimeSpan.FromSeconds(3));
+        await service.PlayAsync();
+        Assert.Equal(2, PlaysSent());
+
+        time.Advance(TimeSpan.FromSeconds(8));
+        await service.TickAsync();
+
+        Assert.Equal(3, PlaysSent());
+    }
+
     // --- the display's own end, and a lead-in hold ---
 
     /// <summary>A song the screen says it finished, reported well after the play that started it.</summary>
