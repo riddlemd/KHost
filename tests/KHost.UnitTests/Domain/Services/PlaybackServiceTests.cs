@@ -3360,9 +3360,12 @@ public class PlaybackServiceTests : IDisposable
         var first = LoadAndPlayAsync(performance, media);
         var second = LoadAndPlayAsync(performance, media);
         firstBedDown.SetResult();
-        await first;
+
+        // Not awaited before the second is let go: Load and Play take turns, so the first start's
+        // play may be queued behind the second load, and awaiting it here would never finish.
+        await Task.Delay(100);
         secondBedDown.SetResult();
-        await second;
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal(PlaybackState.Playing, _service.State);
         Assert.Equal([nameof(IDisplayProvider.LoadAsync), nameof(IDisplayProvider.PlayAsync)], TransportSent().TakeLast(2));
