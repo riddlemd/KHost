@@ -1,6 +1,7 @@
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using System.Runtime.CompilerServices;
 
 namespace KHost.UserInterface.Services;
 
@@ -22,24 +23,63 @@ public static class PlaybackStarts
         if (media.Status != MediaStatus.Ready)
             return;
 
-        // Before Load, which already moves the singer to the top and locks the slot.
-        if (!await playback.HasConnectedScreenAsync())
+        // Taken before the first await, so two presses can't both get past it. A second start of
+        // the same turn only reloads the song under the first one; dropped, the first plays on.
+        var gate = Gates.GetValue(playback, _ => new StartGate());
+        if (Interlocked.CompareExchange(ref gate.Starting, 1, 0) != 0)
         {
-            await dialogs.ShowNoScreensAsync();
+            logger.LogInformation("Start ignored: the last one is still starting");
             return;
         }
 
+        KHostException? failed = null;
+        var noScreens = false;
+
         try
         {
-            await playback.LoadAsync(performance, media);
-            await playback.PlayAsync();
+            // Before Load, which already moves the singer to the top and locks the slot.
+            if (!await playback.HasConnectedScreenAsync())
+            {
+                noScreens = true;
+            }
+            else
+            {
+                try
+                {
+                    await playback.LoadAsync(performance, media);
+                    await playback.PlayAsync();
+                }
+                catch (KHostException ex)
+                {
+                    failed = ex;
+                }
+            }
         }
-        catch (KHostException ex)
+        finally
+        {
+            // Let go before any dialog: its Retry, or a start once a screen is up, must go ahead.
+            Volatile.Write(ref gate.Starting, 0);
+        }
+
+        if (noScreens)
+        {
+            await dialogs.ShowNoScreensAsync();
+        }
+        else if (failed is not null)
         {
             // Nothing reached the screens, so the host has to be told rather than left watching a
             // queue that looks like it started.
-            await dialogs.ShowErrorAsync(ex, title: "Couldn't start this song", onRetry: () => _ = RetryAsync(retry, logger));
+            await dialogs.ShowErrorAsync(failed, title: "Couldn't start this song", onRetry: () => _ = RetryAsync(retry, logger));
         }
+    }
+
+    /// <summary>Whether a start is under way on a playback service: one each, held weakly so a
+    /// service that goes away takes its guard with it.</summary>
+    private static readonly ConditionalWeakTable<IPlaybackService, StartGate> Gates = new();
+
+    private sealed class StartGate
+    {
+        public int Starting;
     }
 
     /// <summary>The dialog's Retry returns at once, so nothing awaits the start it runs. A KHostException is
