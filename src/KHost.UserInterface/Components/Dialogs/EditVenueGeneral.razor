@@ -20,4 +20,19 @@
         <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="int" Id="venue-night-ends-at" Class="kh-form-select"
             Choices="NightEndsAtChoices" Value="NightEndsAtMinutes" ValueChanged="SetNightEndsAt" Label="NightEndsAtLabel" />
     </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-lyrics-offset" class="kh-form-label">Lyrics offset</label>
+            <span class="kh-note">
+                Moves the words against the music, for a room whose screen runs ahead of or behind
+                its sound, as some wireless displays do. Positive shows them later, negative earlier.
+            </span>
+        </span>
+        <InputAffix Suffix="ms">
+            <InputNumber id="venue-lyrics-offset" class="kh-form-control" @bind-Value="Model.LyricsOffsetMilliseconds"
+                         min="-2000" max="2000" step="10" />
+        </InputAffix>
+    </div>
+    <ValidationMessage For="() => Model.LyricsOffsetMilliseconds" />
 </VenueSettingsSection>

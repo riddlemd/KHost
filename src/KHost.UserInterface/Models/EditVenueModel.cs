@@ -147,6 +147,10 @@ public class EditVenueModel
     /// <summary>When this venue's night ends; shown as 4:00 am for a venue that never chose.</summary>
     public TimeOnly NightEndsAt { get; set; } = ShowNight.DefaultEndsAt;
 
+    // Matches LyricsOffset.MaxMilliseconds: past it the words would not move further, so it is refused.
+    [Range(-2000, 2000, ErrorMessage = "Between -2000 and 2000 ms.")]
+    public int LyricsOffsetMilliseconds { get; set; }
+
     /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
@@ -255,6 +259,7 @@ public class EditVenueModel
             QrCodeSource = settings.QrCodeSource,
             BrandingImageScaling = settings.BrandingImageScaling,
             NightEndsAt = settings.NightEndsAt ?? ShowNight.DefaultEndsAt,
+            LyricsOffsetMilliseconds = Math.Clamp(settings.LyricsOffsetMilliseconds, -2000, 2000),
             NextSingerBackground = settings.NextSingerBackground,
             AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
@@ -330,6 +335,7 @@ public class EditVenueModel
         venue.Settings.QrCodeSource = QrCodeSource;
         venue.Settings.BrandingImageScaling = BrandingImageScaling;
         venue.Settings.NightEndsAt = NightEndsAt;
+        venue.Settings.LyricsOffsetMilliseconds = LyricsOffsetMilliseconds;
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.

@@ -55,6 +55,12 @@ public class Venue : RepositoryModel
         /// songs sung tonight and the first-time boost count from it. Null is 4:00 am, so a show
         /// running past midnight stays one night.</summary>
         public TimeOnly? NightEndsAt { get; set; }
+
+        /// <summary>How far the words are moved against the music at this venue, in milliseconds;
+        /// positive shows them later. For a room whose screen runs ahead of or behind its sound, as
+        /// some wireless displays do.</summary>
+        /// <remarks>Honoured up to two seconds either way. A change reaches the song already up.</remarks>
+        public int LyricsOffsetMilliseconds { get; set; }
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

@@ -50,12 +50,15 @@ public class VenuesRepositoryTests : IDisposable
     {
         var venue = await _repository.CreateAsync(new Venue { Name = "The Alley" });
         Assert.Null((await _repository.ReadAsync(venue.Id))!.Settings.NightEndsAt);
+        Assert.Equal(0, (await _repository.ReadAsync(venue.Id))!.Settings.LyricsOffsetMilliseconds);
 
         var edited = (await _repository.ReadAsync(venue.Id))!;
         edited.Settings.NightEndsAt = new TimeOnly(2, 30);
+        edited.Settings.LyricsOffsetMilliseconds = -120;
         await _repository.UpdateAsync(edited);
 
         Assert.Equal(new TimeOnly(2, 30), (await _repository.ReadAsync(venue.Id))!.Settings.NightEndsAt);
+        Assert.Equal(-120, (await _repository.ReadAsync(venue.Id))!.Settings.LyricsOffsetMilliseconds);
     }
 
     [Fact]

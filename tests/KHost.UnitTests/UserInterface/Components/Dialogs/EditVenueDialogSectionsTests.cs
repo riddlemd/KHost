@@ -85,7 +85,7 @@ public class EditVenueDialogSectionsTests : BunitContext
                 "Text size", "Scroll speed", "Divider", "Hold “Up next” at the edge instead of scrolling it",
             ]
         },
-        { "General", ["Placeholder image", "Night ends at"] },
+        { "General", ["Placeholder image", "Night ends at", "Lyrics offset"] },
         { "“Up next” card", ["Preview over", "Put who is up on the screens by itself", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
         { "Break music", ["Break music playlist"] },
         { "Ads", ["Ad playlist"] },

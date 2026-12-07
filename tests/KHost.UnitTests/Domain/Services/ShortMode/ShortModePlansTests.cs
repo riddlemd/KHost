@@ -207,9 +207,11 @@ public sealed class ShortModePlansTests : IDisposable
         var provider = Substitute.For<ITimedLyricsProvider>();
         provider.CanProvide(_media.FilePath).Returns(true);
         provider.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Lyrics(Bars));
+        var venues = Substitute.For<IVenuesService>();
+        venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = -2000 } });
         using var timing = new TimedLyricsService(
             NullLogger<TimedLyricsService>.Instance, [provider],
-            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new() { LyricsOffsetMilliseconds = -2000 }), _broker);
+            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new()), _broker, venues: venues);
         var plans = new ShortModePlans(
             NullLogger<ShortModePlans>.Instance, _options, timing, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
 

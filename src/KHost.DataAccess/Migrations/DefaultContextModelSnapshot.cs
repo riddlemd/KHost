@@ -650,6 +650,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int?>("LyricProgressSize");
 
+                            b1.Property<int>("LyricsOffsetMilliseconds");
+
                             b1.Property<string>("LyricsOutlineColor");
 
                             b1.Property<string>("LyricsSungColor");

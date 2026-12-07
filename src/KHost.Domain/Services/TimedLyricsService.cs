@@ -12,15 +12,17 @@ namespace KHost.Domain.Services;
 /// Host-only: not a plugin contract.</summary>
 public interface ISongTiming
 {
-    /// <summary>The owning provider's timing with no host adjustment (no lyrics offset, lead-ins or
-    /// venue colours), so every time is where it sits in the audio. Null when nobody claims the file
+    /// <summary>The owning provider's timing with no host adjustment (no venue offset or colours, no
+    /// lead-ins), so every time is where it sits in the audio. Null when nobody claims the file
     /// or its owner has no timing for it; throws when the owner fails to read it.</summary>
     Task<TimedLyrics?> GetTimingAsWrittenAsync(string filePath, CancellationToken cancellationToken = default);
 }
 
 /// <inheritdoc cref="ITimedLyricsService"/>
 /// <remarks>Also the one place <see cref="TimedLyricsSettingsChanged"/> is announced from: it owns
-/// the adjustments, and hearing the options rather than the settings page catches a hand edit too.</remarks>
+/// the adjustments, and hearing the options rather than the settings page catches a hand edit too.
+/// The lyrics offset is the selected venue's, so a <see cref="SelectedVenueChanged"/> that moved it
+/// is announced the same way; one that did not says nothing, since most venue saves move no word.</remarks>
 public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStartsWithTheHost, IDisposable
 {
     /// <summary>A save can surface as several reloads, the file read part-written between them,
@@ -33,12 +35,16 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     private readonly IMessageBroker _broker;
     private readonly IVenuesService? _venues;
     private readonly IDisposable? _optionsSubscription;
+    private readonly IDisposable? _venueSubscription;
     private readonly ITimer _settleTimer;
     private readonly TimeSpan _settle;
     private readonly Lock _gate = new();
 
     // What the words were last adjusted by, so a save that moved something else says nothing.
     private Adjustments _announced;
+
+    // The selected venue's offset as last seen, for the same reason; null until it has been read.
+    private int? _venueOffset;
 
     public TimedLyricsService(
         ILogger<TimedLyricsService> logger,
@@ -59,6 +65,14 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         _settleTimer = (time ?? TimeProvider.System).CreateTimer(
             _ => AnnounceIfMoved(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _optionsSubscription = options.OnChange((_, _) => _settleTimer.Change(_settle, Timeout.InfiniteTimeSpan));
+
+        if (venues is not null)
+        {
+            _venueSubscription = broker.Subscribe<SelectedVenueChanged>((_, _) => AfterVenueChangeAsync(announce: true));
+
+            // What the room has now, so the first change after startup is known to be one.
+            _ = AfterVenueChangeAsync(announce: false);
+        }
     }
 
     public async Task<TimedLyrics?> GetTimedLyricsAsync(string filePath, CancellationToken cancellationToken = default)
@@ -74,7 +88,10 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
             return null;
         }
 
-        return lyrics is null ? null : Adjusted(await InVenueColoursAsync(lyrics, filePath), filePath);
+        if (lyrics is null) return null;
+
+        var venue = await SelectedVenueSettingsAsync(filePath);
+        return Adjusted(InVenueColours(lyrics, venue, filePath), venue?.LyricsOffsetMilliseconds ?? 0, filePath);
     }
 
     /// <remarks>Lets the owner's failure through, so a caller that remembers the answer can tell
@@ -100,15 +117,30 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         return null;
     }
 
-    /// <summary>The words the timing leaves uncoloured, in the selected venue's colours.</summary>
-    private async Task<TimedLyrics> InVenueColoursAsync(TimedLyrics lyrics, string filePath)
+    /// <summary>The selected venue's settings as stored now; null when none is selected, or it could
+    /// not be read, which costs the song its venue colours and offset rather than its words.</summary>
+    private async Task<Venue.VenueSettings?> SelectedVenueSettingsAsync(string filePath)
     {
-        if (_venues is null) return lyrics;
+        if (_venues is null) return null;
 
         try
         {
-            if ((await _venues.ReadSelectedVenueAsync())?.Settings is not { } settings) return lyrics;
+            return (await _venues.ReadSelectedVenueAsync())?.Settings;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' in the song's own colours and timing: the venue could not be read", filePath);
+            return null;
+        }
+    }
 
+    /// <summary>The words the timing leaves uncoloured, in the selected venue's colours.</summary>
+    private TimedLyrics InVenueColours(TimedLyrics lyrics, Venue.VenueSettings? settings, string filePath)
+    {
+        if (settings is null) return lyrics;
+
+        try
+        {
             var colours = settings.ResolveScreenColours();
             return VenueLyricColours.FillUnset(lyrics,
                 VenueLyricColours.FromHex(colours.LyricsSung),
@@ -117,13 +149,13 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' in the song's own colours: the venue's could not be read", filePath);
+            _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' in the song's own colours: the venue's could not be applied", filePath);
             return lyrics;
         }
     }
 
     /// <summary>Adjusted here, the one door both the screen and the burn-in read through, so they agree.</summary>
-    private TimedLyrics Adjusted(TimedLyrics lyrics, string filePath)
+    private TimedLyrics Adjusted(TimedLyrics lyrics, int venueOffsetMilliseconds, string filePath)
     {
         var settings = _options.CurrentValue;
 
@@ -134,7 +166,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
             lyrics = AdjustedOrAsIs(lyrics, l => LeadInGenerator.AddMissing(l, settings.DynamicLeadInPauseSeconds), "adding lead-ins", filePath);
 
         // Last, so lead-ins added above move with the words they lead into.
-        if (LyricsOffset.ClampMilliseconds(settings.LyricsOffsetMilliseconds) is not 0 and var offset)
+        if (LyricsOffset.ClampMilliseconds(venueOffsetMilliseconds) is not 0 and var offset)
             lyrics = AdjustedOrAsIs(lyrics, l => LyricsOffset.Shift(l, offset / 1000.0), "offsetting its timing", filePath);
 
         return lyrics;
@@ -164,20 +196,47 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         _broker.Announce(new TimedLyricsSettingsChanged());
     }
 
+    /// <summary>Takes the selected venue's offset as stored now, and says so when it moved the words.</summary>
+    /// <remarks>Never throws: a venue that cannot be read is left for the next change to settle.</remarks>
+    private async Task AfterVenueChangeAsync(bool announce)
+    {
+        int offset;
+        try
+        {
+            offset = LyricsOffset.ClampMilliseconds((await _venues!.ReadSelectedVenueAsync())?.Settings.LyricsOffsetMilliseconds ?? 0);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "The selected venue could not be read to see whether its lyrics offset moved");
+            return;
+        }
+
+        lock (_gate)
+        {
+            var was = _venueOffset;
+            _venueOffset = offset;
+
+            // Unknown before now is no move: nothing was adjusted by a value never read.
+            if (!announce || was is null || was == offset) return;
+        }
+
+        _broker.Announce(new TimedLyricsSettingsChanged());
+    }
+
     public void Dispose()
     {
+        _venueSubscription?.Dispose();
         _optionsSubscription?.Dispose();
         _settleTimer.Dispose();
     }
 
-    /// <summary>Everything <see cref="Adjusted"/> reads, compared as one value.</summary>
-    private readonly record struct Adjustments(bool ColorBlind, bool LeadIns, int LeadInPauseSeconds, int OffsetMilliseconds)
+    /// <summary>Everything <see cref="Adjusted"/> reads from the options, compared as one value.</summary>
+    private readonly record struct Adjustments(bool ColorBlind, bool LeadIns, int LeadInPauseSeconds)
     {
         // The pause only matters while lead-ins are on; moving it with them off changes no word.
         public static Adjustments Of(PlaybackService.ServiceOptions options) => new(
             options.ColorBlindFriendlyLyrics,
             options.DynamicLeadIns,
-            options.DynamicLeadIns ? options.DynamicLeadInPauseSeconds : 0,
-            LyricsOffset.ClampMilliseconds(options.LyricsOffsetMilliseconds));
+            options.DynamicLeadIns ? options.DynamicLeadInPauseSeconds : 0);
     }
 }

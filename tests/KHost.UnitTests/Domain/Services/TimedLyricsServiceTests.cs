@@ -146,13 +146,14 @@ public class TimedLyricsServiceTests
         Assert.NotNull(lyrics!.Pages[0].Lines[0].LeadIn);
     }
 
-    /// <summary>Both the screen and the burn-in read through here, so one offset moves both.</summary>
+    /// <summary>The offset is the selected venue's: it is that room's screen that runs ahead of or behind
+    /// its sound. Both the screen and the burn-in read through here, so one offset moves both.</summary>
     [Fact]
     public async Task GetTimedLyricsAsync_AnOffset_MovesTheWordsByIt()
     {
-        _options.LyricsOffsetMilliseconds = -250;
+        var venues = VenueWith(new Venue.VenueSettings { LyricsOffsetMilliseconds = -250 });
 
-        var lyrics = await Service(Provider(claims: true, answer: AfterASilence())).GetTimedLyricsAsync(SourceFile);
+        var lyrics = await Service(venues, Provider(claims: true, answer: AfterASilence())).GetTimedLyricsAsync(SourceFile);
 
         var before = AfterASilence();
         Assert.Equal(before.Pages[0].ShowFromSeconds - 0.25, lyrics!.Pages[0].ShowFromSeconds, 9);
@@ -181,8 +182,8 @@ public class TimedLyricsServiceTests
         var unshifted = (await Service(Provider(claims: true, answer: bare)).GetTimedLyricsAsync(SourceFile))!
             .Pages[0].Lines[0].LeadIn!.StartSeconds;
 
-        _options.LyricsOffsetMilliseconds = 500;
-        var shifted = await Service(Provider(claims: true, answer: bare)).GetTimedLyricsAsync(SourceFile);
+        var venues = VenueWith(new Venue.VenueSettings { LyricsOffsetMilliseconds = 500 });
+        var shifted = await Service(venues, Provider(claims: true, answer: bare)).GetTimedLyricsAsync(SourceFile);
 
         Assert.Equal(unshifted + 0.5, shifted!.Pages[0].Lines[0].LeadIn!.StartSeconds, 9);
     }
@@ -190,9 +191,9 @@ public class TimedLyricsServiceTests
     [Fact]
     public async Task GetTimedLyricsAsync_AnOffsetPastTheMaximum_MovesTheWordsByTheMaximum()
     {
-        _options.LyricsOffsetMilliseconds = 9000;
+        var venues = VenueWith(new Venue.VenueSettings { LyricsOffsetMilliseconds = 9000 });
 
-        var lyrics = await Service(Provider(claims: true, answer: AfterASilence())).GetTimedLyricsAsync(SourceFile);
+        var lyrics = await Service(venues, Provider(claims: true, answer: AfterASilence())).GetTimedLyricsAsync(SourceFile);
 
         Assert.Equal(AfterASilence().Pages[0].ShowFromSeconds + 2, lyrics!.Pages[0].ShowFromSeconds, 9);
     }
@@ -396,7 +397,7 @@ public class TimedLyricsServiceTests
     /// <summary>Steps past the settle, and past a second one a stray re-arm would need.</summary>
     private void Settled() => _time.Advance(Settle, steps: 3);
 
-    public static TheoryData<string> Adjustments => ["ColorBlind", "LeadIns", "Pause", "Offset"];
+    public static TheoryData<string> Adjustments => ["ColorBlind", "LeadIns", "Pause"];
 
     [Theory]
     [MemberData(nameof(Adjustments))]
@@ -418,7 +419,6 @@ public class TimedLyricsServiceTests
             ColorBlindFriendlyLyrics = which == "ColorBlind",
             DynamicLeadIns = which is "LeadIns" or "Pause",
             DynamicLeadInPauseSeconds = which == "Pause" ? 5 : LeadInGenerator.DefaultLongPauseSeconds,
-            LyricsOffsetMilliseconds = which == "Offset" ? -120 : 0,
         };
 
         // A file watcher raises a save more than once.
@@ -427,6 +427,78 @@ public class TimedLyricsServiceTests
         Settled();
 
         Assert.Equal(before + 1, announced());
+    }
+
+    private (IVenuesService Venues, Func<int> Announced, IDisposable Lifetime) WatchedVenue(int offset)
+    {
+        var venues = Substitute.For<IVenuesService>();
+        venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = offset } });
+        var service = new TimedLyricsService(
+            NullLogger<TimedLyricsService>.Instance, [], new ReloadingMonitor(new PlaybackService.ServiceOptions()), _broker, Settle, venues, _time);
+
+        var raised = 0;
+        var subscription = _broker.Subscribe<TimedLyricsSettingsChanged>(_ => Interlocked.Increment(ref raised));
+
+        return (venues, () => Volatile.Read(ref raised), new CompositeLifetime(service, subscription));
+    }
+
+    private static void NowHolds(IVenuesService venues, int offset, string? message = null)
+        => venues.ReadSelectedVenueAsync().Returns(new Venue
+        {
+            Name = "The Bar",
+            Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = offset, MarqueeMessage = message },
+        });
+
+    /// <summary>The venue's offset moved, by Edit Venue, the Now Playing stepper or another venue
+    /// selected: the song already up is told, as for any other adjustment.</summary>
+    [Fact]
+    public async Task TheSelectedVenuesOffsetMoved_Announces()
+    {
+        var (venues, announced, lifetime) = WatchedVenue(offset: 0);
+        using var _ = lifetime;
+
+        NowHolds(venues, -120);
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        Assert.Equal(1, announced());
+    }
+
+    /// <summary>Most venue saves move no word: a burned-in song must not be encoded again for a new
+    /// marquee message.</summary>
+    [Fact]
+    public async Task OnlyAnOffsetThatMovesTheWords_Announces()
+    {
+        var (venues, announced, lifetime) = WatchedVenue(offset: -120);
+        using var _ = lifetime;
+
+        NowHolds(venues, -120, message: "Two for one");
+        await _broker.PublishAsync(new SelectedVenueChanged());
+        // Past the maximum either way is the maximum: the words do not move.
+        NowHolds(venues, -2000);
+        await _broker.PublishAsync(new SelectedVenueChanged());
+        NowHolds(venues, -9000);
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        Assert.Equal(1, announced());
+    }
+
+    [Fact]
+    public async Task AVenueThatCannotBeRead_AnnouncesNothing_AndTheNextMoveStillDoes()
+    {
+        var (venues, announced, lifetime) = WatchedVenue(offset: 0);
+        using var _ = lifetime;
+
+        var locked = true;
+        venues.ReadSelectedVenueAsync().Returns(_ => locked
+            ? throw new InvalidOperationException("database is locked")
+            : Task.FromResult<Venue?>(new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = 50 } }));
+        await _broker.PublishAsync(new SelectedVenueChanged());
+        Assert.Equal(0, announced());
+
+        locked = false;
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        Assert.Equal(1, announced());
     }
 
     [Fact]

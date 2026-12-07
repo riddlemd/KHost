@@ -24,7 +24,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
         { "Playback:DynamicLeadInPauseSeconds", "4", nameof(AppSettings.DynamicLeadInPauseSeconds), "4" },
         { "Playback:ColorBlindFriendlyLyrics", "True", nameof(AppSettings.ColorBlindFriendlyLyrics), "True" },
-        { "Playback:LyricsOffsetMilliseconds", "-250", nameof(AppSettings.LyricsOffsetMilliseconds), "-250" },
         { "MediaStream:SegmentSeconds", "4", nameof(AppSettings.SegmentSeconds), "4" },
         { "MediaStream:GraphicsScaleHeight", "1080", nameof(AppSettings.GraphicsScaleHeight), "1080" },
         { "MediaStream:Encoder", "Software", nameof(AppSettings.VideoEncoder), "Software" },
@@ -156,8 +155,7 @@ public AppSettingsServiceRoundTripTests()
                 "LeadInGraceSeconds": 0,
                 "DynamicLeadIns": false,
                 "DynamicLeadInPauseSeconds": 3,
-                "ColorBlindFriendlyLyrics": false,
-                "LyricsOffsetMilliseconds": 0
+                "ColorBlindFriendlyLyrics": false
               },
               "MediaStream": {
                 "SegmentSeconds": 2,

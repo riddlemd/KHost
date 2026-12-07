@@ -45,10 +45,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
         PlaybackOptions.SectionName, nameof(PlaybackOptions.ColorBlindFriendlyLyrics), s => s.ColorBlindFriendlyLyrics);
 
-    // Clamped on read as well as save: a hand-edited value would otherwise reach the page outside the field's range.
-    private static readonly AppSettingDescriptor LyricsOffsetMilliseconds = Int(
-        PlaybackOptions.SectionName, nameof(PlaybackOptions.LyricsOffsetMilliseconds), s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
-
     private static readonly AppSettingDescriptor PromptBeforeRemovingSinger = Flag(
         "Interface", "PromptBeforeRemovingSinger", s => s.PromptBeforeRemovingSinger, fallback: true);
 
@@ -87,7 +83,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
         ColorBlindFriendlyLyrics,
-        LyricsOffsetMilliseconds,
 
         Int(StreamOptions.SectionName, nameof(StreamOptions.SegmentSeconds), s => s.SegmentSeconds, 2, SegmentClamp),
         Int(StreamOptions.SectionName, nameof(StreamOptions.GraphicsScaleHeight), s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
@@ -361,9 +356,6 @@ internal sealed class AppSettingsService : IAppSettingsService
 
     public Task SaveColorBlindFriendlyLyricsAsync(bool on)
         => SaveOneAsync((ColorBlindFriendlyLyrics, on));
-
-    public Task SaveLyricsOffsetAsync(int milliseconds)
-        => SaveOneAsync((LyricsOffsetMilliseconds, LyricsOffset.ClampMilliseconds(milliseconds)));
 
     public Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds)
         => SaveOneAsync((NewVenueBackgrounds, backgrounds.ToString()));

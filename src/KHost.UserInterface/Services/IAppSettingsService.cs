@@ -63,13 +63,10 @@ public sealed record AppSettings
     /// <remarks>Off by default: it changes how some songs' colours look to everyone.</remarks>
     public bool ColorBlindFriendlyLyrics { get; set; }
 
-    /// <summary>How far the words are moved against the music, in milliseconds; positive shows them later.</summary>
-    /// <remarks>For a display whose picture and sound arrive out of step. Within
-    /// <see cref="LyricsOffset.MaxMilliseconds"/> either way.</remarks>
-    public int LyricsOffsetMilliseconds { get; set; }
-
-    /// <summary>Whether Now Playing shows the lyrics offset with buttons to tune it during a song.</summary>
-    /// <remarks>Off by default: most rooms never need an offset, and the header has little room.</remarks>
+    /// <summary>Whether Now Playing shows the selected venue's lyrics offset with buttons to tune it
+    /// during a song.</summary>
+    /// <remarks>Off by default: most rooms never need an offset, and the header has little room.
+    /// The offset itself is the venue's (Edit Venue → General).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
 
     /// <summary>Which shape the key, tempo and vocal controls take. Presentation only.</summary>
@@ -218,10 +215,6 @@ public interface IAppSettingsService
     /// <summary>Saves <see cref="AppSettings.ColorBlindFriendlyLyrics"/> alone, keeping every other
     /// key in the overlay as it is: a one-click toggle must not pin every default with it.</summary>
     Task SaveColorBlindFriendlyLyricsAsync(bool on);
-
-    /// <summary>Saves <see cref="AppSettings.LyricsOffsetMilliseconds"/> alone, clamped, as
-    /// <see cref="SaveColorBlindFriendlyLyricsAsync"/> does.</summary>
-    Task SaveLyricsOffsetAsync(int milliseconds);
 
     /// <summary>Saves <see cref="AppSettings.NewVenueBackgrounds"/> alone, keeping every other key in
     /// the overlay as it is.</summary>

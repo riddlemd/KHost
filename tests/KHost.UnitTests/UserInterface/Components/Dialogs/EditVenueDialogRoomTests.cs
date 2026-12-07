@@ -91,6 +91,46 @@ public class EditVenueDialogRoomTests : BunitContext
         Assert.Contains(cut.FindAll($"{NightSelector} option"), o => o.TextContent.Trim() == "4:30 am");
     }
 
+    private const string OffsetSelector = "input#venue-lyrics-offset";
+
+    [Fact]
+    public void LyricsOffset_IsNoneForAVenueThatNeverSetOne_AndSaysWhichWayIsLater()
+    {
+        var input = Render(new Venue.VenueSettings()).Find(OffsetSelector);
+
+        Assert.Equal("0", input.GetAttribute("value"));
+        Assert.Contains("Positive shows them later", input.Closest(".kh-venue-settings__row")!.QuerySelector(".kh-note")!.TextContent);
+    }
+
+    [Fact]
+    public async Task LyricsOffset_Typed_ReachesTheSavedVenue()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { LyricsOffsetMilliseconds = 40 }, venue => saved = venue);
+        Assert.Equal("40", cut.Find(OffsetSelector).GetAttribute("value"));
+
+        cut.Find(OffsetSelector).Change("-250");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(-250, saved!.Settings.LyricsOffsetMilliseconds);
+    }
+
+    /// <summary>Past two seconds either way is refused with the reason, not quietly pulled back.</summary>
+    [Theory]
+    [InlineData("2010")]
+    [InlineData("-2010")]
+    public async Task LyricsOffset_PastTheLimit_IsRefused(string typed)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
+
+        cut.Find(OffsetSelector).Change(typed);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Null(saved);
+        Assert.Contains("2000", cut.Find(OffsetSelector).Closest(".kh-venue-settings__row")!.ParentElement!.TextContent);
+    }
+
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps
             .Add(p => p.IsOpen, true)
