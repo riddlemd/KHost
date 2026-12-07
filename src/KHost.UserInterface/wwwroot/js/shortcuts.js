@@ -101,6 +101,11 @@
         if (!button || button.disabled) return;
 
         event.preventDefault();
+
+        // A held key repeats its keydown, and each repeat would press again: a second start of the
+        // same song, or a pause flipped back to playing. One press per press of the key.
+        if (event.repeat) return;
+
         button.click();
     });
 })();
