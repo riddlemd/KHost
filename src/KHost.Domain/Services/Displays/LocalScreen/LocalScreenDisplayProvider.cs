@@ -4,6 +4,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
 using KHost.Common.Media;
+using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays.LocalScreen.Components;
 using KHost.Domain.Services.ShortMode;
 using KHost.IPC.SignalR.Contracts;
@@ -31,7 +32,7 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// <para>Discovery here is not a sweep. There is nothing to find on a machine: starting discovery
 /// launches a screen and it registers back, which is why <see cref="IsDiscovering"/> reports the
 /// launch rather than a search.</para></remarks>
-public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTheHost, IDisposable
+public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackground, IStartsWithTheHost, IDisposable
 {
     /// <summary>The id a launched screen is given. One at a time, so one name is enough.</summary>
     internal const string LocalScreenId = "Screen 1";
@@ -420,6 +421,14 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IStartsWithTh
 
     public Task LoadBackgroundAsync(BackgroundLoad background, CancellationToken cancellationToken = default)
         => SendAsync(new LoadBackgroundCommand { StreamUrl = background.StreamUrl, AutoPlay = background.AutoPlay });
+
+    public Task LoadBackgroundAsync(BackgroundLoad background, TimeSpan fadeIn, CancellationToken cancellationToken = default)
+        => SendAsync(new LoadBackgroundCommand
+        {
+            StreamUrl = background.StreamUrl,
+            AutoPlay = background.AutoPlay,
+            FadeIn = fadeIn > TimeSpan.Zero ? fadeIn : null,
+        });
 
     public Task PlayBackgroundAsync(CancellationToken cancellationToken = default)
         => SendAsync(new PlayBackgroundCommand());

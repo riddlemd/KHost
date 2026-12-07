@@ -131,6 +131,9 @@ public sealed class LoadBackgroundCommand : ScreenCommandBase
 
     /// <summary>Starts as soon as it can play, sparing the caller a second round trip.</summary>
     public bool AutoPlay { get; init; } = true;
+
+    /// <summary>How long a bed that starts playing takes to rise from silence; null starts it at its level.</summary>
+    public TimeSpan? FadeIn { get; init; }
 }
 
 /// <summary>Resumes the background channel.</summary>

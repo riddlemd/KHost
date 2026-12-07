@@ -130,6 +130,22 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
     }
 
     [Fact]
+    public void LoadBackgroundCommand_WithAFadeIn_HandsThePageItsLength()
+    {
+        Receive(new LoadBackgroundCommand { StreamUrl = "http://host/media/bed/stream.m3u8", FadeIn = TimeSpan.FromSeconds(1.5) });
+
+        Assert.Equal(1500, PageMessage("bg-load").GetProperty("fadeInMs").GetInt32());
+    }
+
+    [Fact]
+    public void LoadBackgroundCommand_WithNoFadeIn_HandsThePageNone()
+    {
+        Receive(new LoadBackgroundCommand { StreamUrl = "http://host/media/bed/stream.m3u8" });
+
+        Assert.Equal(0, PageMessage("bg-load").GetProperty("fadeInMs").GetInt32());
+    }
+
+    [Fact]
     public void SetBackgroundVolumeCommand_ReachesThePlayer()
     {
         Receive(new SetBackgroundVolumeCommand { Volume = 0.3f });

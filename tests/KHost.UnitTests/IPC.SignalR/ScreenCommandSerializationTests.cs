@@ -28,7 +28,7 @@ public class ScreenCommandSerializationTests
             Role = AudioTrackRole.Lead,
             Volume = 40,
         },
-        [nameof(LoadBackgroundCommand)] = new LoadBackgroundCommand { StreamUrl = "/music/bed.m3u8", AutoPlay = true },
+        [nameof(LoadBackgroundCommand)] = new LoadBackgroundCommand { StreamUrl = "/music/bed.m3u8", AutoPlay = true, FadeIn = TimeSpan.FromSeconds(1.5) },
         [nameof(PlayBackgroundCommand)] = new PlayBackgroundCommand(),
         [nameof(PauseBackgroundCommand)] = new PauseBackgroundCommand(),
         [nameof(StopBackgroundCommand)] = new StopBackgroundCommand { FadeDuration = TimeSpan.FromSeconds(2) },

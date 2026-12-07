@@ -1,3 +1,4 @@
+using KHost.Domain.Services.BreakMusic;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
@@ -1421,6 +1422,25 @@ public class LocalScreenDisplayProviderTests
 
         var bed = Assert.Single(Sent<LoadBackgroundCommand>());
         Assert.Equal(("http://host/bed.m3u8", autoPlay), (bed.StreamUrl, bed.AutoPlay));
+    }
+
+    /// <summary>Break music starting rises over the fade asked for, rather than arriving at full.</summary>
+    [Fact]
+    public async Task LoadBackgroundAsync_WithAFadeIn_HandsTheScreenTheFade()
+    {
+        IFadesInBackground screens = _provider;
+        await screens.LoadBackgroundAsync(new BackgroundLoad { StreamUrl = "http://host/bed.m3u8" }, TimeSpan.FromSeconds(2));
+
+        var bed = Assert.Single(Sent<LoadBackgroundCommand>());
+        Assert.Equal(TimeSpan.FromSeconds(2), bed.FadeIn);
+    }
+
+    [Fact]
+    public async Task LoadBackgroundAsync_ThroughTheContract_StartsWithNoFade()
+    {
+        await _provider.LoadBackgroundAsync(new BackgroundLoad { StreamUrl = "http://host/bed.m3u8" });
+
+        Assert.Null(Assert.Single(Sent<LoadBackgroundCommand>()).FadeIn);
     }
 
     /// <summary>The card comes down ahead of the song's first frame, not after it.</summary>

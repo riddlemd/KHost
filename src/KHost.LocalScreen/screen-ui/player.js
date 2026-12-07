@@ -611,11 +611,19 @@ async function fadeOutAndStop(fadeMs) {
 let backgroundVolume = 1;
 let backgroundGeneration = 0;
 
-function loadBackground(url, autoplay) {
+/// Starts the second channel on a stream. A bed that starts playing with a fade rises from silence
+/// to the host's level over it; a stop or another track during the rise takes the channel over.
+function loadBackground(url, autoplay, fadeInMs = 0) {
     backgroundGeneration++;
-    background.volume = backgroundVolume;
+    const generation = backgroundGeneration;
+    const rises = autoplay && fadeInMs > 0;
+
+    background.volume = rises ? 0 : backgroundVolume;
     background.src = url;
-    if (autoplay) background.play().catch((e) => reportError(`bg play: ${e}`));
+    if (!autoplay) return;
+
+    background.play().catch((e) => reportError(`bg play: ${e}`));
+    if (rises) rampVolume(background, 0, backgroundVolume, fadeInMs, () => generation === backgroundGeneration);
 }
 
 function teardownBackground() {
@@ -832,7 +840,7 @@ function onWindowState(message) {
 }
 
 function onBgLoad(message) {
-    loadBackground(message.url, message.autoplay === true);
+    loadBackground(message.url, message.autoplay === true, Math.max(0, message.fadeInMs || 0));
 }
 
 function onBgPlay() {
