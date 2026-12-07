@@ -33,6 +33,7 @@ public class AdServiceTests : IDisposable
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private bool _adPlays = true;
     private readonly AdService _service;
+    private readonly AdGapForecast _forecast = new();
 
     private readonly Guid _poolId = Guid.NewGuid();
     private readonly Guid _venueId = Guid.NewGuid();
@@ -47,7 +48,7 @@ public class AdServiceTests : IDisposable
 
         _service = new AdService(
             NullLogger<AdService>.Instance, _playback, _pools, _media, _venues, _performances, _clock,
-            Options.Create(_options), _broker);
+            Options.Create(_options), _broker, _forecast);
     }
 
     public void Dispose()
@@ -84,6 +85,79 @@ public class AdServiceTests : IDisposable
         _media.ReadAsync(media.Id).Returns(Task.FromResult<Media?>(media));
 
         return pool;
+    }
+
+    // --- the forecast playback reads as a song starts to end ---
+
+    /// <summary>No playlist on the venue: nothing will take the gap.</summary>
+    [Fact]
+    public async Task Forecast_NoAdPlaylist_SaysNoAdIsDue()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNPerformances, interval: 1, withPool: false);
+        await _service.InitializeAsync();
+
+        Assert.False(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+    }
+
+    /// <summary>Every 3rd song: asked during a song, it counts that song as sung, since the gap after
+    /// it is the one being asked about.</summary>
+    [Fact]
+    public async Task Forecast_EveryNSongs_CountsTheEndingSongAsSung()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNPerformances, interval: 3);
+        await _service.InitializeAsync();
+
+        Assert.False(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+        await _service.HandlePerformanceEndedAsync();
+        Assert.False(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+        await _service.HandlePerformanceEndedAsync();
+
+        Assert.True(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+        Assert.Equal(2, _service.PerformancesSinceLastAd);
+    }
+
+    /// <summary>Asking moves nothing: the count is the gap's to move, when the song really ends.</summary>
+    [Fact]
+    public async Task Forecast_Asked_LeavesTheCountAndThePlaylistAlone()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNPerformances, interval: 1);
+        await _service.InitializeAsync();
+
+        Assert.True(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+        Assert.True(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+
+        Assert.Equal(0, _service.PerformancesSinceLastAd);
+        await _playback.DidNotReceive().PlayAdAsync(Arg.Any<AdPlayback>());
+    }
+
+    [Fact]
+    public async Task Forecast_EveryNMinutes_IsDueOnceTheMinutesHavePassed()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNMinutes, interval: 10);
+        await _service.InitializeAsync();
+
+        _clock.Advance(TimeSpan.FromMinutes(9));
+        Assert.False(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()));
+    }
+
+    /// <summary>On idle: the ending song is still queued while it plays, so it does not count as
+    /// something waiting to be sung.</summary>
+    [Fact]
+    public async Task Forecast_OnIdle_LeavesTheEndingSongOutOfTheQueue()
+    {
+        ConfigureVenue(AdTriggerMode.OnIdle);
+        await _service.InitializeAsync();
+        var ending = new Performance { Id = Guid.NewGuid() };
+        var waiting = new Performance { Id = Guid.NewGuid() };
+
+        _performances.ReadQueuedAsync().Returns(_ => Task.FromResult(new List<Performance> { ending }));
+        Assert.True(await _forecast.IsAdDueAfterAsync(ending.Id));
+
+        _performances.ReadQueuedAsync().Returns(_ => Task.FromResult(new List<Performance> { ending, waiting }));
+        Assert.False(await _forecast.IsAdDueAfterAsync(ending.Id));
     }
 
     /// <summary>Turning ads on mid-shift must not wait for a song to finish.</summary>

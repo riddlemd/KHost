@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using KHost.Domain.Services;
+using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Messaging;
 using KHost.Abstractions.Messaging.Messages;
@@ -36,6 +37,7 @@ public class PlaybackServiceTests : IDisposable
     private readonly StubRenderer _renderer = new();
     // Every service the fixture builds reads this clock, so a test moves time by advancing it.
     private readonly FakeTimeProvider _clock = new();
+    private readonly AdGapForecast _adForecast = new();
     private readonly List<Task> _conclusions = [];
     private readonly PlaybackService _service;
     private int _streamsOpened;
@@ -146,7 +148,8 @@ public class PlaybackServiceTests : IDisposable
         TimeSpan? retireGrace = null,
         TimeSpan? displayStartTimeout = null,
         TimeProvider? time = null,
-        int outroStopSeconds = 0)
+        int outroStopSeconds = 0,
+        bool crossfadeIntoBreakMusic = false)
     {
         PlaybackService? built = null;
 
@@ -184,6 +187,7 @@ public class PlaybackServiceTests : IDisposable
             // Most tests tick with no display reporting; the wait for one has its own tests.
             DisplayStartTimeout = displayStartTimeout ?? TimeSpan.Zero,
             OutroStopSeconds = outroStopSeconds,
+            CrossfadeIntoBreakMusic = crossfadeIntoBreakMusic,
         }),
         _audioTracks,
         _mediaGate,
@@ -192,7 +196,8 @@ public class PlaybackServiceTests : IDisposable
         _broker,
         time ?? _clock,
         _shortPlans,
-        _shortPlayback);
+        _shortPlayback,
+        _adForecast);
 
         // Kept rather than detached, so a test awaits the conclusion instead of sleeping for it.
         built.DeferConclusion = work =>
@@ -2716,6 +2721,279 @@ public class PlaybackServiceTests : IDisposable
         await service.TickAsync();
 
         Assert.Equal(3, PlaysSent());
+    }
+
+    // --- crossfading into break music ---
+
+    private static readonly TimeSpan Fade = TimeSpan.FromSeconds(5);
+
+    private async Task<(PlaybackService Service, Performance Performance)> SingingWithCrossfadeAsync(
+        bool crossfade = true, int outroStopSeconds = 0, TimeSpan? length = null)
+    {
+        var service = MakeService(Fade, outroStopSeconds: outroStopSeconds, crossfadeIntoBreakMusic: crossfade);
+        var (performance, media) = outroStopSeconds > 0 ? SongWhoseWordsEndAtTen() : CreatePerformance();
+        media.Duration = length ?? TimeSpan.FromMinutes(4);
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        _breakMusic.ClearReceivedCalls();
+        return (service, performance);
+    }
+
+    private int Restores() => _breakMusic.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IBreakMusicService.RestoreAsync));
+    private int Suspends() => _breakMusic.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IBreakMusicService.SuspendAsync));
+
+    /// <summary>Off, the bed waits for the song to be gone, as it always has.</summary>
+    [Fact]
+    public async Task Crossfade_Off_BringsTheBedBackOnlyOnceTheFadeIsOver()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(crossfade: false);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await service.TickAsync();
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        Assert.Equal(0, Restores());
+
+        _clock.Advance(Fade);
+        await stop;
+        Assert.Equal(1, Restores());
+    }
+
+    /// <summary>On, Stop starts the bed as the song starts to fade, so the two overlap for the fade.</summary>
+    [Fact]
+    public async Task Crossfade_Stop_BringsTheBedInAsTheSongStartsToFade()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync();
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        await WaitUntilAsync(() => Restores() == 1);
+
+        Assert.Equal(PlaybackState.Stopping, service.State);
+        _clock.Advance(Fade);
+        await stop;
+    }
+
+    /// <summary>The song's end still runs its usual restore, but only once the early one has finished
+    /// starting the bed, so the bed is never started twice over.</summary>
+    [Fact]
+    public async Task Crossfade_TheSongsEnd_WaitsForTheBedAlreadyComingIn()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync();
+        var comingIn = new TaskCompletionSource();
+        _breakMusic.RestoreAsync(Arg.Any<CancellationToken>()).Returns(_ => comingIn.Task, _ => Task.CompletedTask);
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => Restores() == 1);
+        _clock.Advance(Fade);
+        await Task.Delay(100);
+        Assert.Equal(1, Restores());
+        Assert.False(stop.IsCompleted);
+
+        comingIn.SetResult();
+        await stop;
+        Assert.Equal(2, Restores());
+    }
+
+    /// <summary>An ad due in the gap keeps today's order: the ad, then the bed.</summary>
+    [Fact]
+    public async Task Crossfade_AnAdDueAfterTheSong_LeavesTheBedForAfterTheAd()
+    {
+        var (service, performance) = await SingingWithCrossfadeAsync();
+        Guid? askedAbout = null;
+        _adForecast.AnswerWith(id => { askedAbout = id; return Task.FromResult(true); });
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        await Task.Delay(100);
+
+        Assert.Equal(0, Restores());
+        Assert.Equal(performance.Id, askedAbout);
+        _clock.Advance(Fade);
+        await stop;
+    }
+
+    /// <summary>The outro stop is a stop like any other.</summary>
+    [Fact]
+    public async Task Crossfade_TheOutroStop_BringsTheBedInAsItFades()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(outroStopSeconds: 2);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(12), settle: false);
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+
+        await WaitUntilAsync(() => Restores() == 1);
+    }
+
+    /// <summary>A song played to its last note: the bed comes in one fade before the end.</summary>
+    [Fact]
+    public async Task Crossfade_ASongPlayedToItsEnd_BringsTheBedInOneFadeBeforeTheEnd()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60));
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(54.5));
+        Assert.Equal(0, Restores());
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(55));
+        await WaitUntilAsync(() => Restores() == 1);
+
+        // Once per song, however many ticks the ending takes.
+        await PlayToAsync(service, TimeSpan.FromSeconds(57));
+        await PlayToAsync(service, TimeSpan.FromSeconds(59));
+        Assert.Equal(1, Restores());
+        Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
+    /// <summary>A stop with no fade (paused first) has nothing to cross: the bed comes back after, as before.</summary>
+    [Fact]
+    public async Task Crossfade_AStopWithNoFade_BringsTheBedBackAfterAsBefore()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync();
+        await service.PauseAsync();
+        _breakMusic.ClearReceivedCalls();
+
+        await service.StopAsync();
+
+        Assert.Equal(1, Restores());
+        Assert.Equal(PlaybackState.Stopped, service.State);
+    }
+
+    /// <summary>Play pressed during the fade keeps the song: the bed that came in goes back down.</summary>
+    [Fact]
+    public async Task Crossfade_PlayDuringTheFade_PutsTheBedBackDown()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync();
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => Restores() == 1);
+
+        await service.PlayAsync();
+
+        await WaitUntilAsync(() => Suspends() == 1);
+        Assert.Equal(PlaybackState.Playing, service.State);
+        _clock.Advance(Fade);
+        await stop;
+        Assert.Equal(1, Restores());
+    }
+
+    /// <summary>The next singer started during the fade: the bed already starting is let finish, then
+    /// put down for the new song, so it never ends up playing under it.</summary>
+    [Fact]
+    public async Task Crossfade_NextSongLoadedDuringTheFade_PutsTheBedDownAfterItHasCome()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync();
+        var comingIn = new TaskCompletionSource();
+        var order = new List<string>();
+        _breakMusic.RestoreAsync(Arg.Any<CancellationToken>()).Returns(_ => { order.Add("restore"); return comingIn.Task; }, _ => { order.Add("restore"); return Task.CompletedTask; });
+        _breakMusic.SuspendAsync(Arg.Any<CancellationToken>()).Returns(_ => { order.Add("suspend"); return Task.CompletedTask; });
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => Restores() == 1);
+        var (next, nextMedia) = CreatePerformance();
+        var load = service.LoadAsync(next, nextMedia);
+        await Task.Delay(100);
+        Assert.DoesNotContain("suspend", order);
+
+        comingIn.SetResult();
+        await load;
+        _clock.Advance(Fade);
+        await stop;
+
+        Assert.Equal("restore", order[0]);
+        Assert.Equal("suspend", order[1]);
+        Assert.Equal(1, order.Count(o => o == "restore"));
+    }
+
+    /// <summary>Scrubbed back out of a song's ending: the song goes on, so the bed goes back down, and
+    /// comes in again when the ending is reached a second time.</summary>
+    [Fact]
+    public async Task Crossfade_SeekingBackOutOfTheEnding_PutsTheBedBackDown()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60));
+        await PlayToAsync(service, TimeSpan.FromSeconds(56));
+        await WaitUntilAsync(() => Restores() == 1);
+
+        await service.SeekAsync(TimeSpan.FromSeconds(20));
+        await WaitUntilAsync(() => Suspends() == 1);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(56));
+        await WaitUntilAsync(() => Restores() == 2);
+    }
+
+    /// <summary>Paused in the ending: the room is waiting on the song, not into the break.</summary>
+    [Fact]
+    public async Task Crossfade_PausedInTheEnding_PutsTheBedBackDown()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60));
+        await PlayToAsync(service, TimeSpan.FromSeconds(56));
+        await WaitUntilAsync(() => Restores() == 1);
+
+        await service.PauseAsync();
+
+        await WaitUntilAsync(() => Suspends() == 1);
+    }
+
+    /// <summary>A pause anywhere else in the song has no bed to call back: break music is left as it is.</summary>
+    [Fact]
+    public async Task Crossfade_PausedMidSong_LeavesBreakMusicAlone()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60));
+        await PlayToAsync(service, TimeSpan.FromSeconds(20));
+
+        await service.PauseAsync();
+        await service.PlayAsync();
+        await service.SeekAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(0, Suspends());
+        Assert.Equal(0, Restores());
+    }
+
+    /// <summary>With an ad due, nothing came in under the fade, so keeping the song has nothing to put down.</summary>
+    [Fact]
+    public async Task Crossfade_AnAdDue_PlayDuringTheFade_LeavesBreakMusicAlone()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync();
+        _adForecast.AnswerWith(_ => Task.FromResult(true));
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        await Task.Delay(100);
+
+        await service.PlayAsync();
+        await Task.Delay(100);
+
+        Assert.Equal(0, Suspends());
+        _clock.Advance(Fade);
+        await stop;
+    }
+
+    /// <summary>A seek within the ending keeps the bed coming in: the song is still ending.</summary>
+    [Fact]
+    public async Task Crossfade_SeekingWithinTheEnding_LeavesTheBedComingIn()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60));
+        await PlayToAsync(service, TimeSpan.FromSeconds(56));
+        await WaitUntilAsync(() => Restores() == 1);
+
+        await service.SeekAsync(TimeSpan.FromSeconds(57));
+        await Task.Delay(100);
+
+        Assert.Equal(0, Suspends());
+    }
+
+    /// <summary>An ad ending is not a singer's song: its bed comes back after it, as before.</summary>
+    [Fact]
+    public async Task Crossfade_AnAdStopped_BringsTheBedBackAfterAsBefore()
+    {
+        var service = MakeService(Fade, crossfadeIntoBreakMusic: true);
+        await service.PlayAdAsync(new AdPlayback { Visual = CreateAd(), Duration = TimeSpan.FromSeconds(30) });
+        _breakMusic.ClearReceivedCalls();
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        await Task.Delay(100);
+        Assert.Equal(0, Restores());
+
+        _clock.Advance(Fade);
+        await stop;
     }
 
     // --- the display's own end, and a lead-in hold ---

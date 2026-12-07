@@ -238,6 +238,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IBreakMusicProvider, LibraryBreakMusicProvider>();
             serviceCollection.AddSingleton<IBreakMusicService, BreakMusicService>();
             serviceCollection.AddSingleton<IBreakMusicSettings, BreakMusicSettings>();
+            serviceCollection.AddSingleton<AdGapForecast>();
             serviceCollection.AddSingleton<IAdService, AdService>();
             serviceCollection.AddSingleton<IVisualisationPlaylistService, VisualisationPlaylistService>();
             serviceCollection.AddSingleton<IVisualiserPresetService, VisualiserPresetService>();
