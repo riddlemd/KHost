@@ -597,6 +597,10 @@
             border: var(--next-panel-edge-width, 0) solid var(--next-panel-edge, #fff);
             -webkit-backdrop-filter: blur(var(--next-panel-blur, 0));
             backdrop-filter: blur(var(--next-panel-blur, 0));
+            /* Never wider than the screen: a long name is cut short inside it instead. */
+            box-sizing: border-box;
+            max-width: 100%;
+            min-width: 0;
         }
 
         /* On black a panel would only draw a faint box; its edge, if the venue asked for one, stays. */
@@ -623,7 +627,26 @@
 
         #nextSinger .kh-next__singer { font-size: calc(9vmin * var(--next-name-scale, 1)); font-weight: 700; color: var(--next-name-fg, inherit); }
 
+        /* Cut short with "…" like the title card's: the name at two lines, a word longer than the
+           card broken rather than run off the screen; the song at one line. */
+        #nextSinger .kh-next__singer {
+            max-width: 100%;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            line-clamp: 2;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+        }
+
         #nextSinger .kh-next__song { font-size: 3.4vmin; opacity: var(--next-song-strength, 0.8); max-width: 80vw; }
+
+        #nextSinger .kh-next__song {
+            max-width: min(80vw, 100%);
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
 
         /* The display above is an id rule and outranks the browser's own [hidden], so without this
            the card is painted from page load and never comes down, over the song and all. */

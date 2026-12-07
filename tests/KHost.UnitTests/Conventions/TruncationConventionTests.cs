@@ -46,4 +46,23 @@ public class TruncationConventionTests
         Assert.Contains("text-overflow: ellipsis", mixins);
         Assert.Contains("-webkit-line-clamp", mixins);
     }
+
+    /// <summary>The karaoke screen has no stylesheet compiler, so its cuts are checked here instead:
+    /// the "Up next" card's name and song can be any length, and the card must stay on the screen.</summary>
+    [Theory]
+    [InlineData("#nextSinger .kh-next__singer", "-webkit-line-clamp: 2", "overflow-wrap: anywhere")]
+    [InlineData("#nextSinger .kh-next__song", "text-overflow: ellipsis", "white-space: nowrap")]
+    [InlineData("#nextSinger .kh-next__panel", "max-width: 100%", "min-width: 0")]
+    public void TheScreensUpNextCard_CutsLongWordsInsideTheCard(string selector, string first, string second)
+    {
+        var html = File.ReadAllText(Path.Combine(RepositoryRoot(), "src/KHost.LocalScreen/screen-ui/index.html"));
+
+        var rules = System.Text.RegularExpressions.Regex.Matches(html, System.Text.RegularExpressions.Regex.Escape(selector) + @"\s*\{([^}]*)\}")
+            .Select(m => m.Groups[1].Value)
+            .ToList();
+        var body = string.Join(";", rules);
+
+        Assert.Contains(first, body);
+        Assert.Contains(second, body);
+    }
 }
