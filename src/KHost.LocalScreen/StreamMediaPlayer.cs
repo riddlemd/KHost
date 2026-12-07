@@ -169,6 +169,13 @@ internal sealed class StreamMediaPlayer
     public void StopBackground(TimeSpan? fadeDuration = null)
         => Send(new { type = "bg-stop", fadeMs = fadeDuration?.TotalMilliseconds ?? 0 });
 
+    /// <summary>Silences the second channel while it keeps playing, or brings it back up.</summary>
+    public void MuteBackground(bool muted, TimeSpan fade)
+    {
+        _logger.LogInformation(muted ? "Muting the background over {Fade}" : "Unmuting the background over {Fade}", fade);
+        Send(new { type = "bg-mute", muted, fadeMs = (int)Math.Max(0, fade.TotalMilliseconds) });
+    }
+
     /// <summary>The second channel's level, apart from the song's.</summary>
     public void SetBackgroundVolume(float value) => Send(new { type = "bg-volume", value });
 

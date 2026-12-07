@@ -131,6 +131,51 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
 
     /// <summary>Deliberately nothing: this provider's audio rides the screen channel.</summary>
     /// <remarks>LocalScreenDisplayProvider sets that channel alongside the song's own.</remarks>
+    /// <summary>Silenced on the screen that plays it, which keeps the track (and its encode) running
+    /// so it comes back from where it got to.</summary>
+    /// <returns>False with nothing playing, or on a display that can only stop it (a television).</returns>
+    public async Task<bool> MuteAsync(TimeSpan fadeDuration, CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_currentTrack is null)
+                return false;
+
+            if (ConnectedDisplay.Find(_displays) is not { Provider: IMutesBackground screen } connected)
+                return false;
+
+            try
+            {
+                await screen.MuteBackgroundAsync(true, fadeDuration, cancellationToken);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Logger.LogWarning(ex, "Could not silence break music on {Provider}; it will be stopped instead", connected.Provider.Name);
+                return false;
+            }
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task UnmuteAsync(TimeSpan fadeDuration, CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            if (ConnectedDisplay.Find(_displays) is { Provider: IMutesBackground screen })
+                await screen.MuteBackgroundAsync(false, fadeDuration, cancellationToken);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     public Task SetVolumeAsync(float volume, CancellationToken cancellationToken = default)
         => Task.CompletedTask;
 

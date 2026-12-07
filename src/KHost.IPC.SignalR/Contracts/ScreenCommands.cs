@@ -17,6 +17,7 @@ namespace KHost.IPC.SignalR.Contracts;
 [JsonDerivedType(typeof(PlayBackgroundCommand), "playBackground")]
 [JsonDerivedType(typeof(PauseBackgroundCommand), "pauseBackground")]
 [JsonDerivedType(typeof(StopBackgroundCommand), "stopBackground")]
+[JsonDerivedType(typeof(MuteBackgroundCommand), "muteBackground")]
 [JsonDerivedType(typeof(SetBackgroundVolumeCommand), "setBackgroundVolume")]
 [JsonDerivedType(typeof(ShowImageCommand), "showImage")]
 [JsonDerivedType(typeof(HideImageCommand), "hideImage")]
@@ -147,6 +148,17 @@ public sealed class StopBackgroundCommand : ScreenCommandBase
 {
     /// <summary>How long to fade before stopping; null or zero stops at once.</summary>
     public TimeSpan? FadeDuration { get; init; }
+}
+
+/// <summary>Silences the background channel while it keeps playing, or brings it back up.</summary>
+/// <remarks>Break music kept running under a singer: a track that ends meanwhile is followed silently.</remarks>
+public sealed class MuteBackgroundCommand : ScreenCommandBase
+{
+    /// <summary>True takes it down to silence; false brings it back to its level.</summary>
+    public bool Muted { get; init; }
+
+    /// <summary>How long the level takes to get there; zero is at once.</summary>
+    public TimeSpan Fade { get; init; }
 }
 
 /// <summary>Separate from <see cref="SetVolumeCommand"/>: a bed sits under the song's fader.</summary>

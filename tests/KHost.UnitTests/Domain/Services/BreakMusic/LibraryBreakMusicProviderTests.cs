@@ -85,6 +85,89 @@ public class LibraryBreakMusicProviderTests : IDisposable
         return false;
     }
 
+    // --- kept playing silently under a singer ---
+
+    /// <summary>A display that can silence a bed and keep it playing (the screens).</summary>
+    private (LibraryBreakMusicProvider Provider, IDisplayProvider Display) MutingSetup()
+    {
+        var display = Substitute.For<IDisplayProvider, IMutesBackground>();
+        display.Name.Returns("Muting display");
+        display.ConnectedDeviceId.Returns(AudioScreenId);
+
+        var provider = new LibraryBreakMusicProvider(
+            NullLogger<LibraryBreakMusicProvider>.Instance,
+            _pools, _media, _streams, [display, _screens], _venues, _broker);
+        return (provider, display);
+    }
+
+    [Fact]
+    public async Task Mute_WhilePlayingOnAScreenThatCan_SilencesItWithoutStopping()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        var (provider, display) = MutingSetup();
+        using var _ = provider;
+        await provider.StartAsync();
+
+        Assert.True(await provider.MuteAsync(TimeSpan.FromSeconds(2)));
+
+        await ((IMutesBackground)display).Received(1).MuteBackgroundAsync(true, TimeSpan.FromSeconds(2), Arg.Any<CancellationToken>());
+        await display.DidNotReceive().StopBackgroundAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+        await _streams.DidNotReceive().CloseAsync(Arg.Any<string>());
+        Assert.NotNull(provider.CurrentTrack);
+    }
+
+    [Fact]
+    public async Task Unmute_BringsItBackUpOverTheFade()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        var (provider, display) = MutingSetup();
+        using var _ = provider;
+        await provider.StartAsync();
+        await provider.MuteAsync(TimeSpan.FromSeconds(2));
+
+        await provider.UnmuteAsync(TimeSpan.FromSeconds(3));
+
+        await ((IMutesBackground)display).Received(1).MuteBackgroundAsync(false, TimeSpan.FromSeconds(3), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A television that can only stop the bed says so, and the host stops it as before.</summary>
+    [Fact]
+    public async Task Mute_OnADisplayThatCannot_SaysItCannot()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        await _provider.StartAsync();
+
+        Assert.False(await _provider.MuteAsync(TimeSpan.FromSeconds(2)));
+        Assert.Empty(_sent.OfType<StopBackgroundCommand>());
+    }
+
+    [Fact]
+    public async Task Mute_WithNothingPlaying_SaysItCannot()
+    {
+        var (provider, display) = MutingSetup();
+        using var _ = provider;
+
+        Assert.False(await provider.MuteAsync(TimeSpan.FromSeconds(2)));
+        await ((IMutesBackground)display).DidNotReceive().MuteBackgroundAsync(Arg.Any<bool>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Mute_TheScreenRefuses_SaysItCannot()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        var (provider, display) = MutingSetup();
+        using var _ = provider;
+        await provider.StartAsync();
+        ((IMutesBackground)display).MuteBackgroundAsync(Arg.Any<bool>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("screen gone")));
+
+        Assert.False(await provider.MuteAsync(TimeSpan.FromSeconds(2)));
+    }
+
     // --- rising in rather than arriving at full ---
 
     /// <summary>A display that can fade a bed in (the screens), with the break music fade set to 2 s.</summary>

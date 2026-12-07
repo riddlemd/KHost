@@ -42,6 +42,7 @@ function page() {
         ${constant('VOLUME_RAMP_TICK_MS')}
         var backgroundVolume = 0.8;
         var backgroundGeneration = 0;
+        var backgroundMuted = false;
         ${lifted('rampVolume')}
         ${lifted('loadBackground')}
     `, context);

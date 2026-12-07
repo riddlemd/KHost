@@ -146,6 +146,26 @@ public class ScreenBackgroundChannelTests : IAsyncDisposable
     }
 
     [Fact]
+    public void MuteBackgroundCommand_HandsThePageTheSilenceAndItsFade()
+    {
+        Receive(new MuteBackgroundCommand { Muted = true, Fade = TimeSpan.FromSeconds(1.5) });
+
+        var message = PageMessage("bg-mute");
+        Assert.True(message.GetProperty("muted").GetBoolean());
+        Assert.Equal(1500, message.GetProperty("fadeMs").GetInt32());
+    }
+
+    [Fact]
+    public void MuteBackgroundCommand_Unmuted_HandsThePageNoSilence()
+    {
+        Receive(new MuteBackgroundCommand { Muted = false, Fade = TimeSpan.Zero });
+
+        var message = PageMessage("bg-mute");
+        Assert.False(message.GetProperty("muted").GetBoolean());
+        Assert.Equal(0, message.GetProperty("fadeMs").GetInt32());
+    }
+
+    [Fact]
     public void SetBackgroundVolumeCommand_ReachesThePlayer()
     {
         Receive(new SetBackgroundVolumeCommand { Volume = 0.3f });
