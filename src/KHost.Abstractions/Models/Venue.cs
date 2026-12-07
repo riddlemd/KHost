@@ -194,6 +194,12 @@ public class Venue : RepositoryModel
         /// display that draws the words itself shows one; burned-in words stay on black.</remarks>
         public Guid? VisualisationPlaylistId { get; set; }
 
+        /// <summary>Whether the "Up next" card goes up by itself after each singer's song, as if the host
+        /// pressed the button.</summary>
+        /// <remarks>Five seconds after the song ends, or after the ads that follow it; nothing goes up if the
+        /// next song starts first, or the host already put the card up. Off by default.</remarks>
+        public bool AutoAnnounceNextSinger { get; set; }
+
         /// <summary>What the "Up next" card is drawn over. Over when unset.</summary>
         public NextSingerBackground NextSingerBackground { get; set; }
 

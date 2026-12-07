@@ -86,7 +86,7 @@ public class EditVenueDialogSectionsTests : BunitContext
             ]
         },
         { "General", ["Placeholder image"] },
-        { "“Up next” card", ["Preview over", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
+        { "“Up next” card", ["Preview over", "Put who is up on the screens by itself", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
         { "Break music", ["Break music playlist"] },
         { "Ads", ["Ad playlist"] },
         {

@@ -21,6 +21,17 @@
         </div>
     </div>
 
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
+            Put who is up on the screens by itself
+            <span class="kh-note">
+                5 seconds after each singer's song ends, or after the ads that follow it. Nothing goes up
+                if the next song starts first.
+            </span>
+        </span>
+        <InputCheckbox id="venue-auto-announce-next-singer" class="kh-form-check-input" @bind-Value="Model.AutoAnnounceNextSinger" />
+    </label>
+
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
             <label for="venue-next-singer-background" class="kh-form-label">Behind the card</label>

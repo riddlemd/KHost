@@ -618,6 +618,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<bool>("AllowAliases");
 
+                            b1.Property<bool>("AutoAnnounceNextSinger");
+
                             b1.Property<Guid?>("BrandingImageMediaId");
 
                             b1.Property<int?>("BrandingImageScaling");
