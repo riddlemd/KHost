@@ -34,7 +34,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
         _queue.Users.Returns(_ => [_ann]);
         _performances.ReadQueuedAsync().Returns(_ => [Turn()]);
         _venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(new PaginatedResult<Venue>());
-        _venue.Settings.PromptBeforeRemovingSinger = false;
+        this.UseAppSettings(new AppSettings { PromptBeforeRemovingSinger = false });
         _venues.ReadSelectedVenueAsync().Returns(_ => _venue);
 
         Services.AddSingleton(_queue);
@@ -70,9 +70,9 @@ public class SingerQueuePanelRefreshTests : BunitContext
         Assert.Equal(2, _performances.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IPerformanceService.ReadQueuedAsync)));
     }
 
-    /// <summary>Switching venue announces only SelectedVenueChanged; the remove prompt is that venue's.</summary>
+    /// <summary>The remove prompt is an App Setting, read at the click: a save applies with no reload.</summary>
     [Fact]
-    public async Task SelectedVenueChanged_TakesTheNewVenuesRemovePrompt_WithoutRereadingTheCounts()
+    public async Task TheRemovePromptSavedInAppSettings_AppliesAtTheNextClick_WithoutRereadingTheCounts()
     {
         var panel = Render<SingerQueuePanel>();
         panel.WaitForAssertion(() => Assert.Equal("1 song queued", panel.Find(QueuedSelector).GetAttribute("title")));
@@ -80,8 +80,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
         await _dialogs.Received(1).ConfirmIfAsync(false, Arg.Any<Func<Task>>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>());
         _performances.ClearReceivedCalls();
 
-        _venue.Settings.PromptBeforeRemovingSinger = true;
-        await _broker.PublishAsync(new SelectedVenueChanged());
+        this.UseAppSettings(new AppSettings { PromptBeforeRemovingSinger = true });
         panel.Find(RemoveSelector).Click();
 
         await _dialogs.Received(1).ConfirmIfAsync(true, Arg.Any<Func<Task>>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>());

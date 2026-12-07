@@ -24,6 +24,14 @@ internal sealed record KHostTestServices(
 /// and a fixture whose setup differs simply does not call it.</summary>
 internal static class KHostTestDefaults
 {
+    /// <summary>What App Settings reads as from now on, for a fixture on the default registration.</summary>
+    public static void UseAppSettings(this BunitContext context, AppSettings settings)
+    {
+        // Read off the registration, not resolved: a fixture calls this while still adding services.
+        var held = (AppSettingsHolder)context.Services.Last(d => d.ServiceType == typeof(AppSettingsHolder)).ImplementationInstance!;
+        held.Value = settings;
+    }
+
     /// <summary>Loose JS interop, a real broker, and a substitute for each service the record names.
     /// Pass a fixture's own instance to have that one registered instead. Call it first: a service
     /// registered afterwards replaces the default, one registered before is replaced by it.</summary>
@@ -61,8 +69,10 @@ internal static class KHostTestDefaults
             new ShowNightClock(new TestOptionsMonitor<ShowNightClock.ServiceOptions>(new()), TimeProvider.System));
 
         // Every setting at its default; a fixture that needs one set registers its own after this.
+        var held = new AppSettingsHolder();
+        context.Services.AddSingleton(held);
         var appSettings = Substitute.For<IAppSettingsService>();
-        appSettings.Current.Returns(new AppSettings());
+        appSettings.Current.Returns(_ => held.Value with { });
         context.Services.AddSingleton(appSettings);
 
         // Moving a queued song to another singer: a fixture testing it registers its own.
@@ -86,4 +96,10 @@ internal static class KHostTestDefaults
 
         return services;
     }
+}
+
+/// <summary>The App Settings a fixture's panels read; see <see cref="KHostTestDefaults.UseAppSettings"/>.</summary>
+internal sealed class AppSettingsHolder
+{
+    public AppSettings Value { get; set; } = new();
 }

@@ -80,10 +80,14 @@ public class Venue : RepositoryModel
         /// their history stay.</remarks>
         public int RemoveIdleSingersAfterMinutes { get; set; }
 
-        /// <summary>Asks for confirmation before a singer is removed from the queue.</summary>
+        /// <summary>No longer read: asking before a singer is removed is the host's own setting now
+        /// (App Settings → Interface), one answer for every venue.</summary>
+        /// <remarks>Kept so a venue saved before the move still says what it said, which is carried
+        /// into App Settings once, and so a plugin built against it still loads.</remarks>
         public bool PromptBeforeRemovingSinger { get; set; } = true;
 
-        /// <summary>Asks for confirmation before a performance is removed.</summary>
+        /// <summary>No longer read, as <see cref="PromptBeforeRemovingSinger"/>: asking before a queued
+        /// song is removed.</summary>
         public bool PromptBeforeRemovingPerformance { get; set; } = true;
 
         /// <summary>Whether the queue is emptied automatically when the venue's show is closed.</summary>

@@ -15,7 +15,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     private static readonly string[] SectionTitles =
     [
         "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "“Up next” card", "Visualisations", "Break music", "Ads", "Queue behavior",
-        "Guests on their phones", "Tipping", "Require confirmation when removing", "Notes",
+        "Guests on their phones", "Tipping", "Notes",
     ];
 
     public EditVenueDialogSectionsTests()

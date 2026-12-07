@@ -86,12 +86,6 @@
                 </label>
             </VenueSettingsSection>
 
-            <VenueSettingsSection Title="Require confirmation when removing">
-
-                <VenueRemovalPrompts @bind-Singer="_model.PromptBeforeRemovingSinger"
-                                     @bind-Song="_model.PromptBeforeRemovingPerformance" />
-            </VenueSettingsSection>
-
             <VenueSettingsSection Title="Notes">
                 <InputTextArea class="kh-form-control" @bind-Value="_model.Notes" rows="3"
                                placeholder="Anything worth remembering about this venue…" />

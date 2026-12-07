@@ -49,6 +49,12 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly AppSettingDescriptor LyricsOffsetMilliseconds = Int(
         PlaybackOptions.SectionName, nameof(PlaybackOptions.LyricsOffsetMilliseconds), s => s.LyricsOffsetMilliseconds, 0, LyricsOffset.ClampMilliseconds);
 
+    private static readonly AppSettingDescriptor PromptBeforeRemovingSinger = Flag(
+        "Interface", "PromptBeforeRemovingSinger", s => s.PromptBeforeRemovingSinger, fallback: true);
+
+    private static readonly AppSettingDescriptor PromptBeforeRemovingPerformance = Flag(
+        "Interface", "PromptBeforeRemovingPerformance", s => s.PromptBeforeRemovingPerformance, fallback: true);
+
     private static readonly AppSettingDescriptor NewVenueBackgrounds = Choice(
         NewVenueBackgroundsSection, "NewVenueBackgrounds", s => s.NewVenueBackgrounds, VenueBackgrounds.Basic);
 
@@ -105,6 +111,8 @@ internal sealed class AppSettingsService : IAppSettingsService
         Int("Console", "EstimatedWaitGapSeconds", s => s.EstimatedWaitGapSeconds, 0, EstimatedWaitGapChoice),
 
         Flag("Interface", "CloseDialogsOnOutsideClick", s => s.CloseDialogsOnOutsideClick),
+        PromptBeforeRemovingSinger,
+        PromptBeforeRemovingPerformance,
 
         Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
 
@@ -170,6 +178,11 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Whether the overlay names a break music mode; <see cref="Current"/> cannot say, since it
     /// falls back to whichever provider is active.</summary>
     internal bool BreakMusicProviderSaved => ReadConfigured().BreakMusicProvider is not null;
+
+    /// <summary>Whether the overlay holds the "ask before removing" ticks; <see cref="Current"/> cannot
+    /// say, since unset reads as on.</summary>
+    internal bool RemovalPromptsSaved =>
+        _configuration[PromptBeforeRemovingSinger.Path] is not null;
 
     /// <summary>The configured values as last read, re-read only once the configuration reloads.</summary>
     /// <remarks>Break music's fallback to the active provider is left unapplied: that moves without
@@ -348,6 +361,10 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Saves the break music mode alone, keeping every other key in the overlay as it is.</summary>
     internal Task SaveBreakMusicProviderAsync(string provider)
         => SaveOneAsync((BreakMusicProvider, provider.Trim()));
+
+    /// <summary>Saves the two "ask before removing" ticks alone, keeping every other key in the overlay as it is.</summary>
+    internal Task SaveRemovalPromptsAsync(bool singer, bool song)
+        => SaveOneAsync((PromptBeforeRemovingSinger, singer), (PromptBeforeRemovingPerformance, song));
 
     public Task SaveColorBlindFriendlyLyricsAsync(bool on)
         => SaveOneAsync((ColorBlindFriendlyLyrics, on));

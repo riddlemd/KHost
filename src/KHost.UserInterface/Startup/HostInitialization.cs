@@ -97,6 +97,9 @@ internal static class HostInitialization
         CheckForFFmpeg(app.Services);
         WarmVideoEncoderProbe(app.Services);
 
+        InitializeOrWarn("Removal prompts migration",
+            () => ActivatorUtilities.CreateInstance<RemovalPromptsMigration>(app.Services).RunAsync());
+
         // Before break music resolves its provider, which reads only App Settings.
         InitializeOrWarn("Break music mode migration",
             () => ActivatorUtilities.CreateInstance<VenueBreakMusicModeMigration>(app.Services).RunAsync());

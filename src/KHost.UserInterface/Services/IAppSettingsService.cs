@@ -91,6 +91,14 @@ public sealed record AppSettings
     /// An edit dialog with changes still asks first, as it does on Esc.</remarks>
     public bool CloseDialogsOnOutsideClick { get; set; }
 
+    /// <summary>Asks for confirmation before a singer is removed from the queue.</summary>
+    /// <remarks>On by default. The host's own habit at the console, so one answer for every venue.</remarks>
+    public bool PromptBeforeRemovingSinger { get; set; } = true;
+
+    /// <summary>Asks for confirmation before a queued song is removed.</summary>
+    /// <remarks>On by default, as <see cref="PromptBeforeRemovingSinger"/>.</remarks>
+    public bool PromptBeforeRemovingPerformance { get; set; } = true;
+
     /// <summary>Opens a screen at startup, for a host running the same room nightly.</summary>
     /// <remarks>Off by default: a machine with no second display puts the screen over the console.</remarks>
     public bool LaunchScreenOnStartup { get; set; }

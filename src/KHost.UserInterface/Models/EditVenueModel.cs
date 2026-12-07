@@ -50,8 +50,6 @@ public class EditVenueModel
 
     [Range(0, 99, ErrorMessage = "Between 0 and 99; 0 is no limit.")]
     public int RemoteSongLimit { get; set; }
-    public bool PromptBeforeRemovingSinger { get; set; } = true;
-    public bool PromptBeforeRemovingPerformance { get; set; } = true;
     public bool ClearQueueOnClose { get; set; } = true;
     public bool ClearQueuedSongsOnClose { get; set; } = true;
     public bool RemoveUnsungSingersOnClose { get; set; }
@@ -190,8 +188,6 @@ public class EditVenueModel
             RemoveIdleSingersAfterMinutes = IdleSingerMinutesOptions.Contains(settings.RemoveIdleSingersAfterMinutes)
                 ? settings.RemoveIdleSingersAfterMinutes
                 : 0,
-            PromptBeforeRemovingSinger = settings.PromptBeforeRemovingSinger,
-            PromptBeforeRemovingPerformance = settings.PromptBeforeRemovingPerformance,
             ClearQueueOnClose = settings.ClearQueueOnClose,
             // Shown as what the venue does today: before the split, the queue setting decided both.
             ClearQueuedSongsOnClose = settings.ClearQueuedSongsOnClose ?? settings.ClearQueueOnClose,
@@ -285,8 +281,6 @@ public class EditVenueModel
         venue.Settings.RefuseSongQueuedForAnotherSinger = RefuseSongQueuedForAnotherSinger;
         venue.Settings.RemoteSongLimit = RemoteSongLimit;
         venue.Settings.RemoveIdleSingersAfterMinutes = RemoveIdleSingersAfterMinutes;
-        venue.Settings.PromptBeforeRemovingSinger = PromptBeforeRemovingSinger;
-        venue.Settings.PromptBeforeRemovingPerformance = PromptBeforeRemovingPerformance;
         venue.Settings.ClearQueueOnClose = ClearQueueOnClose;
         venue.Settings.ClearQueuedSongsOnClose = ClearQueuedSongsOnClose;
         venue.Settings.RemoveUnsungSingersOnClose = RemoveUnsungSingersOnClose;

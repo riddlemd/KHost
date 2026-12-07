@@ -45,8 +45,7 @@ public class SingerQueuePanelRemoveKeyTests : BunitContext
     }
 
     private void PromptBeforeRemoving(bool prompt)
-        => _venues.ReadSelectedVenueAsync().Returns(new Venue
-        { Id = Guid.NewGuid(), Name = "Bar", Settings = new Venue.VenueSettings { PromptBeforeRemovingSinger = prompt } });
+        => this.UseAppSettings(new AppSettings { PromptBeforeRemovingSinger = prompt });
 
     [Theory]
     [InlineData("Delete")]

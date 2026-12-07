@@ -14,6 +14,7 @@ namespace KHost.UserInterface.Components.Panels;
 
 public partial class SelectedSingerInfoPanel : IAsyncDisposable
 {
+    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
@@ -47,7 +48,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
 
     /// <summary>Off for a venue never asked, so an alias stays out of sight until one is wanted.</summary>
     private bool _allowAliases;
-    private bool _promptBeforeRemovingPerformance;
+    // App Settings → Interface, read at the click so a save applies at once.
+    private bool PromptBeforeRemovingPerformance => AppSettings.Current.PromptBeforeRemovingPerformance;
 
     // The confirm removes the song it was opened for, so the list must not move or open a second
     // one meanwhile: a highlight on another row would name what Remove does not delete.
@@ -178,14 +180,14 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     {
         if (_removePending) return Task.CompletedTask;
 
-        _removePending = _promptBeforeRemovingPerformance;
+        _removePending = PromptBeforeRemovingPerformance;
 
         _mediaCache.TryGetValue(performance.MediaId, out var media);
         var song = WebUtility.HtmlEncode(media?.Title ?? "this song");
         var singer = WebUtility.HtmlEncode(SingerQueueService.SelectedUser?.Name ?? "the singer");
 
         return DialogService.ConfirmIfAsync(
-            _promptBeforeRemovingPerformance,
+            PromptBeforeRemovingPerformance,
             async () =>
             {
                 try
@@ -354,7 +356,6 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
 
         _tippingEnabled = venue?.Settings.TippingEnabled ?? true;
         _allowAliases = venue?.Settings.AllowAliases ?? false;
-        _promptBeforeRemovingPerformance = venue?.Settings.PromptBeforeRemovingPerformance ?? false;
     }
 
     private async Task RefreshTipsAsync(Guid userId)

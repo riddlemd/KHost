@@ -36,6 +36,14 @@
                                                    @bind-Value="_model.CloseDialogsOnOutsideClick" />
                                 </ChildContent>
                             </SettingRow>
+                            <SettingRow Label="Ask before removing a singer from the queue" Applies="takes effect on save" IsCheckbox="true">
+                                <InputCheckbox id="prompt-before-removing-singer" class="kh-form-check-input"
+                                               @bind-Value="_model.PromptBeforeRemovingSinger" />
+                            </SettingRow>
+                            <SettingRow Label="Ask before removing a song from the queue" Applies="takes effect on save" IsCheckbox="true">
+                                <InputCheckbox id="prompt-before-removing-song" class="kh-form-check-input"
+                                               @bind-Value="_model.PromptBeforeRemovingPerformance" />
+                            </SettingRow>
                         </div>
                     </section>
 

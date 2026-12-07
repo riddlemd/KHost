@@ -289,8 +289,6 @@ public class EditVenueModelTests
         DuplicateSongWindowHours = 8,
         RefuseSongQueuedForAnotherSinger = true,
         RemoteSongLimit = 3,
-        PromptBeforeRemovingSinger = false,
-        PromptBeforeRemovingPerformance = false,
         ClearQueueOnClose = false,
         // Opposite to the queue setting, so a mapping that copied one into the other shows.
         ClearQueuedSongsOnClose = true,
