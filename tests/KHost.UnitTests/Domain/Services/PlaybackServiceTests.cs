@@ -1,3 +1,4 @@
+using KHost.Domain.Services.SilentIntros;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -149,7 +150,8 @@ public class PlaybackServiceTests : IDisposable
         TimeSpan? displayStartTimeout = null,
         TimeProvider? time = null,
         int outroStopSeconds = 0,
-        bool crossfadeIntoBreakMusic = false)
+        bool crossfadeIntoBreakMusic = false,
+        ISilentIntros? silentIntros = null)
     {
         PlaybackService? built = null;
 
@@ -197,7 +199,8 @@ public class PlaybackServiceTests : IDisposable
         time ?? _clock,
         _shortPlans,
         _shortPlayback,
-        _adForecast);
+        _adForecast,
+        silentIntros);
 
         // Kept rather than detached, so a test awaits the conclusion instead of sleeping for it.
         built.DeferConclusion = work =>
@@ -6421,6 +6424,53 @@ public class PlaybackServiceTests : IDisposable
         _shortPlans.Read(media.Id).Returns(plan ?? ShortPlanFor100);
         _shortPlans.ReadForAsync(media, Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns(plan ?? ShortPlanFor100);
         return (performance, media);
+    }
+
+    private ISilentIntros SilentIntroOf(double seconds)
+    {
+        var intros = Substitute.For<ISilentIntros>();
+        intros.StartForAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>()).Returns(TimeSpan.FromSeconds(seconds));
+        return intros;
+    }
+
+    /// <summary>App Settings → Playback → "Skip a silent intro": a song whose start is silent opens
+    /// where its sound does, the screens and the playhead both.</summary>
+    [Fact]
+    public async Task Load_ASilentIntro_OpensTheSongWhereItsSoundStarts()
+    {
+        var service = MakeService(TimeSpan.Zero, silentIntros: SilentIntroOf(20));
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+
+        Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load => load.StreamStartOffset == TimeSpan.FromSeconds(20)));
+        Assert.Equal(TimeSpan.FromSeconds(20), service.Position);
+    }
+
+    [Fact]
+    public async Task Load_NoSilentIntro_OpensTheSongAtTheTop()
+    {
+        var service = MakeService(TimeSpan.Zero, silentIntros: SilentIntroOf(0));
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+
+        Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load => load.StreamStartOffset == TimeSpan.Zero));
+        Assert.Equal(TimeSpan.Zero, service.Position);
+    }
+
+    /// <summary>A short version starts where its own plan says; the two cuts are not stacked.</summary>
+    [Fact]
+    public async Task Load_AShortTurn_IsNotAlsoTrimmed()
+    {
+        var intros = SilentIntroOf(20);
+        var service = MakeService(TimeSpan.Zero, silentIntros: intros);
+        var (performance, media) = ShortTurn();
+
+        await service.LoadAsync(performance, media);
+
+        Assert.True(await WaitForBroadcastAsync<LoadMediaCommand>(load => load.ShortPieces is not null));
+        await intros.DidNotReceive().StartForAsync(Arg.Any<Media>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

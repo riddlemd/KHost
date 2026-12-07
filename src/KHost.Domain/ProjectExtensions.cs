@@ -201,6 +201,17 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<ITipMoves>(sp => sp.GetRequiredService<TipMoves>());
             serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<TipMoves>());
 
+            serviceCollection.AddSingleton<KHost.Domain.Services.SilentIntros.ISilentIntroReader, KHost.Domain.Services.SilentIntros.FfmpegSilentIntroReader>();
+            serviceCollection.AddSingleton<KHost.Domain.Services.SilentIntros.SilentIntroService>(sp => new(
+                sp.GetRequiredService<ILogger<KHost.Domain.Services.SilentIntros.SilentIntroService>>(),
+                sp.GetRequiredService<IOptionsMonitor<PlaybackService.ServiceOptions>>(),
+                sp.GetRequiredService<KHost.Domain.Services.SilentIntros.ISilentIntroReader>(),
+                sp.GetRequiredService<ISongTiming>(),
+                sp.GetRequiredService<IMessageBroker>(),
+                sp));
+            serviceCollection.AddSingleton<KHost.Domain.Services.SilentIntros.ISilentIntros>(sp => sp.GetRequiredService<KHost.Domain.Services.SilentIntros.SilentIntroService>());
+            serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<KHost.Domain.Services.SilentIntros.SilentIntroService>());
+
             serviceCollection.AddSingleton<PinnedSingers>();
             serviceCollection.AddSingleton<IPinnedSingers>(sp => sp.GetRequiredService<PinnedSingers>());
             serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<PinnedSingers>());

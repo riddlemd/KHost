@@ -1,3 +1,4 @@
+using KHost.Domain.Services.SilentIntros;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Exceptions;
@@ -52,6 +53,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         /// <remarks>Tops a short intro up to this, never adds to one already this long. Read when a
         /// song's words are sent, so a change applies from the next song.</remarks>
         public int LeadInGraceSeconds { get; set; }
+
+        /// <summary>Whether a song whose start is silent (no sound, no words) opens where its sound
+        /// does, keeping <see cref="LeadInGraceSeconds"/> of run-up before its first words.</summary>
+        /// <remarks>On unless turned off. Read when a song loads.</remarks>
+        public bool TrimSilentIntros { get; set; } = true;
 
         /// <summary>Whether the host adds lead-ins the timed lyrics left out.</summary>
         /// <remarks>A change reaches the song already up: see <see cref="TimedLyricsSettingsChanged"/>.</remarks>
@@ -161,6 +167,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // Beta: short mode. Optional, so a host (or a test) without it plays every song in full.
     private readonly IShortModePlans? _shortPlans;
     private readonly IShortPlayback? _shortPlayback;
+    private readonly ISilentIntros? _silentIntros;
     private IDisposable? _shortPlansSubscription;
     private readonly TimeProvider _time;
 
@@ -224,10 +231,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         TimeProvider time,
         IShortModePlans? shortPlans = null,
         IShortPlayback? shortPlayback = null,
-        AdGapForecast? adForecast = null)
+        AdGapForecast? adForecast = null,
+        ISilentIntros? silentIntros = null)
         : base(logger)
     {
         _adForecast = adForecast ?? new AdGapForecast();
+        _silentIntros = silentIntros;
         _shortPlans = shortPlans;
         _shortPlayback = shortPlayback;
         _time = time;
@@ -1082,7 +1091,13 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         {
             var changes = _sound.Changes;
 
-            var load = await BuildLoadAsync(media, TimeSpan.Zero);
+            var start = await SilentIntroStartAsync(media);
+            var load = await BuildLoadAsync(media, start);
+
+            // The playhead with it, so the bar and the outro stop count from where the room is.
+            if (start > TimeSpan.Zero)
+                Position = start;
+
             await TakeShortVersionAsync(media, load);
             await LoadOntoDisplayAsync(load);
 
@@ -1094,6 +1109,25 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         finally
         {
             _reloadLock.Release();
+        }
+    }
+
+    /// <summary>Where a singer's song opens: past a silent intro when the host keeps that on.</summary>
+    /// <remarks>Zero for a short version, which starts where its own plan says, and for anything that
+    /// is not a singer's song. Never fatal: a song that can't be judged plays from the top.</remarks>
+    private async Task<TimeSpan> SilentIntroStartAsync(Media media)
+    {
+        if (_silentIntros is null || CurrentPerformance is not { } performance) return TimeSpan.Zero;
+        if (performance.Short && _shortPlans is { Enabled: true }) return TimeSpan.Zero;
+
+        try
+        {
+            return await _silentIntros.StartForAsync(media);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Opening '{Title}' at the top: its silent intro could not be judged", media.Title);
+            return TimeSpan.Zero;
         }
     }
 
