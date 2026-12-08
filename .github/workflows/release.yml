@@ -72,7 +72,7 @@ jobs:
       - name: Previous release
         shell: pwsh
         run: |
-          $pre = if ('${{ steps.version.outputs.test }}' -eq 'true') { @('--pre') } else { @() }
+          $pre = @(if ('${{ steps.version.outputs.test }}' -eq 'true') { '--pre' })
           vpk download github --repoUrl '${{ github.server_url }}/${{ github.repository }}' --token '${{ secrets.GITHUB_TOKEN }}' --outputDir $env:FEED @pre
           if ($LASTEXITCODE -ne 0) { Write-Host '::notice::No previous release to build a delta from'; exit 0 }
 
@@ -87,7 +87,7 @@ jobs:
         run: |
           $tag = 'v${{ steps.version.outputs.version }}'
           $test = '${{ steps.version.outputs.test }}' -eq 'true'
-          $pre = if ($test) { @('--pre') } else { @() }
+          $pre = @(if ($test) { '--pre' })
           $name = if ($test) { "KHost ${{ steps.version.outputs.version }} (test build)" } else { "KHost ${{ steps.version.outputs.version }}" }
           vpk upload github --repoUrl '${{ github.server_url }}/${{ github.repository }}' --token $env:GH_TOKEN `
             --outputDir $env:FEED --publish --tag $tag --releaseName $name `
