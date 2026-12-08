@@ -6,6 +6,7 @@ namespace KHost.UserInterface.Components.Pages.Settings;
 public partial class AboutPage
 {
     [Inject] private IAppInfoService AppInfo { get; set; } = default!;
+    [Inject] private IAppSettingsService Settings { get; set; } = default!;
     [Inject] private IExternalLinkService ExternalLinks { get; set; } = default!;
     [Inject] private ILiveLogService LiveLog { get; set; } = default!;
 

@@ -53,6 +53,7 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Venues:NewVenuePlaceholderImageScaling", "Fill", nameof(AppSettings.NewVenuePlaceholderImageScaling), "Fill" },
         { "LocalScreen:LaunchOnStartup", "True", nameof(AppSettings.LaunchScreenOnStartup), "True" },
         { "Updates:Automatic", "False", nameof(AppSettings.AutomaticUpdates), "False" },
+        { "Updates:Channel", "Test", nameof(AppSettings.UpdateChannel), "Test" },
         { "FFmpegPath", "/opt/ffmpeg", nameof(AppSettings.FFmpegPath), "/opt/ffmpeg" },
         { "Plugins:MediaDirectory", "/media/karaoke", nameof(AppSettings.MediaDirectory), "/media/karaoke" },
     };
@@ -203,7 +204,8 @@ public AppSettingsServiceRoundTripTests()
                 "LaunchOnStartup": false
               },
               "Updates": {
-                "Automatic": true
+                "Automatic": true,
+                "Channel": "Stable"
               },
               "Beta": {
                 "MixerHelp": false,

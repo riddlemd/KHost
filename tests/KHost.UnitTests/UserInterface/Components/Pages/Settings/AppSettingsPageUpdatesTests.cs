@@ -86,6 +86,9 @@ public class AppSettingsPageUpdatesTests : BunitContext
 
     private sealed class StubFeed : AppUpdateService.IUpdateFeed
     {
+        public bool IsDowngrade => false;
+        public string? InstalledVersion => null;
+
         private Action<int>? _progress;
 
         public string? Newer { get; set; }

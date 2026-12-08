@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using KHost.Common.Storage;
 using Velopack;
 using Velopack.Sources;
 
@@ -13,7 +14,8 @@ namespace KHost.UserInterface.Services;
 /// restarts or asks to mid-show. With them off it is only announced (<see cref="AvailableVersion"/>): nothing is
 /// downloaded, and an update already downloaded waits.</para>
 /// </remarks>
-public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUpdateService> logger) : BackgroundService
+public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUpdateService> logger, string? cacheDirectory = null)
+    : BackgroundService
 {
     /// <summary>The configuration section the update settings sit in.</summary>
     public const string SectionName = "Updates";
@@ -26,6 +28,73 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
 
     /// <summary>The App Setting: download and install updates by themselves. On when unset.</summary>
     public const string AutomaticKey = SectionName + ":" + AutomaticName;
+
+    /// <summary>The App Setting's key within <see cref="SectionName"/>: which releases this copy updates to.</summary>
+    public const string ChannelName = "Channel";
+
+    /// <summary>The App Setting: which releases this copy updates to (<see cref="UpdateChannel"/>). Stable when unset.</summary>
+    public const string ChannelKey = SectionName + ":" + ChannelName;
+
+    /// <summary>Within <see cref="SectionName"/>: set when the host switches Test → Stable, so the next check goes back
+    /// to the latest stable release even when it is older than the test build running.</summary>
+    public const string DowngradeName = "DowngradeToStable";
+
+    /// <summary>See <see cref="DowngradeName"/>.</summary>
+    public const string DowngradeKey = SectionName + ":" + DowngradeName;
+
+    /// <summary>What a check asks the feed for, read from the settings at each check.</summary>
+    internal readonly record struct UpdatePlan(bool IncludeTestBuilds, bool DowngradeToStable = false);
+
+    /// <summary>Copies the database and settings before an older release installs; the files written.</summary>
+    /// <remarks>Internal so a test can make it fail.</remarks>
+    internal Func<string?, string, IReadOnlyList<string>> BackUp { get; set; } =
+        (from, to) => DowngradeBackup.Run(cacheDirectory ?? AppPaths.Cache, from, to, DateTime.Now);
+
+    // An older stable release downloaded by the launch check: Velopack installs only newer releases as KHost
+    // starts, so this one is installed as KHost closes instead.
+    private string? _downgradeOnClose;
+    private IUpdateFeed? _downgradeFeed;
+
+    /// <summary>The settings a check follows.</summary>
+    internal static UpdatePlan ReadPlan(IConfiguration configuration)
+    {
+        var channel = ChannelOf(configuration);
+        return new(
+            IncludeTestBuilds: channel == UpdateChannel.Test,
+            DowngradeToStable: channel == UpdateChannel.Stable
+                && bool.TryParse(configuration[DowngradeKey], out var asked) && asked);
+    }
+
+    // Anything the dropdown doesn't offer (a hand edit) reads as Stable, the setting's own default.
+    private static UpdateChannel ChannelOf(IConfiguration configuration)
+        => Enum.TryParse<UpdateChannel>(configuration[ChannelKey], ignoreCase: true, out var channel) && Enum.IsDefined(channel)
+            ? channel
+            : UpdateChannel.Stable;
+
+    private UpdatePlan? _feedPlan;
+
+    /// <summary>The feed this check uses: rebuilt when the settings now ask for something else.</summary>
+    private IUpdateFeed? CurrentFeed()
+    {
+        if (FeedFactory is not { } factory)
+            return Feed;
+
+        var plan = ReadPlan(configuration);
+        lock (_gate)
+        {
+            if (Feed is null || _feedPlan != plan)
+            {
+                Feed = factory(plan);
+                _feedPlan = plan;
+            }
+
+            return Feed;
+        }
+    }
+
+    /// <summary>Builds the feed for a plan; set at launch for an installed copy, and by tests. A check whose plan
+    /// differs from the feed's builds a new one, so a channel switched in App Settings counts at once.</summary>
+    internal Func<UpdatePlan, IUpdateFeed>? FeedFactory { get; set; }
 
     /// <summary>A newer release the host has been told about, with automatic updates off; else null.</summary>
     public string? AvailableVersion { get; private set; }
@@ -120,17 +189,19 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             return;
         }
 
-        Feed = new VelopackFeed(manager!);
-        await CheckAsync(Feed, AutomaticSetting);
+        FeedFactory = plan => VelopackFeed.For(feedUrl!, plan);
+        logger.LogInformation("Updates from the {Channel} channel", ChannelOf(configuration));
+        await CheckAsync(CurrentFeed()!, AutomaticSetting);
     }
 
-    /// <summary>Where updates are read from. A GitHub feed is read release by release (the newest ten), so a copy
+    /// <summary>Where updates are read from. A GitHub feed is read release by release (the newest ten that apply,
+    /// see <see cref="GithubReleasesSource"/>), so a copy
     /// several versions behind finds every small update in between, each from the release it is attached to, and
     /// steps through them instead of downloading the whole package. Any other URL is one web feed, anything else a
     /// folder.</summary>
     /// <remarks>Both the repository's own URL and its <c>releases/latest/download</c> folder, which older settings
     /// name, read as the repository.</remarks>
-    internal static IUpdateSource CreateSource(string feedUrl)
+    internal static IUpdateSource CreateSource(string feedUrl, bool includeTestBuilds = false)
     {
         if (!Uri.TryCreate(feedUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return new SimpleFileSource(new DirectoryInfo(feedUrl));
@@ -141,7 +212,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         {
             var repo = parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[1][..^4] : parts[1];
             if (repo.Length > 0)
-                return new GithubSource($"https://github.com/{parts[0]}/{repo}", accessToken: null, prerelease: false);
+                return new GithubReleasesSource($"https://github.com/{parts[0]}/{repo}", includeTestBuilds);
         }
 
         return new SimpleWebSource(uri);
@@ -165,7 +236,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
 
     private async Task RunManualAsync(bool automatic)
     {
-        if (Feed is not { } feed)
+        if (CurrentFeed() is not { } feed)
         {
             SetStatus(UpdateStatus.Unavailable);
             return;
@@ -193,8 +264,9 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             SetStatus(UpdateStatus.Downloading, 0);
             await feed.DownloadAsync(percent => SetStatus(UpdateStatus.Downloading, percent));
             // Held until KHost closes (StopAsync): Velopack's installer waits only a minute for KHost to exit, then
-            // replaces it anyway, so starting it now would swap the app out from under a running show.
-            InstallsOnClose = !automatic;
+            // replaces it anyway, so starting it now would swap the app out from under a running show. An older
+            // release always waits for the close: Velopack installs only newer ones as KHost starts.
+            InstallsOnClose = !automatic || feed.IsDowngrade;
 
             logger.LogInformation("Update {Version} downloaded on request", version);
             SetStatus(UpdateStatus.Ready, 100);
@@ -244,12 +316,31 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
     {
         await base.StopAsync(cancellationToken);
 
-        if (Status != UpdateStatus.Ready || !InstallsOnClose || Feed is not { } feed)
+        var requested = Status == UpdateStatus.Ready && InstallsOnClose;
+        if ((requested ? Feed : _downgradeFeed) is not { } feed)
             return;
+
+        var version = requested ? StatusVersion : _downgradeOnClose;
+
+        // Going back to an older release may meet a database the test build changed; without a copy to fall back
+        // on, it is not worth the risk, so a failed backup leaves this build in place.
+        if (feed.IsDowngrade)
+        {
+            try
+            {
+                var written = BackUp(feed.InstalledVersion, version!);
+                logger.LogInformation("Backed up before going back to {Version}: {Files}", version, string.Join(", ", written));
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Not going back to {Version}: the database and settings could not be backed up", version);
+                return;
+            }
+        }
 
         try
         {
-            logger.LogInformation("Installing update {Version} as KHost closes", StatusVersion);
+            logger.LogInformation("Installing update {Version} as KHost closes", version);
             feed.InstallOnExit();
         }
         catch (Exception ex)
@@ -312,6 +403,15 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
                     SetStatus(UpdateStatus.Downloading, percent);
             });
             _launchDownloaded = version;
+
+            if (feed.IsDowngrade)
+            {
+                _downgradeOnClose = version;
+                _downgradeFeed = feed;
+                logger.LogInformation("Stable release {Version} downloaded to go back from this test build; it installs as KHost closes", version);
+                return;
+            }
+
             logger.LogInformation("Update {Version} downloaded; it installs when KHost next starts", version);
         }
         catch (Exception ex)
@@ -338,6 +438,12 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         /// <summary>Downloads the release the last check found, reporting percent done.</summary>
         Task DownloadAsync(Action<int>? progress = null);
 
+        /// <summary>True when the release the last check found is older than the one installed.</summary>
+        bool IsDowngrade { get; }
+
+        /// <summary>The installed version, for naming a backup; null when not known.</summary>
+        string? InstalledVersion { get; }
+
         /// <summary>Starts Velopack's installer for the downloaded release, which waits for KHost to exit (a minute at
         /// most) and does not start it again. Call only as KHost closes.</summary>
         void InstallOnExit();
@@ -345,7 +451,24 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
 
     private sealed class VelopackFeed(UpdateManager manager) : IUpdateFeed
     {
+        /// <summary>The feed for a plan. Going back to an older release is allowed only when asked and only from a
+        /// test build: a stable copy never downgrades, whatever is left in the settings.</summary>
+        public static VelopackFeed For(string feedUrl, UpdatePlan plan)
+        {
+            var source = CreateSource(feedUrl, plan.IncludeTestBuilds);
+            var manager = new UpdateManager(source);
+
+            if (plan.DowngradeToStable && manager.CurrentVersion?.IsPrerelease == true)
+                manager = new UpdateManager(source, new UpdateOptions { AllowVersionDowngrade = true });
+
+            return new VelopackFeed(manager);
+        }
+
         private UpdateInfo? _found;
+
+        public bool IsDowngrade => _found?.IsDowngrade == true;
+
+        public string? InstalledVersion => manager.CurrentVersion?.ToString();
 
         public async Task<string?> CheckAsync()
         {

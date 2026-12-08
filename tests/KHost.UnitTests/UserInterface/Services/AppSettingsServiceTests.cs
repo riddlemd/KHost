@@ -18,6 +18,66 @@ public class AppSettingsServiceTests : IDisposable
     private AppSettingsService Service(params KeyValuePair<string, string?>[] config)
         => new(new ConfigurationBuilder().AddInMemoryCollection(config).Build(), _ffmpeg, _breakMusic, _directory);
 
+    // --- switching back from the Test channel ---
+
+    private JsonElement? DowngradeMarker()
+    {
+        using var overlay = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
+        return overlay.RootElement.TryGetProperty("Updates", out var updates)
+            && updates.TryGetProperty(AppUpdateService.DowngradeName, out var marker)
+                ? marker.Clone()
+                : null;
+    }
+
+    /// <summary>Test to Stable asks the next check to go back to the latest stable release, even an older one.</summary>
+    [Fact]
+    public async Task SaveAsync_TestSwitchedToStable_AsksForTheStableRelease()
+    {
+        var service = Service(new KeyValuePair<string, string?>(AppUpdateService.ChannelKey, "Test"));
+
+        await service.SaveAsync(service.Current with { UpdateChannel = UpdateChannel.Stable });
+
+        Assert.True(DowngradeMarker()?.GetBoolean());
+    }
+
+    /// <summary>A Stable copy that was never on Test has nothing to go back from.</summary>
+    [Fact]
+    public async Task SaveAsync_StableLeftOnStable_AsksForNothing()
+    {
+        var service = Service();
+
+        await service.SaveAsync(service.Current with { UpdateChannel = UpdateChannel.Stable });
+
+        Assert.Null(DowngradeMarker());
+    }
+
+    [Fact]
+    public async Task SaveAsync_SwitchedBackToTest_TakesTheRequestBack()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
+            $$"""{ "Updates": { "Channel": "Stable", "{{AppUpdateService.DowngradeName}}": true } }""");
+        var service = Service(new KeyValuePair<string, string?>(AppUpdateService.ChannelKey, "Stable"));
+
+        await service.SaveAsync(service.Current with { UpdateChannel = UpdateChannel.Test });
+
+        Assert.Null(DowngradeMarker());
+    }
+
+    /// <summary>Saving anything else afterwards keeps the request until the check acts on it.</summary>
+    [Fact]
+    public async Task SaveAsync_AnotherSettingAfterTheSwitch_KeepsTheRequest()
+    {
+        Directory.CreateDirectory(_directory);
+        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
+            $$"""{ "Updates": { "Channel": "Stable", "{{AppUpdateService.DowngradeName}}": true } }""");
+        var service = Service(new KeyValuePair<string, string?>(AppUpdateService.ChannelKey, "Stable"));
+
+        await service.SaveAsync(service.Current with { SegmentSeconds = 4 });
+
+        Assert.True(DowngradeMarker()?.GetBoolean());
+    }
+
     [Fact]
     public async Task SaveAsync_WritesAConfigShapedOverlay()
     {

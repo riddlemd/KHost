@@ -2,6 +2,7 @@
 @using KHost.Domain.Services
 @using KHost.Domain.Services.VideoEncoding
 @using KHost.Domain.Services.BreakMusic
+@using KHost.UserInterface.Services
 @page "/settings/app-settings"
 
 <PageTitle>KHost: App Settings</PageTitle>
@@ -88,6 +89,21 @@
                                     }
                                     <InputCheckbox id="automatic-updates" class="kh-form-check-input"
                                                    @bind-Value="_model.AutomaticUpdates" />
+                                </ChildContent>
+                            </SettingRow>
+                            <SettingRow Label="Update channel" Applies="takes effect at the next update check">
+                                <Note>
+                                    <span class="kh-note">
+                                        Stable gets the releases everyone gets. Test also gets test builds (versions like
+                                        2.4.0-beta.1) before they are released, to try new features early. Switching
+                                        back to Stable returns to the latest stable version, even an older one: KHost
+                                        backs up its database and settings first and installs it as KHost closes.
+                                    </span>
+                                </Note>
+                                <ChildContent>
+                                    <ChoiceSelect TValue="UpdateChannel" Id="update-channel" Choices="UpdateChannels"
+                                                  Value="_model.UpdateChannel" ValueChanged="v => _model.UpdateChannel = v"
+                                                  Label="v => v.ToString()" />
                                 </ChildContent>
                             </SettingRow>
                             @if (UpdateStatusText is { } updateStatus)

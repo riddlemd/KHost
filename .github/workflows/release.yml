@@ -2,13 +2,17 @@ name: Release
 
 # A v<x.y.z> tag, or a run by hand with the version, builds the Windows installer and publishes it as a GitHub
 # release. The release is the update feed: an installed KHost reads releases.win.json from the latest release.
+#
+# A v<x.y.z>-beta.<n> tag is a test build: published as a GitHub prerelease, which only copies on the Test update
+# channel read (GitHub never makes a prerelease the "latest", so copies on Stable, and every copy from 2.3.1 and
+# before, never see it).
 on:
   push:
     tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
       version:
-        description: Version to release, e.g. 2.0.1 (tagged v<version> on the commit this runs on)
+        description: Version to release, e.g. 2.0.1, or 2.1.0-beta.1 for a test build (tagged v<version> on the commit this runs on)
         required: true
 
 permissions:
@@ -30,8 +34,10 @@ jobs:
         shell: pwsh
         run: |
           $version = if ('${{ github.event_name }}' -eq 'push') { '${{ github.ref_name }}'.TrimStart('v') } else { '${{ inputs.version }}' }
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "'$version' is not x.y.z" }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-beta\.\d+)?$') { throw "'$version' is not x.y.z or x.y.z-beta.n" }
           "version=$version" >> $env:GITHUB_OUTPUT
+          # A test build is a GitHub prerelease; anything else a release everyone gets.
+          "test=$(if ($version -match '-beta\.') { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
 
       - uses: actions/checkout@v7
 
@@ -60,11 +66,14 @@ jobs:
       # vpk must match the Velopack version Riftway.AutoUpdater ships, or the packages it writes may not be readable.
       - run: dotnet tool install -g vpk --version 1.2.161
 
-      # The previous release's full package lets vpk build a delta; the first release has none.
+      # The previous release's full package lets vpk build a delta; the first release has none. A test build's delta
+      # is from the newest build of either kind (testers step from test build to test build); a release's is from
+      # the previous release, the one every Stable copy has.
       - name: Previous release
         shell: pwsh
         run: |
-          vpk download github --repoUrl '${{ github.server_url }}/${{ github.repository }}' --token '${{ secrets.GITHUB_TOKEN }}' --outputDir $env:FEED
+          $pre = if ('${{ steps.version.outputs.test }}' -eq 'true') { @('--pre') } else { @() }
+          vpk download github --repoUrl '${{ github.server_url }}/${{ github.repository }}' --token '${{ secrets.GITHUB_TOKEN }}' --outputDir $env:FEED @pre
           if ($LASTEXITCODE -ne 0) { Write-Host '::notice::No previous release to build a delta from'; exit 0 }
 
       - name: Pack
@@ -77,10 +86,24 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = 'v${{ steps.version.outputs.version }}'
+          $test = '${{ steps.version.outputs.test }}' -eq 'true'
+          $pre = if ($test) { @('--pre') } else { @() }
+          $name = if ($test) { "KHost ${{ steps.version.outputs.version }} (test build)" } else { "KHost ${{ steps.version.outputs.version }}" }
           vpk upload github --repoUrl '${{ github.server_url }}/${{ github.repository }}' --token $env:GH_TOKEN `
-            --outputDir $env:FEED --publish --tag $tag --releaseName "KHost ${{ steps.version.outputs.version }}" `
-            --targetCommitish '${{ github.sha }}'
+            --outputDir $env:FEED --publish --tag $tag --releaseName $name `
+            --targetCommitish '${{ github.sha }}' @pre
           if ($LASTEXITCODE -ne 0) { throw "vpk upload failed ($LASTEXITCODE)" }
+
+          # The one mistake that reaches everyone: a test build published as a release becomes GitHub's "latest",
+          # which every installed copy reads. Checked here, and a test build that came out as a release is made a
+          # prerelease again at once, then the run fails so someone looks.
+          $isPre = gh release view $tag --repo '${{ github.repository }}' --json isPrerelease --jq .isPrerelease
+          if ($LASTEXITCODE -ne 0) { throw 'reading the release back failed' }
+          if ($test -and $isPre -ne 'true') {
+            gh release edit $tag --repo '${{ github.repository }}' --prerelease
+            throw "$tag was published as a release, not a prerelease; it has been made a prerelease"
+          }
+          if (-not $test -and $isPre -eq 'true') { throw "$tag was published as a prerelease; Stable copies will not see it" }
           $notes = gh api 'repos/${{ github.repository }}/releases/generate-notes' -f tag_name=$tag --jq .body
           if ($LASTEXITCODE -ne 0) { throw 'generating release notes failed' }
           $notes | Set-Content -Encoding utf8 notes.md
@@ -91,6 +114,8 @@ jobs:
       # vpk's feed lists only this release's delta, so a copy two or more versions behind would have to download
       # the whole package; keep the earlier deltas in the feed so it can step through them instead.
       - name: Keep the update chain
+        # Releases only: the chain is how Stable copies step through older releases' deltas.
+        if: steps.version.outputs.test != 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
