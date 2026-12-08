@@ -65,4 +65,21 @@ public class TruncationConventionTests
         Assert.Contains(first, body);
         Assert.Contains(second, body);
     }
+
+    /// <summary>The break music card names whatever the provider is playing, so a long title or
+    /// artist is cut to one line with "…" inside the card rather than wrapping onto more.</summary>
+    [Theory]
+    [InlineData(".kh-break-music__title")]
+    [InlineData(".kh-break-music__artist")]
+    public void TheScreensBreakMusicCard_KeepsTitleAndArtistOnOneLine(string selector)
+    {
+        var html = File.ReadAllText(Path.Combine(RepositoryRoot(), "src/KHost.LocalScreen/screen-ui/index.html"));
+
+        var body = string.Join(";", System.Text.RegularExpressions.Regex.Matches(html, System.Text.RegularExpressions.Regex.Escape(selector) + @"\s*\{([^}]*)\}")
+            .Select(m => m.Groups[1].Value));
+
+        Assert.Contains("white-space: nowrap", body);
+        Assert.Contains("overflow: hidden", body);
+        Assert.Contains("text-overflow: ellipsis", body);
+    }
 }
