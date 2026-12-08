@@ -13,6 +13,7 @@ public class AboutPageTests : BunitContext
     private readonly IAppInfoService _appInfo = Substitute.For<IAppInfoService>();
     private readonly IExternalLinkService _externalLinks = Substitute.For<IExternalLinkService>();
     private readonly ILiveLogService _liveLog = Substitute.For<ILiveLogService>();
+    private readonly IAppSettingsService _settings = Substitute.For<IAppSettingsService>();
 
     public AboutPageTests()
     {
@@ -33,6 +34,21 @@ public class AboutPageTests : BunitContext
         Services.AddSingleton(_appInfo);
         Services.AddSingleton(_externalLinks);
         Services.AddSingleton(_liveLog);
+        _settings.Current.Returns(new AppSettings());
+        Services.AddSingleton(_settings);
+    }
+
+    /// <summary>Next to the version, so a host reporting a problem says whether they are on a test build's channel.</summary>
+    [Theory]
+    [InlineData(UpdateChannel.Stable, "Version 9.9.9.9 · Stable channel")]
+    [InlineData(UpdateChannel.Test, "Version 9.9.9.9 · Test channel")]
+    public void Renders_TheUpdateChannelBesideTheVersion(UpdateChannel channel, string expected)
+    {
+        _settings.Current.Returns(new AppSettings { UpdateChannel = channel });
+
+        var cut = Render<AboutPage>();
+
+        Assert.Equal(expected, cut.Find(".kh-about__meta div").TextContent.Trim());
     }
 
     [Fact]
