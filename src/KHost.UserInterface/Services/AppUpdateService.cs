@@ -27,6 +27,50 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
     /// <summary>The App Setting: download and install updates by themselves. On when unset.</summary>
     public const string AutomaticKey = SectionName + ":" + AutomaticName;
 
+    /// <summary>The App Setting's key within <see cref="SectionName"/>: which releases this copy updates to.</summary>
+    public const string ChannelName = "Channel";
+
+    /// <summary>The App Setting: which releases this copy updates to (<see cref="UpdateChannel"/>). Stable when unset.</summary>
+    public const string ChannelKey = SectionName + ":" + ChannelName;
+
+    /// <summary>What a check asks the feed for, read from the settings at each check.</summary>
+    internal readonly record struct UpdatePlan(bool IncludeTestBuilds);
+
+    /// <summary>The settings a check follows.</summary>
+    internal static UpdatePlan ReadPlan(IConfiguration configuration)
+        => new(IncludeTestBuilds: ChannelOf(configuration) == UpdateChannel.Test);
+
+    // Anything the dropdown doesn't offer (a hand edit) reads as Stable, the setting's own default.
+    private static UpdateChannel ChannelOf(IConfiguration configuration)
+        => Enum.TryParse<UpdateChannel>(configuration[ChannelKey], ignoreCase: true, out var channel) && Enum.IsDefined(channel)
+            ? channel
+            : UpdateChannel.Stable;
+
+    private UpdatePlan? _feedPlan;
+
+    /// <summary>The feed this check uses: rebuilt when the settings now ask for something else.</summary>
+    private IUpdateFeed? CurrentFeed()
+    {
+        if (FeedFactory is not { } factory)
+            return Feed;
+
+        var plan = ReadPlan(configuration);
+        lock (_gate)
+        {
+            if (Feed is null || _feedPlan != plan)
+            {
+                Feed = factory(plan);
+                _feedPlan = plan;
+            }
+
+            return Feed;
+        }
+    }
+
+    /// <summary>Builds the feed for a plan; set at launch for an installed copy, and by tests. A check whose plan
+    /// differs from the feed's builds a new one, so a channel switched in App Settings counts at once.</summary>
+    internal Func<UpdatePlan, IUpdateFeed>? FeedFactory { get; set; }
+
     /// <summary>A newer release the host has been told about, with automatic updates off; else null.</summary>
     public string? AvailableVersion { get; private set; }
 
@@ -120,8 +164,9 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
             return;
         }
 
-        Feed = new VelopackFeed(manager!);
-        await CheckAsync(Feed, AutomaticSetting);
+        FeedFactory = plan => new VelopackFeed(new UpdateManager(CreateSource(feedUrl!, plan.IncludeTestBuilds)));
+        logger.LogInformation("Updates from the {Channel} channel", ChannelOf(configuration));
+        await CheckAsync(CurrentFeed()!, AutomaticSetting);
     }
 
     /// <summary>Where updates are read from. A GitHub feed is read release by release (the newest ten that apply,
@@ -131,7 +176,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
     /// folder.</summary>
     /// <remarks>Both the repository's own URL and its <c>releases/latest/download</c> folder, which older settings
     /// name, read as the repository.</remarks>
-    internal static IUpdateSource CreateSource(string feedUrl)
+    internal static IUpdateSource CreateSource(string feedUrl, bool includeTestBuilds = false)
     {
         if (!Uri.TryCreate(feedUrl, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
             return new SimpleFileSource(new DirectoryInfo(feedUrl));
@@ -142,7 +187,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         {
             var repo = parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[1][..^4] : parts[1];
             if (repo.Length > 0)
-                return new GithubReleasesSource($"https://github.com/{parts[0]}/{repo}", includeTestBuilds: false);
+                return new GithubReleasesSource($"https://github.com/{parts[0]}/{repo}", includeTestBuilds);
         }
 
         return new SimpleWebSource(uri);
@@ -166,7 +211,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
 
     private async Task RunManualAsync(bool automatic)
     {
-        if (Feed is not { } feed)
+        if (CurrentFeed() is not { } feed)
         {
             SetStatus(UpdateStatus.Unavailable);
             return;

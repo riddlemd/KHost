@@ -87,6 +87,51 @@ public sealed class AppUpdateServiceTests : IDisposable
         Assert.False(source.Prerelease);
     }
 
+    /// <summary>Only the Test channel reads GitHub's prereleases, the test builds.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CreateSource_AGitHubFeed_ReadsTestBuildsOnlyOnTheTestChannel(bool includeTestBuilds)
+    {
+        var source = Assert.IsType<GithubReleasesSource>(
+            AppUpdateService.CreateSource("https://github.com/riddlemd/KHost", includeTestBuilds));
+
+        Assert.Equal(includeTestBuilds, source.Prerelease);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("Stable", false)]
+    [InlineData("Test", true)]
+    [InlineData("test", true)]
+    [InlineData("Nightly", false)]
+    public void ReadPlan_TheChannelSetting_DecidesWhetherTestBuildsAreRead(string? channel, bool includeTestBuilds)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [AppUpdateService.ChannelKey] = channel })
+            .Build();
+
+        Assert.Equal(includeTestBuilds, AppUpdateService.ReadPlan(configuration).IncludeTestBuilds);
+    }
+
+    /// <summary>Switched in App Settings, the channel counts from the next check: the button asks the right
+    /// releases without waiting for a restart.</summary>
+    [Fact]
+    public async Task CheckNow_AfterTheChannelChanged_AsksTheNewChannel()
+    {
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        using var service = new AppUpdateService(configuration, NullLogger<AppUpdateService>.Instance);
+        var asked = new List<bool>();
+        service.FeedFactory = plan => { asked.Add(plan.IncludeTestBuilds); return _feed; };
+
+        await service.CheckNowAsync();
+        configuration[AppUpdateService.ChannelKey] = nameof(UpdateChannel.Test);
+        await service.CheckNowAsync();
+        await service.CheckNowAsync();
+
+        Assert.Equal([false, true], asked);
+    }
+
     [Fact]
     public void CreateSource_AnotherWebFeed_IsReadAsIs()
         => Assert.IsType<Velopack.Sources.SimpleWebSource>(AppUpdateService.CreateSource("https://updates.example.com/khost"));

@@ -107,6 +107,9 @@ public sealed record AppSettings
     /// <remarks>On by default. Read as KHost starts, so a change applies from the next start.</remarks>
     public bool AutomaticUpdates { get; set; } = true;
 
+    /// <summary>Which releases this copy updates to; Stable unless the host chose to get test builds early.</summary>
+    public UpdateChannel UpdateChannel { get; set; }
+
     /// <summary>Beta: suggests music-channel gain and low/mid/high moves at the mixer for each song.</summary>
     /// <remarks>Off by default. Off hides the Now Playing button and measures nothing.</remarks>
     public bool MixerHelp { get; set; }

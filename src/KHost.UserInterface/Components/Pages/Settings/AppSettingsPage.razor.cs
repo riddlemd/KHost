@@ -14,6 +14,8 @@ namespace KHost.UserInterface.Components.Pages.Settings;
 
 public partial class AppSettingsPage : IDisposable
 {
+    private static readonly IReadOnlyList<UpdateChannel> UpdateChannels = Enum.GetValues<UpdateChannel>();
+
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IDialogService Dialog { get; set; } = default!;

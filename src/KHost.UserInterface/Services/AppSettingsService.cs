@@ -125,6 +125,8 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         // On unless turned off; read once at launch (AppUpdateService.AutomaticAtStartup).
         Flag(AppUpdateService.SectionName, AppUpdateService.AutomaticName, s => s.AutomaticUpdates, fallback: true),
+        // Read at each update check, so a switch counts from the next one.
+        Choice(AppUpdateService.SectionName, AppUpdateService.ChannelName, s => s.UpdateChannel, UpdateChannel.Stable),
 
         // Off unless turned on: a feature still being tried out.
         Flag(MixerHelpOptions.SectionName, nameof(MixerHelpOptions.MixerHelp), s => s.MixerHelp),
