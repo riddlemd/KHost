@@ -508,10 +508,11 @@
         }
 
         /* The title carries the weight; the artist is the quieter half of the same line of
-           thought, so it reads as one card rather than two facts. */
-        .kh-break-music__title { display: block; font-weight: 600; }
+           thought, so it reads as one card rather than two facts. Each stays on one line, cut
+           with "…" at the card's width: a provider's long title never grows the card taller. */
+        .kh-break-music__title { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-        .kh-break-music__artist { display: block; opacity: 0.75; font-size: 0.82em; }
+        .kh-break-music__artist { display: block; opacity: 0.75; font-size: 0.82em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .kh-break-music__artist[hidden] { display: none; }
 
         /* The song, singer and up-next components: a label in small capitals the eye skips to
