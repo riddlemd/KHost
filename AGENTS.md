@@ -395,6 +395,13 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - **Testing it without a mouse**: start the bundle executable yourself with the host's arguments plus `--remote-debugging-port=9333` and drive the page over CDP (`Input.dispatchMouseEvent`, `Runtime.evaluate` with `khostScreen.send`). Synthetic OS input (cliclick) needs an Accessibility grant.
 - **Riftway gaps** met while porting, each checked against Electron, are logged outside the repo in `~/Developer/riddlemd/KHost/.riftway-gaps.md`.
 
+## Updating KHost
+
+- **Two channels** (App Settings → Updates → Update channel, `Updates:Channel`, Stable by default, read at each check). Test builds are GitHub prereleases tagged `v<x.y.z>-beta.<n>`; only Test reads them, and GitHub never makes a prerelease "latest", which copies up to 2.3.1 read.
+- Read GitHub through `GithubReleasesSource`, not Velopack's `GithubSource`: Velopack takes the newest 10 releases *then* drops prereleases, so a run of test builds would hide every release from Stable copies.
+- **Test → Stable goes back** to the latest release, even an older one (`Updates:DowngradeToStable`, only ever acted on from a test build). Velopack installs only newer versions at startup, so a downgrade installs as KHost closes, after `DowngradeBackup` copies `khost.db` and `settings.json`; no backup, no downgrade.
+- The release workflow publishes a `-beta.<n>` tag as a prerelease and fails if GitHub doesn't show it as one.
+
 ## Finding and installing FFmpeg
 
 - **KHost never ships FFmpeg.** `IFFmpegService` (`Domain/Services/FFmpeg/`) finds ffmpeg/ffprobe and, when asked, installs a pinned third-party build.
