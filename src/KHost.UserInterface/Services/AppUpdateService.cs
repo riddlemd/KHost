@@ -124,7 +124,8 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         await CheckAsync(Feed, AutomaticSetting);
     }
 
-    /// <summary>Where updates are read from. A GitHub feed is read release by release (the newest ten), so a copy
+    /// <summary>Where updates are read from. A GitHub feed is read release by release (the newest ten that apply,
+    /// see <see cref="GithubReleasesSource"/>), so a copy
     /// several versions behind finds every small update in between, each from the release it is attached to, and
     /// steps through them instead of downloading the whole package. Any other URL is one web feed, anything else a
     /// folder.</summary>
@@ -141,7 +142,7 @@ public sealed class AppUpdateService(IConfiguration configuration, ILogger<AppUp
         {
             var repo = parts[1].EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? parts[1][..^4] : parts[1];
             if (repo.Length > 0)
-                return new GithubSource($"https://github.com/{parts[0]}/{repo}", accessToken: null, prerelease: false);
+                return new GithubReleasesSource($"https://github.com/{parts[0]}/{repo}", includeTestBuilds: false);
         }
 
         return new SimpleWebSource(uri);

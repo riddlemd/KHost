@@ -25,6 +25,17 @@ public class DefaultParameterConventionTests
         Assert.Equal([$"{typeof(Mismatched).FullName}.Read({nameof(IReader)}) parameter 'count': interface 1, implementation 2"], offenders);
     }
 
+    /// <summary>A KHost class deriving from a library's: the base class's own mismatches are the library's.</summary>
+    [Fact]
+    public void Find_PassesWhatALibrarysBaseClassImplements()
+        => Assert.Empty(Find([typeof(DerivedFromLibrary)]));
+
+    [Fact]
+    public void Find_StillFlagsAMismatchKHostWritesInADerivedClass()
+        => Assert.Equal(
+            [$"{typeof(DerivedMismatched).FullName}.Read({nameof(IReader)}) parameter 'count': interface 1, implementation 3"],
+            Find([typeof(DerivedMismatched)]));
+
     [Fact]
     public void Find_PassesADefaultThatMatchesTheInterface()
     {
@@ -61,6 +72,9 @@ public class DefaultParameterConventionTests
             // An explicit implementation cannot be called by its own name, so its defaults are dead.
             if (target.IsPrivate) continue;
 
+            // Inherited from a library's base class (Velopack's update sources, for one): its code, not KHost's.
+            if (target.DeclaringType!.Assembly != type.Assembly) continue;
+
             var actual = target.GetParameters();
 
             for (var p = 0; p < declared.Length; p++)
@@ -85,6 +99,13 @@ public class DefaultParameterConventionTests
     private sealed class Mismatched : IReader
     {
         public int Read(int count = 2) => count;
+    }
+
+    private sealed class DerivedFromLibrary() : Velopack.Sources.GithubSource("https://github.com/riddlemd/KHost", null, false);
+
+    private sealed class DerivedMismatched() : Velopack.Sources.GithubSource("https://github.com/riddlemd/KHost", null, false), IReader
+    {
+        public int Read(int count = 3) => count;
     }
 
     private sealed class Matched : IReader

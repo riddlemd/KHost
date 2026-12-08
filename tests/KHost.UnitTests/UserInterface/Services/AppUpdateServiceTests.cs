@@ -81,7 +81,7 @@ public sealed class AppUpdateServiceTests : IDisposable
     [InlineData("https://GitHub.com/riddlemd/KHost.git/")]
     public void CreateSource_AGitHubFeed_WalksEveryRelease(string feedUrl)
     {
-        var source = Assert.IsType<Velopack.Sources.GithubSource>(AppUpdateService.CreateSource(feedUrl));
+        var source = Assert.IsType<GithubReleasesSource>(AppUpdateService.CreateSource(feedUrl));
 
         Assert.Equal("https://github.com/riddlemd/KHost", source.RepoUri.ToString().TrimEnd('/'));
         Assert.False(source.Prerelease);
