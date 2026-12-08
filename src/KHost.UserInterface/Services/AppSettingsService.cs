@@ -296,6 +296,13 @@ internal sealed class AppSettingsService : IAppSettingsService
             _overlayLock.Release();
         }
 
+        // Test → Stable asks the next update check to go back to the latest stable release, even an older one;
+        // switching to Test takes that back. Anything else leaves it, so a later save doesn't lose it.
+        if (before.UpdateChannel == UpdateChannel.Test && settings.UpdateChannel == UpdateChannel.Stable)
+            await SetDowngradeRequestAsync(true);
+        else if (settings.UpdateChannel == UpdateChannel.Test)
+            await SetDowngradeRequestAsync(false);
+
         // Read once, on the way up: turning it on now would not open a screen, and turning it
         // off would not close the one already running.
         if (settings.LaunchScreenOnStartup != before.LaunchScreenOnStartup
@@ -386,6 +393,33 @@ internal sealed class AppSettingsService : IAppSettingsService
 
                 section[setting.Key] = value;
             }
+
+            await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
+        }
+        finally
+        {
+            _overlayLock.Release();
+        }
+    }
+
+    /// <summary>Writes or removes <see cref="AppUpdateService.DowngradeKey"/>, which the page never shows: it is a
+    /// request to the update check, not a setting.</summary>
+    private async Task SetDowngradeRequestAsync(bool asked)
+    {
+        await _overlayLock.WaitAsync();
+        try
+        {
+            var overlay = await ReadOverlayAsync();
+            if (overlay[AppUpdateService.SectionName] is not JsonObject section)
+            {
+                if (!asked) return;
+                overlay[AppUpdateService.SectionName] = section = new JsonObject();
+            }
+
+            if (asked)
+                section[AppUpdateService.DowngradeName] = true;
+            else if (!section.Remove(AppUpdateService.DowngradeName))
+                return;
 
             await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
         }

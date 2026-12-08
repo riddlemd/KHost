@@ -8,7 +8,13 @@ public sealed class AppUpdateServiceTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "khost-update-tests-" + Guid.NewGuid().ToString("N"));
     private readonly FakeFeed _feed = new();
-    private readonly AppUpdateService _service = new(new ConfigurationBuilder().Build(), NullLogger<AppUpdateService>.Instance);
+    private readonly AppUpdateService _service;
+
+    public AppUpdateServiceTests()
+    {
+        _service = new(new ConfigurationBuilder().Build(), NullLogger<AppUpdateService>.Instance, _directory);
+        _feed.CacheDirectory = _directory;
+    }
 
     [Theory]
     [InlineData("https://example.com/releases", true, true)]
@@ -272,6 +278,94 @@ public sealed class AppUpdateServiceTests : IDisposable
         Assert.Equal(AppUpdateService.UpdateStatus.Ready, _service.Status);
     }
 
+    // --- going back to Stable from a test build ---
+
+    [Theory]
+    [InlineData("Stable", "true", true)]
+    [InlineData("Stable", null, false)]
+    [InlineData("Stable", "false", false)]
+    [InlineData("Stable", "yes please", false)]
+    [InlineData("Test", "true", false)]
+    public void ReadPlan_GoesBackToStableOnlyWhenAskedOnStable(string channel, string? marker, bool downgrade)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                [AppUpdateService.ChannelKey] = channel,
+                [AppUpdateService.DowngradeKey] = marker,
+            })
+            .Build();
+
+        Assert.Equal(downgrade, AppUpdateService.ReadPlan(configuration).DowngradeToStable);
+    }
+
+    private void WriteCache()
+    {
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(Path.Combine(_directory, "settings.json"), """{ "Updates": { "Channel": "Stable" } }""");
+    }
+
+    /// <summary>Velopack installs only newer releases as KHost starts, so an older stable one is installed as KHost
+    /// closes, whatever the automatic setting, and only after the database and settings are backed up.</summary>
+    [Fact]
+    public async Task Launch_AStableReleaseOlderThanThisTestBuild_IsBackedUpThenInstalledAsKHostCloses()
+    {
+        WriteCache();
+        _feed.Newer = "2.3.1";
+        _feed.Downgrade = true;
+        _feed.Installed = "2.4.0-beta.1";
+
+        await _service.CheckAsync(_feed, automatic: true);
+        Assert.Equal(0, _feed.InstallsOnExit);
+
+        await _service.StopAsync(CancellationToken.None);
+
+        Assert.Equal(1, _feed.InstallsOnExit);
+        Assert.True(_feed.BackedUpBeforeInstall);
+        Assert.Single(Directory.GetFiles(_directory, "settings.json.bak-pre-downgrade-2.4.0-beta.1-to-2.3.1-*"));
+    }
+
+    /// <summary>A newer release found at launch is still left for Velopack to install as KHost next starts.</summary>
+    [Fact]
+    public async Task Launch_ANewerRelease_IsNotInstalledAsKHostCloses()
+    {
+        _feed.Newer = "9.9.9";
+
+        await _service.CheckAsync(_feed, automatic: true);
+        await _service.StopAsync(CancellationToken.None);
+
+        Assert.Equal(0, _feed.InstallsOnExit);
+    }
+
+    /// <summary>No backup, no downgrade: going back to an older release is only safe with one to fall back on.</summary>
+    [Fact]
+    public async Task Launch_TheBackupFails_TheOlderReleaseIsNotInstalled()
+    {
+        _service.BackUp = (_, _) => throw new IOException("disk full");
+        _feed.Newer = "2.3.1";
+        _feed.Downgrade = true;
+
+        await _service.CheckAsync(_feed, automatic: true);
+        await _service.StopAsync(CancellationToken.None);
+
+        Assert.Equal(0, _feed.InstallsOnExit);
+    }
+
+    [Fact]
+    public async Task CheckNow_AStableReleaseOlderThanThisTestBuild_InstallsAsKHostCloses_EvenWithAutomaticOn()
+    {
+        WriteCache();
+        _service.Feed = _feed;
+        _feed.Newer = "2.3.1";
+        _feed.Downgrade = true;
+
+        await _service.CheckNowAsync(automatic: true);
+
+        Assert.True(_service.InstallsOnClose);
+        await _service.StopAsync(CancellationToken.None);
+        Assert.Equal(1, _feed.InstallsOnExit);
+    }
+
     [Fact]
     public void AutomaticAtStartup_NoSettingsFile_IsOn()
         => Assert.True(AppUpdateService.AutomaticAtStartup(Path.Combine(_directory, "settings.json")));
@@ -299,6 +393,12 @@ public sealed class AppUpdateServiceTests : IDisposable
     private sealed class FakeFeed : AppUpdateService.IUpdateFeed
     {
         public string? Newer { get; set; }
+        public bool Downgrade { get; set; }
+        public string? Installed { get; set; } = "2.4.0-beta.1";
+        public string? CacheDirectory { get; set; }
+        public bool BackedUpBeforeInstall { get; private set; }
+        public bool IsDowngrade => Downgrade && Newer is not null;
+        public string? InstalledVersion => Installed;
         public bool Fail { get; set; }
         public int Downloads { get; private set; }
         public int InstallsOnExit { get; private set; }
@@ -333,6 +433,11 @@ public sealed class AppUpdateServiceTests : IDisposable
             }
         }
 
-        public void InstallOnExit() => InstallsOnExit++;
+        public void InstallOnExit()
+        {
+            InstallsOnExit++;
+            BackedUpBeforeInstall = CacheDirectory is not null
+                && Directory.GetFiles(CacheDirectory, "settings.json.bak-pre-downgrade-*").Length > 0;
+        }
     }
 }
