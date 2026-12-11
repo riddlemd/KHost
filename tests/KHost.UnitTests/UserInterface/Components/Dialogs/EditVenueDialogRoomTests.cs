@@ -240,6 +240,36 @@ public class EditVenueDialogRoomTests : BunitContext
         Assert.Contains("Between 0 and 100", cut.Find(BackingSelector).Closest(".kh-venue-settings__row")!.ParentElement!.TextContent);
     }
 
+    private const string ColourBlindSelector = "input#venue-colour-blind-lyrics";
+
+    /// <summary>Off for a venue that never chose, with the App Settings page's words.</summary>
+    [Fact]
+    public void ColourBlindLyrics_IsACheckbox_OffForAVenueThatNeverChose_SayingWhatItDoes()
+    {
+        var box = Render(new Venue.VenueSettings()).Find(ColourBlindSelector);
+        var row = box.Closest(".kh-venue-settings__row")!;
+
+        Assert.Equal("checkbox", box.GetAttribute("type"));
+        Assert.False(box.HasAttribute("checked"));
+        Assert.Contains("Colour-blind friendly lyrics", row.TextContent);
+        Assert.Contains("easier to tell apart for colour-blind viewers", string.Join(' ', row.QuerySelector(".kh-note")!.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ColourBlindLyrics_Flipped_ReachesTheSavedVenue(bool was)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { ColorBlindFriendlyLyrics = was }, venue => saved = venue);
+        Assert.Equal(was, cut.Find(ColourBlindSelector).HasAttribute("checked"));
+
+        cut.Find(ColourBlindSelector).Change(!was);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(!was, saved!.Settings.ColorBlindFriendlyLyrics);
+    }
+
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps
             .Add(p => p.IsOpen, true)

@@ -21,8 +21,9 @@ public interface ISongTiming
 /// <inheritdoc cref="ITimedLyricsService"/>
 /// <remarks>Also the one place <see cref="TimedLyricsSettingsChanged"/> is announced from: it owns
 /// the adjustments, and hearing the options rather than the settings page catches a hand edit too.
-/// The lyrics offset is the selected venue's, so a <see cref="SelectedVenueChanged"/> that moved it
-/// is announced the same way; one that did not says nothing, since most venue saves move no word.</remarks>
+/// The lyrics offset and colour-blind friendly lyrics are the selected venue's, so a
+/// <see cref="SelectedVenueChanged"/> that moved either is announced the same way; one that did not
+/// says nothing, since most venue saves move no word.</remarks>
 public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStartsWithTheHost, IDisposable
 {
     /// <summary>A save can surface as several reloads, the file read part-written between them,
@@ -43,8 +44,8 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     // What the words were last adjusted by, so a save that moved something else says nothing.
     private Adjustments _announced;
 
-    // The selected venue's offset as last seen, for the same reason; null until it has been read.
-    private int? _venueOffset;
+    // What the selected venue last adjusted the words by, for the same reason; null until it has been read.
+    private VenueAdjustments? _venueAdjustments;
 
     public TimedLyricsService(
         ILogger<TimedLyricsService> logger,
@@ -91,7 +92,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         if (lyrics is null) return null;
 
         var venue = await SelectedVenueSettingsAsync(filePath);
-        return Adjusted(InVenueColours(lyrics, venue, filePath), venue?.LyricsOffsetMilliseconds ?? 0, filePath);
+        return Adjusted(InVenueColours(lyrics, venue, filePath), VenueAdjustments.Of(venue), filePath);
     }
 
     /// <remarks>Lets the owner's failure through, so a caller that remembers the answer can tell
@@ -155,18 +156,18 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     }
 
     /// <summary>Adjusted here, the one door both the screen and the burn-in read through, so they agree.</summary>
-    private TimedLyrics Adjusted(TimedLyrics lyrics, int venueOffsetMilliseconds, string filePath)
+    private TimedLyrics Adjusted(TimedLyrics lyrics, VenueAdjustments venue, string filePath)
     {
         var settings = _options.CurrentValue;
 
-        if (settings.ColorBlindFriendlyLyrics)
+        if (venue.ColorBlind)
             lyrics = AdjustedOrAsIs(lyrics, ColorBlindSafeLyrics.Separate, "separating its colours", filePath);
 
         if (settings.DynamicLeadIns)
             lyrics = AdjustedOrAsIs(lyrics, l => LeadInGenerator.AddMissing(l, settings.DynamicLeadInPauseSeconds), "adding lead-ins", filePath);
 
         // Last, so lead-ins added above move with the words they lead into.
-        if (LyricsOffset.ClampMilliseconds(venueOffsetMilliseconds) is not 0 and var offset)
+        if (venue.OffsetMilliseconds is not 0 and var offset)
             lyrics = AdjustedOrAsIs(lyrics, l => LyricsOffset.Shift(l, offset / 1000.0), "offsetting its timing", filePath);
 
         return lyrics;
@@ -196,28 +197,29 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         _broker.Announce(new TimedLyricsSettingsChanged());
     }
 
-    /// <summary>Takes the selected venue's offset as stored now, and says so when it moved the words.</summary>
+    /// <summary>Takes what the selected venue adjusts the words by as stored now, and says so when
+    /// that moved them.</summary>
     /// <remarks>Never throws: a venue that cannot be read is left for the next change to settle.</remarks>
     private async Task AfterVenueChangeAsync(bool announce)
     {
-        int offset;
+        VenueAdjustments now;
         try
         {
-            offset = LyricsOffset.ClampMilliseconds((await _venues!.ReadSelectedVenueAsync())?.Settings.LyricsOffsetMilliseconds ?? 0);
+            now = VenueAdjustments.Of((await _venues!.ReadSelectedVenueAsync())?.Settings);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "The selected venue could not be read to see whether its lyrics offset moved");
+            _logger.LogWarning(ex, "The selected venue could not be read to see whether its lyric adjustments moved");
             return;
         }
 
         lock (_gate)
         {
-            var was = _venueOffset;
-            _venueOffset = offset;
+            var was = _venueAdjustments;
+            _venueAdjustments = now;
 
             // Unknown before now is no move: nothing was adjusted by a value never read.
-            if (!announce || was is null || was == offset) return;
+            if (!announce || was is null || was == now) return;
         }
 
         _broker.Announce(new TimedLyricsSettingsChanged());
@@ -231,12 +233,21 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     }
 
     /// <summary>Everything <see cref="Adjusted"/> reads from the options, compared as one value.</summary>
-    private readonly record struct Adjustments(bool ColorBlind, bool LeadIns, int LeadInPauseSeconds)
+    private readonly record struct Adjustments(bool LeadIns, int LeadInPauseSeconds)
     {
         // The pause only matters while lead-ins are on; moving it with them off changes no word.
         public static Adjustments Of(PlaybackService.ServiceOptions options) => new(
-            options.ColorBlindFriendlyLyrics,
             options.DynamicLeadIns,
             options.DynamicLeadIns ? options.DynamicLeadInPauseSeconds : 0);
+    }
+
+    /// <summary>Everything <see cref="Adjusted"/> reads from the selected venue, compared as one value;
+    /// none (no venue, or one that could not be read) adjusts nothing.</summary>
+    private readonly record struct VenueAdjustments(int OffsetMilliseconds, bool ColorBlind)
+    {
+        // Past the limit either way is the limit, so the words do not move further.
+        public static VenueAdjustments Of(Venue.VenueSettings? settings) => new(
+            LyricsOffset.ClampMilliseconds(settings?.LyricsOffsetMilliseconds ?? 0),
+            settings?.ColorBlindFriendlyLyrics == true);
     }
 }

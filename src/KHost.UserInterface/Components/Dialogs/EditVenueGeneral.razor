@@ -54,4 +54,15 @@
         </InputAffix>
     </div>
     <ValidationMessage For="() => Model.LyricsOffsetMilliseconds" />
+
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
+            Colour-blind friendly lyrics<HostOverrideTag Field="@nameof(EditVenueModel.ColorBlindFriendlyLyrics)" />
+            <span class="kh-note">
+                Makes duet singers and sung and unsung words easier to tell apart for
+                colour-blind viewers, by separating colours that would look alike.
+            </span>
+        </span>
+        <InputCheckbox id="venue-colour-blind-lyrics" class="kh-form-check-input" @bind-Value="Model.ColorBlindFriendlyLyrics" />
+    </label>
 </VenueSettingsSection>

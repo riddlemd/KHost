@@ -204,4 +204,61 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Null(_configuration!["Playback:StopFadeDuration"]);
         Assert.Null(_configuration["Playback:DefaultBackingVolume"]);
     }
+
+    // --- Colour-blind friendly lyrics ---
+
+    [Fact]
+    public async Task RunAsync_ColourBlindFriendlyOn_TurnsItOnAtEveryVenue_ThenForgetsIt()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "ColorBlindFriendlyLyrics": true, "OutroStopSeconds": 3 } }""");
+
+        await Start().RunAsync();
+
+        Assert.True(_bar.Settings.ColorBlindFriendlyLyrics);
+        Assert.True(_club.Settings.ColorBlindFriendlyLyrics);
+        Assert.Null(_configuration!["Playback:ColorBlindFriendlyLyrics"]);
+        Assert.Equal("3", _configuration["Playback:OutroStopSeconds"]);
+    }
+
+    /// <summary>Once only: a venue turned off since keeps it off.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenueThatTurnedItOff()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "ColorBlindFriendlyLyrics": true } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.ColorBlindFriendlyLyrics = false;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.False(_bar.Settings.ColorBlindFriendlyLyrics);
+    }
+
+    /// <summary>Off is what every venue already does, and a value naming neither read as off.</summary>
+    [Theory]
+    [InlineData("false")]
+    [InlineData("sometimes")]
+    public async Task RunAsync_OffOrAnUnreadableColourBlindSetting_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "ColorBlindFriendlyLyrics": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.False(_bar.Settings.ColorBlindFriendlyLyrics);
+        Assert.Null(_configuration!["Playback:ColorBlindFriendlyLyrics"]);
+    }
+
+    /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheColourBlindSettingForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "ColorBlindFriendlyLyrics": true } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        Assert.Contains("ColorBlindFriendlyLyrics", await File.ReadAllTextAsync(OverlayPath));
+    }
 }

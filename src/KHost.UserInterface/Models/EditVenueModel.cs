@@ -178,6 +178,8 @@ public class EditVenueModel
     [Range(0, 100, ErrorMessage = "Between 0 and 100%.")]
     public int DefaultBackingVolume { get; set; } = AudioMix.DefaultBackingVolume;
 
+    public bool ColorBlindFriendlyLyrics { get; set; }
+
     /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
@@ -292,6 +294,7 @@ public class EditVenueModel
             // The nearest the select offers, so a fade carried from a hand-edited App Setting still shows.
             StopFadeSeconds = StopFade.NearestChoice(settings.StopFadeSeconds ?? StopFade.DefaultSeconds),
             DefaultBackingVolume = DefaultBacking.Of(settings),
+            ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
             NextSingerBackground = settings.NextSingerBackground,
             AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
@@ -373,6 +376,7 @@ public class EditVenueModel
         // Left unset at the default, so a venue nobody touched keeps following it.
         venue.Settings.StopFadeSeconds = StopFadeSeconds == StopFade.DefaultSeconds ? null : StopFadeSeconds;
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
+        venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.

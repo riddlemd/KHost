@@ -248,6 +248,7 @@ public class AppSettingsServiceTests : IDisposable
     [Theory]
     [InlineData("StopFadeDuration")]
     [InlineData("DefaultBackingVolume")]
+    [InlineData("ColorBlindFriendlyLyrics")]
     public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string key)
     {
         await Service().SaveAsync(new AppSettings());
@@ -381,19 +382,6 @@ public class AppSettingsServiceTests : IDisposable
         var playback = overlay.RootElement.GetProperty("Playback");
         Assert.True(playback.GetProperty("DynamicLeadIns").GetBoolean());
         Assert.Equal(2, playback.GetProperty("DynamicLeadInPauseSeconds").GetInt32());
-    }
-
-    [Fact]
-    public async Task ColorBlindFriendlyLyrics_DefaultsToOff_AndRoundTripsThroughTheOverlay()
-    {
-        Assert.False(Service().Current.ColorBlindFriendlyLyrics);
-
-        await Service().SaveAsync(new AppSettings { ColorBlindFriendlyLyrics = true });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.True(overlay.RootElement.GetProperty("Playback").GetProperty("ColorBlindFriendlyLyrics").GetBoolean());
-        Assert.True(Service(new KeyValuePair<string, string?>("Playback:ColorBlindFriendlyLyrics", "true")).Current.ColorBlindFriendlyLyrics);
     }
 
     /// <summary>A hand-edited value the select does not offer would show as none of its choices.</summary>
@@ -533,24 +521,6 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(VenueBackgrounds.Advanced, FromOverlay().Current.NewVenueBackgrounds);
     }
 
-    /// <summary>The console header's one-click toggles save through these: a host who never opened
-    /// App Settings must not have every default pinned by one click.</summary>
-    [Fact]
-    public async Task SaveColorBlindFriendlyLyricsAsync_WritesThatKeyAlone_KeepingTheRest()
-    {
-        Directory.CreateDirectory(_directory);
-        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
-            """{ "MediaStream": { "SegmentSeconds": 4 } }""");
-
-        await Service().SaveColorBlindFriendlyLyricsAsync(true);
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(["MediaStream", "Playback"], overlay.RootElement.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(["ColorBlindFriendlyLyrics"], overlay.RootElement.GetProperty("Playback").EnumerateObject().Select(p => p.Name));
-        Assert.True(FromOverlay().Current.ColorBlindFriendlyLyrics);
-    }
-
     private async Task<JsonElement> PlaybackOverlayAsync()
     {
         using var overlay = JsonDocument.Parse(
@@ -558,7 +528,9 @@ public class AppSettingsServiceTests : IDisposable
         return overlay.RootElement.GetProperty("Playback").Clone();
     }
 
-    /// <summary>The dashboard toggle: on with no seconds ever chosen is 5 s, written as those two keys alone.</summary>
+    /// <summary>The console header's one-click toggles save through these: a host who never opened
+    /// App Settings must not have every default pinned by one click. On with no seconds ever chosen
+    /// is 5 s, written as those two keys alone.</summary>
     [Fact]
     public async Task SaveOutroStopAsync_OnWithNothingChosen_IsFiveSeconds_AndWritesThoseKeysAlone()
     {

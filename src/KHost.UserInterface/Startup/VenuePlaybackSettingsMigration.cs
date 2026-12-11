@@ -7,8 +7,9 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Startup;
 
-/// <summary>Gives every venue the playback App Settings that moved to the venue, as App Settings
-/// held them, so an install from before the move sounds as it always did.</summary>
+/// <summary>Gives every venue the playback App Settings that moved to the venue (stop fade, default
+/// backing vocals volume, colour-blind friendly lyrics), as App Settings held them, so an install from
+/// before the move sounds and looks as it always did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
 /// when every venue has its value, so a venue's own later choice is never written over; a venue that
 /// will not save leaves every key for the next start. A value equal to what a venue that never chose
@@ -23,6 +24,7 @@ internal sealed class VenuePlaybackSettingsMigration
     [
         ("StopFadeDuration", ReadStopFade),
         ("DefaultBackingVolume", ReadDefaultBacking),
+        ("ColorBlindFriendlyLyrics", ReadColorBlind),
     ];
 
     private readonly AppSettingsService _appSettings;
@@ -86,4 +88,8 @@ internal sealed class VenuePlaybackSettingsMigration
         var honoured = AudioLevels.ClampVolume(level);
         return honoured == AudioMix.DefaultBackingVolume ? null : settings => settings.DefaultBackingVolume = honoured;
     }
+
+    // Only on is carried: off is what every venue already does.
+    private static Action<Venue.VenueSettings>? ReadColorBlind(string saved)
+        => bool.TryParse(saved, out var on) && on ? settings => settings.ColorBlindFriendlyLyrics = true : null;
 }

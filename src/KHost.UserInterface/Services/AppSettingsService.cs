@@ -49,9 +49,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly AppSettingDescriptor OutroStopLast = Int(
         PlaybackOptions.SectionName, "OutroStopLastSeconds", s => s.OutroStopLastSeconds, AppSettings.DefaultOutroStopSeconds, OutroStopOnChoice);
 
-    private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
-        PlaybackOptions.SectionName, nameof(PlaybackOptions.ColorBlindFriendlyLyrics), s => s.ColorBlindFriendlyLyrics);
-
     private static readonly AppSettingDescriptor PromptBeforeRemovingSinger = Flag(
         "Interface", "PromptBeforeRemovingSinger", s => s.PromptBeforeRemovingSinger, fallback: true);
 
@@ -86,7 +83,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.LeadInGraceSeconds), s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
         Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
-        ColorBlindFriendlyLyrics,
 
         Int(StreamOptions.SectionName, nameof(StreamOptions.SegmentSeconds), s => s.SegmentSeconds, 2, SegmentClamp),
         Int(StreamOptions.SectionName, nameof(StreamOptions.GraphicsScaleHeight), s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
@@ -379,9 +375,6 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         return SaveOneAsync((OutroStop, on ? seconds : 0), (OutroStopLast, seconds));
     }
-
-    public Task SaveColorBlindFriendlyLyricsAsync(bool on)
-        => SaveOneAsync((ColorBlindFriendlyLyrics, on));
 
     public Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds)
         => SaveOneAsync((NewVenueBackgrounds, backgrounds.ToString()));

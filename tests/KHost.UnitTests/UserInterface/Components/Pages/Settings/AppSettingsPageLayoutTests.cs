@@ -19,7 +19,6 @@ public class AppSettingsPageLayoutTests : BunitContext
         "dynamic-lead-ins",
         "dynamic-lead-in-pause",
         "lead-in-grace",
-        "colour-blind-lyrics",
         "default-search-mode",
     ];
 
@@ -113,6 +112,7 @@ public class AppSettingsPageLayoutTests : BunitContext
     [Theory]
     [InlineData("stop-fade")]
     [InlineData("backing-vocal-volume")]
+    [InlineData("colour-blind-lyrics")]
     public void MovedToTheVenue_HasNoRowHere(string id)
         => Assert.Empty(Render<AppSettingsPage>().FindAll($"#{id}"));
 

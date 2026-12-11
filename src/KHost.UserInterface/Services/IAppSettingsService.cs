@@ -60,10 +60,6 @@ public sealed record AppSettings
     /// <remarks>One of <see cref="DynamicLeadInPauseChoices"/>.</remarks>
     public int DynamicLeadInPauseSeconds { get; set; } = LeadInGenerator.DefaultLongPauseSeconds;
 
-    /// <summary>Whether the host moves apart timed-lyric colours a colour-blind viewer would confuse.</summary>
-    /// <remarks>Off by default: it changes how some songs' colours look to everyone.</remarks>
-    public bool ColorBlindFriendlyLyrics { get; set; }
-
     /// <summary>Whether Now Playing shows the selected venue's lyrics offset with buttons to tune it
     /// during a song.</summary>
     /// <remarks>Off by default: most rooms never need an offset, and the header has little room.
@@ -208,10 +204,6 @@ public interface IAppSettingsService
 
     /// <summary>Writes the overlay.</summary>
     Task<AppSettingsSaveResult> SaveAsync(AppSettings settings);
-
-    /// <summary>Saves <see cref="AppSettings.ColorBlindFriendlyLyrics"/> alone, keeping every other
-    /// key in the overlay as it is: a one-click toggle must not pin every default with it.</summary>
-    Task SaveColorBlindFriendlyLyricsAsync(bool on);
 
     /// <summary>Turns <see cref="AppSettings.OutroStopSeconds"/> on (to
     /// <see cref="AppSettings.OutroStopLastSeconds"/>) or Off, keeping every other key in the overlay as it

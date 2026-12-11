@@ -350,6 +350,7 @@ public class EditVenueModelTests
         LyricsOffsetMilliseconds = -120,
         StopFadeSeconds = 8,
         DefaultBackingVolume = 60,
+        ColorBlindFriendlyLyrics = true,
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,

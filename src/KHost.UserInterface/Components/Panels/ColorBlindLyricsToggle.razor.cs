@@ -2,38 +2,56 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>The App Setting for colour-blind friendly lyrics, one click from the song.</summary>
-/// <remarks>Saved through the same settings as the App Settings page and read back from them, so the
-/// two never disagree, and a second console follows on the announcement a save leads to.</remarks>
+/// <summary>The selected venue's colour-blind friendly lyrics, one click from the song.</summary>
+/// <remarks>Read from and saved on the venue as it is in effect (<see cref="IVenuesService.ReadSelectedVenueAsync"/>),
+/// where Edit Venue keeps it, so the two never disagree: the venues service saves the value to
+/// tonight's host when they keep their own, else to the venue. A second console follows on the
+/// announcement a save leads to. With no venue there is nowhere to keep it, so the button is greyed out.</remarks>
 public partial class ColorBlindLyricsToggle : IDisposable
 {
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
+    [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
     private bool _on;
+    private bool _hasVenue;
     private bool _saving;
 
-    private string Title => _on
-        ? "Colour-blind friendly lyrics: on — click to turn off"
-        : "Colour-blind friendly lyrics: off — click to turn on";
+    private string Title => !_hasVenue
+        ? "Colour-blind friendly lyrics: select a venue to use it"
+        : _on
+            ? "Colour-blind friendly lyrics: on — click to turn off"
+            : "Colour-blind friendly lyrics: off — click to turn on";
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        _on = AppSettings.Current?.ColorBlindFriendlyLyrics ?? false;
+        // The words changed (a save here or in Edit Venue), or another venue or host was picked.
+        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync)));
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync)));
 
-        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() =>
-        {
-            _on = AppSettings.Current?.ColorBlindFriendlyLyrics ?? _on;
-            StateHasChanged();
-        })));
+        await ReadSavedAsync();
+    }
+
+    private async Task RereadAsync()
+    {
+        // A save in flight shows its own value rather than one read halfway through it.
+        if (_saving) return;
+
+        await ReadSavedAsync();
+        StateHasChanged();
+    }
+
+    private async Task ReadSavedAsync()
+    {
+        var venue = await Venues.ReadSelectedVenueAsync();
+        _hasVenue = venue is not null;
+        _on = venue?.Settings.ColorBlindFriendlyLyrics == true;
     }
 
     private async Task ToggleAsync()
@@ -43,12 +61,23 @@ public partial class ColorBlindLyricsToggle : IDisposable
         _saving = true;
         try
         {
-            // This one key alone: the whole snapshot would pin every default into the overlay of a
-            // host who never opened App Settings.
-            await AppSettings.SaveColorBlindFriendlyLyricsAsync(on);
+            // Read again rather than kept from the last render: the venue may have been edited since,
+            // and only this setting is the button's to change.
+            if (await Venues.ReadSelectedVenueAsync() is not { } venue)
+            {
+                _hasVenue = false;
+                return;
+            }
+
+            if (venue.Settings.ColorBlindFriendlyLyrics != on)
+            {
+                venue.Settings.ColorBlindFriendlyLyrics = on;
+                await Venues.UpdateAsync(venue);
+            }
+
             _on = on;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Flash.Show("Colour-blind friendly lyrics could not be saved.", FlashType.Warning);
         }

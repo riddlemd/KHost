@@ -75,6 +75,11 @@ public class Venue : RepositoryModel
         /// loads; a level the turn was sung at wins.</remarks>
         public int? DefaultBackingVolume { get; set; }
 
+        /// <summary>Moves apart timed-lyric colours a colour-blind viewer would confuse (duet singers,
+        /// sung and unsung words) at this venue. Off when unset.</summary>
+        /// <remarks>A change reaches the song already up.</remarks>
+        public bool ColorBlindFriendlyLyrics { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>
