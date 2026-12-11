@@ -203,6 +203,24 @@ public class AppSettingsPageFFmpegTests : BunitContext
         Assert.Contains("bin folder, then on PATH", row.NextElementSibling!.QuerySelector(".kh-note")!.TextContent);
     }
 
+    [Theory]
+    [InlineData(true, @"C:\ffmpeg\bin")]
+    [InlineData(false, "/usr/local/bin")]
+    public void FFmpegDirectoryExample_IsInTheComputersOwnForm(bool windows, string expected)
+        => Assert.Equal(expected, AppSettingsPage.FFmpegDirectoryExample(windows));
+
+    [Fact]
+    public void FFmpegDirectory_PlaceholderIsThisComputersExample()
+    {
+        Services.AddFFmpegSection(AppSettingsPageServices.Found());
+
+        var page = Render<AppSettingsPage>();
+
+        Assert.Equal(
+            AppSettingsPage.FFmpegDirectoryExample(OperatingSystem.IsWindows()),
+            page.Find("input#ffmpeg-directory").GetAttribute("placeholder"));
+    }
+
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;
