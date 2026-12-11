@@ -1,0 +1,42 @@
+// Off looks like the bar's other buttons. On is carried by a drawn border and fill, never by hue
+// alone (a theme may make any accent a neutral), as the header toggles do.
+.kh-outro-stop-toggle {
+    border: 1px solid transparent;
+    border-radius: var(--kh-radius);
+
+    // Bootstrap Icons has no "music out" glyph: a note with an arrow leaving its lower-right corner.
+    // The arrow sits on a patch of the button's own background so it reads as a badge, not a stray mark.
+    &__glyph {
+        position: relative;
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1;
+
+        ::deep .kh-outro-stop-toggle__note {
+            display: block;
+            line-height: 1;
+        }
+
+        ::deep .kh-outro-stop-toggle__out {
+            position: absolute;
+            right: -0.32em;
+            bottom: -0.28em;
+            padding: 1px;
+            font-size: 0.62em;
+            line-height: 1;
+            border-radius: 50%;
+            background: var(--kh-bg-strip-solid, var(--kh-bg-card));
+        }
+    }
+
+    &--on {
+        color: var(--kh-text);
+        background: var(--kh-bg-elevated);
+        border-color: var(--kh-border-bright);
+
+        ::deep .kh-outro-stop-toggle__out {
+            background: var(--kh-bg-elevated);
+        }
+    }
+}

@@ -113,6 +113,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // Where the loaded song's last sung word ends, for OutroStopSeconds; null with nothing sung.
     private TimeSpan? _lastWordEnd;
 
+    // Whether this song's words have been read (or are being read) for the outro stop: at load when
+    // it was on, or the first tick after it is switched on mid-song.
+    private bool _lastWordRead;
+
     /// <summary>Where the last word ends on the clock the song plays to: short time for a short version.</summary>
     private TimeSpan? LastWordEndPlayed => _lastWordEnd is { } end && ShortTimeline is { } timeline
         ? TimeSpan.FromSeconds(timeline.ToShort(end.TotalSeconds))
@@ -447,7 +451,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
 
             // Only when wanted: reading the words is a second parse of the song beside the screen's.
-            _lastWordEnd = Options.OutroStopSeconds > 0 ? await LastWordEndAsync(media) : null;
+            _lastWordRead = Options.OutroStopSeconds > 0;
+            _lastWordEnd = _lastWordRead ? await LastWordEndAsync(media) : null;
 
             _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
             _sessionActivity.SetTag("media_id", media.Id);
@@ -776,6 +781,23 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _sound.ScheduleRebuild();
     }
 
+    /// <summary>The outro stop switched on mid-song (the dashboard toggle) applies to that song too:
+    /// its words are read once, off the tick, and the stop counts from them as at load.</summary>
+    private void ReadLastWordIfSwitchedOn()
+    {
+        if (_lastWordRead || Options.OutroStopSeconds <= 0 || CurrentPerformance is null
+            || CurrentMedia is not { } media)
+            return;
+
+        _lastWordRead = true;
+        _ = Task.Run(async () =>
+        {
+            var lastWord = await LastWordEndAsync(media);
+            if (ReferenceEquals(media, CurrentMedia))
+                _lastWordEnd = lastWord;
+        });
+    }
+
     /// <summary>Where the song's last sung word ends, from the words the screen is given.</summary>
     /// <remarks>Null, so the outro runs to the end, when the song has no timed words or they cannot
     /// be read: a song is never cut short on a guess.</remarks>
@@ -1016,6 +1038,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         CurrentlyPerformingUserId = null;
 
         _lastWordEnd = null;
+        _lastWordRead = false;
         _outroStopTaken = false;
         _shortPlayback?.Set(null, null);
 
@@ -1467,6 +1490,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             await ConcludeAsync(generation, "the clock reached the media's duration");
             return;
         }
+
+        ReadLastWordIfSwitchedOn();
 
         if (HasOutroRunItsCourse())
         {

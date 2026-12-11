@@ -22,6 +22,9 @@ public class PlaybackServiceTests : IDisposable
     private readonly ISingerQueueService _queueService = Substitute.For<ISingerQueueService>();
     private readonly IPerformanceService _performanceService = Substitute.For<IPerformanceService>();
     private readonly IVenuesService _venuesService = Substitute.For<IVenuesService>();
+
+    // The options the last MakeService built, so a test can change a setting mid-song as a save does.
+    private PlaybackService.ServiceOptions _options = new();
     private readonly IScreenServer _screenServer = Substitute.For<IScreenServer>();
     private readonly IMediaStreamService _mediaStreams = Substitute.For<IMediaStreamService>();
     private readonly IDisplayProvider _display = Substitute.For<IDisplayProvider>();
@@ -179,7 +182,7 @@ public class PlaybackServiceTests : IDisposable
             new StreamingMediaRenderer(_mediaStreams), Substitute.For<IStemMixdown>()),
         [_screensProvider = ScreensAsADisplay(services), _display],
         _breakMusic,
-        Monitor(new PlaybackService.ServiceOptions
+        Monitor(_options = new PlaybackService.ServiceOptions
         {
             StopFadeDuration = stopFadeDuration,
             // The delay exists to collapse a burst of presses; the collapsing has its own test.
@@ -5783,6 +5786,88 @@ public class PlaybackServiceTests : IDisposable
         await PlayToAsync(service, TimeSpan.FromSeconds(30));
 
         Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
+    /// <summary>Ticks until the words read off the tick have landed and the stop they allow has run.</summary>
+    private async Task TickUntilStoppedAsync(PlaybackService service)
+    {
+        for (var i = 0; i < 100 && service.State != PlaybackState.Stopped; i++)
+        {
+            await service.TickAsync();
+            await ConclusionsAsync();
+            if (service.State != PlaybackState.Stopped) await Task.Delay(10);
+        }
+    }
+
+    /// <summary>The dashboard toggle switched on mid-song: that song's outro is cut short too, its
+    /// words read then rather than at load.</summary>
+    [Fact]
+    public async Task OutroStop_SwitchedOnMidSong_StopsThatSong()
+    {
+        var service = MakeService(TimeSpan.Zero);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(5));
+        var readsBefore = _timedLyrics.ReceivedCalls().Count();
+
+        _options.OutroStopSeconds = 3;
+        await PlayToAsync(service, TimeSpan.FromSeconds(6));
+        await WaitUntilAsync(() => _timedLyrics.ReceivedCalls().Count() > readsBefore);
+        await Task.Delay(50);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(12.9));
+        Assert.Equal(PlaybackState.Playing, service.State);
+        await PlayToAsync(service, TimeSpan.FromSeconds(13));
+        Assert.Equal(PlaybackState.Stopped, service.State);
+    }
+
+    /// <summary>Switched on after the stop point has passed: the song stops now, with the stop fade.</summary>
+    [Fact]
+    public async Task OutroStop_SwitchedOnPastTheStopPoint_StopsNow()
+    {
+        var service = MakeService(TimeSpan.Zero);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(30));
+
+        _options.OutroStopSeconds = 3;
+        await TickUntilStoppedAsync(service);
+
+        Assert.Equal(PlaybackState.Stopped, service.State);
+    }
+
+    /// <summary>Switched off mid-song, before the stop point: the outro runs on.</summary>
+    [Fact]
+    public async Task OutroStop_SwitchedOffMidSong_LetsTheOutroRunOn()
+    {
+        var service = MakeService(TimeSpan.Zero, outroStopSeconds: 3);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await PlayToAsync(service, TimeSpan.FromSeconds(11));
+
+        _options.OutroStopSeconds = 0;
+        await PlayToAsync(service, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
+    /// <summary>An ad isn't a singer's song: switching it on during one reads nothing and stops nothing.</summary>
+    [Fact]
+    public async Task OutroStop_SwitchedOnDuringAnAd_ReadsNoWords()
+    {
+        var service = MakeService(TimeSpan.Zero);
+        await service.PlayAdAsync(new AdPlayback { Visual = CreateAd(), Duration = TimeSpan.FromSeconds(30) });
+        var readsBefore = _timedLyrics.ReceivedCalls().Count();
+
+        _options.OutroStopSeconds = 3;
+        _clock.Advance(TimeSpan.FromSeconds(5));
+        await service.TickAsync();
+        await Task.Delay(50);
+
+        Assert.Equal(readsBefore, _timedLyrics.ReceivedCalls().Count());
     }
 
     [Fact]

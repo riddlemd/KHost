@@ -42,6 +42,13 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly AppSettingDescriptor BreakMusicProvider = Text(
         BreakMusicService.ServiceOptions.SectionName, "Provider", s => s.BreakMusicProvider, Blank);
 
+    private static readonly AppSettingDescriptor OutroStop = Int(
+        PlaybackOptions.SectionName, nameof(PlaybackOptions.OutroStopSeconds), s => s.OutroStopSeconds, 0, OutroStopChoice);
+
+    // Not the playback service's: only the dashboard toggle reads it, to know what "on" means again.
+    private static readonly AppSettingDescriptor OutroStopLast = Int(
+        PlaybackOptions.SectionName, "OutroStopLastSeconds", s => s.OutroStopLastSeconds, AppSettings.DefaultOutroStopSeconds, OutroStopOnChoice);
+
     private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
         PlaybackOptions.SectionName, nameof(PlaybackOptions.ColorBlindFriendlyLyrics), s => s.ColorBlindFriendlyLyrics);
 
@@ -75,7 +82,8 @@ internal sealed class AppSettingsService : IAppSettingsService
         // cannot quietly disconnect its row here. Sections with no options class (Console, Search, page sizes)
         // are read only through these rows, so their names live here alone.
         Duration(PlaybackOptions.SectionName, nameof(PlaybackOptions.StopFadeDuration), s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
-        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.OutroStopSeconds), s => s.OutroStopSeconds, 0, OutroStopChoice),
+        OutroStop,
+        OutroStopLast,
         // Clamped on read as well as on save: a hand-edited value outside a fader's range would
         // otherwise reach ffmpeg as a volume multiplier nobody can undo from the console.
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DefaultBackingVolume), s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
@@ -254,6 +262,10 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static int OutroStopChoice(int seconds) =>
         Math.Clamp(seconds, AppSettings.OutroStopChoices[0], AppSettings.OutroStopChoices[^1]);
 
+    // The seconds "on" means: never Off, so the toggle always turns it on.
+    private static int OutroStopOnChoice(int seconds) =>
+        Math.Clamp(seconds, AppSettings.OutroStopChoices[1], AppSettings.OutroStopChoices[^1]);
+
     private static int SegmentClamp(int seconds) =>
         Math.Clamp(seconds, AppSettings.MinSegmentSeconds, AppSettings.MaxSegmentSeconds);
 
@@ -281,6 +293,10 @@ internal sealed class AppSettingsService : IAppSettingsService
     public async Task<AppSettingsSaveResult> SaveAsync(AppSettings settings)
     {
         var before = Current;
+
+        // The page's seconds are what the dashboard toggle turns back on after an Off.
+        if (settings.OutroStopSeconds > 0)
+            settings = settings with { OutroStopLastSeconds = settings.OutroStopSeconds };
 
         // Merged into what the overlay holds: it also carries keys put there by hand (a log level,
         // a secret store), which the page does not edit and must not drop.
@@ -361,6 +377,16 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Saves the two "ask before removing" ticks alone, keeping every other key in the overlay as it is.</summary>
     internal Task SaveRemovalPromptsAsync(bool singer, bool song)
         => SaveOneAsync((PromptBeforeRemovingSinger, singer), (PromptBeforeRemovingPerformance, song));
+
+    public Task SaveOutroStopAsync(bool on)
+    {
+        var current = Current;
+
+        // On brings back the last seconds used; Off keeps them for next time.
+        var seconds = current.OutroStopSeconds > 0 ? current.OutroStopSeconds : OutroStopOnChoice(current.OutroStopLastSeconds);
+
+        return SaveOneAsync((OutroStop, on ? seconds : 0), (OutroStopLast, seconds));
+    }
 
     public Task SaveColorBlindFriendlyLyricsAsync(bool on)
         => SaveOneAsync((ColorBlindFriendlyLyrics, on));

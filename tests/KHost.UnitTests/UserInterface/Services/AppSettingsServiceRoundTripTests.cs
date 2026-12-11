@@ -19,6 +19,8 @@ public class AppSettingsServiceRoundTripTests : IDisposable
     {
         { "Playback:StopFadeDuration", "00:00:02", nameof(AppSettings.StopFadeSeconds), "2" },
         { "Playback:OutroStopSeconds", "4", nameof(AppSettings.OutroStopSeconds), "4" },
+        // Equal to OutroStopSeconds: a save records the seconds in use as the ones to turn back on.
+        { "Playback:OutroStopLastSeconds", "4", nameof(AppSettings.OutroStopLastSeconds), "4" },
         { "Playback:DefaultBackingVolume", "40", nameof(AppSettings.BackingVocalVolume), "40" },
         { "Playback:LeadInGraceSeconds", "5", nameof(AppSettings.LeadInGraceSeconds), "5" },
         { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
@@ -151,6 +153,7 @@ public AppSettingsServiceRoundTripTests()
               "Playback": {
                 "StopFadeDuration": "00:00:05",
                 "OutroStopSeconds": 0,
+                "OutroStopLastSeconds": 5,
                 "DefaultBackingVolume": 100,
                 "LeadInGraceSeconds": 0,
                 "DynamicLeadIns": false,

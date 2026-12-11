@@ -43,6 +43,19 @@ public class BreakMusicBarTests : BunitContext
 
     private IRenderedComponent<BreakMusicBar> Render() => Render<BreakMusicBar>();
 
+    /// <summary>The singer's-song "Stop after the last lyric" toggle sits right beside play/pause.</summary>
+    [Theory]
+    [InlineData(BreakMusicState.Stopped, "Play break music")]
+    [InlineData(BreakMusicState.Playing, "Pause break music")]
+    public void TheOutroStopToggle_SitsBesidePlayPause(BreakMusicState state, string playTitle)
+    {
+        _breakMusic.State.Returns(state);
+
+        var toggle = Render().Find(".kh-break-music-bar__controls > button[aria-label='Stop after the last lyric']");
+
+        Assert.Equal(playTitle, toggle.NextElementSibling!.GetAttribute("title"));
+    }
+
     [Fact]
     public void WithNoProvider_TheBarIsNotRendered()
     {

@@ -22,6 +22,13 @@ public sealed record AppSettings
     /// <see cref="OutroStopChoices"/>.</summary>
     public int OutroStopSeconds { get; set; }
 
+    /// <summary>The seconds the dashboard's "Stop after the last lyric" toggle turns back on: the
+    /// last ones used, never Off.</summary>
+    public int OutroStopLastSeconds { get; set; } = DefaultOutroStopSeconds;
+
+    /// <summary>What the toggle turns on before any seconds were ever chosen.</summary>
+    public const int DefaultOutroStopSeconds = 5;
+
     public int SegmentSeconds { get; set; } = 2;
 
     /// <summary>The frame height a CD+G is scaled into; one of <see cref="GraphicsScaling.Heights"/>,
@@ -216,6 +223,11 @@ public interface IAppSettingsService
     /// <summary>Saves <see cref="AppSettings.ColorBlindFriendlyLyrics"/> alone, keeping every other
     /// key in the overlay as it is: a one-click toggle must not pin every default with it.</summary>
     Task SaveColorBlindFriendlyLyricsAsync(bool on);
+
+    /// <summary>Turns <see cref="AppSettings.OutroStopSeconds"/> on (to
+    /// <see cref="AppSettings.OutroStopLastSeconds"/>) or Off, keeping every other key in the overlay as it
+    /// is. The seconds are remembered across an Off.</summary>
+    Task SaveOutroStopAsync(bool on);
 
     /// <summary>Saves <see cref="AppSettings.NewVenueBackgrounds"/> alone, keeping every other key in
     /// the overlay as it is.</summary>
