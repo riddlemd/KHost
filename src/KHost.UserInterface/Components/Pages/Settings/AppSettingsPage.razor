@@ -470,7 +470,7 @@
                                         <span class="kh-note">Where to find FFmpeg and FFprobe. Left blank, KHost looks in its own bin folder, then on PATH.</span>
                                     </Note>
                                     <ChildContent>
-                                        <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="/usr/local/bin" />
+                                        <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="@FFmpegDirectoryExample(OperatingSystem.IsWindows())" />
                                     </ChildContent>
                                 </SettingRow>
                             }
@@ -484,7 +484,7 @@
                                         </span>
                                     </Note>
                                     <ChildContent>
-                                        <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="/usr/local/bin" />
+                                        <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="@FFmpegDirectoryExample(OperatingSystem.IsWindows())" />
                                     </ChildContent>
                                 </SettingRow>
                             }

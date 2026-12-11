@@ -158,6 +158,11 @@ public partial class AppSettingsPage : IDisposable
         }
     }
 
+    /// <summary>The FFmpeg directory's example, in this computer's own form: a Windows host shown
+    /// <c>/usr/local/bin</c> has nothing to go on.</summary>
+    internal static string FFmpegDirectoryExample(bool windows)
+        => windows ? @"C:\ffmpeg\bin" : "/usr/local/bin";
+
     private string CheckSummary(DateTimeOffset checkedAt)
     {
         var missing = new[] { (_ffmpegStatus.FFmpeg, "FFmpeg"), (_ffmpegStatus.FFprobe, "FFprobe") }
