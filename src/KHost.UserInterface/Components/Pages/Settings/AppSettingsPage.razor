@@ -250,18 +250,6 @@
                                                   Label="BreakMusicFadeLabel" />
                                 </ChildContent>
                             </SettingRow>
-                            <SettingRow Label="Fade in under the singer's ending" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        On, break music starts as a singer's song starts to end, rising while the song fades
-                                        out, instead of waiting for it to finish. It takes the length of the stop fade. When
-                                        an ad is due after the song, the ad plays first as usual.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="break-music-crossfade" class="kh-form-check-input" @bind-Value="_model.CrossfadeIntoBreakMusic" />
-                                </ChildContent>
-                            </SettingRow>
                         </div>
                     </section>
 

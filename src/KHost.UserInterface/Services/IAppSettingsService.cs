@@ -22,8 +22,6 @@ public sealed record AppSettings
     /// <see cref="OutroStopChoices"/>.</summary>
     public int OutroStopSeconds { get; set; }
 
-    /// <summary>Break music comes in under a singer's song as it ends, rather than after it.</summary>
-    public bool CrossfadeIntoBreakMusic { get; set; }
     public int SegmentSeconds { get; set; } = 2;
 
     /// <summary>The frame height a CD+G is scaled into; one of <see cref="GraphicsScaling.Heights"/>,

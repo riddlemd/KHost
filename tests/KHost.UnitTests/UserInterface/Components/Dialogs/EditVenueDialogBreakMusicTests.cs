@@ -126,6 +126,32 @@ public class EditVenueDialogBreakMusicTests : BunitContext
         Assert.Equal(choice, saved?.Settings.BreakMusicDuringSong);
     }
 
+    private const string CrossfadeSelector = "input#venue-break-music-crossfade";
+
+    [Fact]
+    public void Crossfade_ANewVenueStartsOff()
+        => Assert.False(Render().Find(CrossfadeSelector).HasAttribute("checked"));
+
+    [Fact]
+    public void Crossfade_IsCalledSingerBreakCrossfade()
+        => Assert.Contains("Singer break crossfade", Render().Find(CrossfadeSelector).Closest("label")!.TextContent);
+
+    [Fact]
+    public void Crossfade_AVenueThatHasItOnSeesItOn()
+        => Assert.True(Render(new Venue.VenueSettings { CrossfadeIntoBreakMusic = true }).Find(CrossfadeSelector).HasAttribute("checked"));
+
+    [Fact]
+    public async Task Crossfade_TurnedOnReachesTheSavedVenue()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
+
+        cut.Find(CrossfadeSelector).Change(true);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.True(saved?.Settings.CrossfadeIntoBreakMusic);
+    }
+
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings? settings = null, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps
             .Add(p => p.IsOpen, true)

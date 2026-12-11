@@ -19,7 +19,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
     {
         { "Playback:StopFadeDuration", "00:00:02", nameof(AppSettings.StopFadeSeconds), "2" },
         { "Playback:OutroStopSeconds", "4", nameof(AppSettings.OutroStopSeconds), "4" },
-        { "Playback:CrossfadeIntoBreakMusic", "True", nameof(AppSettings.CrossfadeIntoBreakMusic), "True" },
         { "Playback:DefaultBackingVolume", "40", nameof(AppSettings.BackingVocalVolume), "40" },
         { "Playback:LeadInGraceSeconds", "5", nameof(AppSettings.LeadInGraceSeconds), "5" },
         { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
@@ -152,7 +151,6 @@ public AppSettingsServiceRoundTripTests()
               "Playback": {
                 "StopFadeDuration": "00:00:05",
                 "OutroStopSeconds": 0,
-                "CrossfadeIntoBreakMusic": false,
                 "DefaultBackingVolume": 100,
                 "LeadInGraceSeconds": 0,
                 "DynamicLeadIns": false,

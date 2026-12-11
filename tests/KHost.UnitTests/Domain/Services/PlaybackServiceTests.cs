@@ -153,6 +153,10 @@ public class PlaybackServiceTests : IDisposable
     {
         PlaybackService? built = null;
 
+        // A venue setting since it left App Settings; read at each load.
+        if (crossfadeIntoBreakMusic)
+            VenueCrossfades(true);
+
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(IPlaybackService)).Returns(_ => built);
         services.GetService(typeof(IMediaService)).Returns(_mediaService);
@@ -187,7 +191,6 @@ public class PlaybackServiceTests : IDisposable
             // Most tests tick with no display reporting; the wait for one has its own tests.
             DisplayStartTimeout = displayStartTimeout ?? TimeSpan.Zero,
             OutroStopSeconds = outroStopSeconds,
-            CrossfadeIntoBreakMusic = crossfadeIntoBreakMusic,
         }),
         _audioTracks,
         _mediaGate,
@@ -2752,6 +2755,41 @@ public class PlaybackServiceTests : IDisposable
 
         var stop = service.StopAsync();
         await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        Assert.Equal(0, Restores());
+
+        _clock.Advance(Fade);
+        await stop;
+        Assert.Equal(1, Restores());
+    }
+
+    /// <summary>A venue setting: switched on and saved mid-song, it applies to that song's ending.</summary>
+    [Fact]
+    public async Task Crossfade_VenueTurnsItOnMidSong_TheEndingCrossfades()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(crossfade: false);
+        VenueCrossfades(true);
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        await WaitUntilAsync(() => Restores() == 1);
+
+        Assert.Equal(PlaybackState.Stopping, service.State);
+        _clock.Advance(Fade);
+        await stop;
+    }
+
+    /// <summary>Switched to a venue without it mid-song, the bed waits for the song to be gone.</summary>
+    [Fact]
+    public async Task Crossfade_VenueTurnsItOffMidSong_TheBedWaits()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync();
+        VenueCrossfades(false);
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => service.State == PlaybackState.Stopping);
+        await Task.Delay(100);
         Assert.Equal(0, Restores());
 
         _clock.Advance(Fade);
@@ -5889,6 +5927,10 @@ public class PlaybackServiceTests : IDisposable
 
     private void ArrangeSinger(Guid id, string name)
         => _queueService.Users.Returns([new KHostUser { Id = id, Name = name }]);
+
+    private void VenueCrossfades(bool on)
+        => _venuesService.ReadSelectedVenueAsync().Returns(
+            new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { CrossfadeIntoBreakMusic = on } });
 
     private void ArrangeVenue(bool allowAliases)
         => _venuesService.ReadSelectedVenueAsync().Returns(

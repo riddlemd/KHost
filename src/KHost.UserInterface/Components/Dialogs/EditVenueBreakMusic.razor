@@ -31,6 +31,18 @@
             ValueChanged="v => Model.BreakMusicDuringSong = v" Label="BreakMusicDuringSongChoices.Label" />
     </div>
 
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
+            Singer break crossfade
+            <span class="kh-note">
+                On, break music starts as a singer's song starts to end, rising while the song fades
+                out, instead of waiting for it to finish. It takes the length of the stop fade. When
+                an ad is due after the song, the ad plays first as usual.
+            </span>
+        </span>
+        <InputCheckbox id="venue-break-music-crossfade" class="kh-form-check-input" @bind-Value="Model.CrossfadeIntoBreakMusic" />
+    </label>
+
     <p id="venue-break-music-card-note" class="kh-note">
         The card naming the track is placed under Screen layout.
     </p>

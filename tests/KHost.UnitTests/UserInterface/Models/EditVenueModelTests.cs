@@ -299,6 +299,7 @@ public class EditVenueModelTests
         AdPoolId = Guid.NewGuid(),
         BreakMusicPoolId = Guid.NewGuid(),
         BreakMusicDuringSong = BreakMusicDuringSong.KeepPlayingSilent,
+        CrossfadeIntoBreakMusic = true,
         AllowAliases = true,
         ShowQueueToGuests = false,
         MarqueeEnabled = true,

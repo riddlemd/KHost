@@ -640,6 +640,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<bool?>("ClearQueuedSongsOnClose");
 
+                            b1.Property<bool>("CrossfadeIntoBreakMusic");
+
                             b1.Property<int>("DuplicateSongWindowHours");
 
                             b1.Property<string>("IntroOutlineColor");

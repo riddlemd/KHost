@@ -33,11 +33,6 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         /// timed words are never cut short. Clamped to <see cref="OutroStop.MaxSeconds"/>.</remarks>
         public int OutroStopSeconds { get; set; }
 
-        /// <summary>Brings break music in under a singer's song as it fades out, rather than after.</summary>
-        /// <remarks>Read when each song starts to end. Never into an ad's gap: the bed waits for the ad
-        /// as before. Off by default.</remarks>
-        public bool CrossfadeIntoBreakMusic { get; set; }
-
         /// <summary>Collapses a burst of key, tempo, mix or lyric-setting changes into one stream
         /// rebuild, each a hole in the song.</summary>
         /// <remarks>Bound from <c>Playback:PitchSettleDelay</c>, the key it was first saved under.</remarks>
@@ -162,6 +157,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private readonly IShortModePlans? _shortPlans;
     private readonly IShortPlayback? _shortPlayback;
     private IDisposable? _shortPlansSubscription;
+    private IDisposable? _venueSubscription;
+
+    /// <summary>The selected venue's "Singer break crossfade", kept here because the ending is
+    /// checked on every tick: read at each load and again whenever the venue changes or is saved.</summary>
+    private volatile bool _crossfadeIntoBreakMusic;
     private readonly TimeProvider _time;
 
     // Read per use rather than captured: the App Settings page writes the overlay live, and a
@@ -274,6 +274,20 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         // A cut switched on the song playing takes effect at once, the playhead staying on the same moment.
         _shortPlansSubscription = _broker.Subscribe<ShortPlansChanged>(changed => RetimeShortVersion(changed.MediaId));
+
+        _venueSubscription = _broker.Subscribe<SelectedVenueChanged>((_, _) => ReadVenueCrossfadeAsync());
+    }
+
+    private async Task ReadVenueCrossfadeAsync()
+    {
+        try
+        {
+            _crossfadeIntoBreakMusic = (await _venuesService.ReadSelectedVenueAsync())?.Settings.CrossfadeIntoBreakMusic == true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not read the venue's singer break crossfade; keeping {Crossfade}", _crossfadeIntoBreakMusic);
+        }
     }
 
     /// <summary>The loaded song's short timeline; null when it plays in full.</summary>
@@ -399,6 +413,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
 
         ResetState();
+        await ReadVenueCrossfadeAsync();
 
         // Everything from here is undone if any step fails, not only the encode: a song left half
         // loaded would let Play run the clock over nothing and then dequeue the singer as if sung.
@@ -883,6 +898,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             _lyricSettingsSubscription = null;
             _shortPlansSubscription?.Dispose();
             _shortPlansSubscription = null;
+            _venueSubscription?.Dispose();
+            _venueSubscription = null;
 
             // _reloadLock is deliberately not disposed: a detached sync may still be holding
             // it at shutdown, and its Release would then throw.
@@ -1481,7 +1498,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>Whether a singer's song is within one stop fade of its end, when the bed comes in
     /// under it.</summary>
     private bool IsInTheEnding(TimeSpan position)
-        => Options.CrossfadeIntoBreakMusic
+        => _crossfadeIntoBreakMusic
             && State == PlaybackState.Playing
             && CurrentPerformance is not null
             && Options.StopFadeDuration > TimeSpan.Zero
@@ -1493,7 +1510,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// crossfades: once per ending, never into an ad's gap.</summary>
     private void BringBedInUnderTheEnding(string why)
     {
-        if (!Options.CrossfadeIntoBreakMusic || _bedComingIn is not null) return;
+        if (!_crossfadeIntoBreakMusic || _bedComingIn is not null) return;
         // An ad never carries a performance, so this is a singer's song.
         if (CurrentPerformance is not { } performance) return;
 
