@@ -183,6 +183,63 @@ public class EditVenueDialogRoomTests : BunitContext
         Assert.Null(saved!.Settings.StopFadeSeconds);
     }
 
+    private const string BackingSelector = "input#venue-default-backing-volume";
+
+    /// <summary>Full for a venue that never chose, with its unit in the box, not the label.</summary>
+    [Fact]
+    public void DefaultBacking_IsFullForAVenueThatNeverChose_WithItsPercentInTheBox()
+    {
+        var input = Render(new Venue.VenueSettings()).Find(BackingSelector);
+        var row = input.Closest(".kh-venue-settings__row")!;
+
+        Assert.Equal("100", input.GetAttribute("value"));
+        Assert.Equal("%", input.Closest(".kh-input-affix")!.QuerySelector(".kh-input-affix__text--suffix")!.TextContent);
+        Assert.Contains("Default backing vocals volume", row.QuerySelector("label")!.TextContent);
+        Assert.DoesNotContain("%", row.QuerySelector("label")!.TextContent);
+    }
+
+    [Fact]
+    public async Task DefaultBacking_Typed_ReachesTheSavedVenue()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { DefaultBackingVolume = 60 }, venue => saved = venue);
+        Assert.Equal("60", cut.Find(BackingSelector).GetAttribute("value"));
+
+        cut.Find(BackingSelector).Change("35");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(35, saved!.Settings.DefaultBackingVolume);
+    }
+
+    /// <summary>Full is saved as unset, so the venue keeps following the default.</summary>
+    [Fact]
+    public async Task DefaultBacking_Full_IsSavedAsUnset()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { DefaultBackingVolume = 60 }, venue => saved = venue);
+
+        cut.Find(BackingSelector).Change("100");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Null(saved!.Settings.DefaultBackingVolume);
+    }
+
+    /// <summary>Past a fader's range is refused with the reason, not quietly pulled back.</summary>
+    [Theory]
+    [InlineData("140")]
+    [InlineData("-5")]
+    public async Task DefaultBacking_PastAFadersRange_IsRefused(string typed)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
+
+        cut.Find(BackingSelector).Change(typed);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Null(saved);
+        Assert.Contains("Between 0 and 100", cut.Find(BackingSelector).Closest(".kh-venue-settings__row")!.ParentElement!.TextContent);
+    }
+
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps
             .Add(p => p.IsOpen, true)

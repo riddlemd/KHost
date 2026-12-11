@@ -1,6 +1,7 @@
 using System.Globalization;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Media;
 using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Services;
 
@@ -21,6 +22,7 @@ internal sealed class VenuePlaybackSettingsMigration
     private static readonly IReadOnlyList<(string Key, Func<string, Action<Venue.VenueSettings>?> Read)> Moved =
     [
         ("StopFadeDuration", ReadStopFade),
+        ("DefaultBackingVolume", ReadDefaultBacking),
     ];
 
     private readonly AppSettingsService _appSettings;
@@ -74,5 +76,14 @@ internal sealed class VenuePlaybackSettingsMigration
 
         var seconds = StopFade.Honoured(fade.TotalSeconds);
         return seconds == StopFade.DefaultSeconds ? null : settings => settings.StopFadeSeconds = seconds;
+    }
+
+    // As a load honoured it: a whole number held to a fader's range.
+    private static Action<Venue.VenueSettings>? ReadDefaultBacking(string saved)
+    {
+        if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level)) return null;
+
+        var honoured = AudioLevels.ClampVolume(level);
+        return honoured == AudioMix.DefaultBackingVolume ? null : settings => settings.DefaultBackingVolume = honoured;
     }
 }

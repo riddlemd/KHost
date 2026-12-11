@@ -69,6 +69,12 @@ public class Venue : RepositoryModel
         /// ignoring an initializer. A change reaches the song already up.</remarks>
         public double? StopFadeSeconds { get; set; }
 
+        /// <summary>Where the backing voices start on a multi-track song nobody has mixed at this
+        /// venue, 0–100 percent. Null is full.</summary>
+        /// <remarks>Nullable for the same reason as <see cref="StopFadeSeconds"/>. Read as each song
+        /// loads; a level the turn was sung at wins.</remarks>
+        public int? DefaultBackingVolume { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

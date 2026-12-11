@@ -76,7 +76,7 @@ internal sealed class LiveSoundController
         AudioTracks.Count == 0 ? null : new AudioMix(AudioTracks, LeadVolume, BackingVolume) { VoiceVolumes = VoiceVolumes };
 
     /// <summary>Takes key, tempo and the two levels a performance was sung at.</summary>
-    /// <param name="defaultBackingVolume">For a performance nobody has mixed: the machine setting
+    /// <param name="defaultBackingVolume">For a performance nobody has mixed: the venue's setting
     /// answers, and goes on answering if that setting later changes.</param>
     public void TakeFrom(Performance performance, int defaultBackingVolume)
     {

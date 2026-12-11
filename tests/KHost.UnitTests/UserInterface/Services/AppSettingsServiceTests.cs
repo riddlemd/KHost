@@ -215,38 +215,6 @@ public class AppSettingsServiceTests : IDisposable
         Assert.False(service.RestartRequired);
     }
 
-    [Fact]
-    public async Task BackingVocalVolume_DefaultsToFull_AndRoundTripsThroughTheOverlay()
-    {
-        var service = Service();
-
-        // A familiar karaoke product's own default: the harmonies are part of the song the singer sings over.
-        Assert.Equal(100, service.Current.BackingVocalVolume);
-
-        await service.SaveAsync(new AppSettings { BackingVocalVolume = 60 });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(60, overlay.RootElement.GetProperty("Playback").GetProperty("DefaultBackingVolume").GetInt32());
-    }
-
-    [Theory]
-    [InlineData("240", 100)]
-    [InlineData("-30", 0)]
-    public async Task BackingVocalVolume_IsClampedOnReadAsWellAsOnSave(string stored, int expected)
-    {
-        var service = Service(new KeyValuePair<string, string?>("Playback:DefaultBackingVolume", stored));
-
-        // A hand-edited overlay reaches ffmpeg as a volume multiplier, and nothing on the console
-        // would undo a song mixed at 240%.
-        Assert.Equal(expected, service.Current.BackingVocalVolume);
-
-        await service.SaveAsync(new AppSettings { BackingVocalVolume = int.Parse(stored) });
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(expected, overlay.RootElement.GetProperty("Playback").GetProperty("DefaultBackingVolume").GetInt32());
-    }
-
     [Theory]
     [InlineData(null, 0)]
     [InlineData("120", 120)]
@@ -276,15 +244,17 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(7, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
     }
 
-    /// <summary>Stop fade moved to the venue: App Settings neither reads nor writes it.</summary>
-    [Fact]
-    public async Task SaveAsync_WritesNoStopFade()
+    /// <summary>Moved to the venue: App Settings neither reads nor writes them.</summary>
+    [Theory]
+    [InlineData("StopFadeDuration")]
+    [InlineData("DefaultBackingVolume")]
+    public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string key)
     {
         await Service().SaveAsync(new AppSettings());
 
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.False(overlay.RootElement.GetProperty("Playback").TryGetProperty("StopFadeDuration", out _));
+        Assert.False(overlay.RootElement.GetProperty("Playback").TryGetProperty(key, out _));
     }
 
     [Theory]

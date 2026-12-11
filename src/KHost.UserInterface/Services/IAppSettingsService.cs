@@ -47,10 +47,6 @@ public sealed record AppSettings
     public int VenuesPageSize { get; set; } = DefaultPageSize;
     public int PerformanceHistoryPageSize { get; set; } = DefaultPerformanceHistoryPageSize;
 
-    /// <summary>Where the backing voices start on an unmixed multi-track song.</summary>
-    /// <remarks>The lead vocal has none; a singer is there to replace it and starts silent.</remarks>
-    public int BackingVocalVolume { get; set; } = AudioMix.DefaultBackingVolume;
-
     /// <summary>The least run-up, in seconds, before the first words of a song whose words the
     /// screen draws; zero for none.</summary>
     /// <remarks>One of <see cref="LeadInGraceChoices"/>.</remarks>

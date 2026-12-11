@@ -112,21 +112,9 @@ public class AppSettingsPageLayoutTests : BunitContext
     /// <summary>Settings that moved to the venue (Edit Venue) are no longer rows here.</summary>
     [Theory]
     [InlineData("stop-fade")]
+    [InlineData("backing-vocal-volume")]
     public void MovedToTheVenue_HasNoRowHere(string id)
         => Assert.Empty(Render<AppSettingsPage>().FindAll($"#{id}"));
-
-    /// <summary>The unit sits in the box beside the value, not in the label.</summary>
-    [Fact]
-    public void BackingVocalVolume_CarriesItsPercentInTheBox_NotTheLabel()
-    {
-        var page = Render<AppSettingsPage>();
-        var input = page.Find("input#backing-vocal-volume");
-        var row = input.Closest(".kh-app-settings__row")!;
-
-        Assert.Equal("%", input.Closest(".kh-input-affix")!.QuerySelector(".kh-input-affix__text--suffix")!.TextContent);
-        Assert.DoesNotContain("(%)", row.QuerySelector(".kh-app-settings__labelled")!.TextContent);
-        Assert.Contains("Default backing vocals volume", row.TextContent);
-    }
 
     /// <summary>The label names the setting; what blank means is the note's job.</summary>
     [Fact]

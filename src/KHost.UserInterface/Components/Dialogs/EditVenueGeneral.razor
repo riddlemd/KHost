@@ -32,6 +32,15 @@
     </div>
 
     <div class="kh-venue-settings__row">
+        <label for="venue-default-backing-volume" class="kh-form-label">Default backing vocals volume<HostOverrideTag Field="@nameof(EditVenueModel.DefaultBackingVolume)" /></label>
+        <InputAffix Suffix="%">
+            <InputNumber id="venue-default-backing-volume" class="kh-form-control" @bind-Value="Model.DefaultBackingVolume"
+                         min="0" max="100" step="5" />
+        </InputAffix>
+    </div>
+    <ValidationMessage For="() => Model.DefaultBackingVolume" />
+
+    <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
             <label for="venue-lyrics-offset" class="kh-form-label">Lyrics offset<HostOverrideTag Field="@nameof(EditVenueModel.LyricsOffsetMilliseconds)" /></label>
             <span class="kh-note">

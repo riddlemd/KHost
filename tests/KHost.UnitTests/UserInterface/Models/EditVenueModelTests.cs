@@ -349,6 +349,7 @@ public class EditVenueModelTests
         NightEndsAt = new TimeOnly(2, 0),
         LyricsOffsetMilliseconds = -120,
         StopFadeSeconds = 8,
+        DefaultBackingVolume = 60,
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,

@@ -132,4 +132,76 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
 
         Assert.Contains("00:00:08", await File.ReadAllTextAsync(OverlayPath));
     }
+
+    // --- Default backing vocals volume ---
+
+    [Fact]
+    public async Task RunAsync_GivesEveryVenueTheBackingLevelAppSettingsHeld_ThenForgetsIt()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "DefaultBackingVolume": 60, "OutroStopSeconds": 3 } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(60, _bar.Settings.DefaultBackingVolume);
+        Assert.Equal(60, _club.Settings.DefaultBackingVolume);
+        Assert.Null(_configuration!["Playback:DefaultBackingVolume"]);
+        Assert.Equal("3", _configuration["Playback:OutroStopSeconds"]);
+    }
+
+    /// <summary>Once only: with the key gone, a venue's own later level is never written over.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnBackingLevel()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "DefaultBackingVolume": 60 } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.DefaultBackingVolume = 20;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(20, _bar.Settings.DefaultBackingVolume);
+    }
+
+    /// <summary>Full is what a venue that never chose already starts at; a level past a fader's top
+    /// was honoured as full; and one naming no number could not be honoured at all.</summary>
+    [Theory]
+    [InlineData("100")]
+    [InlineData("140")]
+    [InlineData("loud")]
+    public async Task RunAsync_FullOrAnUnreadableBackingLevel_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "DefaultBackingVolume": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_bar.Settings.DefaultBackingVolume);
+        Assert.Null(_configuration!["Playback:DefaultBackingVolume"]);
+    }
+
+    /// <summary>Below silent was honoured as silent.</summary>
+    [Fact]
+    public async Task RunAsync_ABackingLevelBelowSilent_IsCarriedAsSilent()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "DefaultBackingVolume": -5 } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(0, _bar.Settings.DefaultBackingVolume);
+    }
+
+    /// <summary>Several moved settings at once reach each venue in one save.</summary>
+    [Fact]
+    public async Task RunAsync_SeveralMovedSettings_AreSavedOncePerVenue()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "StopFadeDuration": "00:00:08", "DefaultBackingVolume": 60 } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal((8.0, 60), (_bar.Settings.StopFadeSeconds!.Value, _bar.Settings.DefaultBackingVolume!.Value));
+        await _venues.Received(1).UpdateAsync(_bar);
+        Assert.Null(_configuration!["Playback:StopFadeDuration"]);
+        Assert.Null(_configuration["Playback:DefaultBackingVolume"]);
+    }
 }

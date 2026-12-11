@@ -163,7 +163,10 @@ public class PlaybackServiceTests : IDisposable
         if (crossfadeIntoBreakMusic)
             VenueCrossfades(true);
         if (_venue is not null)
+        {
             _venue.Settings.StopFadeSeconds = stopFadeDuration.TotalSeconds;
+            _venue.Settings.DefaultBackingVolume = defaultBackingVolume;
+        }
 
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(IPlaybackService)).Returns(_ => built);
@@ -191,7 +194,6 @@ public class PlaybackServiceTests : IDisposable
         {
             // The delay exists to collapse a burst of presses; the collapsing has its own test.
             RebuildSettleDelay = pitchSettleDelay ?? TimeSpan.Zero,
-            DefaultBackingVolume = defaultBackingVolume,
             // The grace exists so a consumer can finish reading the old session; the tests assert
             // on what was closed, not on when.
             StreamRetireGrace = retireGrace ?? TimeSpan.Zero,
@@ -5294,7 +5296,7 @@ public class PlaybackServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Load_TakesTheBackingLevelFromTheMachineSetting_WhenNobodyHasMixedIt()
+    public async Task Load_TakesTheBackingLevelFromTheVenue_WhenNobodyHasMixedIt()
     {
         using var service = MakeService(TimeSpan.Zero, defaultBackingVolume: 65);
         var (performance, media) = CreatePerformance();
@@ -5303,6 +5305,44 @@ public class PlaybackServiceTests : IDisposable
         await service.LoadAsync(performance, media);
 
         Assert.Equal(65, service.BackingVolume);
+    }
+
+    /// <summary>Read as each song loads: a venue saved (or another selected) between songs gives the
+    /// next song its level.</summary>
+    [Fact]
+    public async Task Load_TheVenuesDefaultChangedSinceTheLastSong_TheNextSongTakesIt()
+    {
+        using var service = MakeService(TimeSpan.Zero, defaultBackingVolume: 65);
+        var (first, firstMedia) = CreatePerformance();
+        first.BackingVolume = null;
+        await service.LoadAsync(first, firstMedia);
+
+        _venue!.Settings.DefaultBackingVolume = 30;
+        var (second, secondMedia) = CreatePerformance();
+        second.BackingVolume = null;
+        await service.LoadAsync(second, secondMedia);
+
+        Assert.Equal(30, service.BackingVolume);
+    }
+
+    /// <summary>A venue that never chose, or none selected, starts the backing at full, as App
+    /// Settings always did; a hand-edited level past a fader's range is held to it.</summary>
+    [Theory]
+    [InlineData(false, null, 100)]
+    [InlineData(true, null, 100)]
+    [InlineData(true, 140, 100)]
+    [InlineData(true, -5, 0)]
+    public async Task Load_AnUnmixedSong_WithNoLevelOfTheVenuesOwn_StartsAtFull(bool venueSelected, int? saved, int expected)
+    {
+        if (!venueSelected) _venue = null;
+        using var service = MakeService(TimeSpan.Zero);
+        if (_venue is not null) _venue.Settings.DefaultBackingVolume = saved;
+        var (performance, media) = CreatePerformance();
+        performance.BackingVolume = null;
+
+        await service.LoadAsync(performance, media);
+
+        Assert.Equal(expected, service.BackingVolume);
     }
 
     [Fact]
@@ -5607,10 +5647,6 @@ public class PlaybackServiceTests : IDisposable
         // The next thing loaded brings its own voices; a stopped console offers none.
         Assert.Empty(_service.VoiceVolumes);
     }
-
-    [Fact]
-    public void DefaultBackingSetting_IsFull()
-        => Assert.Equal(100, new PlaybackService.ServiceOptions().DefaultBackingVolume);
 
     private void GiveThreeTracks(Media media) =>
         _audioTracks.ReadTracksAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns<IReadOnlyList<AudioTrack>>(

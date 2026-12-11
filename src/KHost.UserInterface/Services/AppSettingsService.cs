@@ -83,9 +83,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         // are read only through these rows, so their names live here alone.
         OutroStop,
         OutroStopLast,
-        // Clamped on read as well as on save: a hand-edited value outside a fader's range would
-        // otherwise reach ffmpeg as a volume multiplier nobody can undo from the console.
-        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DefaultBackingVolume), s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.LeadInGraceSeconds), s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
         Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),

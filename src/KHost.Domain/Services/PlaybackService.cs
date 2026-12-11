@@ -36,9 +36,6 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         [ConfigurationKeyName("PitchSettleDelay")]
         public TimeSpan RebuildSettleDelay { get; set; } = TimeSpan.FromMilliseconds(600);
 
-        /// <summary>Where backing sits on an unmixed song; the lead has none, a singer replaces it.</summary>
-        public int DefaultBackingVolume { get; set; } = AudioMix.DefaultBackingVolume;
-
         /// <summary>The least run-up a song whose words the screen draws is given before its first
         /// words; zero gives none.</summary>
         /// <remarks>Tops a short intro up to this, never adds to one already this long. Read when a
@@ -169,6 +166,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private volatile int _stopFadeMilliseconds = (int)StopFade.Of(null).TotalMilliseconds;
 
     private TimeSpan VenueStopFade => TimeSpan.FromMilliseconds(_stopFadeMilliseconds);
+
+    /// <summary>Where the selected venue starts backing on an unmixed song, read at the same moments.</summary>
+    private volatile int _defaultBackingVolume = DefaultBacking.Of(null);
     private readonly TimeProvider _time;
 
     // Read per use rather than captured: the App Settings page writes the overlay live, and a
@@ -288,7 +288,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _ = ReadVenueAsync();
     }
 
-    /// <summary>Takes the selected venue's settings the playhead checks on every tick.</summary>
+    /// <summary>Takes the selected venue's playback settings: the ones the playhead checks on every
+    /// tick, and the backing level a load starts at.</summary>
     private async Task ReadVenueAsync()
     {
         try
@@ -296,11 +297,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             var settings = (await _venuesService.ReadSelectedVenueAsync())?.Settings;
             _crossfadeIntoBreakMusic = settings?.CrossfadeIntoBreakMusic == true;
             _stopFadeMilliseconds = (int)StopFade.Of(settings).TotalMilliseconds;
+            _defaultBackingVolume = DefaultBacking.Of(settings);
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Could not read the venue's crossfade and stop fade; keeping {Crossfade} and {StopFade}",
-                _crossfadeIntoBreakMusic, VenueStopFade);
+            Logger.LogWarning(ex, "Could not read the venue's playback settings; keeping crossfade {Crossfade}, stop fade {StopFade}, backing {Backing}",
+                _crossfadeIntoBreakMusic, VenueStopFade, _defaultBackingVolume);
         }
     }
 
@@ -454,7 +456,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             Position = TimeSpan.Zero;
 
             // After ResetState, which cleared them: a performance carries how it was sung.
-            _sound.TakeFrom(performance, Options.DefaultBackingVolume);
+            _sound.TakeFrom(performance, _defaultBackingVolume);
 
             // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
             // would otherwise keep whatever its tracks were called at import.
@@ -1058,7 +1060,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         StopFadeDuration = null;
         Position = TimeSpan.Zero;
 
-        _sound.Clear(Options.DefaultBackingVolume);
+        _sound.Clear(_defaultBackingVolume);
     }
 
     /// <summary>Throws when the encode will not start: there is no playback without it.</summary>

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "General" section: the placeholder image, and what is true of the
-/// room rather than of the computer (its night, its stop fade, its screen's lyrics).</summary>
+/// room rather than of the computer (its night, its stop fade and backing level, its screen's lyrics).</summary>
 public partial class EditVenueGeneral
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;

@@ -5,6 +5,7 @@ using KHost.Abstractions.Services;
 using KHost.Common.Media;
 using KHost.Common.Visualisations;
 using KHost.Domain.Services;
+using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -89,7 +90,8 @@ public partial class EditPerformanceDialog
         // A blank alias until the turn is read: the form renders before the first await returns.
         EditContext = new EditContext(new AliasModel());
 
-        _allowAliases = (await VenuesService.ReadSelectedVenueAsync())?.Settings.AllowAliases ?? false;
+        var venue = (await VenuesService.ReadSelectedVenueAsync())?.Settings;
+        _allowAliases = venue?.AllowAliases ?? false;
 
         if (Performance is not { } performance)
         {
@@ -110,7 +112,7 @@ public partial class EditPerformanceDialog
             Pitch = performance.Pitch,
             Tempo = performance.Tempo,
             Lead = AudioLevels.ClampVolume(performance.LeadVolume),
-            Backing = AudioLevels.ClampVolume(performance.BackingVolume ?? AppSettings.Current.BackingVocalVolume),
+            Backing = AudioLevels.ClampVolume(performance.BackingVolume ?? DefaultBacking.Of(venue)),
         };
 
         if (!string.IsNullOrWhiteSpace(Media?.FilePath))
