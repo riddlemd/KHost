@@ -17,6 +17,32 @@
         </div>
     }
 
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-break-music-during-song" class="kh-form-label">During a singer's song</label>
+            <span class="kh-note">
+                What break music does while a singer has the room. Silent, it carries on unheard
+                and comes back where it has got to; a source that can't is stopped instead.
+                This host's own playlists always move on to a new track when stopped.
+            </span>
+        </span>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="BreakMusicDuringSong" Id="venue-break-music-during-song" Class="kh-form-select"
+            Choices="BreakMusicDuringSongChoices.Choices" Value="Model.BreakMusicDuringSong"
+            ValueChanged="v => Model.BreakMusicDuringSong = v" Label="BreakMusicDuringSongChoices.Label" />
+    </div>
+
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
+            Singer break crossfade
+            <span class="kh-note">
+                On, break music starts as a singer's song starts to end, rising while the song fades
+                out, instead of waiting for it to finish. It takes the length of the stop fade. When
+                an ad is due after the song, the ad plays first as usual.
+            </span>
+        </span>
+        <InputCheckbox id="venue-break-music-crossfade" class="kh-form-check-input" @bind-Value="Model.CrossfadeIntoBreakMusic" />
+    </label>
+
     <p id="venue-break-music-card-note" class="kh-note">
         The card naming the track is placed under Screen layout.
     </p>

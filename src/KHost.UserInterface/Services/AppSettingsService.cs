@@ -76,7 +76,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         // are read only through these rows, so their names live here alone.
         Duration(PlaybackOptions.SectionName, nameof(PlaybackOptions.StopFadeDuration), s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.OutroStopSeconds), s => s.OutroStopSeconds, 0, OutroStopChoice),
-        Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.CrossfadeIntoBreakMusic), s => s.CrossfadeIntoBreakMusic),
         // Clamped on read as well as on save: a hand-edited value outside a fader's range would
         // otherwise reach ffmpeg as a volume multiplier nobody can undo from the console.
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DefaultBackingVolume), s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
@@ -115,7 +114,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
             BreakMusicService.ServiceOptions.DefaultFadeDuration, BreakMusicFadeChoice),
-        Choice(BreakMusicService.ServiceOptions.SectionName, nameof(BreakMusicService.ServiceOptions.DuringSong), s => s.BreakMusicDuringSong, BreakMusicDuringSong.SameTrack),
 
         NewVenueBackgrounds,
         NewVenuePlaceholderImageId,

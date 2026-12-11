@@ -19,7 +19,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
     {
         { "Playback:StopFadeDuration", "00:00:02", nameof(AppSettings.StopFadeSeconds), "2" },
         { "Playback:OutroStopSeconds", "4", nameof(AppSettings.OutroStopSeconds), "4" },
-        { "Playback:CrossfadeIntoBreakMusic", "True", nameof(AppSettings.CrossfadeIntoBreakMusic), "True" },
         { "Playback:DefaultBackingVolume", "40", nameof(AppSettings.BackingVocalVolume), "40" },
         { "Playback:LeadInGraceSeconds", "5", nameof(AppSettings.LeadInGraceSeconds), "5" },
         { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
@@ -45,7 +44,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
-        { "BreakMusic:DuringSong", "NewTrack", nameof(AppSettings.BreakMusicDuringSong), "NewTrack" },
         { "Beta:MixerHelp", "True", nameof(AppSettings.MixerHelp), "True" },
         { "Beta:ShortMode", "True", nameof(AppSettings.ShortMode), "True" },
         { "Venues:NewVenueBackgrounds", "Advanced", nameof(AppSettings.NewVenueBackgrounds), "Advanced" },
@@ -153,7 +151,6 @@ public AppSettingsServiceRoundTripTests()
               "Playback": {
                 "StopFadeDuration": "00:00:05",
                 "OutroStopSeconds": 0,
-                "CrossfadeIntoBreakMusic": false,
                 "DefaultBackingVolume": 100,
                 "LeadInGraceSeconds": 0,
                 "DynamicLeadIns": false,
@@ -192,8 +189,7 @@ public AppSettingsServiceRoundTripTests()
               },
               "BreakMusic": {
                 "Provider": null,
-                "FadeDuration": "00:00:01.5000000",
-                "DuringSong": "SameTrack"
+                "FadeDuration": "00:00:01.5000000"
               },
               "Venues": {
                 "NewVenueBackgrounds": "Basic",

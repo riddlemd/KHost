@@ -65,6 +65,8 @@ public class EditVenueModel
 
     /// <summary>Empty is "none chosen", which is what a select with a blank first option posts.</summary>
     public Guid? BreakMusicPoolId { get; set; }
+    public BreakMusicDuringSong BreakMusicDuringSong { get; set; }
+    public bool CrossfadeIntoBreakMusic { get; set; }
     public Guid? AdPoolId { get; set; }
     public Guid? BrandingImageMediaId { get; set; }
 
@@ -205,6 +207,8 @@ public class EditVenueModel
             // Clone so Cancel discards rotation edits along with the rest of the model.
             QueueRotation = settings.QueueRotation?.Clone() ?? new(),
             BreakMusicPoolId = settings.BreakMusicPoolId,
+            BreakMusicDuringSong = settings.BreakMusicDuringSong,
+            CrossfadeIntoBreakMusic = settings.CrossfadeIntoBreakMusic,
             AdPoolId = settings.AdPoolId,
             BrandingImageMediaId = settings.BrandingImageMediaId,
 
@@ -298,6 +302,8 @@ public class EditVenueModel
         venue.Settings.ShowQueueToGuests = ShowQueueToGuests;
         venue.Settings.QueueRotation = QueueRotation;
         venue.Settings.BreakMusicPoolId = BreakMusicPoolId;
+        venue.Settings.BreakMusicDuringSong = BreakMusicDuringSong;
+        venue.Settings.CrossfadeIntoBreakMusic = CrossfadeIntoBreakMusic;
         venue.Settings.AdPoolId = AdPoolId;
         venue.Settings.BrandingImageMediaId = BrandingImageMediaId;
         venue.Settings.MarqueeSingerCount = Math.Clamp(MarqueeSingerCount, 0, 20);

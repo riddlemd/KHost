@@ -1,7 +1,8 @@
-namespace KHost.Domain.Services.BreakMusic;
+namespace KHost.Abstractions.Models;
 
 /// <summary>What a singer's song (or an ad with its own audio) does to break music, and what comes
-/// back when the room is free again. One choice, because the ways back exclude each other.</summary>
+/// back when the room is free again. One choice, because the ways back exclude each other. A venue
+/// setting (<see cref="Venue.VenueSettings.BreakMusicDuringSong"/>).</summary>
 public enum BreakMusicDuringSong
 {
     /// <summary>Stopped for the song, then started again on the track it left. Providers driving

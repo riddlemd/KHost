@@ -22,8 +22,6 @@ public sealed record AppSettings
     /// <see cref="OutroStopChoices"/>.</summary>
     public int OutroStopSeconds { get; set; }
 
-    /// <summary>Break music comes in under a singer's song as it ends, rather than after it.</summary>
-    public bool CrossfadeIntoBreakMusic { get; set; }
     public int SegmentSeconds { get; set; } = 2;
 
     /// <summary>The frame height a CD+G is scaled into; one of <see cref="GraphicsScaling.Heights"/>,
@@ -133,9 +131,6 @@ public sealed record AppSettings
     /// <summary>How long break music takes to fade, down and back up, for every provider.</summary>
     /// <remarks>One of <see cref="BreakMusicFadeChoices"/>.</remarks>
     public double BreakMusicFadeSeconds { get; set; } = BreakMusicService.ServiceOptions.DefaultFadeDuration.TotalSeconds;
-
-    /// <summary>What a singer's song does to break music, and what comes back after it.</summary>
-    public BreakMusicDuringSong BreakMusicDuringSong { get; set; }
 
     /// <summary>The shipped visualisation playlist a venue starts on when it is added.</summary>
     /// <remarks>A venue already made keeps the playlist it names.</remarks>

@@ -26,7 +26,7 @@ public class BreakMusicServiceTests : IDisposable
         _venues.ReadSelectedVenueAsync().Returns(Task.FromResult<Venue?>(null));
         _options.CurrentValue.Returns(_ => _appSettings);
 
-        _service = new BreakMusicService(NullLogger<BreakMusicService>.Instance, [_provider], _options, _broker);
+        _service = new BreakMusicService(NullLogger<BreakMusicService>.Instance, [_provider], _options, _broker, _venues);
     }
 
     public void Dispose()
@@ -34,6 +34,10 @@ public class BreakMusicServiceTests : IDisposable
         _service.Dispose();
         GC.SuppressFinalize(this);
     }
+
+    private void VenueChooses(BreakMusicDuringSong duringSong)
+        => _venues.ReadSelectedVenueAsync().Returns(Task.FromResult<Venue?>(
+            new Venue { Name = "Test", Settings = new Venue.VenueSettings { BreakMusicDuringSong = duringSong } }));
 
     private async Task PlayingAsync()
     {
@@ -545,7 +549,7 @@ public class BreakMusicServiceTests : IDisposable
         Assert.Equal(BreakMusicState.Stopped, _service.State);
     }
 
-    // --- what a song does to break music (App Settings: BreakMusic:DuringSong) ---
+    // --- what a song does to break music (the venue's BreakMusicDuringSong) ---
 
     [Fact]
     public async Task RestoreAsync_SameTrack_CarriesOnWithIt()
@@ -563,7 +567,7 @@ public class BreakMusicServiceTests : IDisposable
     [Fact]
     public async Task RestoreAsync_NewTrack_ComesBackOnTheNextTrack()
     {
-        _appSettings.DuringSong = BreakMusicDuringSong.NewTrack;
+        VenueChooses(BreakMusicDuringSong.NewTrack);
         await PlayingAsync();
         await _service.SuspendAsync();
         _provider.ClearReceivedCalls();
@@ -575,10 +579,42 @@ public class BreakMusicServiceTests : IDisposable
         Assert.Equal(BreakMusicState.Playing, _service.State);
     }
 
+    /// <summary>Read from the selected venue when it acts: a venue switched or saved mid-song decides
+    /// what comes back.</summary>
+    [Fact]
+    public async Task RestoreAsync_VenueChangedToSameTrackDuringTheSong_StartsRatherThanSkips()
+    {
+        VenueChooses(BreakMusicDuringSong.NewTrack);
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        VenueChooses(BreakMusicDuringSong.SameTrack);
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.DidNotReceive().SkipAsync(Arg.Any<CancellationToken>());
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task NoVenueService_StopsAndCarriesOnWithTheSameTrack()
+    {
+        using var service = new BreakMusicService(NullLogger<BreakMusicService>.Instance, [_provider], _options, _broker);
+        await service.InitializeAsync();
+        await service.StartAsync();
+        await service.SuspendAsync();
+        _provider.ClearReceivedCalls();
+
+        await service.RestoreAsync();
+
+        await _provider.DidNotReceive().SkipAsync(Arg.Any<CancellationToken>());
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task RestoreAsync_NewTrack_AfterTheHostPausedIt_SkipsNothing()
     {
-        _appSettings.DuringSong = BreakMusicDuringSong.NewTrack;
+        VenueChooses(BreakMusicDuringSong.NewTrack);
         await PlayingAsync();
         await _service.PauseAsync();
         await _service.SuspendAsync();
@@ -593,7 +629,7 @@ public class BreakMusicServiceTests : IDisposable
     [Fact]
     public async Task RestoreAsync_NewTrack_SkipLeavesItSilent_StartsItInstead()
     {
-        _appSettings.DuringSong = BreakMusicDuringSong.NewTrack;
+        VenueChooses(BreakMusicDuringSong.NewTrack);
         await PlayingAsync();
         await _service.SuspendAsync();
         _provider.ReadPlaybackAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<BreakMusicPlayback?>(BreakMusicPlayback.Paused));
@@ -609,7 +645,7 @@ public class BreakMusicServiceTests : IDisposable
     [Fact]
     public async Task RestoreAsync_NewTrack_SkipThrows_StartsItInstead()
     {
-        _appSettings.DuringSong = BreakMusicDuringSong.NewTrack;
+        VenueChooses(BreakMusicDuringSong.NewTrack);
         await PlayingAsync();
         await _service.SuspendAsync();
         _provider.SkipAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException(new InvalidOperationException("no next track")));
@@ -621,13 +657,13 @@ public class BreakMusicServiceTests : IDisposable
         Assert.Equal(BreakMusicState.Playing, _service.State);
     }
 
-    // --- kept playing silently through a song (BreakMusic:DuringSong = KeepPlayingSilent) ---
+    // --- kept playing silently through a song (venue: KeepPlayingSilent) ---
 
     private static readonly TimeSpan Fade = BreakMusicService.ServiceOptions.DefaultFadeDuration;
 
     private void Silent(bool providerCan = true)
     {
-        _appSettings.DuringSong = BreakMusicDuringSong.KeepPlayingSilent;
+        VenueChooses(BreakMusicDuringSong.KeepPlayingSilent);
         _provider.MuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(providerCan));
     }
 
@@ -707,7 +743,7 @@ public class BreakMusicServiceTests : IDisposable
         Silent();
         await PlayingAsync();
         await _service.SuspendAsync();
-        _appSettings.DuringSong = BreakMusicDuringSong.NewTrack;
+        VenueChooses(BreakMusicDuringSong.NewTrack);
         _provider.ClearReceivedCalls();
 
         await _service.RestoreAsync();
@@ -822,7 +858,7 @@ public class BreakMusicServiceTests : IDisposable
     public async Task StopIfSilencedAsync_NotMuted_LeavesItAlone(BreakMusicDuringSong duringSong, bool suspended)
     {
         Silent();
-        _appSettings.DuringSong = duringSong;
+        VenueChooses(duringSong);
         await PlayingAsync();
         if (suspended) await _service.SuspendAsync();
         _provider.ClearReceivedCalls();

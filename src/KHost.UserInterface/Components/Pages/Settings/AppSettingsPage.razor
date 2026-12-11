@@ -250,32 +250,6 @@
                                                   Label="BreakMusicFadeLabel" />
                                 </ChildContent>
                             </SettingRow>
-                            <SettingRow Label="During a singer's song" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        What break music does while a singer has the room. Silent, it carries on unheard
-                                        and comes back where it has got to; a source that can't is stopped instead.
-                                        This host's own playlists always move on to a new track when stopped.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="BreakMusicDuringSong" Id="break-music-during-song" Choices="BreakMusicDuringSongChoices.Choices"
-                                                  Value="_model.BreakMusicDuringSong" ValueChanged="v => _model.BreakMusicDuringSong = v"
-                                                  Label="BreakMusicDuringSongChoices.Label" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Fade in under the singer's ending" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        On, break music starts as a singer's song starts to end, rising while the song fades
-                                        out, instead of waiting for it to finish. It takes the length of the stop fade. When
-                                        an ad is due after the song, the ad plays first as usual.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="break-music-crossfade" class="kh-form-check-input" @bind-Value="_model.CrossfadeIntoBreakMusic" />
-                                </ChildContent>
-                            </SettingRow>
                         </div>
                     </section>
 
