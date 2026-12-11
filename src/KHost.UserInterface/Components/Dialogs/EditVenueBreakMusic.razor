@@ -17,6 +17,20 @@
         </div>
     }
 
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-break-music-during-song" class="kh-form-label">During a singer's song</label>
+            <span class="kh-note">
+                What break music does while a singer has the room. Silent, it carries on unheard
+                and comes back where it has got to; a source that can't is stopped instead.
+                This host's own playlists always move on to a new track when stopped.
+            </span>
+        </span>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="BreakMusicDuringSong" Id="venue-break-music-during-song" Class="kh-form-select"
+            Choices="BreakMusicDuringSongChoices.Choices" Value="Model.BreakMusicDuringSong"
+            ValueChanged="v => Model.BreakMusicDuringSong = v" Label="BreakMusicDuringSongChoices.Label" />
+    </div>
+
     <p id="venue-break-music-card-note" class="kh-note">
         The card naming the track is placed under Screen layout.
     </p>

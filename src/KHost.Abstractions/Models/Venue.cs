@@ -130,6 +130,10 @@ public class Venue : RepositoryModel
         /// <summary>Which pool break music draws from. Null means the venue has not chosen one.</summary>
         public Guid? BreakMusicPoolId { get; set; }
 
+        /// <summary>What a singer's song does to break music at this venue. Unset is
+        /// <see cref="BreakMusicDuringSong.SameTrack"/>, so it needs no backfill.</summary>
+        public BreakMusicDuringSong BreakMusicDuringSong { get; set; }
+
         /// <summary>Whether a queued alias is shown. Off when unset, so it needs no backfill.</summary>
         public bool AllowAliases { get; set; }
 

@@ -8,8 +8,8 @@ using KHost.Domain.Services.QrCodes;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>The mode is App Settings' now; a venue picks only its playlist, and only for the mode
-/// that plays one.</summary>
+/// <summary>The mode is App Settings'; a venue picks its playlist (only for the mode that plays one)
+/// and what a singer's song does to the bed.</summary>
 public class EditVenueDialogBreakMusicTests : BunitContext
 {
     // The dialog carries three pickers; only the break music one answers to the mode above it.
@@ -78,10 +78,59 @@ public class EditVenueDialogBreakMusicTests : BunitContext
         Assert.Empty(Render().FindAll(PlaylistSelector));
     }
 
-    private IRenderedComponent<EditVenueDialog> Render()
+    private const string DuringSongSelector = "select#venue-break-music-during-song";
+
+    [Fact]
+    public void DuringSong_ANewVenueStartsOnTheSameTrack()
+        => Assert.Equal(nameof(BreakMusicDuringSong.SameTrack), Render().Find(DuringSongSelector).GetAttribute("value"));
+
+    [Fact]
+    public void DuringSong_AVenuesOwnChoiceIsWhatItSeesAgain()
+    {
+        var cut = Render(new Venue.VenueSettings { BreakMusicDuringSong = BreakMusicDuringSong.NewTrack });
+
+        Assert.Equal(nameof(BreakMusicDuringSong.NewTrack), cut.Find(DuringSongSelector).GetAttribute("value"));
+    }
+
+    /// <summary>Offered whatever plays the music: the choice is about the bed, not the playlist.</summary>
+    [Fact]
+    public void DuringSong_OfferedWhenTheModeBringsItsOwnMusic()
+    {
+        var jukebox = Provider("Jukebox", "JukeboxProvider");
+        _breakMusic.ActiveProvider.Returns(jukebox);
+
+        Assert.NotEmpty(Render().FindAll(DuringSongSelector));
+    }
+
+    [Fact]
+    public void DuringSong_EachChoiceSaysWhatHappens()
+    {
+        var labels = Render().FindAll($"{DuringSongSelector} option").Select(o => o.TextContent.Trim()).ToList();
+
+        Assert.Equal(
+            ["Stop it, then carry on with the same track", "Stop it, then play a new track", "Keep it playing, silent"],
+            labels);
+    }
+
+    [Theory]
+    [InlineData(BreakMusicDuringSong.NewTrack)]
+    [InlineData(BreakMusicDuringSong.KeepPlayingSilent)]
+    public async Task DuringSong_WhatTheHostPicksReachesTheSavedVenue(BreakMusicDuringSong choice)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
+
+        cut.Find(DuringSongSelector).Change(choice.ToString());
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(choice, saved?.Settings.BreakMusicDuringSong);
+    }
+
+    private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings? settings = null, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps
             .Add(p => p.IsOpen, true)
-            .Add(p => p.Venue, new Venue { Name = "Test Venue" }));
+            .Add(p => p.Venue, new Venue { Name = "Test Venue", Settings = settings ?? new Venue.VenueSettings() })
+            .Add(p => p.OnSave, venue => onSave?.Invoke(venue)));
 
     private static IBreakMusicProvider Provider(string displayName, string sourceName)
     {

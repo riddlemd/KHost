@@ -45,7 +45,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
-        { "BreakMusic:DuringSong", "NewTrack", nameof(AppSettings.BreakMusicDuringSong), "NewTrack" },
         { "Beta:MixerHelp", "True", nameof(AppSettings.MixerHelp), "True" },
         { "Beta:ShortMode", "True", nameof(AppSettings.ShortMode), "True" },
         { "Venues:NewVenueBackgrounds", "Advanced", nameof(AppSettings.NewVenueBackgrounds), "Advanced" },
@@ -192,8 +191,7 @@ public AppSettingsServiceRoundTripTests()
               },
               "BreakMusic": {
                 "Provider": null,
-                "FadeDuration": "00:00:01.5000000",
-                "DuringSong": "SameTrack"
+                "FadeDuration": "00:00:01.5000000"
               },
               "Venues": {
                 "NewVenueBackgrounds": "Basic",

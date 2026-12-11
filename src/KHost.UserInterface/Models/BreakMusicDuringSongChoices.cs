@@ -1,8 +1,8 @@
-using KHost.Domain.Services.BreakMusic;
+using KHost.Abstractions.Models;
 
 namespace KHost.UserInterface.Models;
 
-/// <summary>The App Settings choices for what a singer's song does to break music.</summary>
+/// <summary>The venue's choices for what a singer's song does to break music.</summary>
 public static class BreakMusicDuringSongChoices
 {
     public static readonly IReadOnlyList<BreakMusicDuringSong> Choices = Enum.GetValues<BreakMusicDuringSong>();

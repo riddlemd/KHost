@@ -14,6 +14,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
     private readonly SubscriptionSet _subscriptions = new();
     private readonly List<IBreakMusicProvider> _providers;
     private readonly IOptionsMonitor<ServiceOptions> _options;
+    private readonly IVenuesService? _venues;
 
     private IBreakMusicProvider? _activeProvider;
 
@@ -21,10 +22,12 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         ILogger<BreakMusicService> logger,
         IEnumerable<IBreakMusicProvider> providers,
         IOptionsMonitor<ServiceOptions> options,
-        IMessageBroker broker)
+        IMessageBroker broker,
+        IVenuesService? venues = null)
         : base(logger)
     {
         _options = options;
+        _venues = venues;
         _broker = broker;
         _providers = [.. providers];
 
@@ -266,7 +269,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
             if (State != BreakMusicState.Playing)
                 return false;
 
-            _muted = _options.CurrentValue.DuringSong == BreakMusicDuringSong.KeepPlayingSilent
+            _muted = await DuringSongAsync() == BreakMusicDuringSong.KeepPlayingSilent
                 && await TryMuteAsync(provider, cancellationToken);
 
             if (!_muted)
@@ -300,7 +303,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         if (_muted && await UnmuteAsync(cancellationToken))
             return;
 
-        if (_options.CurrentValue.DuringSong == BreakMusicDuringSong.NewTrack && await SkipToNextTrackAsync(cancellationToken))
+        if (await DuringSongAsync() == BreakMusicDuringSong.NewTrack && await SkipToNextTrackAsync(cancellationToken))
             return;
 
         // Started rather than resumed: the suspend stopped the provider outright, because a bed
@@ -484,6 +487,12 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         });
     }
 
+    /// <summary>The selected venue's choice, read when it acts, so a venue switch or save applies at
+    /// the next song. No venue is today's behaviour.</summary>
+    private async Task<BreakMusicDuringSong> DuringSongAsync()
+        => _venues is null ? BreakMusicDuringSong.SameTrack
+            : (await _venues.ReadSelectedVenueAsync())?.Settings.BreakMusicDuringSong ?? BreakMusicDuringSong.SameTrack;
+
     public sealed class ServiceOptions
     {
         public const string SectionName = "BreakMusic";
@@ -495,9 +504,6 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         public TimeSpan FadeDuration { get; set; } = DefaultFadeDuration;
 
         public static readonly TimeSpan DefaultFadeDuration = TimeSpan.FromSeconds(1.5);
-
-        /// <summary>What a song or an ad with its own audio does to the bed, and what comes back after.</summary>
-        public BreakMusicDuringSong DuringSong { get; set; }
 
         // A hand-edited negative reaches providers as zero: the contract promises never negative.
         internal TimeSpan Fade => FadeDuration < TimeSpan.Zero ? TimeSpan.Zero : FadeDuration;

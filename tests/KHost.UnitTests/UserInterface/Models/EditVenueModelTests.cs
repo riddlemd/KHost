@@ -298,6 +298,7 @@ public class EditVenueModelTests
         BrandingImageMediaId = Guid.NewGuid(),
         AdPoolId = Guid.NewGuid(),
         BreakMusicPoolId = Guid.NewGuid(),
+        BreakMusicDuringSong = BreakMusicDuringSong.KeepPlayingSilent,
         AllowAliases = true,
         ShowQueueToGuests = false,
         MarqueeEnabled = true,
