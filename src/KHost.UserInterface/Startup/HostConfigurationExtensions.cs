@@ -25,6 +25,17 @@ internal static class HostConfigurationExtensions
             reloadOnChange: true);
     }
 
+    /// <summary>How long a graceful exit waits on what is still open before ending it anyway.</summary>
+    /// <remarks>The host's default is 30 seconds, and the web server spends all of it waiting on a browser
+    /// that keeps its connection open (a headless console tab did): the process, and its single-instance
+    /// lock, outlive the exit, so starting KHost again in that time is refused as already running. Every
+    /// shutdown step that matters runs before this wait, in the ApplicationStopping hooks.</remarks>
+    internal static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>Bounds a graceful exit by <see cref="ShutdownTimeout"/>.</summary>
+    internal static void LimitShutdownWait(this IServiceCollection services)
+        => services.Configure<HostOptions>(options => options.ShutdownTimeout = ShutdownTimeout);
+
     /// <summary>Wires Serilog, the log directory sweep, and log retention.</summary>
     internal static void AddKHostLogging(this WebApplicationBuilder builder)
     {

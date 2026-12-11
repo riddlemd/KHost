@@ -75,6 +75,7 @@ internal static class Program
 
         builder.AddKHostConfiguration(headless);
         builder.AddKHostLogging();
+        builder.Services.LimitShutdownWait();
 
         builder.AddServiceDefaults();
 
