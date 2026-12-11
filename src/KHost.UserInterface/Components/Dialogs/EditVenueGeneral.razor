@@ -1,4 +1,5 @@
 @using KHost.Abstractions.Models
+@using KHost.Domain.Services.Playback
 @using KHost.UserInterface.Models
 
 <VenueSettingsSection Title="General">
@@ -22,6 +23,12 @@
         </span>
         <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="int" Id="venue-night-ends-at" Class="kh-form-select"
             Choices="NightEndsAtChoices" Value="NightEndsAtMinutes" ValueChanged="SetNightEndsAt" Label="NightEndsAtLabel" />
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <label for="venue-stop-fade" class="kh-form-label">Stop fade<HostOverrideTag Field="@nameof(EditVenueModel.StopFadeSeconds)" /></label>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="double" Id="venue-stop-fade" Class="kh-form-select"
+            Choices="StopFade.Choices" Value="Model.StopFadeSeconds" ValueChanged="SetStopFade" Label="StopFadeLabel" />
     </div>
 
     <div class="kh-venue-settings__row">

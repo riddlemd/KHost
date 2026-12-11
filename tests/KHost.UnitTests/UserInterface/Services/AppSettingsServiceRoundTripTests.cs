@@ -17,7 +17,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
     /// and how that property reads.</summary>
     public static TheoryData<string, string, string, string> Paths => new()
     {
-        { "Playback:StopFadeDuration", "00:00:02", nameof(AppSettings.StopFadeSeconds), "2" },
         { "Playback:OutroStopSeconds", "4", nameof(AppSettings.OutroStopSeconds), "4" },
         // Equal to OutroStopSeconds: a save records the seconds in use as the ones to turn back on.
         { "Playback:OutroStopLastSeconds", "4", nameof(AppSettings.OutroStopLastSeconds), "4" },
@@ -151,7 +150,6 @@ public AppSettingsServiceRoundTripTests()
             """
             {
               "Playback": {
-                "StopFadeDuration": "00:00:05",
                 "OutroStopSeconds": 0,
                 "OutroStopLastSeconds": 5,
                 "DefaultBackingVolume": 100,

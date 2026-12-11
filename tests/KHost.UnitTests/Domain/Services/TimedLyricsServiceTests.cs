@@ -526,7 +526,7 @@ public class TimedLyricsServiceTests
         var (monitor, announced, lifetime) = Watched();
         using var _ = lifetime;
 
-        monitor.Reload(new PlaybackService.ServiceOptions { StopFadeDuration = TimeSpan.FromSeconds(1), LeadInGraceSeconds = 5 });
+        monitor.Reload(new PlaybackService.ServiceOptions { OutroStopSeconds = 3, LeadInGraceSeconds = 5 });
         Settled();
 
         Assert.Equal(0, announced());

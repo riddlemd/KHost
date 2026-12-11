@@ -181,10 +181,6 @@ public partial class AppSettingsPage : IDisposable
 
     private static string LeadInGraceLabel(int seconds) => seconds == 0 ? "Off" : $"{seconds} seconds";
 
-    private static IReadOnlyList<double> StopFadeChoices => KHost.UserInterface.Services.AppSettings.StopFadeChoices;
-
-    private static string StopFadeLabel(double seconds) => seconds == 0 ? "No fade" : SecondsLabel((int)seconds);
-
     private static IReadOnlyList<int> OutroStopChoices => KHost.UserInterface.Services.AppSettings.OutroStopChoices;
 
     private static IReadOnlyList<int> EstimatedWaitGapChoices => KHost.UserInterface.Services.AppSettings.EstimatedWaitGapChoices;

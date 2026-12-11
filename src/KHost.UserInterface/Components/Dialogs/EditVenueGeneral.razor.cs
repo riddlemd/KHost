@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "General" section: the placeholder image, and what is true of the
-/// room rather than of the computer.</summary>
+/// room rather than of the computer (its night, its stop fade, its screen's lyrics).</summary>
 public partial class EditVenueGeneral
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
@@ -51,6 +51,15 @@ public partial class EditVenueGeneral
         Model.NightEndsAt = TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(minutes));
         EditContext.NotifyChanged(nameof(EditVenueModel.NightEndsAt));
     }
+
+    private void SetStopFade(double seconds)
+    {
+        Model.StopFadeSeconds = seconds;
+        EditContext.NotifyChanged(nameof(EditVenueModel.StopFadeSeconds));
+    }
+
+    private static string StopFadeLabel(double seconds)
+        => seconds == 0 ? "No fade" : seconds == 1 ? "1 second" : $"{seconds:0.#} seconds";
 
     private static string NightEndsAtLabel(int minutes)
     {

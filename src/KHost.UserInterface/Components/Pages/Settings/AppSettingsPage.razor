@@ -119,15 +119,11 @@
                             <span class="kh-card__title">Playback</span>
                         </div>
                         <div class="kh-card__body">
-                            <SettingRow Label="Stop fade" Applies="takes effect on save">
-                                <ChoiceSelect TValue="double" Id="stop-fade" Choices="StopFadeChoices"
-                                              Value="_model.StopFadeSeconds" ValueChanged="v => _model.StopFadeSeconds = v"
-                                              Label="StopFadeLabel" />
-                            </SettingRow>
                             <SettingRow Label="Stop after the last lyric" Applies="takes effect on save">
                                 <Note>
                                     <span class="kh-note">
-                                        Ends a song this long after its last sung word, fading out over the stop fade above.
+                                        Ends a song this long after its last sung word, fading out over the venue's stop fade
+                                        (Edit Venue &rsaquo; General).
                                         Songs without timed lyrics play to the end.
                                     </span>
                                 </Note>

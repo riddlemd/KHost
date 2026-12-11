@@ -61,6 +61,14 @@ public class Venue : RepositoryModel
         /// some wireless displays do.</summary>
         /// <remarks>Honoured up to two seconds either way. A change reaches the song already up.</remarks>
         public int LyricsOffsetMilliseconds { get; set; }
+
+        /// <summary>How long a stop fades the song out at this venue, in seconds: the Stop button,
+        /// the stop after the last lyric, and the singer break crossfade's length. Zero stops at
+        /// once. Null is five seconds.</summary>
+        /// <remarks>Nullable because EF reads a key missing from a stored row as the type's default,
+        /// ignoring an initializer. A change reaches the song already up.</remarks>
+        public double? StopFadeSeconds { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

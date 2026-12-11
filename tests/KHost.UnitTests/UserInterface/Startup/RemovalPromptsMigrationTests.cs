@@ -65,13 +65,13 @@ public class RemovalPromptsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_KeepsEveryOtherKeyInTheOverlay()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "StopFadeDuration": "00:00:10" }, "Interface": { "CloseDialogsOnOutsideClick": true } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LeadInGraceSeconds": 5 }, "Interface": { "CloseDialogsOnOutsideClick": true } }""");
         SelectedVenueAsks(false, false);
         var (migration, settings) = Start();
 
         await migration.RunAsync();
 
-        Assert.Equal(10, settings.Current.StopFadeSeconds);
+        Assert.Equal(5, settings.Current.LeadInGraceSeconds);
         Assert.True(settings.Current.CloseDialogsOnOutsideClick);
         Assert.Null(_configuration!["Playback:OutroStopSeconds"]);
     }

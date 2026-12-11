@@ -1,0 +1,78 @@
+using System.Globalization;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Services;
+using KHost.Domain.Services.Playback;
+using KHost.UserInterface.Services;
+
+namespace KHost.UserInterface.Startup;
+
+/// <summary>Gives every venue the playback App Settings that moved to the venue, as App Settings
+/// held them, so an install from before the move sounds as it always did.</summary>
+/// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
+/// when every venue has its value, so a venue's own later choice is never written over; a venue that
+/// will not save leaves every key for the next start. A value equal to what a venue that never chose
+/// already gets, or one that could not be read, is dropped without touching a venue.</remarks>
+internal sealed class VenuePlaybackSettingsMigration
+{
+    private const string Section = "Playback";
+
+    /// <summary>Each moved key, and how its saved text becomes a change to a venue's settings (null
+    /// when the venue already does what it said).</summary>
+    private static readonly IReadOnlyList<(string Key, Func<string, Action<Venue.VenueSettings>?> Read)> Moved =
+    [
+        ("StopFadeDuration", ReadStopFade),
+    ];
+
+    private readonly AppSettingsService _appSettings;
+    private readonly IVenuesService _venues;
+    private readonly ILogger<VenuePlaybackSettingsMigration> _logger;
+
+    public VenuePlaybackSettingsMigration(AppSettingsService appSettings, IVenuesService venues, ILogger<VenuePlaybackSettingsMigration> logger)
+    {
+        _appSettings = appSettings;
+        _venues = venues;
+        _logger = logger;
+    }
+
+    public async Task RunAsync()
+    {
+        var saved = Moved
+            .Select(moved => (moved.Key, moved.Read, Text: _appSettings.ReadRetired(Section, moved.Key)))
+            .Where(moved => moved.Text is not null)
+            .ToList();
+        if (saved.Count == 0) return;
+
+        var changes = saved
+            .Select(moved => (moved.Key, Apply: moved.Read(moved.Text!)))
+            .Where(moved => moved.Apply is not null)
+            .ToList();
+
+        if (changes.Count > 0)
+        {
+            var venues = (await _venues.ReadAllAsync(pageSize: 0)).Items;
+            foreach (var venue in venues)
+            {
+                foreach (var change in changes)
+                    change.Apply!(venue.Settings);
+
+                await _venues.UpdateAsync(venue);
+            }
+
+            _logger.LogInformation("{Settings} carried from App Settings to {Count} venue(s)",
+                string.Join(", ", changes.Select(change => change.Key)), venues.Count);
+        }
+
+        // Last, so a venue that would not save leaves them for the next start.
+        foreach (var moved in saved)
+            await _appSettings.RemoveRetiredAsync(Section, moved.Key);
+    }
+
+    // As the stop honoured it: a time that reads, held within what is honoured; below zero was no fade.
+    private static Action<Venue.VenueSettings>? ReadStopFade(string saved)
+    {
+        if (!TimeSpan.TryParse(saved, CultureInfo.InvariantCulture, out var fade)) return null;
+
+        var seconds = StopFade.Honoured(fade.TotalSeconds);
+        return seconds == StopFade.DefaultSeconds ? null : settings => settings.StopFadeSeconds = seconds;
+    }
+}

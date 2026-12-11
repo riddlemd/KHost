@@ -15,11 +15,8 @@ public sealed record AppSettings
     public string? FFmpegPath { get; set; }
     public string? MediaDirectory { get; set; }
 
-    public double StopFadeSeconds { get; set; } = 5;
-
-    /// <summary>Seconds a song plays on past its last sung word before it stops with the
-    /// <see cref="StopFadeSeconds"/> fade; zero lets every outro run out. One of
-    /// <see cref="OutroStopChoices"/>.</summary>
+    /// <summary>Seconds a song plays on past its last sung word before it stops with the venue's
+    /// stop fade; zero lets every outro run out. One of <see cref="OutroStopChoices"/>.</summary>
     public int OutroStopSeconds { get; set; }
 
     /// <summary>The seconds the dashboard's "Stop after the last lyric" toggle turns back on: the
@@ -189,10 +186,6 @@ public sealed record AppSettings
     /// <summary>The break music fades the page offers, shortest first; none cuts at once.</summary>
     /// <remarks>Short: a suspend waits out the fade before the singer is heard.</remarks>
     public static readonly IReadOnlyList<double> BreakMusicFadeChoices = [0, 0.5, 1, 1.5, 2, 3, 4, 5];
-
-    /// <summary>The fades the page offers, shortest first; none is no fade at all.</summary>
-    /// <remarks>The stop waits out the whole fade before the queue moves on, so a long one is dead air.</remarks>
-    public static readonly IReadOnlyList<double> StopFadeChoices = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
 
     /// <summary>Off, then changeovers from half a minute to five.</summary>
     public static readonly IReadOnlyList<int> EstimatedWaitGapChoices = [0, 30, 60, 90, 120, 180, 240, 300];

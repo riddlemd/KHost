@@ -109,6 +109,12 @@ public class AppSettingsPageLayoutTests : BunitContext
         Assert.All(notes, note => Assert.DoesNotContain("CD+G", note.TextContent));
     }
 
+    /// <summary>Settings that moved to the venue (Edit Venue) are no longer rows here.</summary>
+    [Theory]
+    [InlineData("stop-fade")]
+    public void MovedToTheVenue_HasNoRowHere(string id)
+        => Assert.Empty(Render<AppSettingsPage>().FindAll($"#{id}"));
+
     /// <summary>The unit sits in the box beside the value, not in the label.</summary>
     [Fact]
     public void BackingVocalVolume_CarriesItsPercentInTheBox_NotTheLabel()

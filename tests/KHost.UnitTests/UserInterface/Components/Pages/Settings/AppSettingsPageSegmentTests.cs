@@ -49,16 +49,4 @@ public class AppSettingsPageSegmentTests : BunitContext
 
         await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.SegmentSeconds == 7));
     }
-
-    [Fact]
-    public void StopFade_OffersNoFadeToThirtySeconds()
-    {
-        var page = Render<AppSettingsPage>();
-
-        var options = page.FindAll("select#stop-fade option");
-
-        Assert.Equal(["0", "1", "2", "3", "4", "5", "6", "8", "10", "15", "20", "30"], options.Select(o => o.GetAttribute("value")));
-        Assert.Equal(["No fade", "1 second", "2 seconds"], options.Take(3).Select(o => o.TextContent));
-        Assert.DoesNotContain("(seconds)", page.Find("select#stop-fade").Closest(".kh-app-settings__row")!.TextContent);
-    }
 }

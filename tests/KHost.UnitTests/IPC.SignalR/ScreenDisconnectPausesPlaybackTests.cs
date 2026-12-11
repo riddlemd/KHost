@@ -41,7 +41,7 @@ public class ScreenDisconnectPausesPlaybackTests : IDisposable
         {
             Id = Guid.NewGuid(),
             Name = "Test Venue",
-            Settings = new Venue.VenueSettings(),
+            Settings = new Venue.VenueSettings { StopFadeSeconds = 0 },
         });
 
         // Playback needs a host stream now: without one a load throws rather than sending a
@@ -75,7 +75,7 @@ public class ScreenDisconnectPausesPlaybackTests : IDisposable
             // beside them stands in for a television, which is the only second display there can be.
             [new LocalScreenDisplayProvider(NullLogger<LocalScreenDisplayProvider>.Instance, _screenServer, [], _broker), _receiver],
             Substitute.For<IBreakMusicService>(),
-            Monitor(new PlaybackService.ServiceOptions { StopFadeDuration = TimeSpan.Zero }),
+            Monitor(new PlaybackService.ServiceOptions()),
             Substitute.For<IAudioTrackService>(),
             AllowingGate(),
             Substitute.For<IFlashService>(),

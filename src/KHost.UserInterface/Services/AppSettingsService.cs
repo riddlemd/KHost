@@ -81,7 +81,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         // Section and key from each feature's own options class where it has one, so renaming a setting there
         // cannot quietly disconnect its row here. Sections with no options class (Console, Search, page sizes)
         // are read only through these rows, so their names live here alone.
-        Duration(PlaybackOptions.SectionName, nameof(PlaybackOptions.StopFadeDuration), s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
         OutroStop,
         OutroStopLast,
         // Clamped on read as well as on save: a hand-edited value outside a fader's range would
@@ -245,10 +244,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     // Read as well as save: a hand-edited value the select does not offer would show as none of them.
     private static double AdDurationChoice(double seconds) =>
         AppSettings.AdDurationChoices.MinBy(choice => Math.Abs(choice - seconds));
-
-    // Read as well as save: a hand-edited value the select does not offer would show as none of them.
-    private static double StopFadeChoice(double seconds) =>
-        AppSettings.StopFadeChoices.MinBy(choice => Math.Abs(choice - seconds));
 
     // Read as well as save: a hand-edited value the select does not offer would show as none of them.
     private static double BreakMusicFadeChoice(double seconds) =>

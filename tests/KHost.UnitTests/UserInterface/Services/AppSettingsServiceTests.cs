@@ -89,7 +89,7 @@ public class AppSettingsServiceTests : IDisposable
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
         Assert.Equal(4, overlay.RootElement.GetProperty("MediaStream").GetProperty("SegmentSeconds").GetInt32());
-        Assert.Equal("00:00:05", overlay.RootElement.GetProperty("Playback").GetProperty("StopFadeDuration").GetString());
+        Assert.Equal(0, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
     }
 
     /// <summary>Before it is saved, the setting reads as what the room already hears, so the
@@ -276,24 +276,15 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(7, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
     }
 
-    [Theory]
-    [InlineData(-3, 0)]
-    [InlineData(45, 30)]
-    [InlineData(2.4, 2)]
-    [InlineData(7.2, 8)]
-    [InlineData(5, 5)]
-    public async Task StopFadeSeconds_ReadsAndSavesAsTheNearestChoice(double typed, double expected)
+    /// <summary>Stop fade moved to the venue: App Settings neither reads nor writes it.</summary>
+    [Fact]
+    public async Task SaveAsync_WritesNoStopFade()
     {
-        var service = Service(new KeyValuePair<string, string?>(
-            "Playback:StopFadeDuration", TimeSpan.FromSeconds(typed).ToString()));
+        await Service().SaveAsync(new AppSettings());
 
-        Assert.Equal(expected, service.Current.StopFadeSeconds);
-
-        await service.SaveAsync(new AppSettings { StopFadeSeconds = typed });
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(TimeSpan.FromSeconds(expected),
-            TimeSpan.Parse(overlay.RootElement.GetProperty("Playback").GetProperty("StopFadeDuration").GetString()!));
+        Assert.False(overlay.RootElement.GetProperty("Playback").TryGetProperty("StopFadeDuration", out _));
     }
 
     [Theory]
@@ -814,7 +805,7 @@ public class AppSettingsServiceTests : IDisposable
     {
         var service = Service();
 
-        await service.SaveAsync(new AppSettings { StopFadeSeconds = 3, SegmentSeconds = 4 });
+        await service.SaveAsync(new AppSettings { OutroStopSeconds = 3, SegmentSeconds = 4 });
 
         Assert.False(service.RestartRequired);
     }

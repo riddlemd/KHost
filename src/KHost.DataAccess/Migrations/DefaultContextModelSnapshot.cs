@@ -776,6 +776,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<bool>("ShowQueueToGuests");
 
+                            b1.Property<double?>("StopFadeSeconds");
+
                             b1.Property<string>("ThemeHighlightColor");
 
                             b1.Property<string>("ThemePrimaryColor");

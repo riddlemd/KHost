@@ -78,6 +78,9 @@ internal static class HostInitialization
             () => ActivatorUtilities.CreateInstance<NightEndsAtMigration>(app.Services).RunAsync());
         InitializeOrWarn("Lyrics offset migration",
             () => ActivatorUtilities.CreateInstance<LyricsOffsetMigration>(app.Services).RunAsync());
+        // Before playback starts, which reads them from the venue.
+        InitializeOrWarn("Venue playback settings migration",
+            () => ActivatorUtilities.CreateInstance<VenuePlaybackSettingsMigration>(app.Services).RunAsync());
         InitializeOrWarn("Show night initialization",
             () => app.Services.GetRequiredService<KHost.Domain.Services.ShowNightClock>().RefreshAsync());
 

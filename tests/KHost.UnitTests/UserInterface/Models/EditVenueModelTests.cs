@@ -348,6 +348,7 @@ public class EditVenueModelTests
         AutoAnnounceNextSinger = true,
         NightEndsAt = new TimeOnly(2, 0),
         LyricsOffsetMilliseconds = -120,
+        StopFadeSeconds = 8,
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,
