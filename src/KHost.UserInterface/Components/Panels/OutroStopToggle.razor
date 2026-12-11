@@ -1,0 +1,19 @@
+@if (AppSettings is not null)
+{
+    var settings = AppSettings.Current;
+    var on = settings.OutroStopSeconds > 0;
+    var seconds = on ? settings.OutroStopSeconds : settings.OutroStopLastSeconds;
+    <button type="button"
+            class="kh-button--icon-minimal kh-outro-stop-toggle @(on ? "kh-outro-stop-toggle--on" : "")"
+            title="@Title(on, seconds)"
+            aria-label="Stop after the last lyric"
+            aria-pressed="@(on ? "true" : "false")"
+            disabled="@_saving"
+            @onclick="() => ToggleAsync(!on)">
+        @* Music + out: a note with a small arrow leaving its corner. On is the button's border and fill. *@
+        <span class="kh-outro-stop-toggle__glyph">
+            <Icon Name="music-note-beamed" Class="kh-outro-stop-toggle__note" />
+            <Icon Name="arrow-right" Class="kh-outro-stop-toggle__out" />
+        </span>
+    </button>
+}
