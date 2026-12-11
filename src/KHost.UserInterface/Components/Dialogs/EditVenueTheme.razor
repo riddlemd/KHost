@@ -29,7 +29,7 @@
         <ThemedColourRow Id="@($"venue-theme-{role.Key}")" Label="@role.Label"
                          Value="@role.Get()" ValueChanged="role.Set"
                          Fallback="@role.Starting" ClearTitle="Clear this theme colour"
-                         FallbackNote="@($"Not set. {role.Uses}")" OwnNote="@role.Uses" />
+                         FallbackNote="@($"Not set. {role.Uses}")" OwnNote="@role.Uses" Field="@role.Field" />
     }
 </VenueSettingsSection>
 
@@ -42,7 +42,7 @@
                 var (fallback, from) = FallbackFor(row.Theme(), row.ThemeName, row.ScreenDefault);
                 <ThemedColourRow Id="@($"venue-colour-{row.Key}")" Label="@row.Label"
                                  Value="@row.Get()" ValueChanged="row.Set"
-                                 Fallback="@fallback" FallbackNote="@($"From {from}.")" />
+                                 Fallback="@fallback" FallbackNote="@($"From {from}.")" Field="@row.Field" />
             }
         </VenueSettingsGroup>
     }

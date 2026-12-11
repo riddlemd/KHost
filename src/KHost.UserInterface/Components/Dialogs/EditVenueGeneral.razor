@@ -1,4 +1,5 @@
 @using KHost.Abstractions.Models
+@using KHost.UserInterface.Models
 
 <VenueSettingsSection Title="General">
 
@@ -6,12 +7,14 @@
     <div class="kh-venue-settings__field">
         <PlaceholderImageEditor IdPrefix="venue-branding"
                                 MediaId="Model.BrandingImageMediaId" MediaIdChanged="PickImage"
-                                Scaling="Model.BrandingImageScaling" ScalingChanged="PickScaling" />
+                                Scaling="Model.BrandingImageScaling" ScalingChanged="PickScaling">
+            <PickerLabelExtra><HostOverrideTag Field="@nameof(EditVenueModel.BrandingImageMediaId)" AlsoField="@nameof(EditVenueModel.BrandingImageScaling)" /></PickerLabelExtra>
+        </PlaceholderImageEditor>
     </div>
 
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
-            <label for="venue-night-ends-at" class="kh-form-label">Night ends at</label>
+            <label for="venue-night-ends-at" class="kh-form-label">Night ends at<HostOverrideTag Field="@nameof(EditVenueModel.NightEndsAt)" /></label>
             <span class="kh-note">
                 "Tonight" counts from this time at this venue: tips, songs sung tonight and the
                 first-time boost. 4:00 am keeps a show that runs past midnight as one night.
@@ -23,7 +26,7 @@
 
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
-            <label for="venue-lyrics-offset" class="kh-form-label">Lyrics offset</label>
+            <label for="venue-lyrics-offset" class="kh-form-label">Lyrics offset<HostOverrideTag Field="@nameof(EditVenueModel.LyricsOffsetMilliseconds)" /></label>
             <span class="kh-note">
                 Moves the words against the music, for a room whose screen runs ahead of or behind
                 its sound, as some wireless displays do. Positive shows them later, negative earlier.

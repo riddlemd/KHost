@@ -1,6 +1,6 @@
 <div class="kh-venue-settings__row">
     <span class="kh-venue-settings__labelled">
-        <label for="@Id" class="kh-form-label">@Label</label>
+        <label for="@Id" class="kh-form-label">@Label@if (Field is not null) {<HostOverrideTag Field="@Field" />}</label>
         <span class="kh-note" title="@Note">@Note</span>
     </span>
     <span class="kh-themed-colour">

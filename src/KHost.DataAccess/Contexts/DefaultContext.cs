@@ -20,6 +20,7 @@ internal class DefaultContext : DbContext
     public DbSet<MediaPoolEntry> MediaPoolEntries { get; set; }
     public DbSet<VisualisationPlaylist> VisualisationPlaylists { get; set; }
     public DbSet<VisualisationEntry> VisualisationEntries { get; set; }
+    public DbSet<HostSettings> HostSettings { get; set; }
 
     public DefaultContext(DbContextOptions<DefaultContext> options) : base(options)
     {
@@ -295,8 +296,31 @@ internal class DefaultContext : DbContext
                     NameFolded = "regular",
                     Description = "Frequent singer",
                     ExcludeFromSingerQueue = false
+                },
+                new
+                {
+                    Id = new Guid("00000000-0000-0000-0000-000000000003"),
+                    Name = "Hosts",
+                    NameFolded = "hosts",
+                    Description = "Hosts the show; their own settings win over the venue's",
+                    // A host may still sing.
+                    ExcludeFromSingerQueue = false
                 }
             );
+        });
+
+        modelBuilder.Entity<HostSettings>(entity =>
+        {
+            entity.HasKey(e => e.UserId);
+
+            entity.Property(e => e.Overrides)
+                .IsRequired();
+
+            // A host deleted as a user takes their settings with them.
+            entity.HasOne<KHostUser>()
+                .WithOne()
+                .HasForeignKey<HostSettings>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Performance>(entity =>

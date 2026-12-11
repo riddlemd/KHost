@@ -1,0 +1,51 @@
+@use 'shared/truncate';
+
+// The "Saving to" switch: rendered in the dialog's own markup, handed to Dialog as its sub-header.
+.kh-venue-edit-dialog__target {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.kh-venue-edit-dialog__target-switch {
+    display: inline-flex;
+    max-width: 100%;
+    overflow: hidden;
+    border: 1px solid var(--kh-border-bright);
+    border-radius: var(--kh-radius);
+
+    button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4em;
+        padding: 0.4em 0.9em;
+        font: inherit;
+        @include truncate.one-line;
+        color: var(--kh-text-secondary);
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+
+        &:hover:not([aria-pressed="true"]) {
+            color: var(--kh-text);
+        }
+
+        &[aria-pressed="true"] {
+            font-weight: 600;
+            color: var(--kh-button-primary-text);
+            background: var(--kh-primary);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kh-success);
+            outline-offset: -2px;
+        }
+    }
+}
+
+.kh-venue-edit-dialog__target-note {
+    min-width: 0;
+    font-size: 0.8rem;
+    color: var(--kh-text-muted);
+}

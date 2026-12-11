@@ -1,0 +1,16 @@
+@* Inside a row's label: the click is cancelled here so a tap on the tag never ticks the label's
+   checkbox. The drop button's own handler still runs. *@
+@if (Shown && Context is { } context)
+{
+    <span class="kh-host-tag @(context.HostMode ? "kh-host-tag--host" : "kh-host-tag--venue")"
+          data-host-field="@string.Join(" ", Fields)" @onclick:preventDefault @onclick:stopPropagation>
+        <Hint Text="@HintText" Focusable="false" Class="kh-host-tag__hint">
+            <span class="kh-host-tag__who" aria-label="@HintText"><Icon Name="person-badge" /> @context.HostName</span>
+        </Hint>
+        @if (context.HostMode)
+        {
+            <button type="button" class="kh-host-tag__drop" title="Drop @(context.HostName)'s value and follow the venue again"
+                    @onclick="Drop">&#8617; Venue's</button>
+        }
+    </span>
+}

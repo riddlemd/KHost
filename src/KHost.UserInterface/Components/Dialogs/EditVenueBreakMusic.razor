@@ -7,7 +7,7 @@
     @if (UsesLocalPlaylists)
     {
         <div class="kh-venue-settings__row">
-            <label class="kh-form-label">Break music playlist</label>
+            <label class="kh-form-label">Break music playlist<HostOverrideTag Field="@nameof(EditVenueModel.BreakMusicPoolId)" /></label>
             <VenuePlaylistPicker TItem="MediaPool"
                                  Class="kh-venue-settings__picker kh-venue-settings__picker--break-music"
                                  Items="_breakMusicPools"
@@ -19,7 +19,7 @@
 
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
-            <label for="venue-break-music-during-song" class="kh-form-label">During a singer's song</label>
+            <label for="venue-break-music-during-song" class="kh-form-label">During a singer's song<HostOverrideTag Field="@nameof(EditVenueModel.BreakMusicDuringSong)" /></label>
             <span class="kh-note">
                 What break music does while a singer has the room. Silent, it carries on unheard
                 and comes back where it has got to; a source that can't is stopped instead.
@@ -33,7 +33,7 @@
 
     <label class="kh-venue-settings__row kh-form-check">
         <span class="kh-form-check-label">
-            Singer break crossfade
+            Singer break crossfade<HostOverrideTag Field="@nameof(EditVenueModel.CrossfadeIntoBreakMusic)" />
             <span class="kh-note">
                 On, break music starts as a singer's song starts to end, rising while the song fades
                 out, instead of waiting for it to finish. It takes the length of the stop fade. When

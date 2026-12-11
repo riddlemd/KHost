@@ -9,6 +9,7 @@ using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.FFmpeg;
+using KHost.Domain.Services.Hosts;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.QrCodes;
 using KHost.Domain.Services.ShortMode;
@@ -229,6 +230,7 @@ namespace KHost.Domain
                 sp => (IStartsWithTheHost)sp.GetRequiredService<IPlaybackService>());
             serviceCollection.AddSingleton<IMediaSearchService, MediaSearchService>();
             serviceCollection.AddSingleton<IRemoteSignups, RemoteSignups>();
+            serviceCollection.AddSingleton<IHostsService, HostsService>();
             serviceCollection.AddSingleton<IVenuesService, VenuesService>();
             serviceCollection.AddSingleton<IUsersService, UsersService>();
             serviceCollection.AddSingleton<IPerformanceService, PerformanceService>();

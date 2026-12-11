@@ -30,6 +30,9 @@ public partial class Dialog
     [Parameter] public string Class { get; set; } = "";
 
     [Parameter] public RenderFragment? Header { get; set; }
+    /// <summary>A strip under the header that stays put while the body scrolls.</summary>
+    [Parameter] public RenderFragment? SubHeader { get; set; }
+
     [Parameter] public RenderFragment? Body { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }
 

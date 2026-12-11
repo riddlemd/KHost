@@ -23,7 +23,7 @@
 
     <label class="kh-venue-settings__row kh-form-check">
         <span class="kh-form-check-label">
-            Put who is up on the screens by itself
+            Put who is up on the screens by itself<HostOverrideTag Field="@nameof(EditVenueModel.AutoAnnounceNextSinger)" />
             <span class="kh-note">
                 5 seconds after each singer's song ends, or after the ads that follow it. Nothing goes up
                 if the next song starts first.
@@ -34,7 +34,7 @@
 
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
-            <label for="venue-next-singer-background" class="kh-form-label">Behind the card</label>
+            <label for="venue-next-singer-background" class="kh-form-label">Behind the card<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerBackground)" /></label>
             <span class="kh-note">
                 A visualisation comes from this venue's visualisation playlist; with none, the card
                 sits over the placeholder image.
@@ -65,7 +65,7 @@
 
         <div class="kh-venue-settings__row">
             <span class="kh-venue-settings__labelled">
-                <label for="venue-next-panel-opacity" class="kh-form-label">Panel opacity</label>
+                <label for="venue-next-panel-opacity" class="kh-form-label">Panel opacity<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerPanelOpacity)" /></label>
                 <span class="kh-note">How solid the panel is. 100% hides the picture behind it completely.</span>
             </span>
             <InputSelect id="venue-next-panel-opacity" class="kh-form-select" @bind-Value="Model.NextSingerPanelOpacity">
@@ -78,7 +78,7 @@
 
         <div class="kh-venue-settings__row">
             <span class="kh-venue-settings__labelled">
-                <label for="venue-next-panel-blur" class="kh-form-label">Panel blur</label>
+                <label for="venue-next-panel-blur" class="kh-form-label">Panel blur<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerPanelBlur)" /></label>
                 <span class="kh-note">Blurs the picture behind the panel, so busy detail stops fighting the words.</span>
             </span>
             <InputSelect id="venue-next-panel-blur" class="kh-form-select" @bind-Value="Model.NextSingerPanelBlur">
@@ -90,7 +90,7 @@
 
         <div class="kh-venue-settings__row">
             <span class="kh-venue-settings__labelled">
-                <label for="venue-next-panel-edge" class="kh-form-label">Panel edge</label>
+                <label for="venue-next-panel-edge" class="kh-form-label">Panel edge<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerPanelEdge)" /></label>
                 <span class="kh-note">A line round the panel, so it stands apart from a light picture.</span>
             </span>
             <InputSelect id="venue-next-panel-edge" class="kh-form-select" @bind-Value="Model.NextSingerPanelEdge">
@@ -102,7 +102,7 @@
 
         <div class="kh-venue-settings__row">
             <span class="kh-venue-settings__labelled">
-                <label for="venue-next-word-edge" class="kh-form-label">Word edge</label>
+                <label for="venue-next-word-edge" class="kh-form-label">Word edge<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerWordEdge)" /></label>
                 <span class="kh-note">An outline or shadow round every word, so the words read even where the panel doesn't cover the picture.</span>
             </span>
             <InputSelect id="venue-next-word-edge" class="kh-form-select" @bind-Value="Model.NextSingerWordEdge">
@@ -115,7 +115,7 @@
 
         <div class="kh-venue-settings__row">
             <span class="kh-venue-settings__labelled">
-                <label for="venue-next-small-lines" class="kh-form-label">Small lines</label>
+                <label for="venue-next-small-lines" class="kh-form-label">Small lines<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerFullStrengthLines)" /></label>
                 <span class="kh-note">"Up next" and the song are faded behind the name; full strength draws them as bright as it.</span>
             </span>
             <InputSelect id="venue-next-small-lines" class="kh-form-select" @bind-Value="Model.NextSingerFullStrengthLines">
@@ -125,7 +125,7 @@
         </div>
 
         <div class="kh-venue-settings__row">
-            <label for="venue-next-name-size" class="kh-form-label">Name size</label>
+            <label for="venue-next-name-size" class="kh-form-label">Name size<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerNameSize)" /></label>
             <InputSelect id="venue-next-name-size" class="kh-form-select" @bind-Value="Model.NextSingerNameSize">
                 <option value="@NextSingerNameSize.Small">Small</option>
                 <option value="@NextSingerNameSize.Medium">Medium</option>

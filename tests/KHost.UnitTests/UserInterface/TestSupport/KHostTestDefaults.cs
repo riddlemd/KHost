@@ -78,6 +78,13 @@ internal static class KHostTestDefaults
         // Moving a queued song to another singer: a fixture testing it registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.IQueuedSongMover>());
 
+        // No host picked, nobody in the Hosts group: the venue's own settings, as a new install has.
+        // A fixture testing hosts registers its own.
+        var hosts = Substitute.For<KHost.Domain.Services.Hosts.IHostsService>();
+        hosts.ReadHostsAsync().Returns(Task.FromResult<IReadOnlyList<KHost.Abstractions.Models.KHostUser>>([]));
+        hosts.ReadOverridesAsync(Arg.Any<Guid>()).Returns(_ => Task.FromResult(new System.Text.Json.Nodes.JsonObject()));
+        context.Services.AddSingleton(hosts);
+
         // Remote sign-ups open, as at every launch.
         context.Services.AddSingleton<KHost.Domain.Services.IRemoteSignups>(
             new KHost.Domain.Services.RemoteSignups(services.Broker, NullLogger<KHost.Domain.Services.RemoteSignups>.Instance));

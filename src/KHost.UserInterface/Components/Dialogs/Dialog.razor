@@ -11,6 +11,12 @@
             <span>@Header</span>
             <button class="@(_rootClassName)__close-btn kh-button--icon-minimal" @onclick="CloseAsync" type="button"><Icon Name="x-lg" /></button>
         </div>
+        @if (SubHeader is not null)
+        {
+            <div class="@(_rootClassName)__subheader">
+                @SubHeader
+            </div>
+        }
         <div class="@(_rootClassName)__body">
             @Body
         </div>

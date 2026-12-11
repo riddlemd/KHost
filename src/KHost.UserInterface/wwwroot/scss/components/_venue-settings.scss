@@ -219,3 +219,47 @@
         }
     }
 }
+
+/* Tonight's host in the venue dialog. Global, because the rows a tag marks are drawn by every
+   section component and the dialog's frame by Dialog itself. Theme variables only. */
+
+// Host mode: a clear frame round the whole dialog, so its target is never in doubt.
+.kh-dialog.kh-venue-edit-dialog--host {
+    outline: 3px solid var(--kh-primary);
+    outline-offset: 0;
+}
+
+.kh-venue-settings {
+    // A row whose setting is the host's: in host mode tinted, in venue mode only a quiet bar.
+    :is(.kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behaviour__rotation-row):has(.kh-host-tag--host) {
+        padding-left: 0.5rem;
+        border-radius: 4px;
+        box-shadow: inset 3px 0 0 var(--kh-primary-bright);
+        background: color-mix(in srgb, var(--kh-primary) 10%, transparent);
+    }
+
+    :is(.kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behaviour__rotation-row):has(.kh-host-tag--venue) {
+        padding-left: 0.5rem;
+        box-shadow: inset 3px 0 0 var(--kh-border-bright);
+    }
+
+    // A section edited as one setting (the screen layout) carries its tag on the title.
+    &__section-title:has(.kh-host-tag--host) {
+        border-radius: 4px;
+        box-shadow: inset 3px 0 0 var(--kh-primary-bright);
+        background: color-mix(in srgb, var(--kh-primary) 10%, transparent);
+    }
+
+    // How many settings in a section are the host's own, beside its title.
+    &__host-count {
+        padding: 1px 7px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--kh-text);
+        background: var(--kh-bg-elevated);
+        border: 1px solid var(--kh-border-bright);
+        border-radius: 999px;
+    }
+}

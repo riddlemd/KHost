@@ -32,6 +32,21 @@ public class EditVenueModel
     /// <summary>Also the screen's own, for the same reason.</summary>
     private const int DefaultMarqueeScrollSpeed = 90;
 
+    // The one field named differently from the setting it writes.
+    private static readonly IReadOnlyDictionary<string, string> _renamedSettings = new Dictionary<string, string>
+    {
+        [nameof(Layout)] = nameof(Venue.VenueSettings.ScreenLayout),
+    };
+
+    /// <summary>Every field that writes a venue setting, with the setting's name: a field is named as
+    /// its setting, so a field added for a new setting is on this list (and overridable by a host)
+    /// with nothing else to do. The venue's own name, notes and switch are not settings.</summary>
+    public static IReadOnlyDictionary<string, string> SettingsKeys { get; } = typeof(EditVenueModel).GetProperties()
+        .Where(p => p.CanRead && p.CanWrite)
+        .Select(p => (Field: p.Name, Key: _renamedSettings.GetValueOrDefault(p.Name, p.Name)))
+        .Where(pair => typeof(Venue.VenueSettings).GetProperty(pair.Key) is not null)
+        .ToDictionary(pair => pair.Field, pair => pair.Key);
+
     public Guid Id { get; set; } = Guid.NewGuid();
 
     [Required(ErrorMessage = "Name is required.")]
@@ -362,6 +377,9 @@ public class EditVenueModel
         venue.Settings.ScreenLayout = Layout.Copy();
         ScreenLayouts.WriteLegacy(venue.Settings, Layout);
     }
+
+    /// <summary>The venue setting <paramref name="field"/> writes, or null for a field that is not one.</summary>
+    public static string? SettingsKeyOf(string field) => SettingsKeys.GetValueOrDefault(field);
 
     /// <summary>Whether the layout puts <paramref name="item"/> anywhere on the screen.</summary>
     public bool Places(ScreenItem item) => Layout.Find(item).Slot != ScreenSlot.Off;

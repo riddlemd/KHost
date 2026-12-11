@@ -40,6 +40,12 @@
         }
     }
 
+    // A strip under the header that stays while the body scrolls (the venue dialog's target switch).
+    &__subheader {
+        padding: 0.6em 1em;
+        border-bottom: 1px solid var(--kh-border);
+    }
+
     &__body {
         padding: 1em;
         max-height: 60vh;

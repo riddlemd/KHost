@@ -21,6 +21,14 @@
             <Icon Name="chevron-left" Class="kh-settings-menu__chevron" />
         </button>
 
+        <button class="kh-dropdown__item" type="button" @ref="_hostRowRef" @onclick="() => ToggleSection(HostSection)"
+                title="@HostTitle">
+            <span class="kh-dropdown__check"><Icon Name="person-badge" /></span>
+            Host
+            <span class="kh-settings-menu__value">@HostValue</span>
+            <Icon Name="chevron-left" Class="kh-settings-menu__chevron" />
+        </button>
+
         <button class="kh-dropdown__item" type="button" @ref="_displayRowRef" @onclick="() => ToggleSection(DisplaySection)">
             <span class="kh-dropdown__check"><Icon Name="display" /></span>
             Display
@@ -66,6 +74,10 @@
                 @if (IsOpen(VenueSection))
                 {
                     <VenueFlyout Venues="_venues" SelectedVenue="_selectedVenue" Done="CloseMenu" />
+                }
+                else if (IsOpen(HostSection))
+                {
+                    <HostFlyout Hosts="_hosts" SelectedHostId="_selectedHost?.Id" Done="CloseMenu" />
                 }
                 else if (IsOpen(DisplaySection))
                 {

@@ -11,7 +11,7 @@
     {
         <VenueSettingsGroup Title="Content">
             <div class="kh-venue-settings__field">
-                <label for="marquee-message" class="kh-form-label">Message</label>
+                <label for="marquee-message" class="kh-form-label">Message<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeMessage)" /></label>
                 <InputText id="marquee-message" class="kh-form-control"
                            @bind-Value="Model.MarqueeMessage"
                            placeholder="Happy hour until 8. Ask your host about specials" />
@@ -24,7 +24,7 @@
             </div>
 
             <div class="kh-venue-settings__field">
-                <label for="marquee-entry-format" class="kh-form-label">Entry format</label>
+                <label for="marquee-entry-format" class="kh-form-label">Entry format<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeEntryFormat)" /></label>
                 <InputText id="marquee-entry-format" class="kh-form-control"
                            @bind-Value="Model.MarqueeEntryFormat"
                            placeholder="{song} - {singer}" />
@@ -36,7 +36,7 @@
             </div>
 
             <div class="kh-venue-settings__row">
-                <label for="marquee-singer-count" class="kh-form-label">Singers to show</label>
+                <label for="marquee-singer-count" class="kh-form-label">Singers to show<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeSingerCount)" /></label>
                 <InputNumber id="marquee-singer-count" class="kh-form-control"
                              @bind-Value="Model.MarqueeSingerCount" min="0" max="20" />
                 <ValidationMessage For="() => Model.MarqueeSingerCount" />
@@ -45,21 +45,21 @@
 
         <VenueSettingsGroup Title="Look">
             <div class="kh-venue-settings__row">
-                <label for="marquee-font-size" class="kh-form-label">Text size</label>
+                <label for="marquee-font-size" class="kh-form-label">Text size<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeFontSizePixels)" /></label>
                 <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="int" Id="marquee-font-size" Class="kh-form-select"
                     Choices="EditVenueModel.MarqueeTextSizes" Value="Model.MarqueeFontSizePixels"
                     ValueChanged="v => Model.MarqueeFontSizePixels = v" Label="EditVenueModel.MarqueeTextSizeName" />
             </div>
 
             <div class="kh-venue-settings__row">
-                <label for="marquee-speed" class="kh-form-label">Scroll speed</label>
+                <label for="marquee-speed" class="kh-form-label">Scroll speed<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeScrollSpeed)" /></label>
                 <InputNumber id="marquee-speed" class="kh-form-control"
                              @bind-Value="Model.MarqueeScrollSpeed" min="15" max="400" />
                 <ValidationMessage For="() => Model.MarqueeScrollSpeed" />
             </div>
 
             <div class="kh-venue-settings__row">
-                <label for="marquee-divider-shape" class="kh-form-label">Divider</label>
+                <label for="marquee-divider-shape" class="kh-form-label">Divider<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeDividerShape)" /></label>
                 <InputSelect id="marquee-divider-shape" class="kh-form-select" @bind-Value="Model.MarqueeDividerShape">
                     <option value="@MarqueeDividerShape.Dot">Dot &bull;</option>
                     <option value="@MarqueeDividerShape.Diamond">Diamond &#9670;</option>
@@ -72,7 +72,7 @@
             </div>
 
             <label class="kh-venue-settings__row kh-form-check">
-                <span class="kh-form-check-label">Hold &ldquo;Up next&rdquo; at the edge instead of scrolling it</span>
+                <span class="kh-form-check-label">Hold &ldquo;Up next&rdquo; at the edge instead of scrolling it<HostOverrideTag Field="@nameof(EditVenueModel.MarqueePinLabel)" /></span>
                 <input id="venue-marquee-pin-label" type="checkbox" class="kh-form-check-input"
                        @bind="Model.MarqueePinLabel" />
             </label>

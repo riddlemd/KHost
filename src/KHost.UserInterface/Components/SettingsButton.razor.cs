@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services.Hosts;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -13,6 +14,7 @@ public partial class SettingsButton : IAsyncDisposable
 {
     private const string HomeRoute = "/";
     private const string VenueSection = "venue";
+    private const string HostSection = "host";
     private const string ThemeSection = "theme";
     private const string DisplaySection = "display";
     private const string ManageGroup = "Manage";
@@ -23,6 +25,7 @@ public partial class SettingsButton : IAsyncDisposable
     // dead code, not an optional-service check.
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
+    [Inject] private IHostsService HostsService { get; set; } = default!;
     [Inject] private IThemeService ThemeService { get; set; } = default!;
 
     // The one real exception: IEnumerable resolves to an empty sequence rather than throwing, so
@@ -73,11 +76,14 @@ public partial class SettingsButton : IAsyncDisposable
     private DropdownMenu? _menu;
     private IJSObjectReference? _module;
     private ElementReference _venueRowRef;
+    private ElementReference _hostRowRef;
     private ElementReference _themeRowRef;
     private ElementReference _displayRowRef;
     private ElementReference _flyoutRef;
     private IReadOnlyList<Venue> _venues = [];
     private Venue? _selectedVenue;
+    private IReadOnlyList<KHostUser> _hosts = [];
+    private HostSelection? _selectedHost;
 
     private List<IGrouping<string, SettingsPage>> _groups = [];
     private IReadOnlyList<IDisplayProvider> _displays = [];
@@ -94,6 +100,10 @@ public partial class SettingsButton : IAsyncDisposable
         // Not VenuesChanged: that one fires for any venue's edit, and which pages apply is a
         // question about the venue the console is running.
         _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => QueueRebuild()));
+
+        // The host in effect, and who can be picked: a user joining or leaving the Hosts group.
+        _subscriptions.Add(Broker.Subscribe<SelectedHostChanged>(_ => QueueRebuild()));
+        _subscriptions.Add(Broker.Subscribe<UsersChanged>(_ => QueueRebuild()));
 
         _subscriptions.Add(Broker.Subscribe<ThemeChanged>(_ => QueueRedraw()));
 
@@ -133,7 +143,25 @@ public partial class SettingsButton : IAsyncDisposable
         // Disabled venues stay in the manager but drop from this switcher, except the selected
         // one, so disabling it mid-use can't make the menu lie about where tonight's queue runs.
         _venues = [.. result.Items.Where(v => v.Enabled || v.Id == _selectedVenue?.Id)];
+
+        _hosts = await HostsService.ReadHostsAsync();
+        _selectedHost = HostsService.Selected;
     }
+
+    /// <summary>What is in effect: the host and how many settings are their own ("Mike · 3 own").</summary>
+    private string HostValue => _selectedHost switch
+    {
+        null => "None",
+        { Keys.Count: 0 } host => host.Name,
+        var host => $"{host.Name} · {host.Keys.Count} own",
+    };
+
+    private string HostTitle => _selectedHost switch
+    {
+        null => "No host: the venue's settings run the night",
+        { Keys.Count: 0 } host => $"{host.Name} is hosting, with the venue's settings",
+        var host => $"{host.Name} is hosting: {host.Keys.Count} of their own settings win over the venue's",
+    };
 
     /// <summary>No venue at all counts as not taking tips: nothing yet for a tip to belong to.</summary>
     private bool VenueTakesTips => _selectedVenue?.Settings.TippingEnabled ?? false;
@@ -169,6 +197,7 @@ public partial class SettingsButton : IAsyncDisposable
     private ElementReference RowFor(string? section) => section switch
     {
         VenueSection => _venueRowRef,
+        HostSection => _hostRowRef,
         DisplaySection => _displayRowRef,
         _ => _themeRowRef,
     };

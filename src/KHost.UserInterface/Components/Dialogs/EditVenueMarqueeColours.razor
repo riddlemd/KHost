@@ -1,11 +1,12 @@
+@using KHost.UserInterface.Models
 <VenueSettingsGroup Title="Marquee" Note="Used while the marquee is on">
-    <ThemedColourRow Id="marquee-background" Label="Background color" Value="@Model.MarqueeBackgroundColor"
+    <ThemedColourRow Id="marquee-background" Field="@nameof(EditVenueModel.MarqueeBackgroundColor)" Label="Background color" Value="@Model.MarqueeBackgroundColor"
                      ValueChanged="v => Model.MarqueeBackgroundColor = v"
                      Fallback="@Background.Colour" FallbackNote="@($"From {Background.From}.")" />
 
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
-            <label for="marquee-background-opacity" class="kh-form-label">Background opacity</label>
+            <label for="marquee-background-opacity" class="kh-form-label">Background opacity<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeBackgroundOpacity)" /></label>
             <span class="kh-note">
                 How much of the song shows through behind the marquee.
             </span>
@@ -17,16 +18,16 @@
         <ValidationMessage For="() => Model.MarqueeBackgroundOpacity" />
     </div>
 
-    <ThemedColourRow Id="marquee-text" Label="Text color" Value="@Model.MarqueeTextColor"
+    <ThemedColourRow Id="marquee-text" Field="@nameof(EditVenueModel.MarqueeTextColor)" Label="Text color" Value="@Model.MarqueeTextColor"
                      ValueChanged="v => Model.MarqueeTextColor = v"
                      Fallback="@TextColour.Colour" FallbackNote="@($"From {TextColour.From}.")" />
-    <ThemedColourRow Id="marquee-singer-color" Label="Singer color" Value="@Model.MarqueeSingerColor"
+    <ThemedColourRow Id="marquee-singer-color" Field="@nameof(EditVenueModel.MarqueeSingerColor)" Label="Singer color" Value="@Model.MarqueeSingerColor"
                      ValueChanged="v => Model.MarqueeSingerColor = v"
                      Fallback="@Singer.Colour" FallbackNote="@($"From {Singer.From}.")" />
-    <ThemedColourRow Id="marquee-song-color" Label="Song color" Value="@Model.MarqueeSongColor"
+    <ThemedColourRow Id="marquee-song-color" Field="@nameof(EditVenueModel.MarqueeSongColor)" Label="Song color" Value="@Model.MarqueeSongColor"
                      ValueChanged="v => Model.MarqueeSongColor = v"
                      Fallback="@Song.Colour" FallbackNote="@($"From {Song.From}.")" />
-    <ThemedColourRow Id="marquee-divider-color" Label="Divider color" Value="@Model.MarqueeDividerColor"
+    <ThemedColourRow Id="marquee-divider-color" Field="@nameof(EditVenueModel.MarqueeDividerColor)" Label="Divider color" Value="@Model.MarqueeDividerColor"
                      ValueChanged="v => Model.MarqueeDividerColor = v"
                      Fallback="@Divider.Colour" FallbackNote="@($"From {Divider.From}.")" />
 </VenueSettingsGroup>

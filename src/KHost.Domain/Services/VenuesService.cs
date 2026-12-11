@@ -2,7 +2,11 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+using KHost.Common.Display;
 using KHost.DataAccess.Repositories;
+using KHost.Domain.Services.Hosts;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
@@ -17,13 +21,21 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
     public Guid? SelectedVenueId { get; private set; }
 
     private readonly IRemoteSignups _signups;
+    private readonly IHostsService? _hosts;
 
-    public VenuesService(ILogger<VenuesService> logger, IVenuesRepository repository, ICacheService cacheService, IMessageBroker broker, IRemoteSignups signups)
+    // Every venue handed out with a host's overrides on it, against its settings as handed out and
+    // whose they were: a save of one sends each change to whoever it belongs to. Weak, so a read
+    // nobody saves is forgotten with the instance.
+    private readonly ConditionalWeakTable<Venue, MergedRead> _merged = new();
+
+    public VenuesService(ILogger<VenuesService> logger, IVenuesRepository repository, ICacheService cacheService, IMessageBroker broker, IRemoteSignups signups,
+        IHostsService? hosts = null)
         : base(logger, repository, broker, new VenuesChanged())
     {
         _broker = broker;
         _cacheService = cacheService;
         _signups = signups;
+        _hosts = hosts;
     }
 
     public async Task InitializeAsync()
@@ -52,15 +64,33 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
 
     /// <remarks>Its <see cref="Venue.VenueSettings.AllowGuestRemote"/> reports the queue's lock
     /// (<see cref="IRemoteSignups"/>), which the venue no longer stores: plugins built before the move
-    /// read sign-ups there.</remarks>
+    /// read sign-ups there.
+    ///
+    /// <para>With a host picked (<see cref="IHostsService"/>), a copy with the host's own settings laid
+    /// over the venue's: what is in effect tonight, for every reader and plugin alike. Saving that copy
+    /// through <see cref="UpdateAsync"/> sends a change to a setting the host overrides to the host,
+    /// and anything else to the venue. <see cref="IRepositoryService{T}.ReadAsync"/> stays the venue's
+    /// own.</para></remarks>
     public async Task<Venue?> ReadSelectedVenueAsync()
     {
         if (SelectedVenueId is not { } id)
             return null;
 
         var venue = await ReadAsync(id);
-        if (venue is not null)
-            venue.Settings.AllowGuestRemote = _signups.IsOpen;
+        if (venue is null)
+            return null;
+
+        if (_hosts?.Selected is { Overrides.Count: > 0 } host)
+        {
+            var merged = Merge(venue, host);
+            merged.Settings.AllowGuestRemote = _signups.IsOpen;
+
+            // Taken last, so a caller who changes nothing saves nothing.
+            _merged.AddOrUpdate(merged, new MergedRead(host.Id, VenueSettingsOverrides.ToJson(merged.Settings)));
+            return merged;
+        }
+
+        venue.Settings.AllowGuestRemote = _signups.IsOpen;
 
         return venue;
     }
@@ -86,9 +116,18 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         return base.CreateAsync(entity);
     }
 
+    /// <remarks>A venue read through <see cref="ReadSelectedVenueAsync"/> with a host's settings on it
+    /// is split: each changed setting the host overrides is saved as the host's, everything else
+    /// (other settings, the name, notes) to the venue, which never receives a host's value.</remarks>
     public override async Task UpdateAsync(Venue entity)
     {
         ClampToRange(entity);
+
+        if (_hosts is not null && _merged.TryGetValue(entity, out var read))
+        {
+            await UpdateMergedAsync(entity, read, _hosts);
+            return;
+        }
 
         await base.UpdateAsync(entity);
 
@@ -129,6 +168,70 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
             rotation.WeightedFairSongCountWeight = Math.Clamp(rotation.WeightedFairSongCountWeight, 0, 10);
         }
     }
+
+    private async Task UpdateMergedAsync(Venue entity, MergedRead read, IHostsService hosts)
+    {
+        var now = VenueSettingsOverrides.ToJson(entity.Settings);
+        var changed = VenueSettingsOverrides.ChangedKeys(read.Settings, now);
+
+        var overrides = await hosts.ReadOverridesAsync(read.HostId);
+        var toHost = changed.Where(overrides.ContainsKey).ToList();
+        var toVenue = changed.Except(toHost).ToList();
+
+        // The venue as stored, taking only what is the venue's: never a host's value.
+        if (await ReadAsync(entity.Id) is { } stored)
+        {
+            stored.Name = entity.Name;
+            stored.NameFolded = entity.NameFolded;
+            stored.Notes = entity.Notes;
+            stored.Address = entity.Address;
+            stored.Phone = entity.Phone;
+            stored.Enabled = entity.Enabled;
+            stored.Settings = VenueSettingsOverrides.Merge(stored.Settings, VenueSettingsOverrides.Pick(entity.Settings, toVenue));
+
+            await base.UpdateAsync(stored);
+        }
+
+        if (toHost.Count > 0)
+        {
+            foreach (var key in toHost)
+                overrides[key] = now[key]?.DeepClone();
+
+            await hosts.SaveOverridesAsync(read.HostId, overrides);
+            Logger.LogInformation("Saved {Settings} to host {UserId}, not venue {VenueId}", string.Join(", ", toHost), read.HostId, entity.Id);
+        }
+
+        // The instance may be saved again; the next save compares with this one.
+        _merged.AddOrUpdate(entity, read with { Settings = now });
+
+        if (entity.Id == SelectedVenueId)
+            _broker.Announce(new SelectedVenueChanged());
+    }
+
+    /// <summary>A copy of <paramref name="venue"/> wearing the host's settings.</summary>
+    private static Venue Merge(Venue venue, HostSelection host)
+    {
+        var settings = VenueSettingsOverrides.Merge(venue.Settings, host.Overrides);
+
+        // The older placement settings mirror the layout for anything still reading them (the QR
+        // offer, plugin displays), so a host's layout brings its own mirror with it.
+        if (host.Overrides.ContainsKey(nameof(Venue.VenueSettings.ScreenLayout)) && settings.ScreenLayout is { } layout)
+            ScreenLayouts.WriteLegacy(settings, layout);
+
+        return new Venue
+        {
+            Id = venue.Id,
+            Name = venue.Name,
+            NameFolded = venue.NameFolded,
+            Notes = venue.Notes,
+            Address = venue.Address,
+            Phone = venue.Phone,
+            Enabled = venue.Enabled,
+            Settings = settings,
+        };
+    }
+
+    private sealed record MergedRead(Guid HostId, JsonObject Settings);
 
     private async Task SelectFirstAvailableVenueAsync(bool staleSelectionCached)
     {

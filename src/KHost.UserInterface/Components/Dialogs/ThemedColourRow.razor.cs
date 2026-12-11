@@ -26,6 +26,9 @@ public partial class ThemedColourRow
 
     [Parameter] public string ClearTitle { get; set; } = "Clear this venue's colour";
 
+    /// <summary>The <c>EditVenueModel</c> field the row edits, for the venue dialog's host tag.</summary>
+    [Parameter] public string? Field { get; set; }
+
     /// <summary>The form around the row, told of each pick: the owner's callback writes the model
     /// where the form never sees it.</summary>
     [CascadingParameter] public EditContext? EditContext { get; set; }
