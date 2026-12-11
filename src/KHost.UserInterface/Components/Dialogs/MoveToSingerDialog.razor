@@ -1,4 +1,5 @@
 @inherits DialogBase
+@using KHost.Domain.Services
 
 <Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
     <Header>
@@ -7,24 +8,43 @@
         </span>
     </Header>
     <Body>
-        <input class="kh-form-control @(_rootClassName)__search" type="search" placeholder="Find a singer"
-               aria-label="Find a singer" autofocus @bind="_search" @bind:event="oninput" />
+        <input class="kh-form-control @(_rootClassName)__search" type="search" placeholder="Find or add a singer"
+               aria-label="Find or add a singer" autofocus @bind="_search" @bind:event="oninput" @bind:after="SearchOthersAsync" />
 
-        @{ var shown = Shown(); }
-        @if (shown.Count == 0)
+        @{ var shown = Shown(); var newName = NewSingerName(shown); }
+        @if (shown.Count == 0 && _others.Count == 0 && newName is null)
         {
-            <p class="kh-note @(_rootClassName)__none">@(_singers.Count == 0 ? "Nobody else is in tonight's queue." : "No singer in the queue matches.")</p>
+            <p class="kh-note @(_rootClassName)__none">@(Query.Length == 0 ? "Nobody else is in tonight's queue. Type a name to find or add a singer." : "No other singer matches.")</p>
         }
         <div class="@(_rootClassName)__list" role="list">
             @foreach (var singer in shown)
             {
-                var id = singer.Id;
-                var queued = _counts.GetValueOrDefault(id);
-                <button type="button" class="@(_rootClassName)__singer" role="listitem" @onclick="() => PickAsync(id)"
+                var picked = singer;
+                var queued = _counts.GetValueOrDefault(singer.Id);
+                <button type="button" class="@(_rootClassName)__singer" role="listitem" @onclick="() => PickAsync(SongMoveTarget.Known(picked))"
                         title="@($"Move {SongTitle} to the end of {singer.Name}'s queue")">
                     <Icon Name="person-circle" />
                     <span class="@(_rootClassName)__name">@singer.Name</span>
                     <span class="@(_rootClassName)__queued">@(queued == 0 ? "none queued" : $"{queued} queued")</span>
+                </button>
+            }
+            @foreach (var singer in _others)
+            {
+                var picked = singer;
+                <button type="button" class="@(_rootClassName)__singer @(_rootClassName)__singer--joins" role="listitem" @onclick="() => PickAsync(SongMoveTarget.Known(picked))"
+                        title="@($"Move {SongTitle} to {singer.Name}, who joins the end of tonight's queue")">
+                    <Icon Name="person-plus" />
+                    <span class="@(_rootClassName)__name">@singer.Name</span>
+                    <span class="@(_rootClassName)__queued">joins the queue</span>
+                </button>
+            }
+            @if (newName is not null)
+            {
+                <button type="button" class="@(_rootClassName)__singer @(_rootClassName)__singer--new" role="listitem" @onclick="() => PickAsync(SongMoveTarget.Typed(newName))"
+                        title="@($"Add {newName} as a new singer at the end of tonight's queue, with {SongTitle}")">
+                    <Icon Name="plus-circle" />
+                    <span class="@(_rootClassName)__name">Add “@newName”</span>
+                    <span class="@(_rootClassName)__queued">new singer</span>
                 </button>
             }
         </div>

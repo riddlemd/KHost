@@ -1,3 +1,4 @@
+using KHost.Domain.Services;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
@@ -48,7 +49,7 @@ public interface IDialogService
 
     /// <summary>Asks which singer in tonight's queue a queued song should go to; <paramref name="onPick"/>
     /// gets their id. The singer who has it now is left out.</summary>
-    Task RequestMoveToSingerAsync(string songTitle, Guid fromSingerId, Func<Guid, Task> onPick, Action? onClose = null);
+    Task RequestMoveToSingerAsync(string songTitle, Guid fromSingerId, Func<SongMoveTarget, Task> onPick, Action? onClose = null);
 
     /// <summary>Tells the host playback needs a screen, offering to open the Screens dialog.</summary>
     Task ShowNoScreensAsync();

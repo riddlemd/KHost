@@ -540,6 +540,61 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         return new EnqueueResult(EnqueueResultType.Queued, song);
     }
 
+    public async Task<EnqueueResult?> MoveToSingerAsync(Guid performanceId, SongMoveTarget to)
+    {
+        // A typed name is looked up as the add-singer box does (folding case and accents as the
+        // unique index does), so a name already a singer's goes to them rather than making a twin.
+        KHostUser? created = null;
+        var singerId = to.SingerId
+            ?? (await _usersService.FindByNameAsync(to.Name.Trim()))?.Id
+            ?? (created = await _usersService.CreateAsync(new KHostUser { Name = to.Name.Trim() })).Id;
+
+        var queue = _services.GetService<ISingerQueueService>();
+        var joining = queue is not null && queue.Users.All(user => user.Id != singerId);
+
+        EnqueueResult? result;
+        try
+        {
+            result = await MoveToSingerAsync(performanceId, singerId);
+        }
+        catch
+        {
+            await ForgetAsync(created);
+            throw;
+        }
+
+        if (result?.Type != EnqueueResultType.Queued)
+        {
+            // Refused, declined or nothing to move: the host is left with what they had.
+            await ForgetAsync(created);
+            return result;
+        }
+
+        if (joining)
+        {
+            // Last in line, like any singer added tonight, and selected: the host moved a song to them.
+            await queue!.AddAndSelectUserAsync(singerId);
+            Logger.LogInformation("Singer {SingerId} joined the queue with a moved song{New}", singerId, created is null ? "" : " (new singer)");
+        }
+
+        return result;
+    }
+
+    /// <summary>Removes a singer made for a move that didn't happen. They have no songs or history yet.</summary>
+    private async Task ForgetAsync(KHostUser? created)
+    {
+        if (created is null) return;
+
+        try
+        {
+            await _usersService.DeleteAsync(created.Id);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not remove singer {SingerId}, made for a move that didn't happen", created.Id);
+        }
+    }
+
     /// <summary>The queued song, or null when it can't move to <paramref name="singerId"/>: not queued,
     /// already theirs, or on screen now (resolved here, not injected: playback takes this service).</summary>
     private async Task<Performance?> MovableAsync(Guid performanceId, Guid singerId)

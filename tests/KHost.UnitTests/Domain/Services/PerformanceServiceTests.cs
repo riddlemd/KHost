@@ -1306,4 +1306,147 @@ public class PerformanceServiceTests
         Assert.Null(await _service.MoveToSingerAsync(song.Id, dana.Id));
         Assert.Equal(alex.Id, (await _repository.ReadAsync(song.Id))!.SingerId);
     }
+
+    // --- moving a queued song to a singer not in tonight's queue yet ---
+
+    private ISingerQueueService QueueOf(params KHostUser[] singers)
+    {
+        var queue = Substitute.For<ISingerQueueService>();
+        queue.Users.Returns(singers);
+        _services.GetService(typeof(ISingerQueueService)).Returns(queue);
+        return queue;
+    }
+
+    [Fact]
+    public async Task MoveToSinger_SomeoneOutsideTheQueue_GetsTheSong_ThenJoinsTheEndAndIsSelected()
+    {
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync();
+        var queue = QueueOf(alex);
+        var movedFirst = false;
+        queue.When(q => q.AddAndSelectUserAsync(dana.Id))
+            .Do(_ => movedFirst = _performanceDb.Single(p => p.Id == song.Id).SingerId == dana.Id);
+
+        var result = await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Known(dana));
+
+        Assert.Equal(EnqueueResultType.Queued, result?.Type);
+        await queue.Received(1).AddAndSelectUserAsync(dana.Id);
+        Assert.True(movedFirst);
+        await _usersService.DidNotReceive().CreateAsync(Arg.Any<KHostUser>());
+    }
+
+    /// <summary>A singer already in the queue keeps their place, and the host keeps their selection.</summary>
+    [Fact]
+    public async Task MoveToSinger_SomeoneInTheQueue_IsNotAddedOrSelected()
+    {
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync();
+        var queue = QueueOf(alex, dana);
+
+        Assert.Equal(EnqueueResultType.Queued, (await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Known(dana)))?.Type);
+
+        await queue.DidNotReceiveWithAnyArgs().AddAndSelectUserAsync(default);
+        await queue.DidNotReceiveWithAnyArgs().AddUserAsync(default);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_ATypedNameNobodyHas_BecomesANewSingerWhoGetsTheSong()
+    {
+        var (alex, _, song) = await AlexHandsASongToDanaAsync();
+        var queue = QueueOf(alex);
+        var jordan = new KHostUser { Id = Guid.NewGuid(), Name = "Jordan" };
+        _usersService.CreateAsync(Arg.Is<KHostUser>(u => u.Name == "Jordan")).Returns(jordan);
+        _usersService.ReadAsync(jordan.Id).Returns(jordan);
+
+        var result = await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Typed("  Jordan "));
+
+        Assert.Equal(EnqueueResultType.Queued, result?.Type);
+        Assert.Equal(jordan.Id, _performanceDb.Single(p => p.Id == song.Id).SingerId);
+        Assert.Equal("Jordan", _performanceDb.Single(p => p.Id == song.Id).SungAs);
+        await queue.Received(1).AddAndSelectUserAsync(jordan.Id);
+        await _usersService.DidNotReceive().DeleteAsync(Arg.Any<Guid>());
+    }
+
+    /// <summary>A typed name that is already a singer's (case and accents folded by the lookup) goes
+    /// to them rather than making a twin.</summary>
+    [Fact]
+    public async Task MoveToSinger_ATypedNameThatIsAlreadyASingers_GoesToThem()
+    {
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync();
+        var queue = QueueOf(alex);
+        _usersService.FindByNameAsync("dana").Returns(dana);
+
+        await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Typed("dana"));
+
+        Assert.Equal(dana.Id, _performanceDb.Single(p => p.Id == song.Id).SingerId);
+        await _usersService.DidNotReceive().CreateAsync(Arg.Any<KHostUser>());
+        await queue.Received(1).AddAndSelectUserAsync(dana.Id);
+    }
+
+    /// <summary>Refused by the venue's rules: nothing changes, so a singer made for the move is
+    /// removed again and nobody joins the queue.</summary>
+    [Fact]
+    public async Task MoveToSinger_Refused_LeavesNoNewSingerAndAddsNobody()
+    {
+        _venue.Settings.RefuseSongQueuedForAnotherSinger = true;
+        var mediaId = Guid.NewGuid();
+        var (alex, _, song) = await AlexHandsASongToDanaAsync(mediaId);
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = mediaId, QueuePosition = 1 });
+        var queue = QueueOf(alex);
+        var jordan = new KHostUser { Id = Guid.NewGuid(), Name = "Jordan" };
+        _usersService.CreateAsync(Arg.Any<KHostUser>()).Returns(jordan);
+
+        var result = await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Typed("Jordan"));
+
+        Assert.Equal(EnqueueResultType.QueuedForAnotherSinger, result?.Type);
+        Assert.Equal(alex.Id, _performanceDb.Single(p => p.Id == song.Id).SingerId);
+        await _usersService.Received(1).DeleteAsync(jordan.Id);
+        await queue.DidNotReceiveWithAnyArgs().AddAndSelectUserAsync(default);
+    }
+
+    /// <summary>A known singer outside the queue, refused: they stay out of it and stay a singer.</summary>
+    [Fact]
+    public async Task MoveToSinger_RefusedForAKnownSinger_KeepsThemButLeavesThemOut()
+    {
+        var mediaId = Guid.NewGuid();
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync(mediaId);
+        await EnqueueMediaAsync(dana.Id, mediaId);
+        var queue = QueueOf(alex);
+
+        Assert.Equal(EnqueueResultType.AlreadyQueued, (await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Known(dana)))?.Type);
+
+        await _usersService.DidNotReceive().DeleteAsync(Arg.Any<Guid>());
+        await queue.DidNotReceiveWithAnyArgs().AddAndSelectUserAsync(default);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_DeclinedAtTheWarning_LeavesNoNewSinger()
+    {
+        var mediaId = Guid.NewGuid();
+        var (alex, _, song) = await AlexHandsASongToDanaAsync(mediaId);
+        await EnqueueMediaAsync(Guid.NewGuid(), mediaId);
+        _venue.Settings.WarnOnDuplicateSong = true;
+        _interactions.RequestAsync(Arg.Any<ConfirmDuplicateSongRequest>()).Returns(false);
+        var queue = QueueOf(alex);
+        var jordan = new KHostUser { Id = Guid.NewGuid(), Name = "Jordan" };
+        _usersService.CreateAsync(Arg.Any<KHostUser>()).Returns(jordan);
+
+        Assert.Equal(EnqueueResultType.DeclinedAtWarning, (await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Typed("Jordan")))?.Type);
+
+        await _usersService.Received(1).DeleteAsync(jordan.Id);
+        await queue.DidNotReceiveWithAnyArgs().AddAndSelectUserAsync(default);
+    }
+
+    [Fact]
+    public async Task MoveToSinger_NothingToMove_LeavesNoNewSinger()
+    {
+        var (alex, _, song) = await AlexHandsASongToDanaAsync();
+        await _service.DequeueAsync(alex.Id, song.Id);
+        var queue = QueueOf(alex);
+        var jordan = new KHostUser { Id = Guid.NewGuid(), Name = "Jordan" };
+        _usersService.CreateAsync(Arg.Any<KHostUser>()).Returns(jordan);
+
+        Assert.Null(await _service.MoveToSingerAsync(song.Id, SongMoveTarget.Typed("Jordan")));
+
+        await _usersService.Received(1).DeleteAsync(jordan.Id);
+        await queue.DidNotReceiveWithAnyArgs().AddAndSelectUserAsync(default);
+    }
 }
