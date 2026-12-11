@@ -62,7 +62,7 @@ public class UsersServiceStoreTests : IDisposable
     public async Task UpdateAsync_ChangedGroups_AddsAndRemovesMembership()
     {
         var hosts = new KHostUserGroup { Name = "Bar staff" };
-        var regulars = new KHostUserGroup { Name = "Regulars" };
+        var regulars = new KHostUserGroup { Name = "Karaoke club" };
         var ada = new KHostUser { Name = "Ada" };
         await _database.SeedAsync(hosts, regulars, ada);
         await _groups.AddUserToGroupAsync(ada.Id, hosts.Id);

@@ -283,8 +283,8 @@ internal class DefaultContext : DbContext
                 new
                 {
                     Id = new Guid("00000000-0000-0000-0000-000000000001"),
-                    Name = "Admin",
-                    NameFolded = "admin",
+                    Name = "Admins",
+                    NameFolded = "admins",
                     Description = "Full access to all management features",
                     // Staff, not somebody waiting to sing.
                     ExcludeFromSingerQueue = true
@@ -292,8 +292,8 @@ internal class DefaultContext : DbContext
                 new
                 {
                     Id = new Guid("00000000-0000-0000-0000-000000000002"),
-                    Name = "Regular",
-                    NameFolded = "regular",
+                    Name = "Regulars",
+                    NameFolded = "regulars",
                     Description = "Frequent singer",
                     ExcludeFromSingerQueue = false
                 },

@@ -124,16 +124,16 @@ namespace KHost.DataAccess.Migrations
                             Id = new Guid("00000000-0000-0000-0000-000000000001"),
                             Description = "Full access to all management features",
                             ExcludeFromSingerQueue = true,
-                            Name = "Admin",
-                            NameFolded = "admin"
+                            Name = "Admins",
+                            NameFolded = "admins"
                         },
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0000-000000000002"),
                             Description = "Frequent singer",
                             ExcludeFromSingerQueue = false,
-                            Name = "Regular",
-                            NameFolded = "regular"
+                            Name = "Regulars",
+                            NameFolded = "regulars"
                         },
                         new
                         {

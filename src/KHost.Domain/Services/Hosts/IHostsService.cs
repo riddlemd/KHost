@@ -56,6 +56,6 @@ public sealed record SelectedHostChanged;
 /// <summary>The built-in group whose members can be picked as tonight's host.</summary>
 public static class HostsGroup
 {
-    /// <summary>Seeded by the <c>AddHosts</c> migration beside the Admin and Regular groups.</summary>
+    /// <summary>Seeded by the <c>AddHosts</c> migration beside the Admins and Regulars groups.</summary>
     public static readonly Guid Id = new("00000000-0000-0000-0000-000000000003");
 }

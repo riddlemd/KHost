@@ -205,7 +205,7 @@ public class UsersRepositoryTests : IDisposable
     public async Task Search_WithSingersOnly_LeavesOutMembersOfAnExcludedGroup()
     {
         var staff = new KHostUserGroup { Name = "Staff", ExcludeFromSingerQueue = true };
-        var regulars = new KHostUserGroup { Name = "Regulars" };
+        var regulars = new KHostUserGroup { Name = "Karaoke club" };
         // One call: a group handed to a second context is untracked, so EF inserts it again and
         // trips the unique name index.
         await _database.SeedAsync(
@@ -402,7 +402,7 @@ public class UsersRepositoryTests : IDisposable
     public async Task DeleteUnsungAsync_ASingerInAGroup_IsKept()
     {
         var member = User("Member");
-        member.Groups.Add(new KHostUserGroup { Name = "Regulars" });
+        member.Groups.Add(new KHostUserGroup { Name = "Karaoke club" });
         await _database.SeedAsync(member);
 
         await _repository.DeleteUnsungAsync([]);
