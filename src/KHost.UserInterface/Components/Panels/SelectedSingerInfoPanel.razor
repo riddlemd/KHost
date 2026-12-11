@@ -216,9 +216,9 @@
                                             <Icon Name="pencil-square" /> Edit Performance
                                         </button>
                                         <button class="kh-selected-singer-info-panel__move-singer-btn kh-button kh-button--primary"
-                                                disabled="@(isCurrent || !HasAnotherSinger(selected))"
+                                                disabled="@isCurrent"
                                                 @onclick="() => OpenMoveToSingerAsync(performance, rowMedia, selected)"
-                                                title="@MoveToSingerTooltip(isCurrent, selected)">
+                                                title="@MoveToSingerTooltip(isCurrent)">
                                             <Icon Name="arrow-left-right" /> Move to singer…
                                         </button>
                                     </Buttons>

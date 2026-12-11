@@ -1,3 +1,4 @@
+using KHost.Domain.Services;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
@@ -111,7 +112,7 @@ public class DialogService : IDialogService
         return Task.CompletedTask;
     }
 
-    public Task RequestMoveToSingerAsync(string songTitle, Guid fromSingerId, Func<Guid, Task> onPick, Action? onClose = null)
+    public Task RequestMoveToSingerAsync(string songTitle, Guid fromSingerId, Func<SongMoveTarget, Task> onPick, Action? onClose = null)
     {
         _logger.LogDebug("Dialog requested: {DialogType}", nameof(MoveToSingerDialog));
         Show(new MoveToSingerDialog.DialogRequest(songTitle, fromSingerId, onPick, onClose), onClose);

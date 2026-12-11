@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.UserInterface.Models;
 using KHost.Abstractions.Services;
@@ -238,14 +239,11 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
             ? "This song is on screen. Change it with the song controls."
             : "Change the name, key, tempo, levels and background this song will be sung with";
 
-    // --- handing a queued song to another singer in tonight's queue ---
+    // --- handing a queued song to another singer, in tonight's queue or not yet ---
 
-    private bool HasAnotherSinger(KHostUser singer) => SingerQueueService.Users.Any(u => u.Id != singer.Id);
-
-    private string MoveToSingerTooltip(bool isCurrent, KHostUser singer)
+    private static string MoveToSingerTooltip(bool isCurrent)
         => isCurrent ? "This song is on screen now."
-            : !HasAnotherSinger(singer) ? "Nobody else is in tonight's queue."
-            : "Give this song to another singer in tonight's queue";
+            : "Give this song to another singer, in tonight's queue or not yet";
 
     private Task OpenMoveToSingerAsync(Performance performance, Media? media, KHostUser from)
     {
@@ -255,19 +253,30 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         return DialogService.RequestMoveToSingerAsync(title, from.Id, to => MoveToSingerAsync(performance, title, to));
     }
 
-    private async Task MoveToSingerAsync(Performance performance, string title, Guid to)
+    private async Task MoveToSingerAsync(Performance performance, string title, SongMoveTarget to)
     {
-        var result = await SongMover.MoveToSingerAsync(performance.Id, to);
+        EnqueueResult? result;
+        try
+        {
+            result = await SongMover.MoveToSingerAsync(performance.Id, to);
+        }
+        catch (KHostException taken)
+        {
+            // A new name taken between the lookup and the create: the host's to correct.
+            Flash.Show(taken.WhatHappened, FlashType.Warning);
+            return;
+        }
 
         string NameOf(Guid id) => SingerQueueService.Users.FirstOrDefault(u => u.Id == id)?.Name ?? "Another singer";
+        var toName = to.Name;
 
         switch (result?.Type)
         {
             case EnqueueResultType.Queued:
-                Flash.Show($"{title} moved to {NameOf(to)}'s queue.", FlashType.Success);
+                Flash.Show($"{title} moved to {toName}'s queue.", FlashType.Success);
                 break;
             case EnqueueResultType.AlreadyQueued:
-                Flash.Show($"{NameOf(to)} already has {title} queued.", FlashType.Warning);
+                Flash.Show($"{toName} already has {title} queued.", FlashType.Warning);
                 break;
             case EnqueueResultType.QueuedForAnotherSinger:
                 var holder = result.Conflict is { } conflict ? NameOf(conflict.SingerId) : "Another singer";
