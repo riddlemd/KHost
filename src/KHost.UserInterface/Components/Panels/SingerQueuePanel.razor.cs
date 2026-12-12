@@ -64,6 +64,9 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     // The selected venue's (or tonight's host's) rounding, read with the venue's other settings.
     private EstimatedWaitRounding _ewtRounding;
+
+    // ...and its changeover, as the nearest choice Edit Venue offers.
+    private int _ewtGapSeconds;
     // App Settings → Interface, read at the click so a save applies at once.
     private bool PromptBeforeRemovingSinger => AppSettings.Current.PromptBeforeRemovingSinger;
     private Guid? _lastScrolledSingerId;
@@ -234,13 +237,13 @@ public partial class SingerQueuePanel : IAsyncDisposable
     }
 
     /// <summary>Each singer's estimated wait, in queue order: the length of the next song of
-    /// everyone above them, plus the App Setting's changeover for each of those who has one.
+    /// everyone above them, plus the venue's changeover for each of those who has one.
     /// One pass per render, not one per row.</summary>
-    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users, AppSettings settings)
+    private TimeSpan[] EstimatedWaits(IReadOnlyList<KHostUser> users)
     {
         var waits = new TimeSpan[users.Count];
         var total = TimeSpan.Zero;
-        var changeover = TimeSpan.FromSeconds(settings.EstimatedWaitGapSeconds);
+        var changeover = TimeSpan.FromSeconds(_ewtGapSeconds);
 
         for (var i = 0; i < users.Count; i++)
         {
@@ -323,6 +326,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
         _showEwt = venue?.Settings.ShowEstimatedWaitTime ?? true;
         _ewtRounding = venue?.Settings.EstimatedWaitRounding ?? EstimatedWaitRounding.Off;
+        _ewtGapSeconds = EstimatedWaitGap.NearestChoice(venue?.Settings.EstimatedWaitGapSeconds ?? 0);
 
         var venues = await VenuesService.ReadAllAsync(pageSize: 0);
         _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);

@@ -106,6 +106,40 @@ public class EditVenueDialogHostingDashboardTests : BunitContext
         Assert.Equal(now, saved!.Settings.EstimatedWaitRounding);
     }
 
+    // --- Singer changeover modifier (Queue behavior, under the rounding it is applied before) ---
+
+    private const string ChangeoverSelector = "select#venue-estimated-wait-gap";
+
+    [Fact]
+    public void Changeover_OffersEveryChoice_OffForAVenueThatNeverChose_UnderTheRounding()
+    {
+        var cut = Render(new Venue.VenueSettings());
+
+        var select = cut.Find(ChangeoverSelector);
+        var row = select.Closest(".kh-venue-settings__row")!;
+
+        Assert.Equal(EstimatedWaitGap.Choices.Select(EstimatedWaitGap.Label), cut.FindAll($"{ChangeoverSelector} option").Select(o => o.TextContent.Trim()));
+        Assert.Equal("0", select.GetAttribute("value"));
+        Assert.Contains("Singer changeover modifier", row.TextContent);
+        Assert.Contains("Applied before Estimate rounding", Squash(row.QuerySelector(".kh-note")!.TextContent));
+        Assert.Contains("Estimate rounding", row.PreviousElementSibling!.TextContent);
+    }
+
+    [Theory]
+    [InlineData(0, 90)]
+    [InlineData(300, 0)]
+    public async Task Changeover_Changed_ReachesTheSavedVenue(int was, int now)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { EstimatedWaitGapSeconds = was }, venue => saved = venue);
+        Assert.Equal(was.ToString(System.Globalization.CultureInfo.InvariantCulture), cut.Find(ChangeoverSelector).GetAttribute("value"));
+
+        cut.Find(ChangeoverSelector).Change(now.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(now, saved!.Settings.EstimatedWaitGapSeconds);
+    }
+
     private static string Squash(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)

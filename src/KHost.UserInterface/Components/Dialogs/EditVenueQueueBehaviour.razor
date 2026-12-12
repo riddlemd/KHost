@@ -90,6 +90,22 @@
                 }
             </InputSelect>
         </div>
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-estimated-wait-gap" class="kh-form-label">Singer changeover modifier<HostOverrideTag Field="@nameof(EditVenueModel.EstimatedWaitGapSeconds)" /></label>
+                <span class="kh-note">
+                    Added to the estimated wait for each singer ahead with a song queued:
+                    the time to call the next name, get them up and start the song.
+                    Applied before Estimate rounding.
+                </span>
+            </span>
+            <InputSelect id="venue-estimated-wait-gap" class="kh-form-select" @bind-Value="Model.EstimatedWaitGapSeconds">
+                @foreach (var seconds in EstimatedWaitGap.Choices)
+                {
+                    <option value="@seconds">@EstimatedWaitGap.Label(seconds)</option>
+                }
+            </InputSelect>
+        </div>
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
                 Allow Singer Aliases<HostOverrideTag Field="@nameof(EditVenueModel.AllowAliases)" />

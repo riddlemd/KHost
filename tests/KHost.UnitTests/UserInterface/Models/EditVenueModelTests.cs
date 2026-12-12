@@ -74,6 +74,20 @@ public class EditVenueModelTests
         Assert.Equal(EstimatedWaitRounding.Off, model.EstimatedWaitRounding);
     }
 
+    /// <summary>A hand-edited changeover opens as the nearest choice, so the select never opens blank.</summary>
+    [Theory]
+    [InlineData(100, 90)]
+    [InlineData(999, 300)]
+    [InlineData(-5, 0)]
+    public void From_AChangeoverThatIsNoChoice_OpensAsTheNearest(int saved, int expected)
+    {
+        var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { EstimatedWaitGapSeconds = saved } };
+
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+
+        Assert.Equal(expected, model.EstimatedWaitGapSeconds);
+    }
+
     /// <summary>The settings a venue placed things with before the layout. The layout owns them now:
     /// the model writes each from it on save.</summary>
     private static readonly string[] LegacyPlacement =
@@ -367,6 +381,7 @@ public class EditVenueModelTests
         ColorBlindFriendlyLyrics = true,
         SongControlStyle = SongControlStyle.Dials,
         EstimatedWaitRounding = EstimatedWaitRounding.TenMinutes,
+        EstimatedWaitGapSeconds = 90,
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,

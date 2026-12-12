@@ -420,4 +420,78 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
 
         Assert.Contains("EstimatedWaitRounding", await File.ReadAllTextAsync(OverlayPath));
     }
+
+    // --- Singer changeover modifier (Console section) ---
+
+    [Fact]
+    public async Task RunAsync_AChangeover_IsGivenToEveryVenue_ThenForgotten()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitGapSeconds": 120, "ShowLyricsOffsetControl": true } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(120, _bar.Settings.EstimatedWaitGapSeconds);
+        Assert.Equal(120, _club.Settings.EstimatedWaitGapSeconds);
+        Assert.Null(_configuration!["Console:EstimatedWaitGapSeconds"]);
+        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+    }
+
+    /// <summary>Once only: a venue that chose another changeover since keeps it.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnChangeover()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitGapSeconds": 120 } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.EstimatedWaitGapSeconds = 30;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(30, _bar.Settings.EstimatedWaitGapSeconds);
+    }
+
+    /// <summary>Off is what every venue already adds, and App Settings read a value that is no number,
+    /// or one nearest Off, as Off: none is written onto a venue.</summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("a while")]
+    [InlineData("10")]
+    [InlineData("-60")]
+    public async Task RunAsync_OffOrAnUnreadableChangeover_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Console": { "EstimatedWaitGapSeconds": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(0, _bar.Settings.EstimatedWaitGapSeconds);
+        Assert.Null(_configuration!["Console:EstimatedWaitGapSeconds"]);
+    }
+
+    /// <summary>As App Settings honoured it: the nearest choice.</summary>
+    [Theory]
+    [InlineData("100", 90)]
+    [InlineData("999", 300)]
+    [InlineData("45", 30)]
+    public async Task RunAsync_AChangeover_IsCarriedAsTheNearestChoice(string saved, int expected)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Console": { "EstimatedWaitGapSeconds": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(expected, _bar.Settings.EstimatedWaitGapSeconds);
+    }
+
+    /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheChangeoverForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitGapSeconds": 60 } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        Assert.Contains("EstimatedWaitGapSeconds", await File.ReadAllTextAsync(OverlayPath));
+    }
 }

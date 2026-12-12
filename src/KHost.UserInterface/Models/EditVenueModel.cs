@@ -185,6 +185,9 @@ public class EditVenueModel
 
     public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
 
+    /// <summary>One of <see cref="EstimatedWaitGap.Choices"/>.</summary>
+    public int EstimatedWaitGapSeconds { get; set; }
+
     /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
@@ -303,6 +306,8 @@ public class EditVenueModel
             SongControlStyle = settings.SongControlStyle,
             // A number naming no choice opens as Off, as App Settings read it, so the select never opens blank.
             EstimatedWaitRounding = Enum.IsDefined(settings.EstimatedWaitRounding) ? settings.EstimatedWaitRounding : EstimatedWaitRounding.Off,
+            // The nearest the select offers, as the queue counts it, so a hand-edited number still shows.
+            EstimatedWaitGapSeconds = EstimatedWaitGap.NearestChoice(settings.EstimatedWaitGapSeconds),
             NextSingerBackground = settings.NextSingerBackground,
             AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
@@ -387,6 +392,7 @@ public class EditVenueModel
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
         venue.Settings.SongControlStyle = SongControlStyle;
         venue.Settings.EstimatedWaitRounding = EstimatedWaitRounding;
+        venue.Settings.EstimatedWaitGapSeconds = EstimatedWaitGapSeconds;
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.

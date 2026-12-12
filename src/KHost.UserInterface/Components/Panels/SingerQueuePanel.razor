@@ -49,9 +49,7 @@
 
         @{
             var users = SingerQueueService.Users;
-            // One read per draw, not one per row: each read copies the settings.
-            var settings = AppSettings.Current;
-            var waits = EstimatedWaits(users, settings);
+            var waits = EstimatedWaits(users);
         }
         @foreach (var (user, userIdx) in users.Select((u, i) => (u, i)))
         {

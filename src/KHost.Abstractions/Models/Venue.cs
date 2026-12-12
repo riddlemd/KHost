@@ -91,6 +91,13 @@ public class Venue : RepositoryModel
         /// hover text keeps the exact figure.</remarks>
         public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
 
+        /// <summary>Seconds added to a singer's estimated wait at this venue for each singer ahead with
+        /// a song queued: the changeover (calling the name, the walk up, the song loading) that song
+        /// lengths alone leave out. Zero (Off) when unset.</summary>
+        /// <remarks>The console offers Off and half a minute to five, and counts any other number as the
+        /// nearest of those. Applied before <see cref="EstimatedWaitRounding"/>.</remarks>
+        public int EstimatedWaitGapSeconds { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

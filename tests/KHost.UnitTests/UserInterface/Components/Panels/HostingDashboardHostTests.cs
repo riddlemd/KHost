@@ -144,4 +144,26 @@ public class HostingDashboardHostTests : BunitContext
 
         panel.WaitForAssertion(() => Assert.Equal("5 min", BobsWait(panel)));
     }
+
+    [Fact]
+    public async Task Changeover_AHostWhoKeepsTheirOwn_AddsTheirs()
+    {
+        _hostRows[_mike.Id] = """{"EstimatedWaitGapSeconds":60}""";
+        await _hosts.SelectHostAsync(_mike.Id);
+
+        var panel = RenderQueue();
+
+        panel.WaitForAssertion(() => Assert.Equal("05:05", BobsWait(panel)));
+        Assert.Equal(0, _stored.Settings.EstimatedWaitGapSeconds);
+    }
+
+    [Fact]
+    public void Changeover_NoHost_AddsTheVenues()
+    {
+        _stored.Settings.EstimatedWaitGapSeconds = 30;
+
+        var panel = RenderQueue();
+
+        panel.WaitForAssertion(() => Assert.Equal("04:35", BobsWait(panel)));
+    }
 }

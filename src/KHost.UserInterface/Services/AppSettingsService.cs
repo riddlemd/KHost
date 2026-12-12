@@ -100,7 +100,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         PageSize("PerformanceHistory", s => s.PerformanceHistoryPageSize, AppSettings.DefaultPerformanceHistoryPageSize),
 
         Flag("Console", "ShowLyricsOffsetControl", s => s.ShowLyricsOffsetControl),
-        Int("Console", "EstimatedWaitGapSeconds", s => s.EstimatedWaitGapSeconds, 0, EstimatedWaitGapChoice),
 
         Flag("Interface", "CloseDialogsOnOutsideClick", s => s.CloseDialogsOnOutsideClick),
         PromptBeforeRemovingSinger,
@@ -238,10 +237,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     // Read as well as save: a hand-edited value the select does not offer would show as none of them.
     private static double BreakMusicFadeChoice(double seconds) =>
         AppSettings.BreakMusicFadeChoices.MinBy(choice => Math.Abs(choice - seconds));
-
-    // Read as well as save: a hand-edited value the select does not offer would show as none of them.
-    private static int EstimatedWaitGapChoice(int seconds) =>
-        AppSettings.EstimatedWaitGapChoices.MinBy(choice => Math.Abs(choice - seconds));
 
     // Read as well as save: a hand-edited value outside the choices reads as the nearest one.
     private static int OutroStopChoice(int seconds) =>

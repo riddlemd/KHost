@@ -66,11 +66,6 @@ public sealed record AppSettings
     /// The offset itself is the venue's (Edit Venue → General).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
 
-    /// <summary>Seconds added to a singer's estimated wait for each singer ahead of them: the
-    /// changeover (calling the name, the walk up, the song loading) that song lengths alone leave
-    /// out. Zero leaves the estimate as the songs alone. One of <see cref="EstimatedWaitGapChoices"/>.</summary>
-    public int EstimatedWaitGapSeconds { get; set; }
-
     /// <summary>Whether a click on the dimmed area around a dialog closes it, as Esc does.</summary>
     /// <remarks>Off by default: a stray click beside a dialog should not cost the host what they had open.
     /// An edit dialog with changes still asks first, as it does on Esc.</remarks>
@@ -170,9 +165,6 @@ public sealed record AppSettings
     /// <summary>The break music fades the page offers, shortest first; none cuts at once.</summary>
     /// <remarks>Short: a suspend waits out the fade before the singer is heard.</remarks>
     public static readonly IReadOnlyList<double> BreakMusicFadeChoices = [0, 0.5, 1, 1.5, 2, 3, 4, 5];
-
-    /// <summary>Off, then changeovers from half a minute to five.</summary>
-    public static readonly IReadOnlyList<int> EstimatedWaitGapChoices = [0, 30, 60, 90, 120, 180, 240, 300];
 
     /// <summary>Off, then each whole second up to <see cref="OutroStop.MaxSeconds"/>.</summary>
     public static readonly IReadOnlyList<int> OutroStopChoices = [.. Enumerable.Range(0, OutroStop.MaxSeconds + 1)];
