@@ -382,6 +382,7 @@ public class EditVenueModelTests
         SongControlStyle = SongControlStyle.Dials,
         EstimatedWaitRounding = EstimatedWaitRounding.TenMinutes,
         EstimatedWaitGapSeconds = 90,
+        DefaultSearchMode = "ExampleMediaProvider",
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,

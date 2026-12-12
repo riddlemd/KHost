@@ -166,4 +166,54 @@ public class HostingDashboardHostTests : BunitContext
 
         panel.WaitForAssertion(() => Assert.Equal("04:35", BobsWait(panel)));
     }
+
+    // --- Song Search's default mode ---
+
+    private IRenderedComponent<MediaSearchPanel> RenderSearch()
+    {
+        var local = Substitute.For<IMediaProvider>();
+        local.SourceName.Returns(KHost.UserInterface.Models.SearchModes.Local);
+        local.DisplayName.Returns("Local");
+        var example = Substitute.For<IMediaProvider>();
+        example.SourceName.Returns("ExampleMediaProvider");
+        example.DisplayName.Returns("Example");
+        IReadOnlyList<IMediaProvider> providers = [local, example];
+
+        var search = Substitute.For<IMediaSearchService>();
+        search.Providers.Returns(providers);
+        var queue = Substitute.For<ISingerQueueService>();
+        queue.Users.Returns(_ => []);
+        var performances = Substitute.For<IPerformanceService>();
+        performances.ReadQueuedAsync().Returns([]);
+
+        Services.AddSingleton(search);
+        Services.AddSingleton(queue);
+        Services.AddSingleton(performances);
+        Services.AddSingleton<KHost.UserInterface.Services.IControlState>(new KHost.UserInterface.Services.ControlState());
+        Services.AddSingleton(Substitute.For<ICacheService>());
+
+        return Render<MediaSearchPanel>();
+    }
+
+    [Fact]
+    public async Task DefaultSearchMode_AHostWhoKeepsTheirOwn_StartsSongSearchThere()
+    {
+        _hostRows[_mike.Id] = """{"DefaultSearchMode":"ExampleMediaProvider"}""";
+        await _hosts.SelectHostAsync(_mike.Id);
+
+        var panel = RenderSearch();
+
+        Assert.Equal("Example", panel.Find(".kh-split-btn__primary").TextContent.Trim());
+        Assert.Null(_stored.Settings.DefaultSearchMode);
+    }
+
+    [Fact]
+    public void DefaultSearchMode_NoHost_TakesTheVenues()
+    {
+        _stored.Settings.DefaultSearchMode = "ExampleMediaProvider";
+
+        var panel = RenderSearch();
+
+        Assert.Equal("Example", panel.Find(".kh-split-btn__primary").TextContent.Trim());
+    }
 }

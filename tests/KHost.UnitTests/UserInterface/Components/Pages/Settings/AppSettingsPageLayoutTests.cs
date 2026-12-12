@@ -19,7 +19,6 @@ public class AppSettingsPageLayoutTests : BunitContext
         "dynamic-lead-ins",
         "dynamic-lead-in-pause",
         "lead-in-grace",
-        "default-search-mode",
     ];
 
     private readonly IAppSettingsService _settings = Substitute.For<IAppSettingsService>();
@@ -37,7 +36,6 @@ public class AppSettingsPageLayoutTests : BunitContext
 
         Services.AddSingleton(_settings);
         Services.AddFFmpegSection();
-        Services.AddSearchSection();
         Services.AddBreakMusicSection();
     }
 
@@ -66,17 +64,17 @@ public class AppSettingsPageLayoutTests : BunitContext
         var grid = page.Find(".kh-app-settings__grid");
         var panels = grid.QuerySelectorAll(":scope > .kh-app-settings__panel");
 
-        // Interface, Screens, Updates, Playback, Lyrics, Break music, New venues, Ads, Hosting Dashboard, Pagination, Media, FFmpeg, Video, Beta: one panel each, not folded
+        // Interface, Screens, Updates, Playback, Lyrics, Break music, New venues, Ads, Pagination, Media, FFmpeg, Video, Beta: one panel each, not folded
         // two-to-a-card, and every one is a direct child of the grid so the CSS grid actually
         // lays them out rather than a wrapper it never sees.
-        Assert.Equal(14, panels.Length);
+        Assert.Equal(13, panels.Length);
         Assert.All(panels, panel => Assert.Contains("kh-card", panel.ClassList));
 
         var titles = panels
             .Select(panel => panel.QuerySelector(".kh-card__title")?.TextContent.Trim())
             .ToList();
         Assert.Equal(
-            ["Interface", "Screens", "Updates", "Playback", "Lyrics", "Break music", "New venues", "Ads", "Hosting Dashboard", "Pagination", "Media", "FFmpeg", "Video", "Beta"],
+            ["Interface", "Screens", "Updates", "Playback", "Lyrics", "Break music", "New venues", "Ads", "Pagination", "Media", "FFmpeg", "Video", "Beta"],
             titles);
     }
 
@@ -115,6 +113,7 @@ public class AppSettingsPageLayoutTests : BunitContext
     [InlineData("colour-blind-lyrics")]
     [InlineData("estimated-wait-rounding")]
     [InlineData("estimated-wait-gap")]
+    [InlineData("default-search-mode")]
     public void MovedToTheVenue_HasNoRowHere(string id)
         => Assert.Empty(Render<AppSettingsPage>().FindAll($"#{id}"));
 

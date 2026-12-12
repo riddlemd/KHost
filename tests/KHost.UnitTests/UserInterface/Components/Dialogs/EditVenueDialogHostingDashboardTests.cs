@@ -39,6 +39,21 @@ public class EditVenueDialogHostingDashboardTests : BunitContext
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
         Services.AddSingleton(plugins);
+
+        // Built ahead of Returns(): configuring a provider substitute inside that call's argument
+        // list would consume the "last call" Returns() needs for Providers itself.
+        IReadOnlyList<IMediaProvider> providers = [Provider(SearchModes.Local, "Local"), Provider("ExampleMediaProvider", "Example")];
+        var search = Substitute.For<IMediaSearchService>();
+        search.Providers.Returns(providers);
+        Services.AddSingleton(search);
+    }
+
+    private static IMediaProvider Provider(string sourceName, string displayName)
+    {
+        var provider = Substitute.For<IMediaProvider>();
+        provider.SourceName.Returns(sourceName);
+        provider.DisplayName.Returns(displayName);
+        return provider;
     }
 
     // --- Song controls ---
@@ -138,6 +153,43 @@ public class EditVenueDialogHostingDashboardTests : BunitContext
         await cut.Find("form").SubmitAsync();
 
         Assert.Equal(now, saved!.Settings.EstimatedWaitGapSeconds);
+    }
+
+    // --- Default search mode (Hosting Dashboard, under song controls) ---
+
+    private const string SearchModeSelector = "select#venue-default-search-mode";
+
+    /// <summary>"Remember" first, then every mode Song Search offers, Local included, as App Settings
+    /// listed them; Local for a venue that never chose.</summary>
+    [Fact]
+    public void DefaultSearchMode_ListsRememberThenEveryLoadedMode_LocalForAVenueThatNeverChose()
+    {
+        var cut = Render(new Venue.VenueSettings());
+
+        var options = cut.FindAll($"{SearchModeSelector} option");
+        var row = cut.Find(SearchModeSelector).Closest(".kh-venue-settings__row")!;
+
+        Assert.Equal([SearchModes.Remember, SearchModes.Local, "ExampleMediaProvider"], options.Select(o => o.GetAttribute("value")));
+        Assert.Equal(["Remember the last one used", "Local", "Example"], options.Select(o => o.TextContent.Trim()));
+        Assert.Equal(SearchModes.Local, cut.Find(SearchModeSelector).GetAttribute("value"));
+        Assert.Contains("What Song Search starts in", Squash(row.QuerySelector(".kh-note")!.TextContent));
+        Assert.Contains("Song controls", row.PreviousElementSibling!.TextContent);
+    }
+
+    /// <summary>Local is what a venue that never chose starts in, so it is saved as unset.</summary>
+    [Theory]
+    [InlineData(null, "ExampleMediaProvider", "ExampleMediaProvider")]
+    [InlineData(null, SearchModes.Remember, SearchModes.Remember)]
+    [InlineData("ExampleMediaProvider", SearchModes.Local, null)]
+    public async Task DefaultSearchMode_Changed_ReachesTheSavedVenue(string? was, string now, string? stored)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { DefaultSearchMode = was }, venue => saved = venue);
+
+        cut.Find(SearchModeSelector).Change(now);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(stored, saved!.Settings.DefaultSearchMode);
     }
 
     private static string Squash(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

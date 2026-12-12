@@ -1,14 +1,17 @@
 using Bunit;
+using KHost.Abstractions.Messaging.Messages;
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.MediaProviders;
 using KHost.UserInterface.Components.Panels;
+using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>App Settings' "Default search mode" (TODO 67): a fixed mode, or "Remember" reading and
-/// writing a per-machine cache entry.</summary>
+/// <summary>The venue's "Default search mode" (TODO 67; tonight's host's when they keep one): a fixed
+/// mode, or "Remember" reading and writing a per-machine cache entry.</summary>
 public class MediaSearchPanelDefaultSearchModeTests : BunitContext
 {
     private const string PrimarySelector = ".kh-split-btn__primary";
@@ -20,13 +23,18 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
     private const string CacheKey = "search-mode-last-used";
 
     private readonly IMediaSearchService _search = Substitute.For<IMediaSearchService>();
-    private readonly IAppSettingsService _appSettings = Substitute.For<IAppSettingsService>();
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+    private readonly KHostTestServices _defaults;
+
+    /// <summary>The selected venue (or tonight's host over it); a test sets its mode.</summary>
+    private Venue? _venue = new() { Name = "Bar 21" };
     private readonly ICacheService _cache = Substitute.For<ICacheService>();
     private readonly ControlState _controlState = new();
 
     public MediaSearchPanelDefaultSearchModeTests()
     {
-        this.AddKHostTestDefaults();
+        _defaults = this.AddKHostTestDefaults();
+        _venues.ReadSelectedVenueAsync().Returns(_ => _venue);
 
         var local = Substitute.For<IMediaProvider>();
         local.SourceName.Returns(LocalSource);
@@ -50,14 +58,14 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
         Services.AddSingleton(queue);
         Services.AddSingleton(performances);
         Services.AddSingleton<IControlState>(_controlState);
-        Services.AddSingleton(_appSettings);
+        Services.AddSingleton(_venues);
         Services.AddSingleton(_cache);
     }
 
     [Fact]
     public void FixedDefault_StartsThePanelInTheConfiguredMode()
     {
-        _appSettings.Current.Returns(new AppSettings { DefaultSearchMode = ExampleSource });
+        _venue!.Settings.DefaultSearchMode = ExampleSource;
 
         var panel = Render<MediaSearchPanel>();
 
@@ -69,7 +77,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
     [Fact]
     public void FixedDefault_NamingAProviderNoLongerLoaded_FallsBackToLocal()
     {
-        _appSettings.Current.Returns(new AppSettings { DefaultSearchMode = "AnUninstalledPlugin" });
+        _venue!.Settings.DefaultSearchMode = "AnUninstalledPlugin";
 
         var panel = Render<MediaSearchPanel>();
 
@@ -83,7 +91,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
     [Fact]
     public void Remember_WithNothingCachedYet_StartsInLocal()
     {
-        _appSettings.Current.Returns(new AppSettings { DefaultSearchMode = AppSettings.RememberLastSearchMode });
+        _venue!.Settings.DefaultSearchMode = SearchModes.Remember;
         _cache.LoadAsync<string>(CacheKey).Returns((string?)null);
 
         var panel = Render<MediaSearchPanel>();
@@ -94,7 +102,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
     [Fact]
     public void Remember_WithAPreviousPickCached_StartsThere()
     {
-        _appSettings.Current.Returns(new AppSettings { DefaultSearchMode = AppSettings.RememberLastSearchMode });
+        _venue!.Settings.DefaultSearchMode = SearchModes.Remember;
         _cache.LoadAsync<string>(CacheKey).Returns(ExampleSource);
 
         var panel = Render<MediaSearchPanel>();
@@ -105,7 +113,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
     [Fact]
     public void Remember_PickingAMode_SavesItToTheCache()
     {
-        _appSettings.Current.Returns(new AppSettings { DefaultSearchMode = AppSettings.RememberLastSearchMode });
+        _venue!.Settings.DefaultSearchMode = SearchModes.Remember;
         _cache.LoadAsync<string>(CacheKey).Returns((string?)null);
 
         var panel = Render<MediaSearchPanel>();
@@ -120,7 +128,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
     [Fact]
     public void Remember_APickSaved_IsWhatTheNextRenderStartsIn()
     {
-        _appSettings.Current.Returns(new AppSettings { DefaultSearchMode = AppSettings.RememberLastSearchMode });
+        _venue!.Settings.DefaultSearchMode = SearchModes.Remember;
         _cache.LoadAsync<string>(CacheKey).Returns((string?)null);
 
         var first = Render<MediaSearchPanel>();
@@ -142,7 +150,7 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
     [Fact]
     public void FixedDefault_PickingAMode_DoesNotWriteTheCache()
     {
-        _appSettings.Current.Returns(new AppSettings { DefaultSearchMode = LocalSource });
+        _venue!.Settings.DefaultSearchMode = LocalSource;
 
         var panel = Render<MediaSearchPanel>();
         panel.Find(ToggleSelector).Click();
@@ -150,4 +158,36 @@ public class MediaSearchPanelDefaultSearchModeTests : BunitContext
 
         _cache.DidNotReceive().SaveAsync(Arg.Any<string>(), Arg.Any<string>());
     }
+
+    /// <summary>No venue, or one that never chose: Local, as before the move.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NoChoice_StartsInLocal(bool venueSelected)
+    {
+        _venue = venueSelected ? new Venue { Name = "Bar 21" } : null;
+
+        var panel = Render<MediaSearchPanel>();
+
+        Assert.Equal("Local", panel.Find(PrimarySelector).TextContent.Trim());
+    }
+
+    /// <summary>A venue or host picked since the panel opened decides whether a pick is remembered.</summary>
+    [Fact]
+    public void AVenueNowOnRemember_PickingAMode_SavesItToTheCache()
+    {
+        var panel = Render<MediaSearchPanel>();
+        var readsBefore = VenueReads();
+
+        _venue = new Venue { Name = "Club", Settings = { DefaultSearchMode = SearchModes.Remember } };
+        _defaults.Broker.Announce(new SelectedVenueChanged());
+        panel.WaitForAssertion(() => Assert.True(VenueReads() > readsBefore));
+
+        panel.Find(ToggleSelector).Click();
+        panel.Find(MenuSelector).Click();
+
+        _cache.Received(1).SaveAsync(CacheKey, ExampleSource);
+    }
+
+    private int VenueReads() => _venues.ReceivedCalls().Count(call => call.GetMethodInfo().Name == nameof(IVenuesService.ReadSelectedVenueAsync));
 }

@@ -98,6 +98,13 @@ public class Venue : RepositoryModel
         /// nearest of those. Applied before <see cref="EstimatedWaitRounding"/>.</remarks>
         public int EstimatedWaitGapSeconds { get; set; }
 
+        /// <summary>Which mode the console's Song Search starts in at this venue: a loaded provider's
+        /// <c>SourceName</c>, or <c>"Remember"</c> for whatever mode was last picked on the machine. Null
+        /// is the local library.</summary>
+        /// <remarks>Applies when Song Search next opens. A provider no longer loaded falls back to the
+        /// local library.</remarks>
+        public string? DefaultSearchMode { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

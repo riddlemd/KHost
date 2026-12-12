@@ -37,7 +37,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Interface:CloseDialogsOnOutsideClick", "True", nameof(AppSettings.CloseDialogsOnOutsideClick), "True" },
         { "Interface:PromptBeforeRemovingSinger", "False", nameof(AppSettings.PromptBeforeRemovingSinger), "False" },
         { "Interface:PromptBeforeRemovingPerformance", "False", nameof(AppSettings.PromptBeforeRemovingPerformance), "False" },
-        { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
         { "Beta:MixerHelp", "True", nameof(AppSettings.MixerHelp), "True" },
@@ -174,9 +173,6 @@ public AppSettingsServiceRoundTripTests()
                 "CloseDialogsOnOutsideClick": false,
                 "PromptBeforeRemovingSinger": true,
                 "PromptBeforeRemovingPerformance": true
-              },
-              "Search": {
-                "DefaultMode": "LocalMediaProvider"
               },
               "BreakMusic": {
                 "Provider": null,

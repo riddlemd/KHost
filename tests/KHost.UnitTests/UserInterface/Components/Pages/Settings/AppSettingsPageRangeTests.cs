@@ -20,7 +20,6 @@ public class AppSettingsPageRangeTests : BunitContext
 
         Services.AddSingleton(settings);
         Services.AddFFmpegSection();
-        Services.AddSearchSection();
         Services.AddBreakMusicSection();
     }
 

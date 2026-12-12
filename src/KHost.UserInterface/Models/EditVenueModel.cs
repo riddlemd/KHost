@@ -188,6 +188,9 @@ public class EditVenueModel
     /// <summary>One of <see cref="EstimatedWaitGap.Choices"/>.</summary>
     public int EstimatedWaitGapSeconds { get; set; }
 
+    /// <summary>Never blank: an unset mode shows as the local library.</summary>
+    public string DefaultSearchMode { get; set; } = SearchModes.Local;
+
     /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
@@ -308,6 +311,7 @@ public class EditVenueModel
             EstimatedWaitRounding = Enum.IsDefined(settings.EstimatedWaitRounding) ? settings.EstimatedWaitRounding : EstimatedWaitRounding.Off,
             // The nearest the select offers, as the queue counts it, so a hand-edited number still shows.
             EstimatedWaitGapSeconds = EstimatedWaitGap.NearestChoice(settings.EstimatedWaitGapSeconds),
+            DefaultSearchMode = SearchModes.OrDefault(settings.DefaultSearchMode),
             NextSingerBackground = settings.NextSingerBackground,
             AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
@@ -393,6 +397,8 @@ public class EditVenueModel
         venue.Settings.SongControlStyle = SongControlStyle;
         venue.Settings.EstimatedWaitRounding = EstimatedWaitRounding;
         venue.Settings.EstimatedWaitGapSeconds = EstimatedWaitGapSeconds;
+        // Left unset for the local library, so a venue nobody touched keeps following the default.
+        venue.Settings.DefaultSearchMode = SearchModes.OrDefault(DefaultSearchMode) == SearchModes.Local ? null : DefaultSearchMode;
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.

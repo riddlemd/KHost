@@ -77,16 +77,7 @@
 
             <EditVenueQueueBehaviour Model="_model" />
 
-            <VenueSettingsSection Title="Hosting Dashboard">
-
-                <div class="kh-venue-settings__row">
-                    <label for="venue-song-control-style" class="kh-form-label">Song controls<HostOverrideTag Field="@nameof(EditVenueModel.SongControlStyle)" /></label>
-                    <InputSelect id="venue-song-control-style" class="kh-form-select" @bind-Value="_model.SongControlStyle">
-                        <option value="@SongControlStyle.Sliders">Sliders</option>
-                        <option value="@SongControlStyle.Dials">Dials</option>
-                    </InputSelect>
-                </div>
-            </VenueSettingsSection>
+            <EditVenueHostingDashboard Model="_model" />
 
             <VenueSettingsSection Title="Guests on their phones">
 

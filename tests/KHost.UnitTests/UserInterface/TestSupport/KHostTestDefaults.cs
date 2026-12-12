@@ -89,6 +89,12 @@ internal static class KHostTestDefaults
         // testing venues registers its own.
         context.Services.AddSingleton(Substitute.For<IVenuesService>());
 
+        // No media provider loaded: Edit Venue's Default search mode lists only "Remember". A fixture
+        // testing search registers its own.
+        var search = Substitute.For<IMediaSearchService>();
+        search.Providers.Returns(new List<IMediaProvider>());
+        context.Services.AddSingleton(search);
+
         // Remote sign-ups open, as at every launch.
         context.Services.AddSingleton<KHost.Domain.Services.IRemoteSignups>(
             new KHost.Domain.Services.RemoteSignups(services.Broker, NullLogger<KHost.Domain.Services.RemoteSignups>.Instance));

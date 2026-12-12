@@ -23,7 +23,6 @@ public partial class AppSettingsPage : IDisposable
     [Inject] private IFFmpegService FFmpeg { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
-    [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private IBreakMusicService BreakMusic { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
 
@@ -206,18 +205,6 @@ public partial class AppSettingsPage : IDisposable
     private static string SecondsLabel(int seconds) => seconds == 1 ? "1 second" : $"{seconds} seconds";
 
     private static IReadOnlyList<int> DynamicLeadInPauseChoices => KHost.UserInterface.Services.AppSettings.DynamicLeadInPauseChoices;
-
-    /// <summary>"Remember" plus every mode the search panel itself offers — Local included — so the
-    /// setting never disagrees with what the panel's own dropdown shows.</summary>
-    private IReadOnlyList<string> SearchModeChoices => [
-        KHost.UserInterface.Services.AppSettings.RememberLastSearchMode,
-        .. MediaSearchService.Providers.Select(provider => provider.SourceName),
-    ];
-
-    private string SearchModeLabel(string mode) =>
-        mode == KHost.UserInterface.Services.AppSettings.RememberLastSearchMode
-            ? "Remember the last one used"
-            : MediaSearchService.Providers.FirstOrDefault(provider => provider.SourceName == mode)?.DisplayName ?? mode;
 
     /// <summary>Every loaded provider, plus the saved one when it is not loaded: an unmatched select
     /// value renders blank, and saving that would quietly pick something else.</summary>

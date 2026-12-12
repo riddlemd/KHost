@@ -240,6 +240,7 @@ public class AppSettingsServiceTests : IDisposable
     [InlineData("Console", "SongControlStyle")]
     [InlineData("Console", "EstimatedWaitRounding")]
     [InlineData("Console", "EstimatedWaitGapSeconds")]
+    [InlineData("Search", "DefaultMode")]
     public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string section, string key)
     {
         await Service().SaveAsync(new AppSettings());
@@ -627,48 +628,6 @@ public class AppSettingsServiceTests : IDisposable
     private AppSettingsService FromOverlay()
         => new(new ConfigurationBuilder().AddJsonFile(Path.Combine(_directory, AppSettingsService.OverlayFileName)).Build(),
             _ffmpeg, _breakMusic, _directory);
-
-    [Fact]
-    public void DefaultSearchMode_DefaultsToLocal_TodaysBehaviour()
-        => Assert.Equal(AppSettings.LocalSearchMode, Service().Current.DefaultSearchMode);
-
-    [Fact]
-    public async Task DefaultSearchMode_RoundTripsThroughTheOverlay()
-    {
-        var service = Service();
-
-        await service.SaveAsync(new AppSettings { DefaultSearchMode = "ExampleMediaProvider" });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal("ExampleMediaProvider", overlay.RootElement.GetProperty("Search").GetProperty("DefaultMode").GetString());
-
-        Assert.Equal("ExampleMediaProvider",
-            Service(new KeyValuePair<string, string?>("Search:DefaultMode", "ExampleMediaProvider")).Current.DefaultSearchMode);
-    }
-
-    [Fact]
-    public async Task DefaultSearchMode_RoundTripsTheRememberSentinel()
-    {
-        var service = Service();
-
-        await service.SaveAsync(new AppSettings { DefaultSearchMode = AppSettings.RememberLastSearchMode });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(AppSettings.RememberLastSearchMode, overlay.RootElement.GetProperty("Search").GetProperty("DefaultMode").GetString());
-
-        Assert.Equal(AppSettings.RememberLastSearchMode,
-            Service(new KeyValuePair<string, string?>("Search:DefaultMode", AppSettings.RememberLastSearchMode)).Current.DefaultSearchMode);
-    }
-
-    /// <summary>A hand-cleared value must not reach the panel as an empty mode name.</summary>
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void DefaultSearchMode_BlankOverlay_FallsBackToLocal(string stored)
-        => Assert.Equal(AppSettings.LocalSearchMode,
-            Service(new KeyValuePair<string, string?>("Search:DefaultMode", stored)).Current.DefaultSearchMode);
 
     /// <summary>The folder applies live: the next song and probe look there, so no restart.</summary>
     [Fact]

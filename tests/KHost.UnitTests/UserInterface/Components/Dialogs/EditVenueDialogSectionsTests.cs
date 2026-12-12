@@ -103,7 +103,7 @@ public class EditVenueDialogSectionsTests : BunitContext
                 "Remove singers who never sang",
             ]
         },
-        { "Hosting Dashboard", ["Song controls"] },
+        { "Hosting Dashboard", ["Song controls", "Default search mode"] },
     };
 
     /// <summary>The name is what a host opens the dialog for, so it is never behind a fold.</summary>

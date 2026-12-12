@@ -287,29 +287,6 @@
 
                     <section class="kh-app-settings__panel kh-card">
                         <div class="kh-card__header">
-                            <Icon Name="window" />
-                            <span class="kh-card__title">Hosting Dashboard</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Default search mode" Applies="takes effect when Song Search next opens">
-                                <Note>
-                                    <span class="kh-note">
-                                        What Song Search starts in. "Remember the last one used" keeps whatever
-                                        was picked last on this machine; a provider no longer loaded falls back
-                                        to Local.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="string" Id="default-search-mode" Choices="SearchModeChoices"
-                                                  Value="_model.DefaultSearchMode" ValueChanged="v => _model.DefaultSearchMode = v"
-                                                  Label="SearchModeLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
-
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
                             <Icon Name="list-ol" />
                             <span class="kh-card__title">Pagination</span>
                         </div>

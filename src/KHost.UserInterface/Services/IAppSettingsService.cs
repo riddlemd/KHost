@@ -2,7 +2,6 @@ using KHost.Abstractions.Models;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays.LocalScreen;
-using KHost.Domain.Services.MediaProviders;
 using KHost.Domain.Services.Playback;
 using KHost.Domain.Services.VideoEncoding;
 using KHost.UserInterface.Models;
@@ -99,13 +98,6 @@ public sealed record AppSettings
     /// <remarks>Off by default. Off hides every short-version control and works out no plans.</remarks>
     public bool ShortMode { get; set; }
 
-    /// <summary>Which mode Song Search starts in: a loaded provider's <c>SourceName</c> (Local
-    /// included, via <see cref="LocalSearchMode"/>), or <see cref="RememberLastSearchMode"/> to
-    /// start in whatever mode was last picked.</summary>
-    /// <remarks>A mode naming a provider no longer loaded falls back to Local — the search panel's
-    /// call, since only it knows which providers are loaded right now.</remarks>
-    public string DefaultSearchMode { get; set; } = LocalSearchMode;
-
     /// <summary>The break music provider every venue plays from, by its <c>SourceName</c>.</summary>
     /// <remarks>Until saved here it reads as whichever provider is active, so the first save
     /// keeps what the room already hears.</remarks>
@@ -129,16 +121,6 @@ public sealed record AppSettings
 
     /// <summary>The screen launched at startup is named this, so it reclaims its own window.</summary>
     public const string StartupScreenName = "Screen 1";
-
-    /// <summary>The <see cref="DefaultSearchMode"/> value meaning "always start in the local
-    /// library" — today's behaviour.</summary>
-    /// <remarks>Equal to <see cref="LocalMediaProvider"/>'s own SourceName, so the search panel
-    /// treats a configured default exactly like any other provider pick.</remarks>
-    public const string LocalSearchMode = nameof(LocalMediaProvider);
-
-    /// <summary>The <see cref="DefaultSearchMode"/> value meaning "start in whatever mode was last
-    /// picked", persisted per machine rather than per venue.</summary>
-    public const string RememberLastSearchMode = "Remember";
 
     /// <summary>The graces the page offers, off first, ending at the longest the screen honours.</summary>
     public static readonly IReadOnlyList<int> LeadInGraceChoices = [0, 5, (int)LeadInGrace.MaxSeconds];

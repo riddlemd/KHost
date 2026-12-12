@@ -668,6 +668,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int?>("DefaultBackingVolume");
 
+                            b1.Property<string>("DefaultSearchMode");
+
                             b1.Property<int>("DuplicateSongWindowHours");
 
                             b1.Property<int>("EstimatedWaitGapSeconds");

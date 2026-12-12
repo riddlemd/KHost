@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using KHost.UserInterface.Startup;
 using Microsoft.Extensions.Configuration;
@@ -493,5 +494,98 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
 
         Assert.Contains("EstimatedWaitGapSeconds", await File.ReadAllTextAsync(OverlayPath));
+    }
+
+    // --- Default search mode (Search section) ---
+
+    [Theory]
+    [InlineData("ExampleMediaProvider")]
+    [InlineData(SearchModes.Remember)]
+    public async Task RunAsync_ADefaultSearchMode_IsGivenToEveryVenue_ThenForgottenWithItsSection(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Search": { "DefaultMode": "{{saved}}" }, "Console": { "ShowLyricsOffsetControl": true } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(saved, _bar.Settings.DefaultSearchMode);
+        Assert.Equal(saved, _club.Settings.DefaultSearchMode);
+        Assert.Null(_configuration!["Search:DefaultMode"]);
+        Assert.DoesNotContain("\"Search\"", await File.ReadAllTextAsync(OverlayPath));
+        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+    }
+
+    /// <summary>Once only: a venue that chose another mode since keeps it.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnSearchMode()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Search": { "DefaultMode": "ExampleMediaProvider" } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.DefaultSearchMode = null;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_bar.Settings.DefaultSearchMode);
+    }
+
+    /// <summary>Local is what every venue already starts in, and App Settings read a blank mode as
+    /// Local: neither is written onto a venue.</summary>
+    [Theory]
+    [InlineData(SearchModes.Local)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task RunAsync_LocalOrABlankSearchMode_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Search": { "DefaultMode": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_bar.Settings.DefaultSearchMode);
+        Assert.Null(_configuration!["Search:DefaultMode"]);
+    }
+
+    /// <summary>As App Settings read it: trimmed.</summary>
+    [Fact]
+    public async Task RunAsync_ASearchMode_IsCarriedTrimmed()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Search": { "DefaultMode": "  ExampleMediaProvider " } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal("ExampleMediaProvider", _bar.Settings.DefaultSearchMode);
+    }
+
+    /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheSearchModeForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Search": { "DefaultMode": "ExampleMediaProvider" } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        Assert.Contains("DefaultMode", await File.ReadAllTextAsync(OverlayPath));
+    }
+
+    /// <summary>Every Hosting Dashboard setting found at once reaches each venue in one save.</summary>
+    [Fact]
+    public async Task RunAsync_TheWholeHostingDashboardPanel_IsSavedOncePerVenue()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """
+            {
+              "Console": { "SongControlStyle": "Dials", "EstimatedWaitRounding": "Rough", "EstimatedWaitGapSeconds": 60 },
+              "Search": { "DefaultMode": "Remember" }
+            }
+            """);
+
+        await Start().RunAsync();
+
+        Assert.Equal(
+            (SongControlStyle.Dials, EstimatedWaitRounding.Rough, 60, SearchModes.Remember),
+            (_bar.Settings.SongControlStyle, _bar.Settings.EstimatedWaitRounding, _bar.Settings.EstimatedWaitGapSeconds, _bar.Settings.DefaultSearchMode));
+        await _venues.Received(1).UpdateAsync(_bar);
+        Assert.Equal("{}", (await File.ReadAllTextAsync(OverlayPath)).Replace(" ", "").Replace("\n", "").Replace("\r", ""));
     }
 }

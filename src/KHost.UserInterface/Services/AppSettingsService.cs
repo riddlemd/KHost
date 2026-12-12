@@ -105,8 +105,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         PromptBeforeRemovingSinger,
         PromptBeforeRemovingPerformance,
 
-        Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
-
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
             BreakMusicService.ServiceOptions.DefaultFadeDuration, BreakMusicFadeChoice),
@@ -265,10 +263,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Whitespace and empty both read as unset, which is what a cleared field sends.
     /// </summary>
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    // Read as well as save: a hand-cleared value must not reach the panel as an empty mode name.
-    private static string SearchModeOrDefault(string? mode) =>
-        string.IsNullOrWhiteSpace(mode) ? AppSettings.LocalSearchMode : mode.Trim();
 
     public async Task<AppSettingsSaveResult> SaveAsync(AppSettings settings)
     {

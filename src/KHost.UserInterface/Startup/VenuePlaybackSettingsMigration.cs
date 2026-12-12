@@ -9,9 +9,9 @@ using KHost.UserInterface.Services;
 namespace KHost.UserInterface.Startup;
 
 /// <summary>Gives every venue the App Settings that moved to the venue (stop fade, default backing
-/// vocals volume, colour-blind friendly lyrics; from the Hosting Dashboard panel, song controls,
-/// estimate rounding and the singer changeover modifier), as App Settings held them, so an install
-/// from before the move sounds, looks and works as it always did.</summary>
+/// vocals volume, colour-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
+/// estimate rounding, the singer changeover modifier and the default search mode), as App Settings
+/// held them, so an install from before the move sounds, looks and works as it always did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
 /// when every venue has its value, so a venue's own later choice is never written over; a venue that
 /// will not save leaves every key for the next start. A value equal to what a venue that never chose
@@ -20,6 +20,7 @@ internal sealed class VenuePlaybackSettingsMigration
 {
     private const string PlaybackSection = "Playback";
     private const string ConsoleSection = "Console";
+    private const string SearchSection = "Search";
 
     /// <summary>Each moved key, by its App Settings section, and how its saved text becomes a change to
     /// a venue's settings (null when the venue already does what it said).</summary>
@@ -31,6 +32,7 @@ internal sealed class VenuePlaybackSettingsMigration
         (ConsoleSection, "SongControlStyle", ReadSongControlStyle),
         (ConsoleSection, "EstimatedWaitRounding", ReadEstimatedWaitRounding),
         (ConsoleSection, "EstimatedWaitGapSeconds", ReadEstimatedWaitGap),
+        (SearchSection, "DefaultMode", ReadDefaultSearchMode),
     ];
 
     private readonly AppSettingsService _appSettings;
@@ -120,5 +122,12 @@ internal sealed class VenuePlaybackSettingsMigration
 
         var honoured = EstimatedWaitGap.NearestChoice(seconds);
         return honoured == 0 ? null : settings => settings.EstimatedWaitGapSeconds = honoured;
+    }
+
+    // As App Settings read it: trimmed, blank read as Local, which is what every venue already does.
+    private static Action<Venue.VenueSettings>? ReadDefaultSearchMode(string saved)
+    {
+        var mode = SearchModes.OrDefault(saved);
+        return mode == SearchModes.Local ? null : settings => settings.DefaultSearchMode = mode;
     }
 }

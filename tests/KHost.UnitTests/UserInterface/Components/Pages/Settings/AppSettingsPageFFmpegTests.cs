@@ -22,7 +22,6 @@ public class AppSettingsPageFFmpegTests : BunitContext
         _settings.DefaultMediaDirectory.Returns("/karaoke");
 
         Services.AddSingleton(_settings);
-        Services.AddSearchSection();
         Services.AddBreakMusicSection();
     }
 
