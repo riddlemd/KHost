@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using KHost.Domain.Services.Hosts;
 using System.Text.Json.Nodes;
 using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
@@ -87,7 +89,7 @@ public partial class EditVenueNextSinger : IAsyncDisposable
         => _preview.PostAsync(new JsonObject { ["khostPreview"] = "backdrop", ["backdrop"] = _backdrop });
 
     /// <summary>Sends the preview whatever changed since it was last sent.</summary>
-    private Task SyncPreviewAsync() => _preview.SyncAsync(Model);
+    private Task SyncPreviewAsync() => _preview.SyncAsync(Model, Services.GetService<IHostsService>()?.Selected?.Name);
 
     private void OnFieldChanged(object? sender, FieldChangedEventArgs e) => InvokeAsync(async () =>
     {

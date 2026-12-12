@@ -44,6 +44,22 @@ public class MarqueeTextTests
         => Assert.Equal("12 singers tonight! Add your name", MarqueeText.ComposeMessage("12 singers tonight!\n Add your name".Replace("12", "{singers-count}"), 12, 0));
 
     [Fact]
+    public void ComposeMessage_ReadsHostName()
+        => Assert.Equal("Mike hosts tonight! 3 singers", MarqueeText.ComposeMessage("{HOST-name} hosts tonight! {singers-count} singers", 3, 0, "Mike"));
+
+    /// <summary>With no host picked the tag says nothing, and the space it leaves goes with it.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void ComposeMessage_NoHost_DropsTheTagAndItsSpace(string? noHost)
+        => Assert.Equal("Tonight: karaoke!", MarqueeText.ComposeMessage("Tonight: {host-name} karaoke!", 0, 0, noHost));
+
+    /// <summary>A name is one line on the band, like the rest of the message.</summary>
+    [Fact]
+    public void ComposeMessage_HostNameWithBreaks_IsOneLine()
+        => Assert.Equal("Hosted by Mary Jo", MarqueeText.ComposeMessage("Hosted by {host-name}", 0, 0, "Mary\n  Jo"));
+
+    [Fact]
     public void ComposeMessage_ReadsSongs_BesideSingers()
         => Assert.Equal("3 singers, 7 songs to go", MarqueeText.ComposeMessage("{singers-count} singers, {SONGS-count} songs to go", 3, 7));
 

@@ -3,6 +3,7 @@ using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
+using KHost.Domain.Services.Hosts;
 using KHost.IPC.SignalR.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,9 +20,23 @@ internal sealed class MarqueeSource : IScreenComponentSource
 
     /// <summary>Who is next, however the queue, the turns or the mic moved it. That covers the message's
     /// <c>{singers-count}</c> and <c>{songs-count}</c> too: <see cref="IUpNextService"/> announces after
-    /// every queue and performance change, even one that moves no one who is next.</summary>
+    /// every queue and performance change, even one that moves no one who is next. A host picked,
+    /// renamed or dropped moves <c>{host-name}</c>.</summary>
     public IDisposable Watch(IMessageBroker broker, Action changed)
-        => broker.Subscribe<UpNextChanged>(_ => changed());
+    {
+        var upNext = broker.Subscribe<UpNextChanged>(_ => changed());
+        var host = broker.Subscribe<SelectedHostChanged>(_ => changed());
+        return new Unsubscriber(upNext, host);
+    }
+
+    private sealed class Unsubscriber(params IDisposable[] subscriptions) : IDisposable
+    {
+        public void Dispose()
+        {
+            foreach (var subscription in subscriptions)
+                subscription.Dispose();
+        }
+    }
 
     public async Task<ScreenComponentContent?> ReadAsync(ScreenComponentContext context, CancellationToken cancellationToken = default)
     {
@@ -51,7 +66,8 @@ internal sealed class MarqueeSource : IScreenComponentSource
         return new MarqueeContent
         {
             Entries = segments,
-            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, queued.Count, songs),
+            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, queued.Count, songs,
+                context.Services?.GetService<IHostsService>()?.Selected?.Name),
 
             BackgroundColor = colours.MarqueeBackground,
             TextColor = colours.MarqueeText,
