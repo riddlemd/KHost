@@ -60,6 +60,20 @@ public class EditVenueModelTests
         Assert.Equal(0, model.RemoveIdleSingersAfterMinutes);
     }
 
+    /// <summary>A hand-edited rounding naming no choice opens as Off, as App Settings read it, so the
+    /// select never opens blank.</summary>
+    [Theory]
+    [InlineData(99)]
+    [InlineData(-1)]
+    public void From_AnEstimateRoundingThatIsNoChoice_OpensAsOff(int saved)
+    {
+        var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { EstimatedWaitRounding = (EstimatedWaitRounding)saved } };
+
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+
+        Assert.Equal(EstimatedWaitRounding.Off, model.EstimatedWaitRounding);
+    }
+
     /// <summary>The settings a venue placed things with before the layout. The layout owns them now:
     /// the model writes each from it on save.</summary>
     private static readonly string[] LegacyPlacement =
@@ -352,6 +366,7 @@ public class EditVenueModelTests
         DefaultBackingVolume = 60,
         ColorBlindFriendlyLyrics = true,
         SongControlStyle = SongControlStyle.Dials,
+        EstimatedWaitRounding = EstimatedWaitRounding.TenMinutes,
         QrCodeSource = "khost.plugins.example",
         QrCodeCorner = OverlayCorner.TopLeft,
         QrCodeSize = QrCodeSize.Large,

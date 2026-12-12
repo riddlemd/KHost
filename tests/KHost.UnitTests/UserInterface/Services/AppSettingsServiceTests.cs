@@ -250,6 +250,7 @@ public class AppSettingsServiceTests : IDisposable
     [InlineData("Playback", "DefaultBackingVolume")]
     [InlineData("Playback", "ColorBlindFriendlyLyrics")]
     [InlineData("Console", "SongControlStyle")]
+    [InlineData("Console", "EstimatedWaitRounding")]
     public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string section, string key)
     {
         await Service().SaveAsync(new AppSettings());

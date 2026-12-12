@@ -37,7 +37,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Interface:CloseDialogsOnOutsideClick", "True", nameof(AppSettings.CloseDialogsOnOutsideClick), "True" },
         { "Interface:PromptBeforeRemovingSinger", "False", nameof(AppSettings.PromptBeforeRemovingSinger), "False" },
         { "Interface:PromptBeforeRemovingPerformance", "False", nameof(AppSettings.PromptBeforeRemovingPerformance), "False" },
-        { "Console:EstimatedWaitRounding", "TenMinutes", nameof(AppSettings.EstimatedWaitRounding), "TenMinutes" },
         { "Console:EstimatedWaitGapSeconds", "90", nameof(AppSettings.EstimatedWaitGapSeconds), "90" },
         { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
@@ -171,7 +170,6 @@ public AppSettingsServiceRoundTripTests()
               },
               "Console": {
                 "ShowLyricsOffsetControl": false,
-                "EstimatedWaitRounding": "Off",
                 "EstimatedWaitGapSeconds": 0
               },
               "Interface": {

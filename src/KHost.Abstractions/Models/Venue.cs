@@ -85,6 +85,12 @@ public class Venue : RepositoryModel
         /// <remarks>Presentation only. A number naming no style is kept, and draws sliders.</remarks>
         public SongControlStyle SongControlStyle { get; set; }
 
+        /// <summary>How exactly the Singer Queue states each singer's estimated wait at this venue.
+        /// Off (to the second) when unset.</summary>
+        /// <remarks>Presentation only: the estimate is unchanged, rounding is always up, and the row's
+        /// hover text keeps the exact figure.</remarks>
+        public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

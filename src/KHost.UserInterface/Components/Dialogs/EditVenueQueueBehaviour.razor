@@ -74,6 +74,22 @@
             <span class="kh-form-check-label">Show estimated wait time in the singer queue<HostOverrideTag Field="@nameof(EditVenueModel.ShowEstimatedWaitTime)" /></span>
             <InputCheckbox class="kh-form-check-input" @bind-Value="Model.ShowEstimatedWaitTime" />
         </label>
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-estimated-wait-rounding" class="kh-form-label">Estimate rounding<HostOverrideTag Field="@nameof(EditVenueModel.EstimatedWaitRounding)" /></label>
+                <span class="kh-note">
+                    How exactly the Singer Queue shows each singer's wait. Rounding is
+                    always up, so nobody is told a shorter wait than the estimate.
+                    The exact figure stays in the hover text.
+                </span>
+            </span>
+            <InputSelect id="venue-estimated-wait-rounding" class="kh-form-select" @bind-Value="Model.EstimatedWaitRounding">
+                @foreach (var rounding in EstimatedWaitDisplay.Choices)
+                {
+                    <option value="@rounding">@EstimatedWaitDisplay.Label(rounding)</option>
+                }
+            </InputSelect>
+        </div>
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
                 Allow Singer Aliases<HostOverrideTag Field="@nameof(EditVenueModel.AllowAliases)" />

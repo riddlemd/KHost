@@ -348,4 +348,76 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Null(_configuration!["Playback:StopFadeDuration"]);
         Assert.Null(_configuration["Console:SongControlStyle"]);
     }
+
+    // --- Estimate rounding (Console section) ---
+
+    [Fact]
+    public async Task RunAsync_AnEstimateRounding_IsGivenToEveryVenue_ThenForgotten()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitRounding": "TenMinutes", "ShowLyricsOffsetControl": true } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(EstimatedWaitRounding.TenMinutes, _bar.Settings.EstimatedWaitRounding);
+        Assert.Equal(EstimatedWaitRounding.TenMinutes, _club.Settings.EstimatedWaitRounding);
+        Assert.Null(_configuration!["Console:EstimatedWaitRounding"]);
+        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+    }
+
+    /// <summary>Once only: a venue that chose another rounding since keeps it.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnRounding()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitRounding": "TenMinutes" } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.EstimatedWaitRounding = EstimatedWaitRounding.Off;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(EstimatedWaitRounding.Off, _bar.Settings.EstimatedWaitRounding);
+    }
+
+    /// <summary>Off is what every venue already shows, and App Settings read anything naming no choice
+    /// (a number past the last included) as Off: neither is written onto a venue.</summary>
+    [Theory]
+    [InlineData("Off")]
+    [InlineData("hourly")]
+    [InlineData("42")]
+    public async Task RunAsync_OffOrAnUnreadableRounding_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Console": { "EstimatedWaitRounding": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(EstimatedWaitRounding.Off, _bar.Settings.EstimatedWaitRounding);
+        Assert.Null(_configuration!["Console:EstimatedWaitRounding"]);
+    }
+
+    /// <summary>As App Settings read it: a name in any case, or the number of a choice.</summary>
+    [Theory]
+    [InlineData("rough", EstimatedWaitRounding.Rough)]
+    [InlineData("2", EstimatedWaitRounding.FiveMinutes)]
+    public async Task RunAsync_ARounding_IsCarriedAsItWasRead(string saved, EstimatedWaitRounding expected)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Console": { "EstimatedWaitRounding": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(expected, _bar.Settings.EstimatedWaitRounding);
+    }
+
+    /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheRoundingForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitRounding": "Minute" } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        Assert.Contains("EstimatedWaitRounding", await File.ReadAllTextAsync(OverlayPath));
+    }
 }

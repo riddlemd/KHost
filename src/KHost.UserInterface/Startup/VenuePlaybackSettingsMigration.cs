@@ -8,8 +8,9 @@ using KHost.UserInterface.Services;
 namespace KHost.UserInterface.Startup;
 
 /// <summary>Gives every venue the App Settings that moved to the venue (stop fade, default backing
-/// vocals volume, colour-blind friendly lyrics; from the Hosting Dashboard panel, song controls), as
-/// App Settings held them, so an install from before the move sounds, looks and works as it always did.</summary>
+/// vocals volume, colour-blind friendly lyrics; from the Hosting Dashboard panel, song controls and
+/// estimate rounding), as App Settings held them, so an install from before the move sounds, looks
+/// and works as it always did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
 /// when every venue has its value, so a venue's own later choice is never written over; a venue that
 /// will not save leaves every key for the next start. A value equal to what a venue that never chose
@@ -27,6 +28,7 @@ internal sealed class VenuePlaybackSettingsMigration
         (PlaybackSection, "DefaultBackingVolume", ReadDefaultBacking),
         (PlaybackSection, "ColorBlindFriendlyLyrics", ReadColorBlind),
         (ConsoleSection, "SongControlStyle", ReadSongControlStyle),
+        (ConsoleSection, "EstimatedWaitRounding", ReadEstimatedWaitRounding),
     ];
 
     private readonly AppSettingsService _appSettings;
@@ -101,4 +103,11 @@ internal sealed class VenuePlaybackSettingsMigration
         => Enum.TryParse<SongControlStyle>(saved, ignoreCase: true, out var style) && style != SongControlStyle.Sliders
             ? settings => settings.SongControlStyle = style
             : null;
+
+    // As App Settings read it: a name in any case or a choice's number; anything naming no choice was Off.
+    private static Action<Venue.VenueSettings>? ReadEstimatedWaitRounding(string saved)
+        => Enum.TryParse<EstimatedWaitRounding>(saved, ignoreCase: true, out var rounding)
+            && Enum.IsDefined(rounding) && rounding != EstimatedWaitRounding.Off
+                ? settings => settings.EstimatedWaitRounding = rounding
+                : null;
 }

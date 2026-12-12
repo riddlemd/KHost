@@ -66,10 +66,6 @@ public sealed record AppSettings
     /// The offset itself is the venue's (Edit Venue → General).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
 
-    /// <summary>How exactly the Singer Queue states each singer's estimated wait. Presentation
-    /// only: the estimate itself is unchanged, and its hover text keeps the exact figure.</summary>
-    public EstimatedWaitRounding EstimatedWaitRounding { get; set; } = EstimatedWaitRounding.Off;
-
     /// <summary>Seconds added to a singer's estimated wait for each singer ahead of them: the
     /// changeover (calling the name, the walk up, the song loading) that song lengths alone leave
     /// out. Zero leaves the estimate as the songs alone. One of <see cref="EstimatedWaitGapChoices"/>.</summary>

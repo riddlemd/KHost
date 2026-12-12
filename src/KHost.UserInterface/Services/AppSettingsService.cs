@@ -100,7 +100,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         PageSize("PerformanceHistory", s => s.PerformanceHistoryPageSize, AppSettings.DefaultPerformanceHistoryPageSize),
 
         Flag("Console", "ShowLyricsOffsetControl", s => s.ShowLyricsOffsetControl),
-        Choice("Console", "EstimatedWaitRounding", s => s.EstimatedWaitRounding, EstimatedWaitRounding.Off),
         Int("Console", "EstimatedWaitGapSeconds", s => s.EstimatedWaitGapSeconds, 0, EstimatedWaitGapChoice),
 
         Flag("Interface", "CloseDialogsOnOutsideClick", s => s.CloseDialogsOnOutsideClick),

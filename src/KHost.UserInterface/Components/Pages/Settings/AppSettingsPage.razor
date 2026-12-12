@@ -291,20 +291,6 @@
                             <span class="kh-card__title">Hosting Dashboard</span>
                         </div>
                         <div class="kh-card__body">
-                            <SettingRow Label="Estimate rounding" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        How exactly the Singer Queue shows each singer's wait. Rounding is
-                                        always up, so nobody is told a shorter wait than the estimate.
-                                        The exact figure stays in the hover text.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="EstimatedWaitRounding" Id="estimated-wait-rounding" Choices="EstimatedWaitDisplay.Choices"
-                                                  Value="_model.EstimatedWaitRounding" ValueChanged="v => _model.EstimatedWaitRounding = v"
-                                                  Label="EstimatedWaitDisplay.Label" />
-                                </ChildContent>
-                            </SettingRow>
                             <SettingRow Label="Singer changeover modifier" Applies="takes effect on save">
                                 <Note>
                                     <span class="kh-note">

@@ -1,3 +1,4 @@
+using KHost.Abstractions.Models;
 using KHost.UserInterface.Models;
 
 namespace KHost.UnitTests.UserInterface.Models;

@@ -61,6 +61,9 @@ public partial class SingerQueuePanel : IAsyncDisposable
     private Dictionary<Guid, RecentVenueVisit> _lastVenues = [];
     private Dictionary<Guid, string> _venueNames = [];
     private bool _showEwt = true;
+
+    // The selected venue's (or tonight's host's) rounding, read with the venue's other settings.
+    private EstimatedWaitRounding _ewtRounding;
     // App Settings → Interface, read at the click so a save applies at once.
     private bool PromptBeforeRemovingSinger => AppSettings.Current.PromptBeforeRemovingSinger;
     private Guid? _lastScrolledSingerId;
@@ -319,6 +322,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
         var venue = await VenuesService.ReadSelectedVenueAsync();
 
         _showEwt = venue?.Settings.ShowEstimatedWaitTime ?? true;
+        _ewtRounding = venue?.Settings.EstimatedWaitRounding ?? EstimatedWaitRounding.Off;
 
         var venues = await VenuesService.ReadAllAsync(pageSize: 0);
         _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);

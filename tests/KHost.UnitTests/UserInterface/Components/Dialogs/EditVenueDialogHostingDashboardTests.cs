@@ -4,6 +4,7 @@ using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.QrCodes;
 using KHost.UserInterface.Components.Dialogs;
+using KHost.UserInterface.Models;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
@@ -68,6 +69,44 @@ public class EditVenueDialogHostingDashboardTests : BunitContext
 
         Assert.Equal(now, saved!.Settings.SongControlStyle);
     }
+
+    // --- Estimate rounding (Queue behavior, beside the estimated wait it rounds) ---
+
+    private const string RoundingSelector = "select#venue-estimated-wait-rounding";
+
+    /// <summary>Off for a venue that never chose, with the App Settings page's choices and words,
+    /// right under the switch that shows the wait.</summary>
+    [Fact]
+    public void EstimateRounding_OffersEveryChoice_OffForAVenueThatNeverChose_UnderTheWaitSwitch()
+    {
+        var cut = Render(new Venue.VenueSettings());
+
+        var select = cut.Find(RoundingSelector);
+        var row = select.Closest(".kh-venue-settings__row")!;
+
+        Assert.Equal(EstimatedWaitDisplay.Choices.Select(EstimatedWaitDisplay.Label), cut.FindAll($"{RoundingSelector} option").Select(o => o.TextContent.Trim()));
+        Assert.Equal(nameof(EstimatedWaitRounding.Off), select.GetAttribute("value"));
+        Assert.Contains("Estimate rounding", row.TextContent);
+        Assert.Contains("Rounding is always up", Squash(row.QuerySelector(".kh-note")!.TextContent));
+        Assert.Contains("Show estimated wait time", row.PreviousElementSibling!.TextContent);
+    }
+
+    [Theory]
+    [InlineData(EstimatedWaitRounding.Off, EstimatedWaitRounding.FiveMinutes)]
+    [InlineData(EstimatedWaitRounding.Rough, EstimatedWaitRounding.Off)]
+    public async Task EstimateRounding_Changed_ReachesTheSavedVenue(EstimatedWaitRounding was, EstimatedWaitRounding now)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { EstimatedWaitRounding = was }, venue => saved = venue);
+        Assert.Equal(was.ToString(), cut.Find(RoundingSelector).GetAttribute("value"));
+
+        cut.Find(RoundingSelector).Change(now.ToString());
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(now, saved!.Settings.EstimatedWaitRounding);
+    }
+
+    private static string Squash(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps

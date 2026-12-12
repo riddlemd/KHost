@@ -670,6 +670,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("DuplicateSongWindowHours");
 
+                            b1.Property<int>("EstimatedWaitRounding");
+
                             b1.Property<string>("IntroOutlineColor");
 
                             b1.Property<string>("IntroTextColor");

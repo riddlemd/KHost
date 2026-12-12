@@ -113,6 +113,7 @@ public class AppSettingsPageLayoutTests : BunitContext
     [InlineData("stop-fade")]
     [InlineData("backing-vocal-volume")]
     [InlineData("colour-blind-lyrics")]
+    [InlineData("estimated-wait-rounding")]
     public void MovedToTheVenue_HasNoRowHere(string id)
         => Assert.Empty(Render<AppSettingsPage>().FindAll($"#{id}"));
 

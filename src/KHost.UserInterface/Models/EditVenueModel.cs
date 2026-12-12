@@ -183,6 +183,8 @@ public class EditVenueModel
     /// <summary>Kept as saved, a number naming no style included, as App Settings read it.</summary>
     public SongControlStyle SongControlStyle { get; set; }
 
+    public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
+
     /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
@@ -299,6 +301,8 @@ public class EditVenueModel
             DefaultBackingVolume = DefaultBacking.Of(settings),
             ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
             SongControlStyle = settings.SongControlStyle,
+            // A number naming no choice opens as Off, as App Settings read it, so the select never opens blank.
+            EstimatedWaitRounding = Enum.IsDefined(settings.EstimatedWaitRounding) ? settings.EstimatedWaitRounding : EstimatedWaitRounding.Off,
             NextSingerBackground = settings.NextSingerBackground,
             AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
@@ -382,6 +386,7 @@ public class EditVenueModel
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
         venue.Settings.SongControlStyle = SongControlStyle;
+        venue.Settings.EstimatedWaitRounding = EstimatedWaitRounding;
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.

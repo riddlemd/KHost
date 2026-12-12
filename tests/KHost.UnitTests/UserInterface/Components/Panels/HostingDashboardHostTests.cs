@@ -23,10 +23,11 @@ public class HostingDashboardHostTests : BunitContext
     private readonly Dictionary<Guid, string> _hostRows = [];
     private readonly HostsService _hosts;
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly KHostTestServices _defaults;
 
     public HostingDashboardHostTests()
     {
-        this.AddKHostTestDefaults(broker: _broker);
+        _defaults = this.AddKHostTestDefaults(broker: _broker);
 
         var repository = Substitute.For<IVenuesRepository>();
         repository.ReadAsync(_stored.Id).Returns(_ => Task.FromResult<Venue?>(new Venue { Id = _stored.Id, Name = _stored.Name, Settings = _stored.Settings.Clone() }));
@@ -40,6 +41,7 @@ public class HostingDashboardHostTests : BunitContext
             .Returns(call => { _hostRows[call.ArgAt<Guid>(0)] = call.ArgAt<string>(1); return Task.CompletedTask; });
 
         _hosts = new HostsService(groups, hostSettings, Substitute.For<ICacheService>(), _broker, NullLogger<HostsService>.Instance);
+        repository.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(_ => new PaginatedResult<Venue> { Items = [_stored] });
         var signups = new RemoteSignups(_broker, NullLogger<RemoteSignups>.Instance);
         var venues = new VenuesService(NullLogger<VenuesService>.Instance, repository, Substitute.For<ICacheService>(), _broker, signups, _hosts);
         venues.SelectVenueAsync(_stored.Id).GetAwaiter().GetResult();
@@ -92,5 +94,54 @@ public class HostingDashboardHostTests : BunitContext
         await _hosts.SelectHostAsync(_mike.Id);
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".kh-song-control--dial")));
+    }
+
+    // --- The Singer Queue's estimated wait ---
+
+    private readonly KHostUser _ann = new() { Name = "Ann" };
+    private readonly KHostUser _bob = new() { Name = "Bob" };
+
+    /// <summary>Ann has a 4:05 song queued, so Bob's wait is 4:05 before any changeover or rounding.</summary>
+    private IRenderedComponent<SingerQueuePanel> RenderQueue()
+    {
+        var song = new Media { Id = Guid.NewGuid(), Title = "Song", FilePath = "/media/song.mp4", Duration = TimeSpan.FromSeconds(245) };
+        _defaults.Media.ReadAsync(song.Id).Returns(song);
+        _defaults.Media.ReadsMany(id => id == song.Id ? song : null);
+
+        var queue = Substitute.For<ISingerQueueService>();
+        queue.Users.Returns(_ => [_ann, _bob]);
+        var performances = Substitute.For<IPerformanceService>();
+        performances.ReadQueuedAsync().Returns([new Performance { Id = Guid.NewGuid(), SingerId = _ann.Id, MediaId = song.Id }]);
+
+        Services.AddSingleton(queue);
+        Services.AddSingleton(performances);
+
+        return Render<SingerQueuePanel>();
+    }
+
+    private static string? BobsWait(IRenderedComponent<SingerQueuePanel> panel)
+        => panel.FindAll(".kh-singer-queue-panel__singer-queue__singer__info")[1]
+            .QuerySelector(".kh-singer-queue-panel__stat--wait")?.TextContent.Trim();
+
+    [Fact]
+    public async Task EstimateRounding_AHostWhoKeepsTheirOwn_RoundsTheirWay()
+    {
+        _hostRows[_mike.Id] = """{"EstimatedWaitRounding":3}""";
+        await _hosts.SelectHostAsync(_mike.Id);
+
+        var panel = RenderQueue();
+
+        panel.WaitForAssertion(() => Assert.Equal("10 min", BobsWait(panel)));
+        Assert.Equal(EstimatedWaitRounding.Off, _stored.Settings.EstimatedWaitRounding);
+    }
+
+    [Fact]
+    public void EstimateRounding_NoHost_TakesTheVenues()
+    {
+        _stored.Settings.EstimatedWaitRounding = EstimatedWaitRounding.FiveMinutes;
+
+        var panel = RenderQueue();
+
+        panel.WaitForAssertion(() => Assert.Equal("5 min", BobsWait(panel)));
     }
 }
