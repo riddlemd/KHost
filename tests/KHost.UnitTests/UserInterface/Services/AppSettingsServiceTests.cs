@@ -246,16 +246,17 @@ public class AppSettingsServiceTests : IDisposable
 
     /// <summary>Moved to the venue: App Settings neither reads nor writes them.</summary>
     [Theory]
-    [InlineData("StopFadeDuration")]
-    [InlineData("DefaultBackingVolume")]
-    [InlineData("ColorBlindFriendlyLyrics")]
-    public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string key)
+    [InlineData("Playback", "StopFadeDuration")]
+    [InlineData("Playback", "DefaultBackingVolume")]
+    [InlineData("Playback", "ColorBlindFriendlyLyrics")]
+    [InlineData("Console", "SongControlStyle")]
+    public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string section, string key)
     {
         await Service().SaveAsync(new AppSettings());
 
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.False(overlay.RootElement.GetProperty("Playback").TryGetProperty(key, out _));
+        Assert.False(overlay.RootElement.TryGetProperty(section, out var holder) && holder.TryGetProperty(key, out _));
     }
 
     [Theory]
@@ -454,34 +455,6 @@ public class AppSettingsServiceTests : IDisposable
     [InlineData("", VideoEncoderPreference.Auto)]
     public void VideoEncoder_ReadsAnythingItCannotNameAsAuto(string stored, VideoEncoderPreference expected)
         => Assert.Equal(expected, Service(new KeyValuePair<string, string?>("MediaStream:Encoder", stored)).Current.VideoEncoder);
-
-    [Fact]
-    public async Task SongControlStyle_DefaultsToSliders_AndRoundTrips()
-    {
-        var service = Service();
-
-        Assert.Equal(SongControlStyle.Sliders, service.Current.SongControlStyle);
-
-        await service.SaveAsync(new AppSettings { SongControlStyle = SongControlStyle.Dials });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal("Dials", overlay.RootElement.GetProperty("Console").GetProperty("SongControlStyle").GetString());
-    }
-
-    [Theory]
-    [InlineData("dials", SongControlStyle.Dials)]
-    [InlineData("Sliders", SongControlStyle.Sliders)]
-    [InlineData("knobs", SongControlStyle.Sliders)]
-    [InlineData("", SongControlStyle.Sliders)]
-    public void SongControlStyle_FallsBackToSliders_ForAnythingItCannotRead(string stored, SongControlStyle expected)
-    {
-        var service = Service(new KeyValuePair<string, string?>("Console:SongControlStyle", stored));
-
-        // A hand-edited word naming no shape must not reach the console as a value with no case
-        // to render it, which would leave the panel empty.
-        Assert.Equal(expected, service.Current.SongControlStyle);
-    }
 
     [Fact]
     public async Task NewVenueBackgrounds_DefaultsToBasic_AndRoundTripsThroughTheOverlay()

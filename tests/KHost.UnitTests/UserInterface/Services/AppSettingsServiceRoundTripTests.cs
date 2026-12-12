@@ -33,7 +33,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Pagination:Tips", "33", nameof(AppSettings.TipsPageSize), "33" },
         { "Pagination:Venues", "34", nameof(AppSettings.VenuesPageSize), "34" },
         { "Pagination:PerformanceHistory", "35", nameof(AppSettings.PerformanceHistoryPageSize), "35" },
-        { "Console:SongControlStyle", "Dials", nameof(AppSettings.SongControlStyle), "Dials" },
         { "Console:ShowLyricsOffsetControl", "True", nameof(AppSettings.ShowLyricsOffsetControl), "True" },
         { "Interface:CloseDialogsOnOutsideClick", "True", nameof(AppSettings.CloseDialogsOnOutsideClick), "True" },
         { "Interface:PromptBeforeRemovingSinger", "False", nameof(AppSettings.PromptBeforeRemovingSinger), "False" },
@@ -171,7 +170,6 @@ public AppSettingsServiceRoundTripTests()
                 "PerformanceHistory": 10
               },
               "Console": {
-                "SongControlStyle": "Sliders",
                 "ShowLyricsOffsetControl": false,
                 "EstimatedWaitRounding": "Off",
                 "EstimatedWaitGapSeconds": 0

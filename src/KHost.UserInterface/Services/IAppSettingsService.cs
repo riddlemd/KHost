@@ -66,10 +66,6 @@ public sealed record AppSettings
     /// The offset itself is the venue's (Edit Venue → General).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
 
-    /// <summary>Which shape the key, tempo and vocal controls take. Presentation only.</summary>
-    /// <remarks>Both shapes drive the same underlying values.</remarks>
-    public SongControlStyle SongControlStyle { get; set; } = SongControlStyle.Sliders;
-
     /// <summary>How exactly the Singer Queue states each singer's estimated wait. Presentation
     /// only: the estimate itself is unchanged, and its hover text keeps the exact figure.</summary>
     public EstimatedWaitRounding EstimatedWaitRounding { get; set; } = EstimatedWaitRounding.Off;

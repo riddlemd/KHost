@@ -16,7 +16,7 @@
         <div class="kh-song-controls__scrim" @onclick="Close"></div>
 
         <div class="kh-song-controls__panel">
-            <SongControlList Style="@Style" Tracks="@PlaybackService.AudioTracks" Values="@_values"
+            <SongControlList Style="@_style" Tracks="@PlaybackService.AudioTracks" Values="@_values"
                              LockKeyAndTempo="@IsShort" Input="@OnInput" Committed="@CommitAsync" />
         </div>
     }

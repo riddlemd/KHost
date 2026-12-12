@@ -23,7 +23,6 @@ public partial class EditPerformanceDialog
     private const string _rootClassName = "kh-edit-performance-dialog";
 
     [Inject] private IAudioTrackService AudioTracks { get; set; } = default!;
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private IVisualiserPresetService VisualiserPresets { get; set; } = default!;
@@ -37,6 +36,9 @@ public partial class EditPerformanceDialog
 
     /// <summary>Off for a venue never asked, matching where the queue shows an alias at all.</summary>
     private bool _allowAliases;
+
+    /// <summary>The selected venue's song control shape (or tonight's host's); sliders with none.</summary>
+    private SongControlStyle _songControlStyle;
 
     /// <summary>The turn is loaded for playback: playback resolved its name at load and holds its
     /// values, writing them back over the row on its next change, so nothing here may be saved.</summary>
@@ -92,6 +94,7 @@ public partial class EditPerformanceDialog
 
         var venue = (await VenuesService.ReadSelectedVenueAsync())?.Settings;
         _allowAliases = venue?.AllowAliases ?? false;
+        _songControlStyle = venue?.SongControlStyle ?? SongControlStyle.Sliders;
 
         if (Performance is not { } performance)
         {

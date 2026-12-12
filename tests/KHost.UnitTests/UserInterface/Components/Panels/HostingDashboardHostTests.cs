@@ -1,0 +1,96 @@
+using Bunit;
+using KHost.Abstractions.Messaging;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Services;
+using KHost.DataAccess.Repositories;
+using KHost.Domain.Services;
+using KHost.Domain.Services.Hosts;
+using KHost.Domain.Services.Messaging;
+using KHost.UserInterface.Components.Panels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace KHost.UnitTests.UserInterface.Components.Panels;
+
+/// <summary>The Hosting Dashboard settings that moved from App Settings to the venue follow
+/// tonight's host where they keep their own, and the venue where they don't. The real venues and
+/// hosts services, over stores in memory.</summary>
+public class HostingDashboardHostTests : BunitContext
+{
+    private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
+    private readonly Venue _stored = new() { Name = "Bar 21" };
+    private readonly KHostUser _mike = new() { Name = "Mike" };
+    private readonly Dictionary<Guid, string> _hostRows = [];
+    private readonly HostsService _hosts;
+    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+
+    public HostingDashboardHostTests()
+    {
+        this.AddKHostTestDefaults(broker: _broker);
+
+        var repository = Substitute.For<IVenuesRepository>();
+        repository.ReadAsync(_stored.Id).Returns(_ => Task.FromResult<Venue?>(new Venue { Id = _stored.Id, Name = _stored.Name, Settings = _stored.Settings.Clone() }));
+        repository.UpdateAsync(Arg.Any<Venue>()).Returns(call => { _stored.Settings = call.Arg<Venue>().Settings.Clone(); return Task.CompletedTask; });
+
+        var groups = Substitute.For<IUserGroupsRepository>();
+        groups.GetAllUsersInGroupAsync(HostsGroup.Id).Returns(Task.FromResult<IReadOnlyList<KHostUser>>([_mike]));
+        var hostSettings = Substitute.For<IHostSettingsRepository>();
+        hostSettings.ReadOverridesAsync(Arg.Any<Guid>()).Returns(call => Task.FromResult(_hostRows.GetValueOrDefault(call.Arg<Guid>())));
+        hostSettings.SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<string>())
+            .Returns(call => { _hostRows[call.ArgAt<Guid>(0)] = call.ArgAt<string>(1); return Task.CompletedTask; });
+
+        _hosts = new HostsService(groups, hostSettings, Substitute.For<ICacheService>(), _broker, NullLogger<HostsService>.Instance);
+        var signups = new RemoteSignups(_broker, NullLogger<RemoteSignups>.Instance);
+        var venues = new VenuesService(NullLogger<VenuesService>.Instance, repository, Substitute.For<ICacheService>(), _broker, signups, _hosts);
+        venues.SelectVenueAsync(_stored.Id).GetAwaiter().GetResult();
+
+        Services.AddSingleton<IVenuesService>(venues);
+        Services.AddSingleton<IMessageBroker>(_broker);
+        Services.AddSingleton(_playback);
+    }
+
+    // --- Song controls ---
+
+    private IRenderedComponent<SongControls> OpenSongControls()
+    {
+        _playback.CurrentPerformance.Returns(new Performance { SingerId = Guid.NewGuid() });
+        var cut = Render<SongControls>();
+        cut.Find(".kh-song-controls__trigger").Click();
+        return cut;
+    }
+
+    [Fact]
+    public void SongControls_NoHost_TakeTheVenues()
+    {
+        _stored.Settings.SongControlStyle = SongControlStyle.Dials;
+
+        var cut = OpenSongControls();
+
+        Assert.NotEmpty(cut.FindAll(".kh-song-control--dial"));
+    }
+
+    [Fact]
+    public async Task SongControls_AHostWhoKeepsTheirOwn_TakeTheHosts()
+    {
+        _hostRows[_mike.Id] = """{"SongControlStyle":1}""";
+        await _hosts.SelectHostAsync(_mike.Id);
+
+        var cut = OpenSongControls();
+
+        Assert.NotEmpty(cut.FindAll(".kh-song-control--dial"));
+        Assert.Equal(SongControlStyle.Sliders, _stored.Settings.SongControlStyle);
+    }
+
+    /// <summary>Picking a host mid-show redraws the controls in their shape, no reload.</summary>
+    [Fact]
+    public async Task SongControls_AHostPicked_Redraw()
+    {
+        _hostRows[_mike.Id] = """{"SongControlStyle":1}""";
+        var cut = OpenSongControls();
+        Assert.Empty(cut.FindAll(".kh-song-control--dial"));
+
+        await _hosts.SelectHostAsync(_mike.Id);
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".kh-song-control--dial")));
+    }
+}

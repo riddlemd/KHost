@@ -261,4 +261,91 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
 
         Assert.Contains("ColorBlindFriendlyLyrics", await File.ReadAllTextAsync(OverlayPath));
     }
+
+    // --- Song controls (Console section) ---
+
+    [Fact]
+    public async Task RunAsync_DialsChosen_GivesEveryVenueDials_ThenForgetsIt()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "SongControlStyle": "Dials", "ShowLyricsOffsetControl": true } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(SongControlStyle.Dials, _bar.Settings.SongControlStyle);
+        Assert.Equal(SongControlStyle.Dials, _club.Settings.SongControlStyle);
+        Assert.Null(_configuration!["Console:SongControlStyle"]);
+        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+    }
+
+    /// <summary>Once only: a venue that went back to sliders since keeps them.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnSongControls()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "SongControlStyle": "Dials" } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.SongControlStyle = SongControlStyle.Sliders;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(SongControlStyle.Sliders, _bar.Settings.SongControlStyle);
+    }
+
+    /// <summary>Sliders is what every venue already shows, and a word naming no style read as
+    /// sliders: neither is written onto a venue.</summary>
+    [Theory]
+    [InlineData("Sliders")]
+    [InlineData("knobs")]
+    [InlineData("")]
+    public async Task RunAsync_SlidersOrAnUnreadableSongControlStyle_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Console": { "SongControlStyle": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(SongControlStyle.Sliders, _bar.Settings.SongControlStyle);
+        Assert.Null(_configuration!["Console:SongControlStyle"]);
+    }
+
+    /// <summary>As App Settings read it: any case, and a number naming no style is kept.</summary>
+    [Theory]
+    [InlineData("dials", SongControlStyle.Dials)]
+    [InlineData("1", SongControlStyle.Dials)]
+    [InlineData("7", (SongControlStyle)7)]
+    public async Task RunAsync_ASongControlStyle_IsCarriedAsItWasRead(string saved, SongControlStyle expected)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Console": { "SongControlStyle": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(expected, _bar.Settings.SongControlStyle);
+    }
+
+    /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheSongControlStyleForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "SongControlStyle": "Dials" } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        Assert.Contains("SongControlStyle", await File.ReadAllTextAsync(OverlayPath));
+    }
+
+    /// <summary>Moved settings from different App Settings sections still reach each venue in one save.</summary>
+    [Fact]
+    public async Task RunAsync_MovedSettingsFromTwoSections_AreSavedOncePerVenue()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "StopFadeDuration": "00:00:08" }, "Console": { "SongControlStyle": "Dials" } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal((8.0, SongControlStyle.Dials), (_bar.Settings.StopFadeSeconds!.Value, _bar.Settings.SongControlStyle));
+        await _venues.Received(1).UpdateAsync(_bar);
+        Assert.Null(_configuration!["Playback:StopFadeDuration"]);
+        Assert.Null(_configuration["Console:SongControlStyle"]);
+    }
 }

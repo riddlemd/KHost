@@ -85,6 +85,10 @@ internal static class KHostTestDefaults
         hosts.ReadOverridesAsync(Arg.Any<Guid>()).Returns(_ => Task.FromResult(new System.Text.Json.Nodes.JsonObject()));
         context.Services.AddSingleton(hosts);
 
+        // No venue selected, as a new install has: venue settings read as their defaults. A fixture
+        // testing venues registers its own.
+        context.Services.AddSingleton(Substitute.For<IVenuesService>());
+
         // Remote sign-ups open, as at every launch.
         context.Services.AddSingleton<KHost.Domain.Services.IRemoteSignups>(
             new KHost.Domain.Services.RemoteSignups(services.Broker, NullLogger<KHost.Domain.Services.RemoteSignups>.Instance));

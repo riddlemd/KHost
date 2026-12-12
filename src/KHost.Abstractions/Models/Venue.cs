@@ -80,6 +80,11 @@ public class Venue : RepositoryModel
         /// <remarks>A change reaches the song already up.</remarks>
         public bool ColorBlindFriendlyLyrics { get; set; }
 
+        /// <summary>Which shape the console's key, tempo and vocal controls take at this venue (Now
+        /// Playing and Edit Performance). Sliders when unset.</summary>
+        /// <remarks>Presentation only. A number naming no style is kept, and draws sliders.</remarks>
+        public SongControlStyle SongControlStyle { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

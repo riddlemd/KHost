@@ -7,24 +7,26 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Startup;
 
-/// <summary>Gives every venue the playback App Settings that moved to the venue (stop fade, default
-/// backing vocals volume, colour-blind friendly lyrics), as App Settings held them, so an install from
-/// before the move sounds and looks as it always did.</summary>
+/// <summary>Gives every venue the App Settings that moved to the venue (stop fade, default backing
+/// vocals volume, colour-blind friendly lyrics; from the Hosting Dashboard panel, song controls), as
+/// App Settings held them, so an install from before the move sounds, looks and works as it always did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
 /// when every venue has its value, so a venue's own later choice is never written over; a venue that
 /// will not save leaves every key for the next start. A value equal to what a venue that never chose
 /// already gets, or one that could not be read, is dropped without touching a venue.</remarks>
 internal sealed class VenuePlaybackSettingsMigration
 {
-    private const string Section = "Playback";
+    private const string PlaybackSection = "Playback";
+    private const string ConsoleSection = "Console";
 
-    /// <summary>Each moved key, and how its saved text becomes a change to a venue's settings (null
-    /// when the venue already does what it said).</summary>
-    private static readonly IReadOnlyList<(string Key, Func<string, Action<Venue.VenueSettings>?> Read)> Moved =
+    /// <summary>Each moved key, by its App Settings section, and how its saved text becomes a change to
+    /// a venue's settings (null when the venue already does what it said).</summary>
+    private static readonly IReadOnlyList<(string Section, string Key, Func<string, Action<Venue.VenueSettings>?> Read)> Moved =
     [
-        ("StopFadeDuration", ReadStopFade),
-        ("DefaultBackingVolume", ReadDefaultBacking),
-        ("ColorBlindFriendlyLyrics", ReadColorBlind),
+        (PlaybackSection, "StopFadeDuration", ReadStopFade),
+        (PlaybackSection, "DefaultBackingVolume", ReadDefaultBacking),
+        (PlaybackSection, "ColorBlindFriendlyLyrics", ReadColorBlind),
+        (ConsoleSection, "SongControlStyle", ReadSongControlStyle),
     ];
 
     private readonly AppSettingsService _appSettings;
@@ -41,13 +43,13 @@ internal sealed class VenuePlaybackSettingsMigration
     public async Task RunAsync()
     {
         var saved = Moved
-            .Select(moved => (moved.Key, moved.Read, Text: _appSettings.ReadRetired(Section, moved.Key)))
+            .Select(moved => (moved.Section, moved.Key, moved.Read, Text: _appSettings.ReadRetired(moved.Section, moved.Key)))
             .Where(moved => moved.Text is not null)
             .ToList();
         if (saved.Count == 0) return;
 
         var changes = saved
-            .Select(moved => (moved.Key, Apply: moved.Read(moved.Text!)))
+            .Select(moved => (Key: $"{moved.Section}:{moved.Key}", Apply: moved.Read(moved.Text!)))
             .Where(moved => moved.Apply is not null)
             .ToList();
 
@@ -68,7 +70,7 @@ internal sealed class VenuePlaybackSettingsMigration
 
         // Last, so a venue that would not save leaves them for the next start.
         foreach (var moved in saved)
-            await _appSettings.RemoveRetiredAsync(Section, moved.Key);
+            await _appSettings.RemoveRetiredAsync(moved.Section, moved.Key);
     }
 
     // As the stop honoured it: a time that reads, held within what is honoured; below zero was no fade.
@@ -92,4 +94,11 @@ internal sealed class VenuePlaybackSettingsMigration
     // Only on is carried: off is what every venue already does.
     private static Action<Venue.VenueSettings>? ReadColorBlind(string saved)
         => bool.TryParse(saved, out var on) && on ? settings => settings.ColorBlindFriendlyLyrics = true : null;
+
+    // As App Settings read it: a name in any case, or a number, which is kept even when it names no
+    // style; anything else read as sliders.
+    private static Action<Venue.VenueSettings>? ReadSongControlStyle(string saved)
+        => Enum.TryParse<SongControlStyle>(saved, ignoreCase: true, out var style) && style != SongControlStyle.Sliders
+            ? settings => settings.SongControlStyle = style
+            : null;
 }

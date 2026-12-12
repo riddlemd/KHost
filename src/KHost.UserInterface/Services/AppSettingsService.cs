@@ -99,8 +99,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         PageSize("Venues", s => s.VenuesPageSize),
         PageSize("PerformanceHistory", s => s.PerformanceHistoryPageSize, AppSettings.DefaultPerformanceHistoryPageSize),
 
-        // Unlike the other choices, a number naming no style is kept: SongControlStyle has always read that way.
-        Choice("Console", "SongControlStyle", s => s.SongControlStyle, SongControlStyle.Sliders, definedOnly: false),
         Flag("Console", "ShowLyricsOffsetControl", s => s.ShowLyricsOffsetControl),
         Choice("Console", "EstimatedWaitRounding", s => s.EstimatedWaitRounding, EstimatedWaitRounding.Off),
         Int("Console", "EstimatedWaitGapSeconds", s => s.EstimatedWaitGapSeconds, 0, EstimatedWaitGapChoice),

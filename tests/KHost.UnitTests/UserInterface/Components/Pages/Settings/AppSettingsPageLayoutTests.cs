@@ -116,6 +116,13 @@ public class AppSettingsPageLayoutTests : BunitContext
     public void MovedToTheVenue_HasNoRowHere(string id)
         => Assert.Empty(Render<AppSettingsPage>().FindAll($"#{id}"));
 
+    /// <summary>The same, for a moved row the page drew with no id of its own.</summary>
+    [Theory]
+    [InlineData("Song controls")]
+    public void MovedToTheVenue_HasNoRowLabelledHere(string label)
+        => Assert.DoesNotContain(label, Render<AppSettingsPage>().FindAll(".kh-app-settings__labelled, .kh-app-settings__row > .kh-form-check-label")
+            .Select(row => row.ChildNodes.First(node => node.TextContent.Trim().Length > 0).TextContent.Trim()));
+
     /// <summary>The label names the setting; what blank means is the note's job.</summary>
     [Fact]
     public void MediaDirectory_SaysWhatBlankMeansUnderTheRow_NotInTheLabel()

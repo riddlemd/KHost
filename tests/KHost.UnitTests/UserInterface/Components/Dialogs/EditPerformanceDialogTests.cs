@@ -429,7 +429,7 @@ public class EditPerformanceDialogTests : BunitContext
     [Fact]
     public async Task Opening_WithDialsChosen_DrawsDials()
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue.Settings.SongControlStyle = SongControlStyle.Dials;
 
         var host = await OpenAsync();
 
@@ -438,10 +438,22 @@ public class EditPerformanceDialogTests : BunitContext
         Assert.All(host.FindAll(Dials), dial => Assert.False(dial.HasAttribute("disabled")));
     }
 
+    /// <summary>The shape is the selected venue's (or tonight's host's); with no venue, sliders.</summary>
+    [Fact]
+    public async Task Opening_WithNoVenue_DrawsSliders()
+    {
+        _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
+
+        var host = await OpenAsync();
+
+        Assert.Equal(2, host.FindAll(Sliders).Count);
+        Assert.Empty(host.FindAll(".kh-song-control--dial"));
+    }
+
     [Fact]
     public async Task Opening_TheLoadedTurnWithDials_DisablesTheDials()
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue.Settings.SongControlStyle = SongControlStyle.Dials;
         _playback.CurrentPerformance.Returns(_performance);
 
         var host = await OpenAsync();

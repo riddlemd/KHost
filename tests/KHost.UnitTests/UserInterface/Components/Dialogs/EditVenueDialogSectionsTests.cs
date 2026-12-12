@@ -15,7 +15,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     private static readonly string[] SectionTitles =
     [
         "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "“Up next” card", "Visualisations", "Break music", "Ads", "Queue behavior",
-        "Guests on their phones", "Tipping", "Notes",
+        "Hosting Dashboard", "Guests on their phones", "Tipping", "Notes",
     ];
 
     public EditVenueDialogSectionsTests()
@@ -102,6 +102,7 @@ public class EditVenueDialogSectionsTests : BunitContext
                 "Remove singers who never sang",
             ]
         },
+        { "Hosting Dashboard", ["Song controls"] },
     };
 
     /// <summary>The name is what a host opens the dialog for, so it is never behind a fold.</summary>
