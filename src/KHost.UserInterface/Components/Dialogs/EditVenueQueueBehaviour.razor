@@ -9,12 +9,13 @@
                 @onclick="() => _rotationDialogOpen = true">
             <Icon Name="people-fill" /> Edit Singer Queue Rotation Strategy
         </button>
+        <HostOverrideTag Field="@nameof(EditVenueModel.QueueRotation)" />
     </div>
 
     <VenueSettingsGroup Title="Limits">
         <div class="kh-venue-settings__row">
             <span class="kh-venue-settings__labelled">
-                <label for="venue-remote-song-limit" class="kh-form-label">Songs a singer may have queued</label>
+                <label for="venue-remote-song-limit" class="kh-form-label">Songs a singer may have queued<HostOverrideTag Field="@nameof(EditVenueModel.RemoteSongLimit)" /></label>
                 <span class="kh-note">
                     Remote sign-ups past this are turned away; songs you add count but are never refused.
                     0 is no limit.
@@ -26,7 +27,7 @@
         </div>
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
-                Refuse a song another singer already has queued
+                Refuse a song another singer already has queued<HostOverrideTag Field="@nameof(EditVenueModel.RefuseSongQueuedForAnotherSinger)" />
                 <span class="kh-note">
                     Turned away without asking you. A remote tells the singer who has it.
                 </span>
@@ -35,7 +36,7 @@
         </label>
         <div class="kh-venue-settings__row">
             <span class="kh-venue-settings__labelled">
-                <label for="venue-remove-idle-singers" class="kh-form-label">Remove singers with no songs after</label>
+                <label for="venue-remove-idle-singers" class="kh-form-label">Remove singers with no songs after<HostOverrideTag Field="@nameof(EditVenueModel.RemoveIdleSingersAfterMinutes)" /></label>
                 <span class="kh-note">
                     Counted from when they run out. Adding a song starts it again. The singer on the mic, the one you have selected and anyone you pinned stay.
                 </span>
@@ -51,13 +52,13 @@
 
     <VenueSettingsGroup Title="Duplicate songs">
         <label class="kh-venue-settings__row kh-form-check">
-            <span class="kh-form-check-label">Warn when queueing a song already queued or recently sung</span>
+            <span class="kh-form-check-label">Warn when queueing a song already queued or recently sung<HostOverrideTag Field="@nameof(EditVenueModel.WarnOnDuplicateSong)" /></span>
             <InputCheckbox class="kh-form-check-input" @bind-Value="Model.WarnOnDuplicateSong" />
         </label>
         @if (Model.WarnOnDuplicateSong)
         {
             <div class="kh-venue-settings__row">
-                <label for="duplicate-window" class="kh-form-label">Consider a song recently sung within</label>
+                <label for="duplicate-window" class="kh-form-label">Consider a song recently sung within<HostOverrideTag Field="@nameof(EditVenueModel.DuplicateSongWindowHours)" /></label>
                 <InputSelect id="duplicate-window" class="kh-form-select" @bind-Value="Model.DuplicateSongWindowHours">
                     @foreach (var hours in EditVenueModel.DuplicateWindowOptions)
                     {
@@ -70,12 +71,44 @@
 
     <VenueSettingsGroup Title="Showing the queue">
         <label class="kh-venue-settings__row kh-form-check">
-            <span class="kh-form-check-label">Show estimated wait time in the singer queue</span>
+            <span class="kh-form-check-label">Show estimated wait time in the singer queue<HostOverrideTag Field="@nameof(EditVenueModel.ShowEstimatedWaitTime)" /></span>
             <InputCheckbox class="kh-form-check-input" @bind-Value="Model.ShowEstimatedWaitTime" />
         </label>
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-estimated-wait-rounding" class="kh-form-label">Estimate rounding<HostOverrideTag Field="@nameof(EditVenueModel.EstimatedWaitRounding)" /></label>
+                <span class="kh-note">
+                    How exactly the Singer Queue shows each singer's wait. Rounding is
+                    always up, so nobody is told a shorter wait than the estimate.
+                    The exact figure stays in the hover text.
+                </span>
+            </span>
+            <InputSelect id="venue-estimated-wait-rounding" class="kh-form-select" @bind-Value="Model.EstimatedWaitRounding">
+                @foreach (var rounding in EstimatedWaitDisplay.Choices)
+                {
+                    <option value="@rounding">@EstimatedWaitDisplay.Label(rounding)</option>
+                }
+            </InputSelect>
+        </div>
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label for="venue-estimated-wait-gap" class="kh-form-label">Singer changeover modifier<HostOverrideTag Field="@nameof(EditVenueModel.EstimatedWaitGapSeconds)" /></label>
+                <span class="kh-note">
+                    Added to the estimated wait for each singer ahead with a song queued:
+                    the time to call the next name, get them up and start the song.
+                    Applied before Estimate rounding.
+                </span>
+            </span>
+            <InputSelect id="venue-estimated-wait-gap" class="kh-form-select" @bind-Value="Model.EstimatedWaitGapSeconds">
+                @foreach (var seconds in EstimatedWaitGap.Choices)
+                {
+                    <option value="@seconds">@EstimatedWaitGap.Label(seconds)</option>
+                }
+            </InputSelect>
+        </div>
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
-                Allow Singer Aliases
+                Allow Singer Aliases<HostOverrideTag Field="@nameof(EditVenueModel.AllowAliases)" />
                 <span class="kh-note">
                     Announce the name a song was signed up under, rather than the
                     singer&rsquo;s own.
@@ -88,21 +121,21 @@
     <VenueSettingsGroup Title="Closing">
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
-                Clear queue when closing
+                Clear queue when closing<HostOverrideTag Field="@nameof(EditVenueModel.ClearQueueOnClose)" />
                 <span class="kh-note">Empties the list of singers waiting their turn.</span>
             </span>
             <InputCheckbox id="venue-clear-queue" class="kh-form-check-input" @bind-Value="Model.ClearQueueOnClose" />
         </label>
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
-                Clear queued songs when closing
+                Clear queued songs when closing<HostOverrideTag Field="@nameof(EditVenueModel.ClearQueuedSongsOnClose)" />
                 <span class="kh-note">Deletes songs still waiting to be sung. Songs already sung are kept.</span>
             </span>
             <InputCheckbox id="venue-clear-queued-songs" class="kh-form-check-input" @bind-Value="Model.ClearQueuedSongsOnClose" />
         </label>
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
-                Remove singers who never sang
+                Remove singers who never sang<HostOverrideTag Field="@nameof(EditVenueModel.RemoveUnsungSingersOnClose)" />
                 <span class="kh-note">Keeps anyone in the queue, or with a tip, group or linked account.</span>
             </span>
             <InputCheckbox id="venue-remove-unsung-singers" class="kh-form-check-input" @bind-Value="Model.RemoveUnsungSingersOnClose" />

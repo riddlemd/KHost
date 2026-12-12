@@ -23,7 +23,6 @@ public class AppSettingsPageNewVenueBackgroundsTests : BunitContext
         Services.AddSingleton(_settings);
         Services.AddFFmpegSection();
         Services.AddBreakMusicSection();
-        Services.AddSearchSection();
         Services.AddNewVenuesSection(_card);
     }
 

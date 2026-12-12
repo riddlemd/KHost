@@ -149,6 +149,18 @@ public class ScreenPreviewMessagesTests
         Assert.Equal("3 singers, 3 songs", (string?)marquee["message"]);
     }
 
+    /// <summary>The preview names the host picked tonight, as the screen will.</summary>
+    [Fact]
+    public void TheMarquee_NamesThePickedHost()
+    {
+        var model = Model();
+        model.MarqueeMessage = "Your host: {host-name}";
+
+        var marquee = Contents(ScreenPreviewMessages.Build(model, hostName: "Mike"))["marquee"]!;
+
+        Assert.Equal("Your host: Mike", (string?)marquee["message"]);
+    }
+
     /// <summary>With no wording of its own a venue's band reads "song - singer", on the screen and here.</summary>
     [Fact]
     public void TheMarquee_WithNoEntryFormat_ReadsAsTheScreensDefault()

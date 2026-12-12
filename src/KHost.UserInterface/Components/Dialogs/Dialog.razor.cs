@@ -20,7 +20,7 @@ public partial class Dialog
 
     /// <summary>Esc closes it as the header X does (or runs <see cref="OnEscape"/>). On for every
     /// dialog; an open ComboBox menu or other popup takes its own Esc first (shortcuts.js).</summary>
-    /// <remarks>A click outside the dialog does the same when App Settings → Hosting Dashboard turns it
+    /// <remarks>A click outside the dialog does the same when App Settings → Interface turns it
     /// on (<see cref="AppSettings.CloseDialogsOnOutsideClick"/>), so a dialog Esc cannot close is not
     /// closed by a click either.</remarks>
     [Parameter] public bool CloseOnEscape { get; set; } = true;
@@ -30,6 +30,9 @@ public partial class Dialog
     [Parameter] public string Class { get; set; } = "";
 
     [Parameter] public RenderFragment? Header { get; set; }
+    /// <summary>A strip under the header that stays put while the body scrolls.</summary>
+    [Parameter] public RenderFragment? SubHeader { get; set; }
+
     [Parameter] public RenderFragment? Body { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }
 

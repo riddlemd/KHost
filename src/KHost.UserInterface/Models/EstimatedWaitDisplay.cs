@@ -1,23 +1,9 @@
+using KHost.Abstractions.Models;
 using KHost.Common.Chronography;
 
 namespace KHost.UserInterface.Models;
 
-/// <summary>How exactly the Singer Queue states a singer's estimated wait.</summary>
-/// <remarks>The estimate is rough to begin with (no changeovers, the whole of the current song), so
-/// a host may prefer a step that doesn't read as a promise. Steps round <b>up</b>: a singer is never
-/// told a shorter wait than the estimate.</remarks>
-public enum EstimatedWaitRounding
-{
-    /// <summary>No rounding: the estimate as it is, to the second.</summary>
-    Off,
-    Minute,
-    FiveMinutes,
-    TenMinutes,
-    FifteenMinutes,
-    Rough,
-}
-
-/// <summary>Writes an estimated wait at the App Setting's precision.</summary>
+/// <summary>Writes an estimated wait at the venue's precision (<see cref="Venue.VenueSettings.EstimatedWaitRounding"/>).</summary>
 public static class EstimatedWaitDisplay
 {
     /// <summary>Every choice, in the order the setting lists them.</summary>

@@ -60,7 +60,7 @@
             </EditForm>
         }
 
-        <SongControlList Style="@AppSettings.Current.SongControlStyle" Tracks="@_tracks" Values="@_values"
+        <SongControlList Style="@_songControlStyle" Tracks="@_tracks" Values="@_values"
                          Disabled="@_loaded" LockKeyAndTempo="@_short" />
 
         @if (Performance?.QueuePosition is not null)

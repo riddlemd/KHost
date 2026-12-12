@@ -49,9 +49,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     private static readonly AppSettingDescriptor OutroStopLast = Int(
         PlaybackOptions.SectionName, "OutroStopLastSeconds", s => s.OutroStopLastSeconds, AppSettings.DefaultOutroStopSeconds, OutroStopOnChoice);
 
-    private static readonly AppSettingDescriptor ColorBlindFriendlyLyrics = Flag(
-        PlaybackOptions.SectionName, nameof(PlaybackOptions.ColorBlindFriendlyLyrics), s => s.ColorBlindFriendlyLyrics);
-
     private static readonly AppSettingDescriptor PromptBeforeRemovingSinger = Flag(
         "Interface", "PromptBeforeRemovingSinger", s => s.PromptBeforeRemovingSinger, fallback: true);
 
@@ -81,16 +78,11 @@ internal sealed class AppSettingsService : IAppSettingsService
         // Section and key from each feature's own options class where it has one, so renaming a setting there
         // cannot quietly disconnect its row here. Sections with no options class (Console, Search, page sizes)
         // are read only through these rows, so their names live here alone.
-        Duration(PlaybackOptions.SectionName, nameof(PlaybackOptions.StopFadeDuration), s => s.StopFadeSeconds, TimeSpan.FromSeconds(5), StopFadeChoice),
         OutroStop,
         OutroStopLast,
-        // Clamped on read as well as on save: a hand-edited value outside a fader's range would
-        // otherwise reach ffmpeg as a volume multiplier nobody can undo from the console.
-        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DefaultBackingVolume), s => s.BackingVocalVolume, AudioMix.DefaultBackingVolume, AudioLevels.ClampVolume),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.LeadInGraceSeconds), s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
         Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
         Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
-        ColorBlindFriendlyLyrics,
 
         Int(StreamOptions.SectionName, nameof(StreamOptions.SegmentSeconds), s => s.SegmentSeconds, 2, SegmentClamp),
         Int(StreamOptions.SectionName, nameof(StreamOptions.GraphicsScaleHeight), s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
@@ -107,17 +99,11 @@ internal sealed class AppSettingsService : IAppSettingsService
         PageSize("Venues", s => s.VenuesPageSize),
         PageSize("PerformanceHistory", s => s.PerformanceHistoryPageSize, AppSettings.DefaultPerformanceHistoryPageSize),
 
-        // Unlike the other choices, a number naming no style is kept: SongControlStyle has always read that way.
-        Choice("Console", "SongControlStyle", s => s.SongControlStyle, SongControlStyle.Sliders, definedOnly: false),
         Flag("Console", "ShowLyricsOffsetControl", s => s.ShowLyricsOffsetControl),
-        Choice("Console", "EstimatedWaitRounding", s => s.EstimatedWaitRounding, EstimatedWaitRounding.Off),
-        Int("Console", "EstimatedWaitGapSeconds", s => s.EstimatedWaitGapSeconds, 0, EstimatedWaitGapChoice),
 
         Flag("Interface", "CloseDialogsOnOutsideClick", s => s.CloseDialogsOnOutsideClick),
         PromptBeforeRemovingSinger,
         PromptBeforeRemovingPerformance,
-
-        Text("Search", "DefaultMode", s => s.DefaultSearchMode, SearchModeOrDefault),
 
         BreakMusicProvider,
         Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
@@ -247,16 +233,8 @@ internal sealed class AppSettingsService : IAppSettingsService
         AppSettings.AdDurationChoices.MinBy(choice => Math.Abs(choice - seconds));
 
     // Read as well as save: a hand-edited value the select does not offer would show as none of them.
-    private static double StopFadeChoice(double seconds) =>
-        AppSettings.StopFadeChoices.MinBy(choice => Math.Abs(choice - seconds));
-
-    // Read as well as save: a hand-edited value the select does not offer would show as none of them.
     private static double BreakMusicFadeChoice(double seconds) =>
         AppSettings.BreakMusicFadeChoices.MinBy(choice => Math.Abs(choice - seconds));
-
-    // Read as well as save: a hand-edited value the select does not offer would show as none of them.
-    private static int EstimatedWaitGapChoice(int seconds) =>
-        AppSettings.EstimatedWaitGapChoices.MinBy(choice => Math.Abs(choice - seconds));
 
     // Read as well as save: a hand-edited value outside the choices reads as the nearest one.
     private static int OutroStopChoice(int seconds) =>
@@ -285,10 +263,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Whitespace and empty both read as unset, which is what a cleared field sends.
     /// </summary>
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    // Read as well as save: a hand-cleared value must not reach the panel as an empty mode name.
-    private static string SearchModeOrDefault(string? mode) =>
-        string.IsNullOrWhiteSpace(mode) ? AppSettings.LocalSearchMode : mode.Trim();
 
     public async Task<AppSettingsSaveResult> SaveAsync(AppSettings settings)
     {
@@ -387,9 +361,6 @@ internal sealed class AppSettingsService : IAppSettingsService
 
         return SaveOneAsync((OutroStop, on ? seconds : 0), (OutroStopLast, seconds));
     }
-
-    public Task SaveColorBlindFriendlyLyricsAsync(bool on)
-        => SaveOneAsync((ColorBlindFriendlyLyrics, on));
 
     public Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds)
         => SaveOneAsync((NewVenueBackgrounds, backgrounds.ToString()));

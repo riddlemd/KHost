@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Common.Chronography;
 using KHost.Common.Display;
+using KHost.Domain.Services.Playback;
 
 namespace KHost.UserInterface.Models;
 
@@ -31,6 +32,21 @@ public class EditVenueModel
 
     /// <summary>Also the screen's own, for the same reason.</summary>
     private const int DefaultMarqueeScrollSpeed = 90;
+
+    // The one field named differently from the setting it writes.
+    private static readonly IReadOnlyDictionary<string, string> _renamedSettings = new Dictionary<string, string>
+    {
+        [nameof(Layout)] = nameof(Venue.VenueSettings.ScreenLayout),
+    };
+
+    /// <summary>Every field that writes a venue setting, with the setting's name: a field is named as
+    /// its setting, so a field added for a new setting is on this list (and overridable by a host)
+    /// with nothing else to do. The venue's own name, notes and switch are not settings.</summary>
+    public static IReadOnlyDictionary<string, string> SettingsKeys { get; } = typeof(EditVenueModel).GetProperties()
+        .Where(p => p.CanRead && p.CanWrite)
+        .Select(p => (Field: p.Name, Key: _renamedSettings.GetValueOrDefault(p.Name, p.Name)))
+        .Where(pair => typeof(Venue.VenueSettings).GetProperty(pair.Key) is not null)
+        .ToDictionary(pair => pair.Field, pair => pair.Key);
 
     public Guid Id { get; set; } = Guid.NewGuid();
 
@@ -153,6 +169,28 @@ public class EditVenueModel
     [Range(-2000, 2000, ErrorMessage = "Between -2000 and 2000 ms.")]
     public int LyricsOffsetMilliseconds { get; set; }
 
+    /// <summary>How long a stop fades the song out, in seconds: one of <see cref="StopFade.Choices"/>,
+    /// five for a venue that never chose.</summary>
+    public double StopFadeSeconds { get; set; } = StopFade.DefaultSeconds;
+
+    /// <summary>Where the backing voices start on a song nobody has mixed, 0–100; full for a venue
+    /// that never chose.</summary>
+    [Range(0, 100, ErrorMessage = "Between 0 and 100%.")]
+    public int DefaultBackingVolume { get; set; } = AudioMix.DefaultBackingVolume;
+
+    public bool ColorBlindFriendlyLyrics { get; set; }
+
+    /// <summary>Kept as saved, a number naming no style included, as App Settings read it.</summary>
+    public SongControlStyle SongControlStyle { get; set; }
+
+    public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
+
+    /// <summary>One of <see cref="EstimatedWaitGap.Choices"/>.</summary>
+    public int EstimatedWaitGapSeconds { get; set; }
+
+    /// <summary>Never blank: an unset mode shows as the local library.</summary>
+    public string DefaultSearchMode { get; set; } = SearchModes.Local;
+
     /// <summary>What the lyric progress draws; where, how big and when is <see cref="Layout"/>'s.</summary>
     public LyricProgress LyricProgress { get; set; }
 
@@ -264,6 +302,16 @@ public class EditVenueModel
             BrandingImageScaling = settings.BrandingImageScaling,
             NightEndsAt = settings.NightEndsAt ?? ShowNight.DefaultEndsAt,
             LyricsOffsetMilliseconds = Math.Clamp(settings.LyricsOffsetMilliseconds, -2000, 2000),
+            // The nearest the select offers, so a fade carried from a hand-edited App Setting still shows.
+            StopFadeSeconds = StopFade.NearestChoice(settings.StopFadeSeconds ?? StopFade.DefaultSeconds),
+            DefaultBackingVolume = DefaultBacking.Of(settings),
+            ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
+            SongControlStyle = settings.SongControlStyle,
+            // A number naming no choice opens as Off, as App Settings read it, so the select never opens blank.
+            EstimatedWaitRounding = Enum.IsDefined(settings.EstimatedWaitRounding) ? settings.EstimatedWaitRounding : EstimatedWaitRounding.Off,
+            // The nearest the select offers, as the queue counts it, so a hand-edited number still shows.
+            EstimatedWaitGapSeconds = EstimatedWaitGap.NearestChoice(settings.EstimatedWaitGapSeconds),
+            DefaultSearchMode = SearchModes.OrDefault(settings.DefaultSearchMode),
             NextSingerBackground = settings.NextSingerBackground,
             AutoAnnounceNextSinger = settings.AutoAnnounceNextSinger,
             // The nearest the select offers, so a hand-edited number still shows as a choice.
@@ -342,6 +390,15 @@ public class EditVenueModel
         venue.Settings.BrandingImageScaling = BrandingImageScaling;
         venue.Settings.NightEndsAt = NightEndsAt;
         venue.Settings.LyricsOffsetMilliseconds = LyricsOffsetMilliseconds;
+        // Left unset at the default, so a venue nobody touched keeps following it.
+        venue.Settings.StopFadeSeconds = StopFadeSeconds == StopFade.DefaultSeconds ? null : StopFadeSeconds;
+        venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
+        venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
+        venue.Settings.SongControlStyle = SongControlStyle;
+        venue.Settings.EstimatedWaitRounding = EstimatedWaitRounding;
+        venue.Settings.EstimatedWaitGapSeconds = EstimatedWaitGapSeconds;
+        // Left unset for the local library, so a venue nobody touched keeps following the default.
+        venue.Settings.DefaultSearchMode = SearchModes.OrDefault(DefaultSearchMode) == SearchModes.Local ? null : DefaultSearchMode;
         venue.Settings.NextSingerBackground = NextSingerBackground;
         venue.Settings.AutoAnnounceNextSinger = AutoAnnounceNextSinger;
         // The card's own opacity stays unset, so a venue nobody touched keeps following the default.
@@ -362,6 +419,9 @@ public class EditVenueModel
         venue.Settings.ScreenLayout = Layout.Copy();
         ScreenLayouts.WriteLegacy(venue.Settings, Layout);
     }
+
+    /// <summary>The venue setting <paramref name="field"/> writes, or null for a field that is not one.</summary>
+    public static string? SettingsKeyOf(string field) => SettingsKeys.GetValueOrDefault(field);
 
     /// <summary>Whether the layout puts <paramref name="item"/> anywhere on the screen.</summary>
     public bool Places(ScreenItem item) => Layout.Find(item).Slot != ScreenSlot.Off;

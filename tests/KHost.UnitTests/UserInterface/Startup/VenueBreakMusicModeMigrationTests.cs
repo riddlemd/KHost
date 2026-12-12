@@ -62,7 +62,7 @@ public class VenueBreakMusicModeMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_OverlayNamesNoMode_WritesTheVenuesOldOneAndNothingElse()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "StopFadeDuration": "00:00:09" } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LeadInGraceSeconds": 5 } }""");
         await SelectVenueAsync("JukeboxProvider");
 
         await Migration().RunAsync();
@@ -70,7 +70,7 @@ public class VenueBreakMusicModeMigrationTests : IDisposable
         Assert.Equal("JukeboxProvider", _configuration!["BreakMusic:Provider"]);
         var overlay = JsonNode.Parse(await File.ReadAllTextAsync(OverlayPath))!.AsObject();
         Assert.Equal(["BreakMusic", "Playback"], overlay.Select(p => p.Key).Order());
-        Assert.Equal("00:00:09", (string?)overlay["Playback"]!["StopFadeDuration"]);
+        Assert.Equal(5, (int?)overlay["Playback"]!["LeadInGraceSeconds"]);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>App Settings → Hosting Dashboard → "Click outside a dialog to close it": off by default.</summary>
+/// <summary>App Settings → Interface → "Click outside a dialog to close it": off by default.</summary>
 /// <remarks>The click is matched in shortcuts.js, as Esc is: on a scrim marked
 /// <c>data-kh-outside-close</c> it clicks that dialog's <c>[data-kh-escape]</c> target. These pin the
 /// two things the script relies on: which dialogs carry the mark, and that the target is theirs.</remarks>

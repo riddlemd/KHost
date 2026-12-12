@@ -124,16 +124,24 @@ namespace KHost.DataAccess.Migrations
                             Id = new Guid("00000000-0000-0000-0000-000000000001"),
                             Description = "Full access to all management features",
                             ExcludeFromSingerQueue = true,
-                            Name = "Admin",
-                            NameFolded = "admin"
+                            Name = "Admins",
+                            NameFolded = "admins"
                         },
                         new
                         {
                             Id = new Guid("00000000-0000-0000-0000-000000000002"),
                             Description = "Frequent singer",
                             ExcludeFromSingerQueue = false,
-                            Name = "Regular",
-                            NameFolded = "regular"
+                            Name = "Regulars",
+                            NameFolded = "regulars"
+                        },
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-000000000003"),
+                            Description = "Hosts the show; their own settings win over the venue's",
+                            ExcludeFromSingerQueue = false,
+                            Name = "Hosts",
+                            NameFolded = "hosts"
                         });
                 });
 
@@ -556,6 +564,20 @@ namespace KHost.DataAccess.Migrations
                     b.ToTable("VisualisationPlaylists");
                 });
 
+            modelBuilder.Entity("KHost.DataAccess.Models.HostSettings", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Overrides")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("HostSettings");
+                });
+
             modelBuilder.Entity("KHost.DataAccess.Models.UserGroupMembership", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -640,9 +662,19 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<bool?>("ClearQueuedSongsOnClose");
 
+                            b1.Property<bool>("ColorBlindFriendlyLyrics");
+
                             b1.Property<bool>("CrossfadeIntoBreakMusic");
 
+                            b1.Property<int?>("DefaultBackingVolume");
+
+                            b1.Property<string>("DefaultSearchMode");
+
                             b1.Property<int>("DuplicateSongWindowHours");
+
+                            b1.Property<int>("EstimatedWaitGapSeconds");
+
+                            b1.Property<int>("EstimatedWaitRounding");
 
                             b1.Property<string>("IntroOutlineColor");
 
@@ -753,6 +785,10 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<bool>("ShowEstimatedWaitTime");
 
                             b1.Property<bool>("ShowQueueToGuests");
+
+                            b1.Property<int>("SongControlStyle");
+
+                            b1.Property<double?>("StopFadeSeconds");
 
                             b1.Property<string>("ThemeHighlightColor");
 
@@ -875,6 +911,15 @@ namespace KHost.DataAccess.Migrations
                     b.HasOne("KHost.Abstractions.Models.VisualisationPlaylist", null)
                         .WithMany("Entries")
                         .HasForeignKey("VisualisationPlaylistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KHost.DataAccess.Models.HostSettings", b =>
+                {
+                    b.HasOne("KHost.Abstractions.Models.KHostUser", null)
+                        .WithOne()
+                        .HasForeignKey("KHost.DataAccess.Models.HostSettings", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

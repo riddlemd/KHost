@@ -1,12 +1,5 @@
 namespace KHost.UserInterface.Models;
 
-/// <summary>Which shape the song controls take. Presentation only: both drive the same values.</summary>
-public enum SongControlStyle
-{
-    Sliders,
-    Dials,
-}
-
 /// <summary>Where a control's coloured span starts and ends, as fractions of its travel.</summary>
 /// <remarks>Shared by the slider and dial so the same value never reads two ways.</remarks>
 public readonly record struct SongControlSpan(double From, double To, bool IsPositive, bool IsAtRest)

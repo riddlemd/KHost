@@ -61,8 +61,8 @@ public class UsersServiceStoreTests : IDisposable
     [Fact]
     public async Task UpdateAsync_ChangedGroups_AddsAndRemovesMembership()
     {
-        var hosts = new KHostUserGroup { Name = "Hosts" };
-        var regulars = new KHostUserGroup { Name = "Regulars" };
+        var hosts = new KHostUserGroup { Name = "Bar staff" };
+        var regulars = new KHostUserGroup { Name = "Karaoke club" };
         var ada = new KHostUser { Name = "Ada" };
         await _database.SeedAsync(hosts, regulars, ada);
         await _groups.AddUserToGroupAsync(ada.Id, hosts.Id);
@@ -78,7 +78,7 @@ public class UsersServiceStoreTests : IDisposable
     [Fact]
     public async Task UpdateAsync_AUserFoundByName_KeepsItsGroups()
     {
-        var hosts = new KHostUserGroup { Name = "Hosts" };
+        var hosts = new KHostUserGroup { Name = "Bar staff" };
         var ada = new KHostUser { Name = "Ada" };
         await _database.SeedAsync(hosts, ada);
         await _groups.AddUserToGroupAsync(ada.Id, hosts.Id);

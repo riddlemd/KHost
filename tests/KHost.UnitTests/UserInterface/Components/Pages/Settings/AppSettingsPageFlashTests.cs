@@ -26,7 +26,6 @@ public class AppSettingsPageFlashTests : BunitContext
 
         Services.AddSingleton(_settings);
         Services.AddFFmpegSection();
-        Services.AddSearchSection();
         Services.AddBreakMusicSection();
     }
 

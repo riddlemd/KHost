@@ -15,7 +15,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     private static readonly string[] SectionTitles =
     [
         "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "“Up next” card", "Visualisations", "Break music", "Ads", "Queue behavior",
-        "Guests on their phones", "Tipping", "Notes",
+        "Hosting Dashboard", "Guests on their phones", "Tipping", "Notes",
     ];
 
     public EditVenueDialogSectionsTests()
@@ -85,7 +85,7 @@ public class EditVenueDialogSectionsTests : BunitContext
                 "Text size", "Scroll speed", "Divider", "Hold “Up next” at the edge instead of scrolling it",
             ]
         },
-        { "General", ["Placeholder image", "Night ends at", "Lyrics offset"] },
+        { "General", ["Placeholder image", "Night ends at", "Stop fade", "Default backing vocals volume", "Lyrics offset", "Colour-blind friendly lyrics"] },
         { "“Up next” card", ["Preview over", "Put who is up on the screens by itself", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
         { "Break music", ["Break music playlist", "During a singer's song", "Singer break crossfade"] },
         { "Ads", ["Ad playlist"] },
@@ -96,12 +96,14 @@ public class EditVenueDialogSectionsTests : BunitContext
                 "Songs a singer may have queued", "Refuse a song another singer already has queued",
                 "Remove singers with no songs after",
                 "Warn when queueing a song already queued or recently sung", "Consider a song recently sung within",
-                "Show estimated wait time in the singer queue", "Allow Singer Aliases",
+                "Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier",
+                "Allow Singer Aliases",
                 "Clear queue when closing",
                 "Clear queued songs when closing",
                 "Remove singers who never sang",
             ]
         },
+        { "Hosting Dashboard", ["Song controls", "Default search mode"] },
     };
 
     /// <summary>The name is what a host opens the dialog for, so it is never behind a fold.</summary>

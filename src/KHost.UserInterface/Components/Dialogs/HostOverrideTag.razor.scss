@@ -1,0 +1,44 @@
+// Beside a row's label: the host's name, and in host mode the way back to the venue's value.
+.kh-host-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-left: 0.5rem;
+    font-size: 0.7rem;
+    font-weight: normal;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+    vertical-align: middle;
+    cursor: default;
+}
+
+.kh-host-tag__who {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 1px 6px;
+    color: var(--kh-text);
+    background: var(--kh-bg-elevated);
+    border: 1px solid var(--kh-border-bright);
+    border-radius: 999px;
+}
+
+.kh-host-tag__drop {
+    padding: 1px 6px;
+    font: inherit;
+    color: var(--kh-text);
+    background: transparent;
+    border: 1px solid var(--kh-border);
+    border-radius: var(--kh-radius);
+    cursor: pointer;
+
+    &:hover {
+        border-color: var(--kh-border-bright);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kh-success);
+        outline-offset: 1px;
+    }
+}

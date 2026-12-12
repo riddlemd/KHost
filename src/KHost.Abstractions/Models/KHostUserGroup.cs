@@ -3,7 +3,7 @@ namespace KHost.Abstractions.Models;
 /// <summary>A named set of members, e.g. the singers a VIP rotation favours.</summary>
 public class KHostUserGroup : RepositoryModel
 {
-    /// <summary>Id of the built-in Admin group, for staff left out of the singer queue.</summary>
+    /// <summary>Id of the built-in Admins group, for staff left out of the singer queue.</summary>
     public static readonly Guid AdminGroupId   = new("00000000-0000-0000-0000-000000000001");
 
     /// <summary>Id of the built-in group every new user starts in.</summary>

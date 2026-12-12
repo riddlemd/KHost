@@ -89,7 +89,7 @@ public class AppSettingsServiceTests : IDisposable
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
         Assert.Equal(4, overlay.RootElement.GetProperty("MediaStream").GetProperty("SegmentSeconds").GetInt32());
-        Assert.Equal("00:00:05", overlay.RootElement.GetProperty("Playback").GetProperty("StopFadeDuration").GetString());
+        Assert.Equal(0, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
     }
 
     /// <summary>Before it is saved, the setting reads as what the room already hears, so the
@@ -215,50 +215,6 @@ public class AppSettingsServiceTests : IDisposable
         Assert.False(service.RestartRequired);
     }
 
-    [Fact]
-    public async Task BackingVocalVolume_DefaultsToFull_AndRoundTripsThroughTheOverlay()
-    {
-        var service = Service();
-
-        // A familiar karaoke product's own default: the harmonies are part of the song the singer sings over.
-        Assert.Equal(100, service.Current.BackingVocalVolume);
-
-        await service.SaveAsync(new AppSettings { BackingVocalVolume = 60 });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(60, overlay.RootElement.GetProperty("Playback").GetProperty("DefaultBackingVolume").GetInt32());
-    }
-
-    [Theory]
-    [InlineData("240", 100)]
-    [InlineData("-30", 0)]
-    public async Task BackingVocalVolume_IsClampedOnReadAsWellAsOnSave(string stored, int expected)
-    {
-        var service = Service(new KeyValuePair<string, string?>("Playback:DefaultBackingVolume", stored));
-
-        // A hand-edited overlay reaches ffmpeg as a volume multiplier, and nothing on the console
-        // would undo a song mixed at 240%.
-        Assert.Equal(expected, service.Current.BackingVocalVolume);
-
-        await service.SaveAsync(new AppSettings { BackingVocalVolume = int.Parse(stored) });
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(expected, overlay.RootElement.GetProperty("Playback").GetProperty("DefaultBackingVolume").GetInt32());
-    }
-
-    [Theory]
-    [InlineData(null, 0)]
-    [InlineData("120", 120)]
-    [InlineData("100", 90)]
-    [InlineData("999", 300)]
-    public void EstimatedWaitGapSeconds_DefaultsToOff_AndReadsAsTheNearestChoice(string? typed, int expected)
-    {
-        var service = typed is null ? Service() : Service(new KeyValuePair<string, string?>("Console:EstimatedWaitGapSeconds", typed));
-
-        Assert.Equal(expected, service.Current.EstimatedWaitGapSeconds);
-    }
-
     [Theory]
     [InlineData(null, 0)]
     [InlineData("4", 4)]
@@ -276,24 +232,22 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(7, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
     }
 
+    /// <summary>Moved to the venue: App Settings neither reads nor writes them.</summary>
     [Theory]
-    [InlineData(-3, 0)]
-    [InlineData(45, 30)]
-    [InlineData(2.4, 2)]
-    [InlineData(7.2, 8)]
-    [InlineData(5, 5)]
-    public async Task StopFadeSeconds_ReadsAndSavesAsTheNearestChoice(double typed, double expected)
+    [InlineData("Playback", "StopFadeDuration")]
+    [InlineData("Playback", "DefaultBackingVolume")]
+    [InlineData("Playback", "ColorBlindFriendlyLyrics")]
+    [InlineData("Console", "SongControlStyle")]
+    [InlineData("Console", "EstimatedWaitRounding")]
+    [InlineData("Console", "EstimatedWaitGapSeconds")]
+    [InlineData("Search", "DefaultMode")]
+    public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string section, string key)
     {
-        var service = Service(new KeyValuePair<string, string?>(
-            "Playback:StopFadeDuration", TimeSpan.FromSeconds(typed).ToString()));
+        await Service().SaveAsync(new AppSettings());
 
-        Assert.Equal(expected, service.Current.StopFadeSeconds);
-
-        await service.SaveAsync(new AppSettings { StopFadeSeconds = typed });
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(TimeSpan.FromSeconds(expected),
-            TimeSpan.Parse(overlay.RootElement.GetProperty("Playback").GetProperty("StopFadeDuration").GetString()!));
+        Assert.False(overlay.RootElement.TryGetProperty(section, out var holder) && holder.TryGetProperty(key, out _));
     }
 
     [Theory]
@@ -422,19 +376,6 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(2, playback.GetProperty("DynamicLeadInPauseSeconds").GetInt32());
     }
 
-    [Fact]
-    public async Task ColorBlindFriendlyLyrics_DefaultsToOff_AndRoundTripsThroughTheOverlay()
-    {
-        Assert.False(Service().Current.ColorBlindFriendlyLyrics);
-
-        await Service().SaveAsync(new AppSettings { ColorBlindFriendlyLyrics = true });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.True(overlay.RootElement.GetProperty("Playback").GetProperty("ColorBlindFriendlyLyrics").GetBoolean());
-        Assert.True(Service(new KeyValuePair<string, string?>("Playback:ColorBlindFriendlyLyrics", "true")).Current.ColorBlindFriendlyLyrics);
-    }
-
     /// <summary>A hand-edited value the select does not offer would show as none of its choices.</summary>
     [Theory]
     [InlineData("4", 4)]
@@ -507,34 +448,6 @@ public class AppSettingsServiceTests : IDisposable
         => Assert.Equal(expected, Service(new KeyValuePair<string, string?>("MediaStream:Encoder", stored)).Current.VideoEncoder);
 
     [Fact]
-    public async Task SongControlStyle_DefaultsToSliders_AndRoundTrips()
-    {
-        var service = Service();
-
-        Assert.Equal(SongControlStyle.Sliders, service.Current.SongControlStyle);
-
-        await service.SaveAsync(new AppSettings { SongControlStyle = SongControlStyle.Dials });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal("Dials", overlay.RootElement.GetProperty("Console").GetProperty("SongControlStyle").GetString());
-    }
-
-    [Theory]
-    [InlineData("dials", SongControlStyle.Dials)]
-    [InlineData("Sliders", SongControlStyle.Sliders)]
-    [InlineData("knobs", SongControlStyle.Sliders)]
-    [InlineData("", SongControlStyle.Sliders)]
-    public void SongControlStyle_FallsBackToSliders_ForAnythingItCannotRead(string stored, SongControlStyle expected)
-    {
-        var service = Service(new KeyValuePair<string, string?>("Console:SongControlStyle", stored));
-
-        // A hand-edited word naming no shape must not reach the console as a value with no case
-        // to render it, which would leave the panel empty.
-        Assert.Equal(expected, service.Current.SongControlStyle);
-    }
-
-    [Fact]
     public async Task NewVenueBackgrounds_DefaultsToBasic_AndRoundTripsThroughTheOverlay()
     {
         var service = Service();
@@ -572,24 +485,6 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(VenueBackgrounds.Advanced, FromOverlay().Current.NewVenueBackgrounds);
     }
 
-    /// <summary>The console header's one-click toggles save through these: a host who never opened
-    /// App Settings must not have every default pinned by one click.</summary>
-    [Fact]
-    public async Task SaveColorBlindFriendlyLyricsAsync_WritesThatKeyAlone_KeepingTheRest()
-    {
-        Directory.CreateDirectory(_directory);
-        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
-            """{ "MediaStream": { "SegmentSeconds": 4 } }""");
-
-        await Service().SaveColorBlindFriendlyLyricsAsync(true);
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(["MediaStream", "Playback"], overlay.RootElement.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(["ColorBlindFriendlyLyrics"], overlay.RootElement.GetProperty("Playback").EnumerateObject().Select(p => p.Name));
-        Assert.True(FromOverlay().Current.ColorBlindFriendlyLyrics);
-    }
-
     private async Task<JsonElement> PlaybackOverlayAsync()
     {
         using var overlay = JsonDocument.Parse(
@@ -597,7 +492,9 @@ public class AppSettingsServiceTests : IDisposable
         return overlay.RootElement.GetProperty("Playback").Clone();
     }
 
-    /// <summary>The dashboard toggle: on with no seconds ever chosen is 5 s, written as those two keys alone.</summary>
+    /// <summary>The console header's one-click toggles save through these: a host who never opened
+    /// App Settings must not have every default pinned by one click. On with no seconds ever chosen
+    /// is 5 s, written as those two keys alone.</summary>
     [Fact]
     public async Task SaveOutroStopAsync_OnWithNothingChosen_IsFiveSeconds_AndWritesThoseKeysAlone()
     {
@@ -732,48 +629,6 @@ public class AppSettingsServiceTests : IDisposable
         => new(new ConfigurationBuilder().AddJsonFile(Path.Combine(_directory, AppSettingsService.OverlayFileName)).Build(),
             _ffmpeg, _breakMusic, _directory);
 
-    [Fact]
-    public void DefaultSearchMode_DefaultsToLocal_TodaysBehaviour()
-        => Assert.Equal(AppSettings.LocalSearchMode, Service().Current.DefaultSearchMode);
-
-    [Fact]
-    public async Task DefaultSearchMode_RoundTripsThroughTheOverlay()
-    {
-        var service = Service();
-
-        await service.SaveAsync(new AppSettings { DefaultSearchMode = "ExampleMediaProvider" });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal("ExampleMediaProvider", overlay.RootElement.GetProperty("Search").GetProperty("DefaultMode").GetString());
-
-        Assert.Equal("ExampleMediaProvider",
-            Service(new KeyValuePair<string, string?>("Search:DefaultMode", "ExampleMediaProvider")).Current.DefaultSearchMode);
-    }
-
-    [Fact]
-    public async Task DefaultSearchMode_RoundTripsTheRememberSentinel()
-    {
-        var service = Service();
-
-        await service.SaveAsync(new AppSettings { DefaultSearchMode = AppSettings.RememberLastSearchMode });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(AppSettings.RememberLastSearchMode, overlay.RootElement.GetProperty("Search").GetProperty("DefaultMode").GetString());
-
-        Assert.Equal(AppSettings.RememberLastSearchMode,
-            Service(new KeyValuePair<string, string?>("Search:DefaultMode", AppSettings.RememberLastSearchMode)).Current.DefaultSearchMode);
-    }
-
-    /// <summary>A hand-cleared value must not reach the panel as an empty mode name.</summary>
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public void DefaultSearchMode_BlankOverlay_FallsBackToLocal(string stored)
-        => Assert.Equal(AppSettings.LocalSearchMode,
-            Service(new KeyValuePair<string, string?>("Search:DefaultMode", stored)).Current.DefaultSearchMode);
-
     /// <summary>The folder applies live: the next song and probe look there, so no restart.</summary>
     [Fact]
     public async Task SaveAsync_ChangingTheFfmpegPath_ChecksAgainWithoutARestart()
@@ -814,7 +669,7 @@ public class AppSettingsServiceTests : IDisposable
     {
         var service = Service();
 
-        await service.SaveAsync(new AppSettings { StopFadeSeconds = 3, SegmentSeconds = 4 });
+        await service.SaveAsync(new AppSettings { OutroStopSeconds = 3, SegmentSeconds = 4 });
 
         Assert.False(service.RestartRequired);
     }

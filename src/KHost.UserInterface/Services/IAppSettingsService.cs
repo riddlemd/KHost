@@ -2,7 +2,6 @@ using KHost.Abstractions.Models;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Displays.LocalScreen;
-using KHost.Domain.Services.MediaProviders;
 using KHost.Domain.Services.Playback;
 using KHost.Domain.Services.VideoEncoding;
 using KHost.UserInterface.Models;
@@ -15,11 +14,8 @@ public sealed record AppSettings
     public string? FFmpegPath { get; set; }
     public string? MediaDirectory { get; set; }
 
-    public double StopFadeSeconds { get; set; } = 5;
-
-    /// <summary>Seconds a song plays on past its last sung word before it stops with the
-    /// <see cref="StopFadeSeconds"/> fade; zero lets every outro run out. One of
-    /// <see cref="OutroStopChoices"/>.</summary>
+    /// <summary>Seconds a song plays on past its last sung word before it stops with the venue's
+    /// stop fade; zero lets every outro run out. One of <see cref="OutroStopChoices"/>.</summary>
     public int OutroStopSeconds { get; set; }
 
     /// <summary>The seconds the dashboard's "Stop after the last lyric" toggle turns back on: the
@@ -50,10 +46,6 @@ public sealed record AppSettings
     public int VenuesPageSize { get; set; } = DefaultPageSize;
     public int PerformanceHistoryPageSize { get; set; } = DefaultPerformanceHistoryPageSize;
 
-    /// <summary>Where the backing voices start on an unmixed multi-track song.</summary>
-    /// <remarks>The lead vocal has none; a singer is there to replace it and starts silent.</remarks>
-    public int BackingVocalVolume { get; set; } = AudioMix.DefaultBackingVolume;
-
     /// <summary>The least run-up, in seconds, before the first words of a song whose words the
     /// screen draws; zero for none.</summary>
     /// <remarks>One of <see cref="LeadInGraceChoices"/>.</remarks>
@@ -67,28 +59,11 @@ public sealed record AppSettings
     /// <remarks>One of <see cref="DynamicLeadInPauseChoices"/>.</remarks>
     public int DynamicLeadInPauseSeconds { get; set; } = LeadInGenerator.DefaultLongPauseSeconds;
 
-    /// <summary>Whether the host moves apart timed-lyric colours a colour-blind viewer would confuse.</summary>
-    /// <remarks>Off by default: it changes how some songs' colours look to everyone.</remarks>
-    public bool ColorBlindFriendlyLyrics { get; set; }
-
     /// <summary>Whether Now Playing shows the selected venue's lyrics offset with buttons to tune it
     /// during a song.</summary>
     /// <remarks>Off by default: most rooms never need an offset, and the header has little room.
     /// The offset itself is the venue's (Edit Venue → General).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
-
-    /// <summary>Which shape the key, tempo and vocal controls take. Presentation only.</summary>
-    /// <remarks>Both shapes drive the same underlying values.</remarks>
-    public SongControlStyle SongControlStyle { get; set; } = SongControlStyle.Sliders;
-
-    /// <summary>How exactly the Singer Queue states each singer's estimated wait. Presentation
-    /// only: the estimate itself is unchanged, and its hover text keeps the exact figure.</summary>
-    public EstimatedWaitRounding EstimatedWaitRounding { get; set; } = EstimatedWaitRounding.Off;
-
-    /// <summary>Seconds added to a singer's estimated wait for each singer ahead of them: the
-    /// changeover (calling the name, the walk up, the song loading) that song lengths alone leave
-    /// out. Zero leaves the estimate as the songs alone. One of <see cref="EstimatedWaitGapChoices"/>.</summary>
-    public int EstimatedWaitGapSeconds { get; set; }
 
     /// <summary>Whether a click on the dimmed area around a dialog closes it, as Esc does.</summary>
     /// <remarks>Off by default: a stray click beside a dialog should not cost the host what they had open.
@@ -123,13 +98,6 @@ public sealed record AppSettings
     /// <remarks>Off by default. Off hides every short-version control and works out no plans.</remarks>
     public bool ShortMode { get; set; }
 
-    /// <summary>Which mode Song Search starts in: a loaded provider's <c>SourceName</c> (Local
-    /// included, via <see cref="LocalSearchMode"/>), or <see cref="RememberLastSearchMode"/> to
-    /// start in whatever mode was last picked.</summary>
-    /// <remarks>A mode naming a provider no longer loaded falls back to Local — the search panel's
-    /// call, since only it knows which providers are loaded right now.</remarks>
-    public string DefaultSearchMode { get; set; } = LocalSearchMode;
-
     /// <summary>The break music provider every venue plays from, by its <c>SourceName</c>.</summary>
     /// <remarks>Until saved here it reads as whichever provider is active, so the first save
     /// keeps what the room already hears.</remarks>
@@ -153,16 +121,6 @@ public sealed record AppSettings
 
     /// <summary>The screen launched at startup is named this, so it reclaims its own window.</summary>
     public const string StartupScreenName = "Screen 1";
-
-    /// <summary>The <see cref="DefaultSearchMode"/> value meaning "always start in the local
-    /// library" — today's behaviour.</summary>
-    /// <remarks>Equal to <see cref="LocalMediaProvider"/>'s own SourceName, so the search panel
-    /// treats a configured default exactly like any other provider pick.</remarks>
-    public const string LocalSearchMode = nameof(LocalMediaProvider);
-
-    /// <summary>The <see cref="DefaultSearchMode"/> value meaning "start in whatever mode was last
-    /// picked", persisted per machine rather than per venue.</summary>
-    public const string RememberLastSearchMode = "Remember";
 
     /// <summary>The graces the page offers, off first, ending at the longest the screen honours.</summary>
     public static readonly IReadOnlyList<int> LeadInGraceChoices = [0, 5, (int)LeadInGrace.MaxSeconds];
@@ -190,13 +148,6 @@ public sealed record AppSettings
     /// <remarks>Short: a suspend waits out the fade before the singer is heard.</remarks>
     public static readonly IReadOnlyList<double> BreakMusicFadeChoices = [0, 0.5, 1, 1.5, 2, 3, 4, 5];
 
-    /// <summary>The fades the page offers, shortest first; none is no fade at all.</summary>
-    /// <remarks>The stop waits out the whole fade before the queue moves on, so a long one is dead air.</remarks>
-    public static readonly IReadOnlyList<double> StopFadeChoices = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
-
-    /// <summary>Off, then changeovers from half a minute to five.</summary>
-    public static readonly IReadOnlyList<int> EstimatedWaitGapChoices = [0, 30, 60, 90, 120, 180, 240, 300];
-
     /// <summary>Off, then each whole second up to <see cref="OutroStop.MaxSeconds"/>.</summary>
     public static readonly IReadOnlyList<int> OutroStopChoices = [.. Enumerable.Range(0, OutroStop.MaxSeconds + 1)];
 
@@ -219,10 +170,6 @@ public interface IAppSettingsService
 
     /// <summary>Writes the overlay.</summary>
     Task<AppSettingsSaveResult> SaveAsync(AppSettings settings);
-
-    /// <summary>Saves <see cref="AppSettings.ColorBlindFriendlyLyrics"/> alone, keeping every other
-    /// key in the overlay as it is: a one-click toggle must not pin every default with it.</summary>
-    Task SaveColorBlindFriendlyLyricsAsync(bool on);
 
     /// <summary>Turns <see cref="AppSettings.OutroStopSeconds"/> on (to
     /// <see cref="AppSettings.OutroStopLastSeconds"/>) or Off, keeping every other key in the overlay as it

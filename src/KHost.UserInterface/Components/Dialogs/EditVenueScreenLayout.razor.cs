@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using KHost.Domain.Services.Hosts;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using KHost.Abstractions.Models;
@@ -368,7 +370,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     {
         if (!_preview.IsAttached) return;
 
-        await _preview.SyncAsync(Model);
+        await _preview.SyncAsync(Model, Services.GetService<IHostsService>()?.Selected?.Name);
 
         if (_sentMoment != _moment)
         {

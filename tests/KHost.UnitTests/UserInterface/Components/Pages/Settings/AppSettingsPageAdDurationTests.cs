@@ -23,7 +23,6 @@ public class AppSettingsPageAdDurationTests : BunitContext
         Services.AddSingleton(_settings);
         Services.AddFFmpegSection();
         Services.AddBreakMusicSection();
-        Services.AddSearchSection();
     }
 
     [Fact]

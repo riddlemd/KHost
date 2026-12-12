@@ -45,6 +45,10 @@ public class PlaybackServiceTests : IDisposable
     private readonly PlaybackService _service;
     private int _streamsOpened;
 
+    // The selected venue every read returns, so a test changes one of its settings in place and
+    // the fade MakeService sets survives it; null is no venue selected.
+    private Venue? _venue = new() { Id = Guid.NewGuid(), Name = "Test Venue", Settings = new Venue.VenueSettings() };
+
     public PlaybackServiceTests()
     {
         _shortPlayback = new ShortPlayback(_broker);
@@ -55,8 +59,7 @@ public class PlaybackServiceTests : IDisposable
         // Nothing is gated by default; a Task wrapping null here would NRE the load's gate check.
         _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>()).Returns(PlaybackGateResult.Ok);
 
-        _venuesService.ReadSelectedVenueAsync()
-            .Returns(new Venue { Id = Guid.NewGuid(), Name = "Test Venue", Settings = new Venue.VenueSettings() });
+        _venuesService.ReadSelectedVenueAsync().Returns(_ => _venue);
 
         // Playback refuses to start with no screen attached, so the default fixture has one.
         ConnectScreens(1);
@@ -156,9 +159,14 @@ public class PlaybackServiceTests : IDisposable
     {
         PlaybackService? built = null;
 
-        // A venue setting since it left App Settings; read at each load.
+        // Venue settings since they left App Settings; read at each load and on a venue change.
         if (crossfadeIntoBreakMusic)
             VenueCrossfades(true);
+        if (_venue is not null)
+        {
+            _venue.Settings.StopFadeSeconds = stopFadeDuration.TotalSeconds;
+            _venue.Settings.DefaultBackingVolume = defaultBackingVolume;
+        }
 
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(IPlaybackService)).Returns(_ => built);
@@ -184,10 +192,8 @@ public class PlaybackServiceTests : IDisposable
         _breakMusic,
         Monitor(_options = new PlaybackService.ServiceOptions
         {
-            StopFadeDuration = stopFadeDuration,
             // The delay exists to collapse a burst of presses; the collapsing has its own test.
             RebuildSettleDelay = pitchSettleDelay ?? TimeSpan.Zero,
-            DefaultBackingVolume = defaultBackingVolume,
             // The grace exists so a consumer can finish reading the old session; the tests assert
             // on what was closed, not on when.
             StreamRetireGrace = retireGrace ?? TimeSpan.Zero,
@@ -1546,7 +1552,7 @@ public class PlaybackServiceTests : IDisposable
     [Fact]
     public async Task ScreenDisconnect_BehavesTheSame_WithNoVenueSelected()
     {
-        _venuesService.ReadSelectedVenueAsync().Returns((Venue?)null);
+        _venue = null;
         await PlayThenLoseAllScreensAsync(tick: true);
 
         Assert.True(await WaitForParkedAtStartAsync());
@@ -2159,6 +2165,124 @@ public class PlaybackServiceTests : IDisposable
         await StopThroughFadeAsync(service, TimeSpan.FromMilliseconds(80));
 
         await _display.Received(1).StopAsync(TimeSpan.FromMilliseconds(80), Arg.Any<CancellationToken>());
+    }
+
+    // --- the venue's stop fade ---
+
+    /// <summary>The fade is the selected venue's, read as the song loads.</summary>
+    [Fact]
+    public async Task StopAsync_FadesOverTheVenuesStopFade_AsReadAtLoad()
+    {
+        var service = MakeService(TimeSpan.FromMilliseconds(80));
+        _venue!.Settings.StopFadeSeconds = 0.3;
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await StopThroughFadeAsync(service, TimeSpan.FromMilliseconds(300));
+
+        await _screenServer.Received(1).BroadcastCommandAsync(
+            Arg.Is<StopCommand>(c => c.FadeDuration == TimeSpan.FromMilliseconds(300)));
+    }
+
+    /// <summary>A venue saved (or another selected) mid-song says so, and the song's stop takes the
+    /// new fade.</summary>
+    [Fact]
+    public async Task StopAsync_AVenueChangeMidSong_FadesOverTheNewStopFade()
+    {
+        var service = MakeService(TimeSpan.FromMilliseconds(80));
+        var (performance, media) = CreatePerformance();
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+
+        _venue!.Settings.StopFadeSeconds = 0.3;
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        await StopThroughFadeAsync(service, TimeSpan.FromMilliseconds(300));
+    }
+
+    /// <summary>Kept, not read per stop or per tick: until the venue says it changed, the fade read
+    /// at load stands.</summary>
+    [Fact]
+    public async Task StopAsync_TheVenueEditedButNotAnnounced_KeepsTheFadeReadAtLoad()
+    {
+        var service = MakeService(TimeSpan.FromMilliseconds(80));
+        var (performance, media) = CreatePerformance();
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+
+        _venue!.Settings.StopFadeSeconds = 0.3;
+
+        await StopThroughFadeAsync(service, TimeSpan.FromMilliseconds(80));
+    }
+
+    /// <summary>A venue that never chose fades over five seconds, as App Settings always did.</summary>
+    [Fact]
+    public async Task StopAsync_AVenueThatNeverChose_FadesOverFiveSeconds()
+    {
+        var service = MakeService(TimeSpan.FromMilliseconds(80));
+        _venue!.Settings.StopFadeSeconds = null;
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+
+        await StopThroughFadeAsync(service, TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>With no venue selected the song still fades as it always did.</summary>
+    [Fact]
+    public async Task StopAsync_WithNoVenueSelected_FadesOverFiveSeconds()
+    {
+        _venue = null;
+        var service = MakeService(TimeSpan.FromMilliseconds(80));
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+
+        await StopThroughFadeAsync(service, TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>An ad stopped before any song loaded fades over the venue's fade too: it is read
+    /// when the service starts, not first at a load.</summary>
+    [Fact]
+    public async Task StopAsync_AnAdBeforeAnySong_FadesOverTheVenuesStopFade()
+    {
+        var service = MakeService(TimeSpan.FromMilliseconds(300));
+        await service.PlayAdAsync(new AdPlayback { Visual = CreateAd(), Duration = TimeSpan.FromSeconds(30) });
+
+        await StopThroughFadeAsync(service, TimeSpan.FromMilliseconds(300));
+    }
+
+    /// <summary>The ending is checked twice a second all night, so the fade it measures by is never
+    /// a venue read.</summary>
+    [Fact]
+    public async Task Ticks_NeverReadTheVenue()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60));
+        _venuesService.ClearReceivedCalls();
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(20));
+        await PlayToAsync(service, TimeSpan.FromSeconds(56));
+
+        await _venuesService.DidNotReceive().ReadSelectedVenueAsync();
+    }
+
+    /// <summary>The singer break crossfade starts one of the venue's fades before the end, so a
+    /// longer fade saved mid-song brings the bed in earlier.</summary>
+    [Fact]
+    public async Task Crossfade_ALongerFadeSavedMidSong_BringsTheBedInThatMuchEarlier()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60));
+        _venue!.Settings.StopFadeSeconds = 10;
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(49.5));
+        Assert.Equal(0, Restores());
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(50));
+        await WaitUntilAsync(() => Restores() == 1);
     }
 
     /// <summary>A screen owns its mixer, so the fade it was asked for is still honoured.</summary>
@@ -4067,16 +4191,8 @@ public class PlaybackServiceTests : IDisposable
     private void VenueBranding(Guid? mediaId, string format = "PNG",
         ImageScaling? venueScaling = null, ImageScaling imageScaling = ImageScaling.Fit)
     {
-        _venuesService.ReadSelectedVenueAsync().Returns(new Venue
-        {
-            Id = Guid.NewGuid(),
-            Name = "Test Venue",
-            Settings = new Venue.VenueSettings
-            {
-                BrandingImageMediaId = mediaId,
-                BrandingImageScaling = venueScaling,
-            },
-        });
+        _venue!.Settings.BrandingImageMediaId = mediaId;
+        _venue.Settings.BrandingImageScaling = venueScaling;
 
         if (mediaId is { } id)
         {
@@ -5180,7 +5296,7 @@ public class PlaybackServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Load_TakesTheBackingLevelFromTheMachineSetting_WhenNobodyHasMixedIt()
+    public async Task Load_TakesTheBackingLevelFromTheVenue_WhenNobodyHasMixedIt()
     {
         using var service = MakeService(TimeSpan.Zero, defaultBackingVolume: 65);
         var (performance, media) = CreatePerformance();
@@ -5189,6 +5305,44 @@ public class PlaybackServiceTests : IDisposable
         await service.LoadAsync(performance, media);
 
         Assert.Equal(65, service.BackingVolume);
+    }
+
+    /// <summary>Read as each song loads: a venue saved (or another selected) between songs gives the
+    /// next song its level.</summary>
+    [Fact]
+    public async Task Load_TheVenuesDefaultChangedSinceTheLastSong_TheNextSongTakesIt()
+    {
+        using var service = MakeService(TimeSpan.Zero, defaultBackingVolume: 65);
+        var (first, firstMedia) = CreatePerformance();
+        first.BackingVolume = null;
+        await service.LoadAsync(first, firstMedia);
+
+        _venue!.Settings.DefaultBackingVolume = 30;
+        var (second, secondMedia) = CreatePerformance();
+        second.BackingVolume = null;
+        await service.LoadAsync(second, secondMedia);
+
+        Assert.Equal(30, service.BackingVolume);
+    }
+
+    /// <summary>A venue that never chose, or none selected, starts the backing at full, as App
+    /// Settings always did; a hand-edited level past a fader's range is held to it.</summary>
+    [Theory]
+    [InlineData(false, null, 100)]
+    [InlineData(true, null, 100)]
+    [InlineData(true, 140, 100)]
+    [InlineData(true, -5, 0)]
+    public async Task Load_AnUnmixedSong_WithNoLevelOfTheVenuesOwn_StartsAtFull(bool venueSelected, int? saved, int expected)
+    {
+        if (!venueSelected) _venue = null;
+        using var service = MakeService(TimeSpan.Zero);
+        if (_venue is not null) _venue.Settings.DefaultBackingVolume = saved;
+        var (performance, media) = CreatePerformance();
+        performance.BackingVolume = null;
+
+        await service.LoadAsync(performance, media);
+
+        Assert.Equal(expected, service.BackingVolume);
     }
 
     [Fact]
@@ -5493,10 +5647,6 @@ public class PlaybackServiceTests : IDisposable
         // The next thing loaded brings its own voices; a stopped console offers none.
         Assert.Empty(_service.VoiceVolumes);
     }
-
-    [Fact]
-    public void DefaultBackingSetting_IsFull()
-        => Assert.Equal(100, new PlaybackService.ServiceOptions().DefaultBackingVolume);
 
     private void GiveThreeTracks(Media media) =>
         _audioTracks.ReadTracksAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns<IReadOnlyList<AudioTrack>>(
@@ -6013,13 +6163,9 @@ public class PlaybackServiceTests : IDisposable
     private void ArrangeSinger(Guid id, string name)
         => _queueService.Users.Returns([new KHostUser { Id = id, Name = name }]);
 
-    private void VenueCrossfades(bool on)
-        => _venuesService.ReadSelectedVenueAsync().Returns(
-            new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { CrossfadeIntoBreakMusic = on } });
+    private void VenueCrossfades(bool on) => _venue!.Settings.CrossfadeIntoBreakMusic = on;
 
-    private void ArrangeVenue(bool allowAliases)
-        => _venuesService.ReadSelectedVenueAsync().Returns(
-            new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { AllowAliases = allowAliases } });
+    private void ArrangeVenue(bool allowAliases) => _venue!.Settings.AllowAliases = allowAliases;
 
     // --- the lyric adjustments changing mid-song ---
 

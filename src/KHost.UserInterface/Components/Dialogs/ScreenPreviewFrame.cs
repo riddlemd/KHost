@@ -69,13 +69,15 @@ internal sealed class ScreenPreviewFrame<TOwner> : IAsyncDisposable where TOwner
     }
 
     /// <summary>Sends the page whatever of the venue changed since it was last sent.</summary>
-    public async Task SyncAsync(EditVenueModel model)
+    /// <param name="model">The dialog's model, unsaved edits included.</param>
+    /// <param name="hostName">The host picked tonight, for the marquee's <c>{host-name}</c>.</param>
+    public async Task SyncAsync(EditVenueModel model, string? hostName = null)
     {
         if (!IsAttached) return;
 
         var logoUrl = model.BrandingImageMediaId is { } id ? MediaImageEndpoints.PathFor(id) : null;
         var changed = new JsonArray();
-        foreach (var message in ScreenPreviewMessages.Build(model, logoUrl))
+        foreach (var message in ScreenPreviewMessages.Build(model, logoUrl, hostName))
         {
             var key = ScreenPreviewMessages.KeyOf(message);
             var json = message.ToJsonString();

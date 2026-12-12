@@ -28,9 +28,13 @@ public partial class VenueFlyout
 
     private async Task EditVenueAsync()
     {
-        if (SelectedVenue is not { } venue) return;
+        if (SelectedVenue is not { } selected) return;
 
         await Done.InvokeAsync();
+
+        // The venue's own, read by id: the menu's copy wears tonight's host's settings, and the dialog
+        // must never save those into the venue. It offers the host's side itself.
+        if (await VenuesService.ReadAsync(selected.Id) is not { } venue) return;
 
         // A rename onto another venue's name throws KHostException, left to reach the dialog: it
         // says so and stays open.

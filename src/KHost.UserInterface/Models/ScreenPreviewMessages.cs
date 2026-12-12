@@ -44,7 +44,8 @@ public static class ScreenPreviewMessages
     /// <summary>Every message, in the order the page should take them.</summary>
     /// <param name="model">The dialog's model, unsaved edits included.</param>
     /// <param name="logoUrl">Where the venue's logo is served from, or null for none.</param>
-    public static IReadOnlyList<JsonObject> Build(EditVenueModel model, string? logoUrl = null)
+    /// <param name="hostName">The host picked tonight, for the marquee's <c>{host-name}</c>; null for none.</param>
+    public static IReadOnlyList<JsonObject> Build(EditVenueModel model, string? logoUrl = null, string? hostName = null)
     {
         var settings = SettingsOf(model);
 
@@ -52,7 +53,7 @@ public static class ScreenPreviewMessages
         [
             Theme(settings),
             Layout(model),
-            .. ScreenComponents.All.Select(c => Component(c.Key, ContentOf(c.Item, model, settings, logoUrl))),
+            .. ScreenComponents.All.Select(c => Component(c.Key, ContentOf(c.Item, model, settings, logoUrl, hostName))),
             TimedLyrics(model),
             NextSinger(model),
         ];
@@ -158,14 +159,14 @@ public static class ScreenPreviewMessages
 
     /// <summary>One component's made-up content, shaped as its <see cref="ScreenComponentContent"/>;
     /// null where the screen would show nothing.</summary>
-    private static JsonObject? ContentOf(ScreenItem item, EditVenueModel model, Venue.VenueSettings settings, string? logoUrl)
+    private static JsonObject? ContentOf(ScreenItem item, EditVenueModel model, Venue.VenueSettings settings, string? logoUrl, string? hostName)
     {
         if (NothingShownReason(item, model) is not null) return null;
 
         var (nextSinger, nextSong, _) = SampleQueue[0];
         ScreenComponentContent? content = item switch
         {
-            ScreenItem.Marquee => Marquee(settings),
+            ScreenItem.Marquee => Marquee(settings, hostName),
             ScreenItem.GuestQrCode => new QrCodeContent
             {
                 ImageUrl = SampleQrCodeUrl,
@@ -195,7 +196,7 @@ public static class ScreenPreviewMessages
         return node;
     }
 
-    private static MarqueeContent Marquee(Venue.VenueSettings settings)
+    private static MarqueeContent Marquee(Venue.VenueSettings settings, string? hostName)
     {
         var colours = settings.ResolveScreenColours();
         var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
@@ -214,7 +215,7 @@ public static class ScreenPreviewMessages
         {
             Entries = entries,
             // The made-up queue has one song per singer.
-            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count, SampleQueue.Count),
+            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count, SampleQueue.Count, hostName),
             BackgroundColor = colours.MarqueeBackground,
             TextColor = colours.MarqueeText,
             SingerColor = colours.MarqueeSinger,

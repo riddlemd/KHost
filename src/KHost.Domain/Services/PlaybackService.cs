@@ -23,11 +23,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         public const string SectionName = "Playback";
 
-        /// <summary>How long screens fade audio and video out for on stop. Zero stops instantly.</summary>
-        public TimeSpan StopFadeDuration { get; set; } = TimeSpan.FromSeconds(5);
-
         /// <summary>How long a song plays on past its last sung word before it is stopped, with the
-        /// ordinary <see cref="StopFadeDuration"/>; zero lets every outro run to the end.</summary>
+        /// ordinary stop and the venue's stop fade; zero lets every outro run to the end.</summary>
         /// <remarks>The words are read at load only while this is on, so switching it on applies from
         /// the next song; a new number of seconds applies to the song already playing. Songs with no
         /// timed words are never cut short. Clamped to <see cref="OutroStop.MaxSeconds"/>.</remarks>
@@ -38,9 +35,6 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         /// <remarks>Bound from <c>Playback:PitchSettleDelay</c>, the key it was first saved under.</remarks>
         [ConfigurationKeyName("PitchSettleDelay")]
         public TimeSpan RebuildSettleDelay { get; set; } = TimeSpan.FromMilliseconds(600);
-
-        /// <summary>Where backing sits on an unmixed song; the lead has none, a singer replaces it.</summary>
-        public int DefaultBackingVolume { get; set; } = AudioMix.DefaultBackingVolume;
 
         /// <summary>The least run-up a song whose words the screen draws is given before its first
         /// words; zero gives none.</summary>
@@ -54,11 +48,6 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         /// <summary>The silence before a line that earns it a host-added lead-in.</summary>
         public int DynamicLeadInPauseSeconds { get; set; } = LeadInGenerator.DefaultLongPauseSeconds;
-
-        /// <summary>Whether the host moves apart timed-lyric colours a colour-blind viewer would
-        /// confuse.</summary>
-        /// <remarks>A change reaches the song already up: see <see cref="TimedLyricsSettingsChanged"/>.</remarks>
-        public bool ColorBlindFriendlyLyrics { get; set; }
 
         /// <summary>How long a replaced encode stays before deletion.</summary>
         /// <remarks>No second player exists mid-fetch, and a receiver reads a 404 body as media.</remarks>
@@ -166,6 +155,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>The selected venue's "Singer break crossfade", kept here because the ending is
     /// checked on every tick: read at each load and again whenever the venue changes or is saved.</summary>
     private volatile bool _crossfadeIntoBreakMusic;
+
+    /// <summary>The selected venue's stop fade in milliseconds, kept for the same reason (the ending
+    /// measures by it) and read at the same moments; the default until the venue is first read.</summary>
+    private volatile int _stopFadeMilliseconds = (int)StopFade.Of(null).TotalMilliseconds;
+
+    private TimeSpan VenueStopFade => TimeSpan.FromMilliseconds(_stopFadeMilliseconds);
+
+    /// <summary>Where the selected venue starts backing on an unmixed song, read at the same moments.</summary>
+    private volatile int _defaultBackingVolume = DefaultBacking.Of(null);
     private readonly TimeProvider _time;
 
     // Read per use rather than captured: the App Settings page writes the overlay live, and a
@@ -279,18 +277,27 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // A cut switched on the song playing takes effect at once, the playhead staying on the same moment.
         _shortPlansSubscription = _broker.Subscribe<ShortPlansChanged>(changed => RetimeShortVersion(changed.MediaId));
 
-        _venueSubscription = _broker.Subscribe<SelectedVenueChanged>((_, _) => ReadVenueCrossfadeAsync());
+        _venueSubscription = _broker.Subscribe<SelectedVenueChanged>((_, _) => ReadVenueAsync());
+
+        // What the room has now, so a stop before the first load (an ad) fades as the venue says.
+        _ = ReadVenueAsync();
     }
 
-    private async Task ReadVenueCrossfadeAsync()
+    /// <summary>Takes the selected venue's playback settings: the ones the playhead checks on every
+    /// tick, and the backing level a load starts at.</summary>
+    private async Task ReadVenueAsync()
     {
         try
         {
-            _crossfadeIntoBreakMusic = (await _venuesService.ReadSelectedVenueAsync())?.Settings.CrossfadeIntoBreakMusic == true;
+            var settings = (await _venuesService.ReadSelectedVenueAsync())?.Settings;
+            _crossfadeIntoBreakMusic = settings?.CrossfadeIntoBreakMusic == true;
+            _stopFadeMilliseconds = (int)StopFade.Of(settings).TotalMilliseconds;
+            _defaultBackingVolume = DefaultBacking.Of(settings);
         }
         catch (Exception ex)
         {
-            Logger.LogWarning(ex, "Could not read the venue's singer break crossfade; keeping {Crossfade}", _crossfadeIntoBreakMusic);
+            Logger.LogWarning(ex, "Could not read the venue's playback settings; keeping crossfade {Crossfade}, stop fade {StopFade}, backing {Backing}",
+                _crossfadeIntoBreakMusic, VenueStopFade, _defaultBackingVolume);
         }
     }
 
@@ -417,7 +424,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
 
         ResetState();
-        await ReadVenueCrossfadeAsync();
+        await ReadVenueAsync();
 
         // Everything from here is undone if any step fails, not only the encode: a song left half
         // loaded would let Play run the clock over nothing and then dequeue the singer as if sung.
@@ -444,7 +451,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             Position = TimeSpan.Zero;
 
             // After ResetState, which cleared them: a performance carries how it was sung.
-            _sound.TakeFrom(performance, Options.DefaultBackingVolume);
+            _sound.TakeFrom(performance, _defaultBackingVolume);
 
             // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
             // would otherwise keep whatever its tracks were called at import.
@@ -852,7 +859,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         // Screens can only fade while frames are flowing, so a paused stop is instant on the
         // screen: showing "Fading out…" here would just stall the UI over a blanked screen.
-        var fade = State == PlaybackState.Playing ? Options.StopFadeDuration : TimeSpan.Zero;
+        var fade = State == PlaybackState.Playing ? VenueStopFade : TimeSpan.Zero;
 
         // Same reasoning, asked of the device rather than the state: a receiver stops dead, and
         // the wait below would then be that many seconds of silence before the queue moves on.
@@ -1048,7 +1055,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         StopFadeDuration = null;
         Position = TimeSpan.Zero;
 
-        _sound.Clear(Options.DefaultBackingVolume);
+        _sound.Clear(_defaultBackingVolume);
     }
 
     /// <summary>Throws when the encode will not start: there is no playback without it.</summary>
@@ -1526,10 +1533,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         => _crossfadeIntoBreakMusic
             && State == PlaybackState.Playing
             && CurrentPerformance is not null
-            && Options.StopFadeDuration > TimeSpan.Zero
+            && VenueStopFade is var fade && fade > TimeSpan.Zero
             && CurrentMedia is { } media
             && PlayedDuration(media) is { } length
-            && position >= length - Options.StopFadeDuration;
+            && position >= length - fade;
 
     /// <summary>Brings break music in under a singer's song as it starts to end, when the host
     /// crossfades: once per ending, never into an ad's gap.</summary>

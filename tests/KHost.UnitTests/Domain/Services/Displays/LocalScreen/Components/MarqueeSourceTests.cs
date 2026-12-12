@@ -3,6 +3,7 @@ using KHost.Abstractions.Services;
 using KHost.Common.Display;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen.Components;
+using KHost.Domain.Services.Hosts;
 using KHost.IPC.SignalR.Contracts;
 using KHost.UnitTests.UserInterface;
 using KHost.Abstractions.Messaging;
@@ -20,6 +21,7 @@ public class MarqueeSourceTests
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
     private readonly Dictionary<Guid, Media> _songs = [];
+    private readonly IHostsService _hosts = Substitute.For<IHostsService>();
 
     // Through the real up-next list, which is where the singers the band names come from, and the
     // one gate the provider applies (a layout leaving it off).
@@ -29,7 +31,7 @@ public class MarqueeSourceTests
         var upNext = new UpNextService(
             NullLogger<UpNextService>.Instance, Substitute.For<IMessageBroker>(), _venues, _queue, _performances, _media,
             new ServiceCollection().AddSingleton(_playback).BuildServiceProvider(), TimeProvider.System);
-        var services = new ServiceCollection().AddSingleton<IUpNextService>(upNext).AddSingleton(_queue).AddSingleton(_performances).BuildServiceProvider();
+        var services = new ServiceCollection().AddSingleton<IUpNextService>(upNext).AddSingleton(_queue).AddSingleton(_performances).AddSingleton(_hosts).BuildServiceProvider();
 
         var context = new ScreenComponentContext(
             venue, ScreenLayouts.Resolve(venue?.Settings), services, _playback.CurrentPerformance is not null);
@@ -74,6 +76,25 @@ public class MarqueeSourceTests
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, ThemePrimaryColor = "#222222", MarqueeSingerColor = "#abcdef" });
 
         Assert.Equal("#abcdef", (await BuildAsync()).SingerColor);
+    }
+
+    /// <summary>The message names whoever is hosting tonight.</summary>
+    [Fact]
+    public async Task ReadAsync_MessageNamesThePickedHost()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeMessage = "Your host: {host-name}" });
+        _hosts.Selected.Returns(new HostSelection(Guid.NewGuid(), "Mike", []));
+
+        Assert.Equal("Your host: Mike", (await BuildAsync()).Message);
+    }
+
+    [Fact]
+    public async Task ReadAsync_NoHostPicked_MessageLeavesTheNameOut()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeMessage = "Your host: {host-name}" });
+        _hosts.Selected.Returns((HostSelection?)null);
+
+        Assert.Equal("Your host:", (await BuildAsync()).Message);
     }
 
     [Fact]
@@ -486,6 +507,34 @@ public class MarqueeSourceTests
         broker.Announce(new KHost.Abstractions.Messaging.Messages.PerformancesChanged());
 
         Assert.Equal(1, heard);
+    }
+
+    /// <summary>A host renamed (Users Manager) is announced without a venue change, so the band hears
+    /// it to say the new <c>{host-name}</c>.</summary>
+    [Fact]
+    public void Watch_HearsTheHostChange()
+    {
+        var broker = new KHost.Domain.Services.Messaging.MessageBroker(NullLogger<KHost.Domain.Services.Messaging.MessageBroker>.Instance);
+        var heard = 0;
+        using var watch = new MarqueeSource().Watch(broker, () => heard++);
+
+        broker.Announce(new SelectedHostChanged());
+
+        Assert.Equal(1, heard);
+    }
+
+    /// <summary>Once unwatched, neither message reaches the band.</summary>
+    [Fact]
+    public void Watch_Disposed_HearsNothing()
+    {
+        var broker = new KHost.Domain.Services.Messaging.MessageBroker(NullLogger<KHost.Domain.Services.Messaging.MessageBroker>.Instance);
+        var heard = 0;
+        new MarqueeSource().Watch(broker, () => heard++).Dispose();
+
+        broker.Announce(new KHost.Abstractions.Messaging.Messages.UpNextChanged());
+        broker.Announce(new SelectedHostChanged());
+
+        Assert.Equal(0, heard);
     }
 
     private void Arrange(Venue.VenueSettings settings, params KHostUser[] queued)

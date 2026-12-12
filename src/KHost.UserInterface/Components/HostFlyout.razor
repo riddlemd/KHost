@@ -1,0 +1,29 @@
+@using KHost.Abstractions.Models
+
+<button class="kh-dropdown__item @(SelectedHostId is null ? "kh-dropdown__item--selected" : "")"
+        type="button" @onclick="() => PickAsync(null)">
+    <span class="kh-dropdown__check">
+        @if (SelectedHostId is null) { <Icon Name="check2" /> }
+    </span>
+    No host
+</button>
+
+@foreach (var host in Hosts)
+{
+    <button class="kh-dropdown__item @(host.Id == SelectedHostId ? "kh-dropdown__item--selected" : "")"
+            type="button" @onclick="() => PickAsync(host.Id)">
+        <span class="kh-dropdown__check">
+            @if (host.Id == SelectedHostId) { <Icon Name="check2" /> }
+        </span>
+        @host.Name
+    </button>
+}
+
+@if (Hosts.Count == 0)
+{
+    <button class="kh-dropdown__item" type="button" disabled
+            title="Hosts are users in the Hosts group: add them under Users Manager or User Groups Manager">
+        <span class="kh-dropdown__check"><Icon Name="person-badge" /></span>
+        No hosts yet
+    </button>
+}

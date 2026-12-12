@@ -190,6 +190,8 @@ public class NowPlayingPanelTests : BunitContext
     [Fact]
     public void Header_OffersTheColourBlindToggle_ThenTheSoundBoard_LeftOfTheSongControls_WithNoSongLoaded()
     {
+        // The toggle saves on the venue, so it needs one; a song it does not.
+        _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Bar" });
         var cut = Render<NowPlayingPanel>();
 
         var soundBoard = cut.Find(".kh-card__header button[aria-label='Colour-blind friendly lyrics'] + button[aria-label='Sound Board']");

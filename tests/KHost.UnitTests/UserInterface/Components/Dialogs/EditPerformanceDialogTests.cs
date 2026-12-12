@@ -33,8 +33,8 @@ public class EditPerformanceDialogTests : BunitContext
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly ITimedLyricsService _timedLyrics = Substitute.For<ITimedLyricsService>();
     private readonly ISourcePictureProbe _pictures = Substitute.For<ISourcePictureProbe>();
-    private readonly AppSettings _settings = new() { BackingVocalVolume = 80 };
-    private readonly Venue _venue = new() { Name = "Bar", Settings = new() { AllowAliases = true } };
+    private readonly AppSettings _settings = new();
+    private readonly Venue _venue = new() { Name = "Bar", Settings = new() { AllowAliases = true, DefaultBackingVolume = 80 } };
 
     private readonly Performance _performance = new()
     {
@@ -156,15 +156,27 @@ public class EditPerformanceDialogTests : BunitContext
         Assert.Equal("55%", values[4]);
     }
 
-    /// <summary>A turn nobody mixed opens at the house setting, the level LoadAsync would play.</summary>
+    /// <summary>A turn nobody mixed opens at the venue's level, the one LoadAsync would play.</summary>
     [Fact]
-    public async Task Opening_AnUnmixedTurn_ShowsTheMachineBackingLevel()
+    public async Task Opening_AnUnmixedTurn_ShowsTheVenuesBackingLevel()
     {
         GiveADuet();
 
         var host = await OpenAsync();
 
         Assert.Equal("80%", host.FindAll(Values)[2].TextContent.Trim());
+    }
+
+    /// <summary>With no venue selected an unmixed turn opens at full, as it plays.</summary>
+    [Fact]
+    public async Task Opening_AnUnmixedTurn_WithNoVenue_ShowsFullBacking()
+    {
+        _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
+        GiveADuet();
+
+        var host = await OpenAsync();
+
+        Assert.Equal("100%", host.FindAll(Values)[2].TextContent.Trim());
     }
 
     [Fact]
@@ -417,7 +429,7 @@ public class EditPerformanceDialogTests : BunitContext
     [Fact]
     public async Task Opening_WithDialsChosen_DrawsDials()
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue.Settings.SongControlStyle = SongControlStyle.Dials;
 
         var host = await OpenAsync();
 
@@ -426,10 +438,22 @@ public class EditPerformanceDialogTests : BunitContext
         Assert.All(host.FindAll(Dials), dial => Assert.False(dial.HasAttribute("disabled")));
     }
 
+    /// <summary>The shape is the selected venue's (or tonight's host's); with no venue, sliders.</summary>
+    [Fact]
+    public async Task Opening_WithNoVenue_DrawsSliders()
+    {
+        _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
+
+        var host = await OpenAsync();
+
+        Assert.Equal(2, host.FindAll(Sliders).Count);
+        Assert.Empty(host.FindAll(".kh-song-control--dial"));
+    }
+
     [Fact]
     public async Task Opening_TheLoadedTurnWithDials_DisablesTheDials()
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue.Settings.SongControlStyle = SongControlStyle.Dials;
         _playback.CurrentPerformance.Returns(_performance);
 
         var host = await OpenAsync();

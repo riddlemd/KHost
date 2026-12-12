@@ -1,4 +1,5 @@
 using Bunit;
+using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.ShortMode;
@@ -18,17 +19,18 @@ public class SongControlsTests : BunitContext
     private const string Values = ".kh-song-control__value";
 
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
-    private readonly IAppSettingsService _appSettings = Substitute.For<IAppSettingsService>();
-    private readonly AppSettings _settings = new();
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+    private Venue? _venue = new() { Name = "Bar 21" };
+    private readonly KHostTestServices _defaults;
 
     public SongControlsTests()
     {
-        this.AddKHostTestDefaults();
+        _defaults = this.AddKHostTestDefaults();
 
-        _appSettings.Current.Returns(_settings);
+        _venues.ReadSelectedVenueAsync().Returns(_ => _venue);
 
         Services.AddSingleton(_playback);
-        Services.AddSingleton(_appSettings);
+        Services.AddSingleton(_venues);
     }
 
     [Fact]
@@ -265,13 +267,39 @@ public class SongControlsTests : BunitContext
     [Fact]
     public void Panel_DrawsDials_WhenTheSettingSaysSo()
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue!.Settings.SongControlStyle = SongControlStyle.Dials;
         GiveVocalTracks();
 
         var cut = Open();
 
         Assert.Equal(4, cut.FindAll(".kh-song-control--dial").Count);
         Assert.Empty(cut.FindAll(".kh-song-control--slider"));
+    }
+
+    /// <summary>The shape is the selected venue's (or tonight's host's): another venue picked, or
+    /// a save in Edit Venue, redraws it without a reload.</summary>
+    [Fact]
+    public void Panel_FollowsTheSelectedVenue()
+    {
+        GiveVocalTracks();
+        var cut = Open();
+
+        _venue = new Venue { Name = "Club", Settings = { SongControlStyle = SongControlStyle.Dials } };
+        _defaults.Broker.Announce(new SelectedVenueChanged());
+
+        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll(".kh-song-control--dial").Count));
+    }
+
+    /// <summary>With no venue there is no choice to read: sliders, as before the move.</summary>
+    [Fact]
+    public void Panel_NoVenue_DrawsSliders()
+    {
+        _venue = null;
+        GiveVocalTracks();
+
+        var cut = Open();
+
+        Assert.Equal(4, cut.FindAll(".kh-song-control--slider").Count);
     }
 
     [Fact]
@@ -288,7 +316,7 @@ public class SongControlsTests : BunitContext
     [Fact]
     public void Dials_CommitTheSameValuesAsSliders()
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue!.Settings.SongControlStyle = SongControlStyle.Dials;
         GiveVocalTracks();
 
         var cut = Open();
@@ -308,7 +336,7 @@ public class SongControlsTests : BunitContext
     [InlineData(-3, "var(--kh-danger)")]
     public void Dial_ColoursItsArcBySign(int pitch, string expected)
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue!.Settings.SongControlStyle = SongControlStyle.Dials;
         _playback.Pitch.Returns(pitch);
 
         var cut = Open();
@@ -322,7 +350,7 @@ public class SongControlsTests : BunitContext
     [Fact]
     public void Dial_PushesTheArcToWhereTheSpanStarts()
     {
-        _settings.SongControlStyle = SongControlStyle.Dials;
+        _venue!.Settings.SongControlStyle = SongControlStyle.Dials;
         _playback.Tempo.Returns(25);
 
         var cut = Open();

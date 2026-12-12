@@ -19,7 +19,7 @@ public partial class MediaSearchPanel : IDisposable
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IControlState ControlState { get; set; } = default!;
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
+    [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private ICacheService CacheService { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
@@ -84,14 +84,26 @@ public partial class MediaSearchPanel : IDisposable
         // Someone else queueing a song changes this panel's badges without touching the singer
         // list, so the performance service has to be listened to as well.
         _subscriptions.Add(Broker.Subscribe<PerformancesChanged>(_ => OnStateChanged()));
+        // Another venue or host picked, or the venue saved: whether a pick is remembered follows it.
+        // Nothing drawn changes, so no redraw.
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(ReadDefaultSearchModeAsync)));
 
+        await ReadDefaultSearchModeAsync();
         await SeedSearchModeAsync();
 
         // Without this the badges stay empty until some unrelated state change fires.
         await _refresh.RequestAsync(Stale.Queued);
     }
 
-    /// <summary>Starts the panel in App Settings' configured mode, or — with "Remember" — in
+    /// <summary>The selected venue's Default search mode (tonight's host's when they keep their
+    /// own), kept here rather than read per pick: read at start and on SelectedVenueChanged. No venue,
+    /// or one that never chose, is Local.</summary>
+    private string _defaultSearchMode = SearchModes.Local;
+
+    private async Task ReadDefaultSearchModeAsync()
+        => _defaultSearchMode = SearchModes.OrDefault((await Venues.ReadSelectedVenueAsync())?.Settings.DefaultSearchMode);
+
+    /// <summary>Starts the panel in the venue's configured mode, or — with "Remember" — in
     /// whatever mode was last picked on this machine.</summary>
     /// <remarks>Only the first time this circuit builds the panel: a later rebuild (the selected
     /// singer changing, say) must not override a pick already made this session.</remarks>
@@ -100,11 +112,9 @@ public partial class MediaSearchPanel : IDisposable
         if (ControlState.MediaSearchSource is not null)
             return;
 
-        var configured = AppSettings.Current.DefaultSearchMode;
-
-        ControlState.MediaSearchSource = configured == KHost.UserInterface.Services.AppSettings.RememberLastSearchMode
+        ControlState.MediaSearchSource = _defaultSearchMode == SearchModes.Remember
             ? await CacheService.LoadAsync<string>(LastSearchModeCacheKey)
-            : configured;
+            : _defaultSearchMode;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -202,7 +212,7 @@ public partial class MediaSearchPanel : IDisposable
     {
         ControlState.MediaSearchSource = source;
 
-        if (AppSettings.Current.DefaultSearchMode == KHost.UserInterface.Services.AppSettings.RememberLastSearchMode)
+        if (_defaultSearchMode == SearchModes.Remember)
             await CacheService.SaveAsync(LastSearchModeCacheKey, source);
     }
 

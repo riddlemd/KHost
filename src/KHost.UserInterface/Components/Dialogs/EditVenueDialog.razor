@@ -2,23 +2,38 @@
 @using System.ComponentModel.DataAnnotations
 @using KHost.UserInterface.Models
 
-<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync" OnEscape="EscapeAsync">
+@{
+    // Only with a host picked: with none, the dialog is as it always was.
+    RenderFragment? targetSwitch = _overrides is null ? null : @<div class="@(_rootClassName)__target" role="group" aria-label="Saving to">
+        <span class="kh-label">Saving to</span>
+        <span class="@(_rootClassName)__target-switch">
+            <button type="button" class="@(_rootClassName)__target-venue" title="Save to the venue, @Venue!.Name" aria-pressed="@(HostMode ? "false" : "true")"
+                    @onclick="() => ShowTarget(false)"><Icon Name="geo-alt-fill" /> Venue: @Venue!.Name</button>
+            <button type="button" class="@(_rootClassName)__target-host" title="Save as @(_host!.Name)'s own, at every venue" aria-pressed="@(HostMode ? "true" : "false")"
+                    @onclick="() => ShowTarget(true)"><Icon Name="person-badge" /> Host: @_host!.Name</button>
+        </span>
+        <span class="@(_rootClassName)__target-note">@TargetNote</span>
+    </div>;
+}
+
+<Dialog IsOpen="IsOpen" Class="@RootClass" OnClose="CloseAsync" OnEscape="EscapeAsync" SubHeader="targetSwitch">
     <Header>
-        <Icon Name="geo-alt-fill" /> @(_isNew ? "Add Venue" : "Edit Venue")
+        <Icon Name="@(HostMode ? "person-badge" : "geo-alt-fill")" /> @Title
     </Header>
     <Body>
+        <CascadingValue Value="_overrides">
         <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmit" class="kh-venue-settings kh-venue-settings--columns">
             <DataAnnotationsValidator />
             <div class="kh-venue-settings__section kh-venue-settings__section--head">
                 <div class="kh-venue-settings__field">
                     <label class="kh-form-label">Name</label>
-                    <InputText class="kh-form-control" @bind-Value="_model.Name" autofocus />
+                    <InputText class="kh-form-control" @bind-Value="_model.Name" autofocus disabled="@HostMode" />
                     <ValidationMessage For="() => _model.Name" />
                 </div>
 
                 <label class="kh-venue-settings__row kh-form-check">
                     <span class="kh-form-check-label">Enabled</span>
-                    <InputCheckbox class="kh-form-check-input" @bind-Value="_model.Enabled" />
+                    <InputCheckbox class="kh-form-check-input" @bind-Value="_model.Enabled" disabled="@HostMode" />
                 </label>
             </div>
 
@@ -41,7 +56,7 @@
 
                 <div class="kh-venue-settings__row">
                     <span class="kh-venue-settings__labelled">
-                        <label class="kh-form-label">Visualisation playlist</label>
+                        <label class="kh-form-label">Visualisation playlist<HostOverrideTag Field="@nameof(EditVenueModel.VisualisationPlaylistId)" /></label>
                         <span class="kh-note">
                             Drawn under a song with timed lyrics and no picture of its own, one
                             entry per song, on the local screen only. Set them up under
@@ -62,12 +77,14 @@
 
             <EditVenueQueueBehaviour Model="_model" />
 
+            <EditVenueHostingDashboard Model="_model" />
+
             <VenueSettingsSection Title="Guests on their phones">
 
                 @* Signing up itself is the lock in the singer queue's header, open at every launch. *@
                 <label class="kh-venue-settings__row kh-form-check">
                     <span class="kh-form-check-label">
-                        Show them what is queued
+                        Show them what is queued<HostOverrideTag Field="@nameof(EditVenueModel.ShowQueueToGuests)" />
                         <span class="kh-note">
                             Read only, and the whole room&rsquo;s queue rather than their own
                             picks. A guest can never reorder it.
@@ -81,23 +98,24 @@
             <VenueSettingsSection Title="Tipping">
 
                 <label class="kh-venue-settings__row kh-form-check">
-                    <span class="kh-form-check-label">Track tips for singers</span>
+                    <span class="kh-form-check-label">Track tips for singers<HostOverrideTag Field="@nameof(EditVenueModel.TippingEnabled)" /></span>
                     <InputCheckbox class="kh-form-check-input" @bind-Value="_model.TippingEnabled" />
                 </label>
             </VenueSettingsSection>
 
             <VenueSettingsSection Title="Notes">
-                <InputTextArea class="kh-form-control" @bind-Value="_model.Notes" rows="3"
+                <InputTextArea class="kh-form-control" @bind-Value="_model.Notes" rows="3" disabled="@HostMode"
                                placeholder="Anything worth remembering about this venue…" />
                 <ValidationMessage For="() => _model.Notes" />
             </VenueSettingsSection>
 
             <button type="submit" class="kh-hidden"></button>
         </EditForm>
+        </CascadingValue>
     </Body>
     <Footer>
         <button class="@(_rootClassName)__cancel-btn kh-button kh-button--secondary" @onclick="CloseAsync" type="button">Cancel</button>
-        <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SubmitAsync" type="button">Save</button>
+        <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SubmitAsync" type="button">@SaveText</button>
     </Footer>
 </Dialog>
 

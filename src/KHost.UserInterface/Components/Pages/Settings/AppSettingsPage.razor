@@ -119,15 +119,11 @@
                             <span class="kh-card__title">Playback</span>
                         </div>
                         <div class="kh-card__body">
-                            <SettingRow Label="Stop fade" Applies="takes effect on save">
-                                <ChoiceSelect TValue="double" Id="stop-fade" Choices="StopFadeChoices"
-                                              Value="_model.StopFadeSeconds" ValueChanged="v => _model.StopFadeSeconds = v"
-                                              Label="StopFadeLabel" />
-                            </SettingRow>
                             <SettingRow Label="Stop after the last lyric" Applies="takes effect on save">
                                 <Note>
                                     <span class="kh-note">
-                                        Ends a song this long after its last sung word, fading out over the stop fade above.
+                                        Ends a song this long after its last sung word, fading out over the venue's stop fade
+                                        (Edit Venue &rsaquo; General).
                                         Songs without timed lyrics play to the end.
                                     </span>
                                 </Note>
@@ -136,12 +132,6 @@
                                                   Value="_model.OutroStopSeconds" ValueChanged="v => _model.OutroStopSeconds = v"
                                                   Label="OutroStopLabel" />
                                 </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Default backing vocals volume" Applies="takes effect on save">
-                                <InputAffix Suffix="%">
-                                    <InputNumber id="backing-vocal-volume" class="kh-form-control kh-app-settings__number"
-                                                 @bind-Value="_model.BackingVocalVolume" min="0" max="100" step="5" />
-                                </InputAffix>
                             </SettingRow>
                         </div>
                     </section>
@@ -190,17 +180,6 @@
                                     <ChoiceSelect TValue="int" Id="dynamic-lead-in-pause" Choices="DynamicLeadInPauseChoices"
                                                   Value="_model.DynamicLeadInPauseSeconds" ValueChanged="v => _model.DynamicLeadInPauseSeconds = v"
                                                   Label="SecondsLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Colour-blind friendly lyrics" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        Makes duet singers and sung and unsung words easier to tell apart for
-                                        colour-blind viewers, by separating colours that would look alike.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="colour-blind-lyrics" class="kh-form-check-input" @bind-Value="_model.ColorBlindFriendlyLyrics" />
                                 </ChildContent>
                             </SettingRow>
                             <SettingRow Label="Show the offset on Now Playing" Applies="takes effect on save" IsCheckbox="true">
@@ -302,63 +281,6 @@
                                 <ChoiceSelect TValue="double" Id="ad-default-duration" Choices="AdDurationChoices"
                                               Value="_model.AdDefaultDurationSeconds" ValueChanged="v => _model.AdDefaultDurationSeconds = v"
                                               Label="AdDurationLabel" />
-                            </SettingRow>
-                        </div>
-                    </section>
-
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="window" />
-                            <span class="kh-card__title">Hosting Dashboard</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Song controls" Applies="takes effect on save">
-                                <select class="kh-form-select kh-app-settings__number" @bind="_model.SongControlStyle">
-                                    <option value="@SongControlStyle.Sliders">Sliders</option>
-                                    <option value="@SongControlStyle.Dials">Dials</option>
-                                </select>
-                            </SettingRow>
-                            <SettingRow Label="Estimate rounding" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        How exactly the Singer Queue shows each singer's wait. Rounding is
-                                        always up, so nobody is told a shorter wait than the estimate.
-                                        The exact figure stays in the hover text.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="EstimatedWaitRounding" Id="estimated-wait-rounding" Choices="EstimatedWaitDisplay.Choices"
-                                                  Value="_model.EstimatedWaitRounding" ValueChanged="v => _model.EstimatedWaitRounding = v"
-                                                  Label="EstimatedWaitDisplay.Label" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Singer changeover modifier" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        Added to the estimated wait for each singer ahead with a song queued:
-                                        the time to call the next name, get them up and start the song.
-                                        Applied before Estimate rounding.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="int" Id="estimated-wait-gap" Choices="EstimatedWaitGapChoices"
-                                                  Value="_model.EstimatedWaitGapSeconds" ValueChanged="v => _model.EstimatedWaitGapSeconds = v"
-                                                  Label="EstimatedWaitGapLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Default search mode" Applies="takes effect when Song Search next opens">
-                                <Note>
-                                    <span class="kh-note">
-                                        What Song Search starts in. "Remember the last one used" keeps whatever
-                                        was picked last on this machine; a provider no longer loaded falls back
-                                        to Local.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="string" Id="default-search-mode" Choices="SearchModeChoices"
-                                                  Value="_model.DefaultSearchMode" ValueChanged="v => _model.DefaultSearchMode = v"
-                                                  Label="SearchModeLabel" />
-                                </ChildContent>
                             </SettingRow>
                         </div>
                     </section>

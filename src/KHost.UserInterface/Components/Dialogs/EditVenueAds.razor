@@ -1,9 +1,10 @@
 @using KHost.Abstractions.Models
+@using KHost.UserInterface.Models
 
 <VenueSettingsSection Title="Ads">
 
     <div class="kh-venue-settings__row">
-        <label class="kh-form-label">Ad playlist</label>
+        <label class="kh-form-label">Ad playlist<HostOverrideTag Field="@nameof(EditVenueModel.AdPoolId)" /></label>
         <VenuePlaylistPicker TItem="MediaPool"
                              Items="_adPools"
                              Name="@(pool => pool.Name)"

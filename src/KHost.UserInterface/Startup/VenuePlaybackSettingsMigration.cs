@@ -1,0 +1,133 @@
+using System.Globalization;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Services;
+using KHost.Common.Media;
+using KHost.Domain.Services.Playback;
+using KHost.UserInterface.Models;
+using KHost.UserInterface.Services;
+
+namespace KHost.UserInterface.Startup;
+
+/// <summary>Gives every venue the App Settings that moved to the venue (stop fade, default backing
+/// vocals volume, colour-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
+/// estimate rounding, the singer changeover modifier and the default search mode), as App Settings
+/// held them, so an install from before the move sounds, looks and works as it always did.</summary>
+/// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
+/// when every venue has its value, so a venue's own later choice is never written over; a venue that
+/// will not save leaves every key for the next start. A value equal to what a venue that never chose
+/// already gets, or one that could not be read, is dropped without touching a venue.</remarks>
+internal sealed class VenuePlaybackSettingsMigration
+{
+    private const string PlaybackSection = "Playback";
+    private const string ConsoleSection = "Console";
+    private const string SearchSection = "Search";
+
+    /// <summary>Each moved key, by its App Settings section, and how its saved text becomes a change to
+    /// a venue's settings (null when the venue already does what it said).</summary>
+    private static readonly IReadOnlyList<(string Section, string Key, Func<string, Action<Venue.VenueSettings>?> Read)> Moved =
+    [
+        (PlaybackSection, "StopFadeDuration", ReadStopFade),
+        (PlaybackSection, "DefaultBackingVolume", ReadDefaultBacking),
+        (PlaybackSection, "ColorBlindFriendlyLyrics", ReadColorBlind),
+        (ConsoleSection, "SongControlStyle", ReadSongControlStyle),
+        (ConsoleSection, "EstimatedWaitRounding", ReadEstimatedWaitRounding),
+        (ConsoleSection, "EstimatedWaitGapSeconds", ReadEstimatedWaitGap),
+        (SearchSection, "DefaultMode", ReadDefaultSearchMode),
+    ];
+
+    private readonly AppSettingsService _appSettings;
+    private readonly IVenuesService _venues;
+    private readonly ILogger<VenuePlaybackSettingsMigration> _logger;
+
+    public VenuePlaybackSettingsMigration(AppSettingsService appSettings, IVenuesService venues, ILogger<VenuePlaybackSettingsMigration> logger)
+    {
+        _appSettings = appSettings;
+        _venues = venues;
+        _logger = logger;
+    }
+
+    public async Task RunAsync()
+    {
+        var saved = Moved
+            .Select(moved => (moved.Section, moved.Key, moved.Read, Text: _appSettings.ReadRetired(moved.Section, moved.Key)))
+            .Where(moved => moved.Text is not null)
+            .ToList();
+        if (saved.Count == 0) return;
+
+        var changes = saved
+            .Select(moved => (Key: $"{moved.Section}:{moved.Key}", Apply: moved.Read(moved.Text!)))
+            .Where(moved => moved.Apply is not null)
+            .ToList();
+
+        if (changes.Count > 0)
+        {
+            var venues = (await _venues.ReadAllAsync(pageSize: 0)).Items;
+            foreach (var venue in venues)
+            {
+                foreach (var change in changes)
+                    change.Apply!(venue.Settings);
+
+                await _venues.UpdateAsync(venue);
+            }
+
+            _logger.LogInformation("{Settings} carried from App Settings to {Count} venue(s)",
+                string.Join(", ", changes.Select(change => change.Key)), venues.Count);
+        }
+
+        // Last, so a venue that would not save leaves them for the next start.
+        foreach (var moved in saved)
+            await _appSettings.RemoveRetiredAsync(moved.Section, moved.Key);
+    }
+
+    // As the stop honoured it: a time that reads, held within what is honoured; below zero was no fade.
+    private static Action<Venue.VenueSettings>? ReadStopFade(string saved)
+    {
+        if (!TimeSpan.TryParse(saved, CultureInfo.InvariantCulture, out var fade)) return null;
+
+        var seconds = StopFade.Honoured(fade.TotalSeconds);
+        return seconds == StopFade.DefaultSeconds ? null : settings => settings.StopFadeSeconds = seconds;
+    }
+
+    // As a load honoured it: a whole number held to a fader's range.
+    private static Action<Venue.VenueSettings>? ReadDefaultBacking(string saved)
+    {
+        if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level)) return null;
+
+        var honoured = AudioLevels.ClampVolume(level);
+        return honoured == AudioMix.DefaultBackingVolume ? null : settings => settings.DefaultBackingVolume = honoured;
+    }
+
+    // Only on is carried: off is what every venue already does.
+    private static Action<Venue.VenueSettings>? ReadColorBlind(string saved)
+        => bool.TryParse(saved, out var on) && on ? settings => settings.ColorBlindFriendlyLyrics = true : null;
+
+    // As App Settings read it: a name in any case, or a number, which is kept even when it names no
+    // style; anything else read as sliders.
+    private static Action<Venue.VenueSettings>? ReadSongControlStyle(string saved)
+        => Enum.TryParse<SongControlStyle>(saved, ignoreCase: true, out var style) && style != SongControlStyle.Sliders
+            ? settings => settings.SongControlStyle = style
+            : null;
+
+    // As App Settings read it: a name in any case or a choice's number; anything naming no choice was Off.
+    private static Action<Venue.VenueSettings>? ReadEstimatedWaitRounding(string saved)
+        => Enum.TryParse<EstimatedWaitRounding>(saved, ignoreCase: true, out var rounding)
+            && Enum.IsDefined(rounding) && rounding != EstimatedWaitRounding.Off
+                ? settings => settings.EstimatedWaitRounding = rounding
+                : null;
+
+    // As App Settings honoured it: a whole number, counted as the nearest choice; anything else was Off.
+    private static Action<Venue.VenueSettings>? ReadEstimatedWaitGap(string saved)
+    {
+        if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
+
+        var honoured = EstimatedWaitGap.NearestChoice(seconds);
+        return honoured == 0 ? null : settings => settings.EstimatedWaitGapSeconds = honoured;
+    }
+
+    // As App Settings read it: trimmed, blank read as Local, which is what every venue already does.
+    private static Action<Venue.VenueSettings>? ReadDefaultSearchMode(string saved)
+    {
+        var mode = SearchModes.OrDefault(saved);
+        return mode == SearchModes.Local ? null : settings => settings.DefaultSearchMode = mode;
+    }
+}

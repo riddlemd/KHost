@@ -61,6 +61,50 @@ public class Venue : RepositoryModel
         /// some wireless displays do.</summary>
         /// <remarks>Honoured up to two seconds either way. A change reaches the song already up.</remarks>
         public int LyricsOffsetMilliseconds { get; set; }
+
+        /// <summary>How long a stop fades the song out at this venue, in seconds: the Stop button,
+        /// the stop after the last lyric, and the singer break crossfade's length. Zero stops at
+        /// once. Null is five seconds.</summary>
+        /// <remarks>Nullable because EF reads a key missing from a stored row as the type's default,
+        /// ignoring an initializer. A change reaches the song already up.</remarks>
+        public double? StopFadeSeconds { get; set; }
+
+        /// <summary>Where the backing voices start on a multi-track song nobody has mixed at this
+        /// venue, 0–100 percent. Null is full.</summary>
+        /// <remarks>Nullable for the same reason as <see cref="StopFadeSeconds"/>. Read as each song
+        /// loads; a level the turn was sung at wins.</remarks>
+        public int? DefaultBackingVolume { get; set; }
+
+        /// <summary>Moves apart timed-lyric colours a colour-blind viewer would confuse (duet singers,
+        /// sung and unsung words) at this venue. Off when unset.</summary>
+        /// <remarks>A change reaches the song already up.</remarks>
+        public bool ColorBlindFriendlyLyrics { get; set; }
+
+        /// <summary>Which shape the console's key, tempo and vocal controls take at this venue (Now
+        /// Playing and Edit Performance). Sliders when unset.</summary>
+        /// <remarks>Presentation only. A number naming no style is kept, and draws sliders.</remarks>
+        public SongControlStyle SongControlStyle { get; set; }
+
+        /// <summary>How exactly the Singer Queue states each singer's estimated wait at this venue.
+        /// Off (to the second) when unset.</summary>
+        /// <remarks>Presentation only: the estimate is unchanged, rounding is always up, and the row's
+        /// hover text keeps the exact figure.</remarks>
+        public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
+
+        /// <summary>Seconds added to a singer's estimated wait at this venue for each singer ahead with
+        /// a song queued: the changeover (calling the name, the walk up, the song loading) that song
+        /// lengths alone leave out. Zero (Off) when unset.</summary>
+        /// <remarks>The console offers Off and half a minute to five, and counts any other number as the
+        /// nearest of those. Applied before <see cref="EstimatedWaitRounding"/>.</remarks>
+        public int EstimatedWaitGapSeconds { get; set; }
+
+        /// <summary>Which mode the console's Song Search starts in at this venue: a loaded provider's
+        /// <c>SourceName</c>, or <c>"Remember"</c> for whatever mode was last picked on the machine. Null
+        /// is the local library.</summary>
+        /// <remarks>Applies when Song Search next opens. A provider no longer loaded falls back to the
+        /// local library.</remarks>
+        public string? DefaultSearchMode { get; set; }
+
         // Off by default: it adds a prompt, so venues opt in rather than inherit one.
         /// <summary>Asks the host to confirm a song that any singer already has queued, or that anyone
         /// sang within <see cref="DuplicateSongWindowHours"/>. Off by default.</summary>

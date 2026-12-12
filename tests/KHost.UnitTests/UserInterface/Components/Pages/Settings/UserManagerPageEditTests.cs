@@ -23,8 +23,8 @@ public class UserManagerPageEditTests : BunitContext
     private readonly UserGroupsRepository _groups;
     private readonly UsersService _users;
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
-    private readonly KHostUserGroup _hosts = new() { Name = "Hosts" };
-    private readonly KHostUserGroup _regulars = new() { Name = "Regulars" };
+    private readonly KHostUserGroup _hosts = new() { Name = "Bar staff" };
+    private readonly KHostUserGroup _regulars = new() { Name = "Karaoke club" };
     private readonly KHostUserGroup _staff = new() { Name = "Staff" };
     private readonly KHostUser _ada = new() { Name = "Ada" };
 

@@ -23,7 +23,6 @@ public class AppSettingsPageUpdateChannelTests : BunitContext
 
         Services.AddSingleton(_settings);
         Services.AddFFmpegSection();
-        Services.AddSearchSection();
         Services.AddBreakMusicSection();
     }
 

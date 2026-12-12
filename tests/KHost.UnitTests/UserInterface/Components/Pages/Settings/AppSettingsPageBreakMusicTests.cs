@@ -23,7 +23,6 @@ public class AppSettingsPageBreakMusicTests : BunitContext
 
         Services.AddSingleton(_settings);
         Services.AddFFmpegSection();
-        Services.AddSearchSection();
         Services.AddBreakMusicSection(
             AppSettingsPageServices.FakeBreakMusicProvider("LibraryBreakMusicProvider", "Local"),
             AppSettingsPageServices.FakeBreakMusicProvider("JukeboxProvider", "Jukebox"));

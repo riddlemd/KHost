@@ -1,4 +1,5 @@
 using Bunit;
+using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Components.Panels;
@@ -20,15 +21,20 @@ public class SingerQueuePanelEwtTests : BunitContext
     private readonly KHostUser _ann = new() { Id = Guid.NewGuid(), Name = "Ann" };
     private readonly KHostUser _bob = new() { Id = Guid.NewGuid(), Name = "Bob" };
     private readonly KHostUser _cat = new() { Id = Guid.NewGuid(), Name = "Cat" };
+    private readonly KHostTestServices _defaults;
+
+    /// <summary>The selected venue (or tonight's host over it); none until a test picks one.</summary>
+    private Venue? _venue;
 
     public SingerQueuePanelEwtTests()
     {
-        _media = this.AddKHostTestDefaults().Media;
+        _defaults = this.AddKHostTestDefaults();
+        _media = _defaults.Media;
         _media.ReadsMany(id => _songs.GetValueOrDefault(id));
 
         var venues = Substitute.For<IVenuesService>();
         venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(new PaginatedResult<Venue>());
-        venues.ReadSelectedVenueAsync().Returns((Venue?)null);
+        venues.ReadSelectedVenueAsync().Returns(_ => _venue);
 
         _queue.Users.Returns(_ => [_ann, _bob, _cat]);
 
@@ -60,11 +66,9 @@ public class SingerQueuePanelEwtTests : BunitContext
     }
 
     [Fact]
-    public void TheWait_IsRoundedUpAsTheAppSettingSays_WithTheExactFigureInTheHoverText()
+    public void TheWait_IsRoundedUpAsTheVenueSays_WithTheExactFigureInTheHoverText()
     {
-        var settings = Substitute.For<IAppSettingsService>();
-        settings.Current.Returns(new AppSettings { EstimatedWaitRounding = EstimatedWaitRounding.FiveMinutes });
-        Services.AddSingleton(settings);
+        _venue = new Venue { Name = "Bar 21", Settings = { EstimatedWaitRounding = EstimatedWaitRounding.FiveMinutes } };
 
         var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));
         _performances.ReadQueuedAsync().Returns([annFirst]);
@@ -79,12 +83,42 @@ public class SingerQueuePanelEwtTests : BunitContext
         });
     }
 
+    /// <summary>Another venue or host picked, or the venue saved: the queue shows its rounding
+    /// from then on, without a reload.</summary>
+    [Fact]
+    public void TheVenuesRounding_IsFollowedWhenTheVenueChanges()
+    {
+        _venue = new Venue { Name = "Bar 21" };
+        var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));
+        _performances.ReadQueuedAsync().Returns([annFirst]);
+        var panel = Render<SingerQueuePanel>();
+        panel.WaitForAssertion(() => Assert.Equal("04:05", Wait(panel, 1)));
+
+        _venue = new Venue { Name = "Club", Settings = { EstimatedWaitRounding = EstimatedWaitRounding.TenMinutes } };
+        _defaults.Broker.Announce(new SelectedVenueChanged());
+
+        panel.WaitForAssertion(() => Assert.Equal("10 min", Wait(panel, 1)));
+    }
+
+    /// <summary>No venue: the estimate to the second, as before the move.</summary>
+    [Fact]
+    public void NoVenue_ShowsTheWaitUnrounded()
+    {
+        var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));
+        _performances.ReadQueuedAsync().Returns([annFirst]);
+
+        var panel = Render<SingerQueuePanel>();
+
+        panel.WaitForAssertion(() => Assert.Equal("04:05", Wait(panel, 1)));
+    }
+
+    private static string? Wait(IRenderedComponent<SingerQueuePanel> panel, int row)
+        => panel.FindAll(InfoSelector)[row].QuerySelector(".kh-singer-queue-panel__stat--wait")?.TextContent.Trim();
+
     [Fact]
     public void EachSingerAhead_AddsTheChangeover_ButNotOneWithNothingQueued()
     {
-        var settings = Substitute.For<IAppSettingsService>();
-        settings.Current.Returns(new AppSettings { EstimatedWaitGapSeconds = 120 });
-        Services.AddSingleton(settings);
+        _venue = new Venue { Name = "Bar 21", Settings = { EstimatedWaitGapSeconds = 120 } };
 
         // Ann has nothing queued: she is passed over, so she adds neither a song nor a changeover.
         var bobFirst = Turn(_bob, TimeSpan.FromMinutes(3));
@@ -101,12 +135,42 @@ public class SingerQueuePanelEwtTests : BunitContext
         });
     }
 
+    /// <summary>A hand-edited changeover counts as the nearest choice, as App Settings read it.</summary>
+    [Theory]
+    [InlineData(100, "05:35")]
+    [InlineData(999, "09:05")]
+    [InlineData(-30, "04:05")]
+    public void AChangeoverThatIsNoChoice_CountsAsTheNearestOne(int saved, string expected)
+    {
+        _venue = new Venue { Name = "Bar 21", Settings = { EstimatedWaitGapSeconds = saved } };
+        var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));
+        _performances.ReadQueuedAsync().Returns([annFirst]);
+
+        var panel = Render<SingerQueuePanel>();
+
+        panel.WaitForAssertion(() => Assert.Equal(expected, Wait(panel, 1)));
+    }
+
+    /// <summary>Another venue or host picked, or the venue saved: its changeover counts from then on.</summary>
+    [Fact]
+    public void TheVenuesChangeover_IsFollowedWhenTheVenueChanges()
+    {
+        _venue = new Venue { Name = "Bar 21" };
+        var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));
+        _performances.ReadQueuedAsync().Returns([annFirst]);
+        var panel = Render<SingerQueuePanel>();
+        panel.WaitForAssertion(() => Assert.Equal("04:05", Wait(panel, 1)));
+
+        _venue = new Venue { Name = "Club", Settings = { EstimatedWaitGapSeconds = 30 } };
+        _defaults.Broker.Announce(new SelectedVenueChanged());
+
+        panel.WaitForAssertion(() => Assert.Equal("04:35", Wait(panel, 1)));
+    }
+
     [Fact]
     public void TheChangeover_IsAddedBeforeTheRounding()
     {
-        var settings = Substitute.For<IAppSettingsService>();
-        settings.Current.Returns(new AppSettings { EstimatedWaitGapSeconds = 60, EstimatedWaitRounding = EstimatedWaitRounding.FiveMinutes });
-        Services.AddSingleton(settings);
+        _venue = new Venue { Name = "Bar 21", Settings = { EstimatedWaitGapSeconds = 60, EstimatedWaitRounding = EstimatedWaitRounding.FiveMinutes } };
 
         // 4:05 of song and a minute's changeover is 5:05: past 5, so it reads 10.
         var annFirst = Turn(_ann, TimeSpan.FromSeconds(245));

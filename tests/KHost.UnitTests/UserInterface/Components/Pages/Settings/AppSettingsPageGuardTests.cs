@@ -27,7 +27,6 @@ public class AppSettingsPageGuardTests : BunitContext
 
         Services.AddSingleton(_settings);
         Services.AddFFmpegSection();
-        Services.AddSearchSection();
         Services.AddBreakMusicSection();
     }
 
@@ -47,7 +46,7 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Leaving_WithEdits_HoldsTheNavigationAndAsks()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, stopFadeSeconds: 10);
+        Edit(page, outroStopSeconds: 3);
 
         await NavigateAsync(page);
 
@@ -62,12 +61,12 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Saving_WritesTheChangesAndThenLeaves()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, stopFadeSeconds: 10);
+        Edit(page, outroStopSeconds: 3);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: true);
 
-        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.StopFadeSeconds == 10));
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.OutroStopSeconds == 3));
         Assert.Equal(Elsewhere, Navigation.Uri);
     }
 
@@ -75,7 +74,7 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Discarding_LeavesWithoutWriting()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, stopFadeSeconds: 10);
+        Edit(page, outroStopSeconds: 3);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: false);
@@ -88,7 +87,7 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Discarding_DoesNotAskAgainOnTheWayOut()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, stopFadeSeconds: 10);
+        Edit(page, outroStopSeconds: 3);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: false);
@@ -106,7 +105,7 @@ public class AppSettingsPageGuardTests : BunitContext
             .Returns(new AppSettingsSaveResult(false, "No admin user has a password yet"));
 
         var page = Render<AppSettingsPage>();
-        Edit(page, stopFadeSeconds: 10);
+        Edit(page, outroStopSeconds: 3);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: true);
@@ -119,8 +118,8 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task EditingBackToWhatIsStored_IsNotAChange()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, stopFadeSeconds: 10);
-        Edit(page, stopFadeSeconds: _stored.StopFadeSeconds);
+        Edit(page, outroStopSeconds: 3);
+        Edit(page, outroStopSeconds: _stored.OutroStopSeconds);
 
         await NavigateAsync(page);
 
@@ -135,7 +134,7 @@ public class AppSettingsPageGuardTests : BunitContext
         var page = Render<AppSettingsPage>();
         Assert.Empty(page.FindAll(".kh-app-settings__unsaved"));
 
-        Edit(page, stopFadeSeconds: 10);
+        Edit(page, outroStopSeconds: 3);
 
         Assert.Single(page.FindAll(".kh-app-settings__unsaved"));
     }
@@ -157,6 +156,6 @@ public class AppSettingsPageGuardTests : BunitContext
         return page.InvokeAsync(handler);
     }
 
-    private static void Edit(IRenderedComponent<AppSettingsPage> page, double stopFadeSeconds)
-        => page.Find("select#stop-fade").Change(stopFadeSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    private static void Edit(IRenderedComponent<AppSettingsPage> page, int outroStopSeconds)
+        => page.Find("select#outro-stop").Change(outroStopSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
 }

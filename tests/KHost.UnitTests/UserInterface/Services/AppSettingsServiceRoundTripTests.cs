@@ -17,15 +17,12 @@ public class AppSettingsServiceRoundTripTests : IDisposable
     /// and how that property reads.</summary>
     public static TheoryData<string, string, string, string> Paths => new()
     {
-        { "Playback:StopFadeDuration", "00:00:02", nameof(AppSettings.StopFadeSeconds), "2" },
         { "Playback:OutroStopSeconds", "4", nameof(AppSettings.OutroStopSeconds), "4" },
         // Equal to OutroStopSeconds: a save records the seconds in use as the ones to turn back on.
         { "Playback:OutroStopLastSeconds", "4", nameof(AppSettings.OutroStopLastSeconds), "4" },
-        { "Playback:DefaultBackingVolume", "40", nameof(AppSettings.BackingVocalVolume), "40" },
         { "Playback:LeadInGraceSeconds", "5", nameof(AppSettings.LeadInGraceSeconds), "5" },
         { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
         { "Playback:DynamicLeadInPauseSeconds", "4", nameof(AppSettings.DynamicLeadInPauseSeconds), "4" },
-        { "Playback:ColorBlindFriendlyLyrics", "True", nameof(AppSettings.ColorBlindFriendlyLyrics), "True" },
         { "MediaStream:SegmentSeconds", "4", nameof(AppSettings.SegmentSeconds), "4" },
         { "MediaStream:GraphicsScaleHeight", "1080", nameof(AppSettings.GraphicsScaleHeight), "1080" },
         { "MediaStream:Encoder", "Software", nameof(AppSettings.VideoEncoder), "Software" },
@@ -36,14 +33,10 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Pagination:Tips", "33", nameof(AppSettings.TipsPageSize), "33" },
         { "Pagination:Venues", "34", nameof(AppSettings.VenuesPageSize), "34" },
         { "Pagination:PerformanceHistory", "35", nameof(AppSettings.PerformanceHistoryPageSize), "35" },
-        { "Console:SongControlStyle", "Dials", nameof(AppSettings.SongControlStyle), "Dials" },
         { "Console:ShowLyricsOffsetControl", "True", nameof(AppSettings.ShowLyricsOffsetControl), "True" },
         { "Interface:CloseDialogsOnOutsideClick", "True", nameof(AppSettings.CloseDialogsOnOutsideClick), "True" },
         { "Interface:PromptBeforeRemovingSinger", "False", nameof(AppSettings.PromptBeforeRemovingSinger), "False" },
         { "Interface:PromptBeforeRemovingPerformance", "False", nameof(AppSettings.PromptBeforeRemovingPerformance), "False" },
-        { "Console:EstimatedWaitRounding", "TenMinutes", nameof(AppSettings.EstimatedWaitRounding), "TenMinutes" },
-        { "Console:EstimatedWaitGapSeconds", "90", nameof(AppSettings.EstimatedWaitGapSeconds), "90" },
-        { "Search:DefaultMode", "OtherProvider", nameof(AppSettings.DefaultSearchMode), "OtherProvider" },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
         { "Beta:MixerHelp", "True", nameof(AppSettings.MixerHelp), "True" },
@@ -151,14 +144,11 @@ public AppSettingsServiceRoundTripTests()
             """
             {
               "Playback": {
-                "StopFadeDuration": "00:00:05",
                 "OutroStopSeconds": 0,
                 "OutroStopLastSeconds": 5,
-                "DefaultBackingVolume": 100,
                 "LeadInGraceSeconds": 0,
                 "DynamicLeadIns": false,
-                "DynamicLeadInPauseSeconds": 3,
-                "ColorBlindFriendlyLyrics": false
+                "DynamicLeadInPauseSeconds": 3
               },
               "MediaStream": {
                 "SegmentSeconds": 2,
@@ -177,18 +167,12 @@ public AppSettingsServiceRoundTripTests()
                 "PerformanceHistory": 10
               },
               "Console": {
-                "SongControlStyle": "Sliders",
-                "ShowLyricsOffsetControl": false,
-                "EstimatedWaitRounding": "Off",
-                "EstimatedWaitGapSeconds": 0
+                "ShowLyricsOffsetControl": false
               },
               "Interface": {
                 "CloseDialogsOnOutsideClick": false,
                 "PromptBeforeRemovingSinger": true,
                 "PromptBeforeRemovingPerformance": true
-              },
-              "Search": {
-                "DefaultMode": "LocalMediaProvider"
               },
               "BreakMusic": {
                 "Provider": null,

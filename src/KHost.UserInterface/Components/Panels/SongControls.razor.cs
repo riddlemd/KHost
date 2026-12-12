@@ -1,3 +1,4 @@
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
@@ -12,7 +13,7 @@ namespace KHost.UserInterface.Components.Panels;
 public partial class SongControls : IDisposable
 {
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
+    [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IShortPlayback ShortPlayback { get; set; } = default!;
 
@@ -26,7 +27,10 @@ public partial class SongControls : IDisposable
     // setting on every song, so counting them would leave the trigger marked all night.
     private bool IsChanged => _values.Pitch != 0 || _values.Tempo != 0;
 
-    private SongControlStyle Style => AppSettings.Current.SongControlStyle;
+    /// <summary>The selected venue's shape (tonight's host's, when they keep their own), kept here
+    /// rather than read per render: read at start and again when the venue, a host or a save changes it.
+    /// No venue draws sliders.</summary>
+    private SongControlStyle _style;
 
     /// <summary>A short version plays at the written key and tempo, and playback refuses a change
     /// (Beta: short mode), so the sliders hold still rather than show one that never happened.</summary>
@@ -37,7 +41,7 @@ public partial class SongControls : IDisposable
         ? $"Performance Settings: key {SongAdjustmentDisplay.FormatPitch(_values.Pitch)}, tempo {SongAdjustmentDisplay.FormatTempo(_values.Tempo)}"
         : "Performance Settings";
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         SyncFromService();
 
@@ -48,7 +52,19 @@ public partial class SongControls : IDisposable
         })));
 
         _subscriptions.Add(Broker.Subscribe<ShortPlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
+
+        // Another venue or host picked, or a venue saved (Edit Venue): its shape from now on.
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(async () =>
+        {
+            await ReadStyleAsync();
+            StateHasChanged();
+        })));
+
+        await ReadStyleAsync();
     }
+
+    private async Task ReadStyleAsync()
+        => _style = (await Venues.ReadSelectedVenueAsync())?.Settings.SongControlStyle ?? SongControlStyle.Sliders;
 
     private void SyncFromService()
     {

@@ -28,7 +28,7 @@ public class EditPerformanceDialogEscapeTests : BunitContext
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly IVisualiserPresetService _presets = Substitute.For<IVisualiserPresetService>();
     private readonly ITimedLyricsService _timedLyrics = Substitute.For<ITimedLyricsService>();
-    private readonly Venue _venue = new() { Name = "Bar", Settings = new() { AllowAliases = true } };
+    private readonly Venue _venue = new() { Name = "Bar", Settings = new() { AllowAliases = true, DefaultBackingVolume = 80 } };
     private readonly Performance _performance = new()
     {
         Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = Guid.NewGuid(), Pitch = -2, Tempo = 15, SungAs = "flo", QueuePosition = 2,
@@ -40,7 +40,7 @@ public class EditPerformanceDialogEscapeTests : BunitContext
     {
         this.AddKHostTestDefaults();
 
-        _appSettings.Current.Returns(new AppSettings { BackingVocalVolume = 80 });
+        _appSettings.Current.Returns(new AppSettings());
         _audioTracks.ReadTracksAsync(_media.FilePath, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<AudioTrack>>(
         [
             new AudioTrack(0, AudioTrackRole.Music, "Instrumental"),

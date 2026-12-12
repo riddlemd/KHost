@@ -46,7 +46,7 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
         _named.ReadAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => (IReadOnlyList<UpNextEntry>)[.. _upNext.Split(", ").Select((singer, i) => new UpNextEntry { Position = i + 1, Singer = singer })]);
         _qrCodes.ReadOfferAsync(Arg.Any<CancellationToken>()).Returns((QrCodeOffer?)null);
-        _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 5 } });
+        _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 5, StopFadeSeconds = Fade.TotalSeconds } });
         _gate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>()).Returns(PlaybackGateResult.Ok);
         _streams
             .OpenAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>())
@@ -200,7 +200,6 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
         var options = Substitute.For<IOptionsMonitor<PlaybackService.ServiceOptions>>();
         options.CurrentValue.Returns(new PlaybackService.ServiceOptions
         {
-            StopFadeDuration = Fade,
             RebuildSettleDelay = TimeSpan.Zero,
             StreamRetireGrace = TimeSpan.Zero,
         });

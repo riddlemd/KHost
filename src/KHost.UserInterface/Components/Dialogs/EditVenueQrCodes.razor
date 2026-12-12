@@ -4,7 +4,7 @@
 <VenueSettingsSection Title="Screen QR codes">
 
     <div class="kh-venue-settings__row">
-        <label for="venue-qr-source" class="kh-form-label">Code shown</label>
+        <label for="venue-qr-source" class="kh-form-label">Code shown<HostOverrideTag Field="@nameof(EditVenueModel.QrCodeSource)" /></label>
         <div class="kh-venue-qr-codes__source">
             <InputSelect id="venue-qr-source" class="kh-form-select" @bind-Value="Model.QrCodeSource">
                 <option value="">None</option>
@@ -41,7 +41,7 @@
         <VenueSettingsGroup Title="Look">
             <div class="kh-venue-settings__row">
                 <span class="kh-venue-settings__labelled">
-                    <label for="venue-qr-safe-zone" class="kh-form-label">Safe zone</label>
+                    <label for="venue-qr-safe-zone" class="kh-form-label">Safe zone<HostOverrideTag Field="@nameof(EditVenueModel.QrCodeSafeZone)" /></label>
                     <span class="kh-note">
                         The white around the code, measured in the code&rsquo;s own squares.
                     </span>

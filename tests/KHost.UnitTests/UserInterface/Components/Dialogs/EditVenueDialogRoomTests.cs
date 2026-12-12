@@ -131,6 +131,145 @@ public class EditVenueDialogRoomTests : BunitContext
         Assert.Contains("2000", cut.Find(OffsetSelector).Closest(".kh-venue-settings__row")!.ParentElement!.TextContent);
     }
 
+    private const string StopFadeSelector = "select#venue-stop-fade";
+
+    [Fact]
+    public void StopFade_OffersTheFades_WithFiveSecondsChosenForAVenueThatNeverChose()
+    {
+        var cut = Render(new Venue.VenueSettings());
+
+        var options = cut.FindAll($"{StopFadeSelector} option");
+
+        Assert.Equal(["0", "1", "2", "3", "4", "5", "6", "8", "10", "15", "20", "30"], options.Select(o => o.GetAttribute("value")));
+        Assert.Equal("No fade", options[0].TextContent.Trim());
+        Assert.Equal("1 second", options[1].TextContent.Trim());
+        Assert.Equal("30 seconds", options[^1].TextContent.Trim());
+        Assert.Equal("5", cut.Find(StopFadeSelector).GetAttribute("value"));
+        Assert.Contains("Stop fade", cut.Find(StopFadeSelector).Closest(".kh-venue-settings__row")!.TextContent);
+    }
+
+    [Fact]
+    public void StopFade_OpensOnWhatTheVenueHolds()
+        => Assert.Equal("8", Render(new Venue.VenueSettings { StopFadeSeconds = 8 }).Find(StopFadeSelector).GetAttribute("value"));
+
+    /// <summary>A fade off the choices (carried from a hand-edited App Setting) opens as the nearest
+    /// one rather than blank.</summary>
+    [Fact]
+    public void StopFade_AFadeOffTheChoices_OpensAsTheNearest()
+        => Assert.Equal("8", Render(new Venue.VenueSettings { StopFadeSeconds = 7.2 }).Find(StopFadeSelector).GetAttribute("value"));
+
+    [Fact]
+    public async Task StopFade_AChoiceMade_ReachesTheSavedVenue()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
+
+        cut.Find(StopFadeSelector).Change("10");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(10, saved!.Settings.StopFadeSeconds);
+    }
+
+    /// <summary>Five seconds is saved as unset, so the venue keeps following the default.</summary>
+    [Fact]
+    public async Task StopFade_FiveSecondsChosen_IsSavedAsUnset()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { StopFadeSeconds = 8 }, venue => saved = venue);
+
+        cut.Find(StopFadeSelector).Change("5");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Null(saved!.Settings.StopFadeSeconds);
+    }
+
+    private const string BackingSelector = "input#venue-default-backing-volume";
+
+    /// <summary>Full for a venue that never chose, with its unit in the box, not the label.</summary>
+    [Fact]
+    public void DefaultBacking_IsFullForAVenueThatNeverChose_WithItsPercentInTheBox()
+    {
+        var input = Render(new Venue.VenueSettings()).Find(BackingSelector);
+        var row = input.Closest(".kh-venue-settings__row")!;
+
+        Assert.Equal("100", input.GetAttribute("value"));
+        Assert.Equal("%", input.Closest(".kh-input-affix")!.QuerySelector(".kh-input-affix__text--suffix")!.TextContent);
+        Assert.Contains("Default backing vocals volume", row.QuerySelector("label")!.TextContent);
+        Assert.DoesNotContain("%", row.QuerySelector("label")!.TextContent);
+    }
+
+    [Fact]
+    public async Task DefaultBacking_Typed_ReachesTheSavedVenue()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { DefaultBackingVolume = 60 }, venue => saved = venue);
+        Assert.Equal("60", cut.Find(BackingSelector).GetAttribute("value"));
+
+        cut.Find(BackingSelector).Change("35");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(35, saved!.Settings.DefaultBackingVolume);
+    }
+
+    /// <summary>Full is saved as unset, so the venue keeps following the default.</summary>
+    [Fact]
+    public async Task DefaultBacking_Full_IsSavedAsUnset()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { DefaultBackingVolume = 60 }, venue => saved = venue);
+
+        cut.Find(BackingSelector).Change("100");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Null(saved!.Settings.DefaultBackingVolume);
+    }
+
+    /// <summary>Past a fader's range is refused with the reason, not quietly pulled back.</summary>
+    [Theory]
+    [InlineData("140")]
+    [InlineData("-5")]
+    public async Task DefaultBacking_PastAFadersRange_IsRefused(string typed)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
+
+        cut.Find(BackingSelector).Change(typed);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Null(saved);
+        Assert.Contains("Between 0 and 100", cut.Find(BackingSelector).Closest(".kh-venue-settings__row")!.ParentElement!.TextContent);
+    }
+
+    private const string ColourBlindSelector = "input#venue-colour-blind-lyrics";
+
+    /// <summary>Off for a venue that never chose, with the App Settings page's words.</summary>
+    [Fact]
+    public void ColourBlindLyrics_IsACheckbox_OffForAVenueThatNeverChose_SayingWhatItDoes()
+    {
+        var box = Render(new Venue.VenueSettings()).Find(ColourBlindSelector);
+        var row = box.Closest(".kh-venue-settings__row")!;
+
+        Assert.Equal("checkbox", box.GetAttribute("type"));
+        Assert.False(box.HasAttribute("checked"));
+        Assert.Contains("Colour-blind friendly lyrics", row.TextContent);
+        Assert.Contains("easier to tell apart for colour-blind viewers", string.Join(' ', row.QuerySelector(".kh-note")!.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ColourBlindLyrics_Flipped_ReachesTheSavedVenue(bool was)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { ColorBlindFriendlyLyrics = was }, venue => saved = venue);
+        Assert.Equal(was, cut.Find(ColourBlindSelector).HasAttribute("checked"));
+
+        cut.Find(ColourBlindSelector).Change(!was);
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(!was, saved!.Settings.ColorBlindFriendlyLyrics);
+    }
+
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps => ps
             .Add(p => p.IsOpen, true)

@@ -1,0 +1,29 @@
+@using KHost.UserInterface.Models
+
+<VenueSettingsSection Title="Hosting Dashboard">
+
+    <div class="kh-venue-settings__row">
+        <label for="venue-song-control-style" class="kh-form-label">Song controls<HostOverrideTag Field="@nameof(EditVenueModel.SongControlStyle)" /></label>
+        <InputSelect id="venue-song-control-style" class="kh-form-select" @bind-Value="Model.SongControlStyle">
+            <option value="@SongControlStyle.Sliders">Sliders</option>
+            <option value="@SongControlStyle.Dials">Dials</option>
+        </InputSelect>
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-default-search-mode" class="kh-form-label">Default search mode<HostOverrideTag Field="@nameof(EditVenueModel.DefaultSearchMode)" /></label>
+            <span class="kh-note">
+                What Song Search starts in. "Remember the last one used" keeps whatever
+                was picked last on this machine; a provider no longer loaded falls back
+                to Local.
+            </span>
+        </span>
+        <InputSelect id="venue-default-search-mode" class="kh-form-select" @bind-Value="Model.DefaultSearchMode">
+            @foreach (var mode in SearchModeChoices)
+            {
+                <option value="@mode">@SearchModeLabel(mode)</option>
+            }
+        </InputSelect>
+    </div>
+</VenueSettingsSection>
