@@ -49,6 +49,15 @@ public class SelectedSingerInfoPanelRemoveConfirmTests : BunitContext
         Services.AddSingleton(Substitute.For<ITipsService>());
     }
 
+    /// <summary>The same cross as the singer queue's remove button: the thin one read as half size.</summary>
+    [Fact]
+    public void RemoveButton_UsesTheSingerQueuesCross()
+    {
+        var cut = Render<SelectedSingerInfoPanel>();
+
+        Assert.NotNull(cut.Find(RemoveButtonSelector).QuerySelector("i.bi-x-lg"));
+    }
+
     [Fact]
     public void PromptOff_RemovesWithNoDialog()
     {

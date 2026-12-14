@@ -10,10 +10,15 @@
     // The last of the header's end controls; the colour-blind toggle before it holds the right edge.
     margin-left: 6px;
 
+    // The header toggles' size, which is the singer queue's row buttons'.
     &__trigger {
         display: flex;
         align-items: center;
-        padding: 2px 4px;
+        justify-content: center;
+        width: 26px;
+        height: 26px;
+        flex-shrink: 0;
+        padding: 0;
         background: transparent;
         border: none;
         border-radius: var(--kh-radius);
@@ -31,7 +36,7 @@
     }
 
     &__icon {
-        font-size: 0.9em;
+        font-size: 12px;
     }
 
     // Success, not primary: a theme may make primary a neutral, and this has to read as changed.

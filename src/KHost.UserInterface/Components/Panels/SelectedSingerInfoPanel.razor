@@ -39,19 +39,19 @@
                 </button>
                 
                 </span>
-                <button class="kh-selected-singer-info-panel__menu-btn kh-button kh-button--primary" title="Click to view Singer's Performance history"
+                <button class="kh-selected-singer-info-panel__menu-btn kh-button--icon-minimal" title="Click to view Singer's Performance history"
                         @onclick="OpenPerformanceHistoryDialogAsync" @onclick:stopPropagation>
                     <Icon Name="music-note-list" />
                 </button>
                 @if (_tippingEnabled)
                 {
-                    <button class="kh-selected-singer-info-panel__menu-btn kh-button kh-button--primary" title="Add a tip for this singer"
+                    <button class="kh-selected-singer-info-panel__menu-btn kh-button--icon-minimal" title="Add a tip for this singer"
                             disabled="@(SingerQueueService?.SelectedUser is null)"
                             @onclick="OpenAddTipDialogAsync" @onclick:stopPropagation>
                         <Icon Name="currency-dollar" />
                     </button>
                 }
-                <button class="kh-selected-singer-info-panel__menu-btn kh-button kh-button--primary" title="Click to edit Singer's Profile"
+                <button class="kh-selected-singer-info-panel__menu-btn kh-button--icon-minimal" title="Click to edit Singer's Profile"
                         @onclick="OpenUserEditDialogAsync" @onclick:stopPropagation>
                     <Icon Name="pencil-fill" />
                 </button>
@@ -236,7 +236,7 @@
                                 <button class="kh-selected-singer-info-panel__remove-btn kh-button--icon-danger" title="Remove from Queue"
                                         disabled="@disableRemove"
                                         @onclick="() => RemoveWithConfirmAsync(performance)">
-                                    <Icon Name="x" />
+                                    <Icon Name="x-lg" />
                                 </button>
                             </td>
                         </tr>

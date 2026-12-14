@@ -480,6 +480,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
   - No quieter variant: `--kh-text-muted` is the bottom rung.
 - `.kh-card__body` pads only a direct `<form>` child; a card body without a form needs its own padding.
 - A `<select>` needs `kh-form-select`, not `kh-form-control`, or macOS draws its native pop-up and ignores the theme.
+- **Icon buttons are one size everywhere**: the singer queue's row buttons, a 26px box with a 12px glyph and no border (`kh-button--icon-minimal`, `kh-button--icon-danger` for a remove). That covers rows, panel headers (`kh-header-toggle`, the sliders trigger) and the selected singer's header; a remove uses the large cross (`x-lg`). `HeaderButtonSizeTests` pins the header sizes.
 
 ## Importing media
 

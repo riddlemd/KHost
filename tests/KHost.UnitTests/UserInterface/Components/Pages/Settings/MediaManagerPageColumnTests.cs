@@ -55,6 +55,21 @@ public class MediaManagerPageColumnTests : BunitContext
         Assert.Equal("The Smashing Pumpkins", artist.GetAttribute("title"));
     }
 
+    /// <summary>Plain icons, as every other list's row buttons (the singer queue's among them): Edit
+    /// in the usual colour, Remove in the danger colour, neither boxed in a border.</summary>
+    [Fact]
+    public void RowButtons_ArePlainIcons_LikeTheSingerQueues()
+    {
+        Arrange();
+
+        var cut = Render<MediaManagerPage>();
+        var edit = cut.Find("tbody tr button[title='Edit']");
+        var remove = cut.Find("tbody tr button[title='Remove']");
+
+        Assert.Equal(["kh-button--icon-minimal"], edit.ClassList);
+        Assert.Equal(["kh-button--icon-danger"], remove.ClassList);
+    }
+
     private void Arrange()
     {
         var media = new Media
