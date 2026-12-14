@@ -154,10 +154,6 @@ public partial class EditPerformanceDialog
             return;
         }
 
-        // Remembered for the file straight away, apart from the turn's edit: it is no setting of the turn.
-        if (Media is { } media && _values.SongVolume != _opened.SongVolume)
-            await SongVolumes.SaveAsync(media.Id, _values.SongVolume);
-
         var edit = new PerformanceEdit { Settings = ChangedSettings(performance) };
 
         if (_short != performance.Short)
@@ -174,6 +170,11 @@ public partial class EditPerformanceDialog
 
         // DialogHost closes after awaiting this itself; closing here too would report a cancel.
         await OnSave.InvokeAsync(edit);
+
+        // Remembered for the file, apart from the turn's edit: it is no setting of the turn. Only once
+        // the edit took, so a refused Save leaves the level as it was with everything else.
+        if (Media is { } media && _values.SongVolume != _opened.SongVolume)
+            await SongVolumes.SaveAsync(media.Id, _values.SongVolume);
     }
 
     /// <summary>Null when no control moved, so a rename alone leaves the levels row untouched.</summary>
