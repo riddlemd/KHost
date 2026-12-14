@@ -7,7 +7,7 @@
         <Icon Name="palette-fill" /> @(Theme is null ? "Add Theme" : "Edit Theme")
     </Header>
     <Body>
-        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync">
+        <EditForm EditContext="EditContext" OnValidSubmit="SubmitAsync">
             <DataAnnotationsValidator />
             <ValidationSummary />
 

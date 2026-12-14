@@ -10,7 +10,7 @@
         <Icon Name="coin" /> @(_isNew ? "Add Tip" : "Edit Tip")
     </Header>
     <Body>
-        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync">
+        <EditForm EditContext="EditContext" OnValidSubmit="SubmitAsync">
             <DataAnnotationsValidator />
 
             @if (UserId is null)

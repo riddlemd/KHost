@@ -6,12 +6,15 @@ namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>A dialog editing a form: Save checks the form and saves only what passes.</summary>
 /// <remarks>The dialog builds <see cref="EditContext"/> from its model when it opens, binds its
-/// <c>EditForm</c> to it with <c>OnValidSubmit="SaveAsync"</c> (Enter in a field), and points its
-/// Save button at <see cref="SubmitAsync"/>, since that button sits outside the form.</remarks>
+/// <c>EditForm</c> to it with <c>OnValidSubmit="SubmitAsync"</c> (Enter in a field), and points its
+/// Save button at <see cref="SubmitAsync"/> too, since that button sits outside the form.</remarks>
 public abstract class EditDialogBase : DialogBase
 {
     // The draft as it stood once the dialog had read what it edits; Esc compares against it.
     private string? _opened;
+
+    // A save is running; another press waits for nothing and does nothing.
+    private bool _saving;
 
     /// <summary>The form's state; set by the dialog before its first render.</summary>
     protected EditContext EditContext { get; set; } = default!;
@@ -45,14 +48,35 @@ public abstract class EditDialogBase : DialogBase
         await dialogs.ShowUnsavedChangesAsync(onSave: SubmitAsync, onDiscard: CloseAsync);
     }
 
-    /// <summary>The Save button: saves when the form is valid, else
-    /// <see cref="OnInvalidSubmit"/>.</summary>
+    /// <summary>The Save button (and Enter, through the form): saves when the form is valid, else
+    /// <see cref="OnInvalidSubmit"/>. A second press while a save is running is ignored.</summary>
     protected async Task SubmitAsync()
     {
         if (EditContext.Validate())
-            await SaveAsync();
+            await OneAtATimeAsync(SaveAsync);
         else
             OnInvalidSubmit();
+    }
+
+    /// <summary>Runs <paramref name="save"/> unless a save is already running: a double click on Save
+    /// lands its second click while the first is still writing, and would store the edit twice.
+    /// A save that finished, or was refused, can be pressed again.</summary>
+    /// <remarks>For a save started from anything but Save (Edit Venue's "Save to"), so it waits its
+    /// turn with Save's.</remarks>
+    protected async Task OneAtATimeAsync(Func<Task> save)
+    {
+        if (_saving)
+            return;
+
+        _saving = true;
+        try
+        {
+            await save();
+        }
+        finally
+        {
+            _saving = false;
+        }
     }
 
     /// <summary>Hands the edit to the caller once; never closes (see <see cref="DialogBase"/>). A

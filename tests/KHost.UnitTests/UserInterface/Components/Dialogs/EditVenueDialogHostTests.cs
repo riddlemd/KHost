@@ -231,6 +231,26 @@ public class EditVenueDialogHostTests : BunitContext
         await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
     }
 
+    /// <summary>A double click on "Save to": the second lands while the first is still writing.</summary>
+    [Fact]
+    public async Task SaveToTheVenue_PressedAgainWhileSaving_SavesOnce()
+    {
+        PickMike();
+        var hold = new TaskCompletionSource();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, async (Venue v) => { _saves.Add(v); await hold.Task; }));
+
+        cut.Find(ShowQueue).Change(false);
+        var first = cut.Find(SaveToVenue).ClickAsync(new());
+        var second = cut.Find(SaveToVenue).ClickAsync(new());
+        hold.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Single(_saves);
+    }
+
     /// <summary>Changing a row the host keeps and saving it to the venue drops the host's value, so
     /// tonight shows what was saved.</summary>
     [Fact]

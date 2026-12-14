@@ -10,6 +10,9 @@ public partial class DialogHost : IDisposable
 
     private readonly List<BaseDialogRequest> _stack = [];
 
+    // Requests whose answer is being carried out, or was: by reference, since a request is a record.
+    private readonly HashSet<object> _answering = new(ReferenceEqualityComparer.Instance);
+
     protected override void OnInitialized()
     {
         DialogService.ShowRequested += OnShowRequested;
@@ -29,6 +32,7 @@ public partial class DialogHost : IDisposable
         InvokeAsync(() =>
         {
             _stack.Remove(request);
+            _answering.Remove(request);
             StateHasChanged();
         });
     }
@@ -36,11 +40,30 @@ public partial class DialogHost : IDisposable
     /// <summary>An edit dialog's Save: the caller's save first, then the dialog goes. A save the
     /// caller refuses by throwing leaves it open.</summary>
     private Func<T?, Task> SaveThenClose<T>(EditDialogRequest<T> request) where T : class
-        => async value =>
+        => value => AnswerAsync(request, () => request.OnSave?.Invoke(value) ?? Task.CompletedTask);
+
+    /// <summary>A dialog's answer (confirm, save, pick, submit): handed to the caller once, then the
+    /// dialog goes.</summary>
+    /// <remarks>A second press landing while the first answer is still being carried out is that same
+    /// answer, not another: a double-clicked Remove removes once, a double-clicked Save adds one tip.
+    /// An answer the caller refuses by throwing can be given again.</remarks>
+    private async Task AnswerAsync(BaseDialogRequest request, Func<Task> answer)
+    {
+        if (!_answering.Add(request))
+            return;
+
+        try
         {
-            if (request.OnSave is not null) await request.OnSave(value);
-            Close(request);
-        };
+            await answer();
+        }
+        catch
+        {
+            _answering.Remove(request);
+            throw;
+        }
+
+        Close(request);
+    }
 
     /// <summary>Ends a dialog as its header's X would: the request hears it end, then it goes. A
     /// dialog that failed is ended the same way, so a caller awaiting its answer hears it.</summary>

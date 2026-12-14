@@ -47,6 +47,34 @@ public class EditDialogBaseTests : BunitContext
         Assert.Equal(0, _closes);
     }
 
+    /// <summary>A double click on Save: the second lands while the first is still saving.</summary>
+    [Fact]
+    public async Task Submit_PressedAgainWhileSaving_SavesOnce()
+    {
+        var cut = RenderProbe(name: "Ada");
+        var hold = new TaskCompletionSource();
+        cut.Instance.Hold = hold.Task;
+
+        var first = cut.InvokeAsync(cut.Instance.PressSaveAsync);
+        var second = cut.InvokeAsync(cut.Instance.PressSaveAsync);
+        hold.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(1, cut.Instance.Saves);
+    }
+
+    /// <summary>Only while one is running: a save that finished (or was refused) can be pressed again.</summary>
+    [Fact]
+    public async Task Submit_AfterASaveFinished_SavesAgain()
+    {
+        var cut = RenderProbe(name: "Ada");
+
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+
+        Assert.Equal(2, cut.Instance.Saves);
+    }
+
     private IRenderedComponent<Probe> RenderProbe(string name)
         => Render<Probe>(ps => ps
             .Add(p => p.IsOpen, true)
@@ -62,6 +90,9 @@ public class EditDialogBaseTests : BunitContext
 
         public int Saves { get; private set; }
         public int Invalids { get; private set; }
+
+        /// <summary>What a save waits on before it finishes; none finishes at once.</summary>
+        public Task? Hold { get; set; }
 
         public Task PressSaveAsync() => SubmitAsync();
 
@@ -82,7 +113,7 @@ public class EditDialogBaseTests : BunitContext
         protected override Task SaveAsync()
         {
             Saves++;
-            return Task.CompletedTask;
+            return Hold ?? Task.CompletedTask;
         }
 
         protected override void OnInvalidSubmit() => Invalids++;

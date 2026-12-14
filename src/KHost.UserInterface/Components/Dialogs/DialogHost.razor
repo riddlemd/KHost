@@ -22,15 +22,15 @@
             case ConfirmationDialog.DialogRequest r:
                 <ConfirmationDialog @key="r.Id" IsOpen="true"
                     Title="@r.Title" Message="@r.Message" ConfirmText="@r.ConfirmText"
-                    OnConfirm="@(async () => { await r.OnConfirm(); Close(r); })"
+                    OnConfirm="@(() => AnswerAsync(r, r.OnConfirm))"
                     OnCancel="@(() => Dismiss(r))"
                     OnClose="@(() => Dismiss(r))" />
                 break;
 
             case UnsavedChangesDialog.DialogRequest r:
                 <UnsavedChangesDialog @key="r.Id" IsOpen="true" Message="@r.Message"
-                    OnSave="@(async () => { Close(r); await r.OnSave(); })"
-                    OnDiscard="@(async () => { Close(r); await r.OnDiscard(); })"
+                    OnSave="@(() => AnswerAsync(r, () => { Close(r); return r.OnSave(); }))"
+                    OnDiscard="@(() => AnswerAsync(r, () => { Close(r); return r.OnDiscard(); }))"
                     OnStay="@(() => Dismiss(r))" />
                 break;
 
@@ -67,7 +67,7 @@
             case EditPerformanceDialog.DialogRequest r:
                 <EditPerformanceDialog @key="r.Id" IsOpen="true" Performance="@r.Performance" Media="@r.Media"
                     SingerName="@r.SingerName"
-                    OnSave="@(async (edit) => { await r.OnSave(edit); Close(r); })"
+                    OnSave="@(edit => AnswerAsync(r, () => r.OnSave(edit)))"
                     OnClose="@(() => Dismiss(r))" />
                 break;
 
@@ -84,7 +84,7 @@
 
             case BulkEditMediaDialog.DialogRequest r:
                 <BulkEditMediaDialog @key="r.Id" IsOpen="true" Items="@r.Items"
-                    OnSave="@(async (model) => { await r.OnSave(model); Close(r); })"
+                    OnSave="@(model => AnswerAsync(r, () => r.OnSave(model)))"
                     OnClose="@(() => Dismiss(r))" />
                 break;
 
@@ -95,7 +95,7 @@
 
             case MoveToSingerDialog.DialogRequest r:
                 <MoveToSingerDialog @key="r.Id" IsOpen="true" SongTitle="@r.SongTitle" FromSingerId="@r.FromSingerId"
-                    OnPick="@(async id => { await r.OnPick(id); Close(r); })" OnClose="@(() => Dismiss(r))" />
+                    OnPick="@(id => AnswerAsync(r, () => r.OnPick(id)))" OnClose="@(() => Dismiss(r))" />
                 break;
 
             case MixerHelpDialog.DialogRequest r:
@@ -121,7 +121,7 @@
 
             case TextPromptDialog.DialogRequest r:
                 <TextPromptDialog @key="r.Id" IsOpen="true" Title="@r.Title" Message="@r.Message" Fields="@r.Fields"
-                    OnSubmit="@(async (values) => { await r.OnSubmit(values); Close(r); })"
+                    OnSubmit="@(values => AnswerAsync(r, () => r.OnSubmit(values)))"
                     OnClose="@(() => Dismiss(r))" />
                 break;
         }
