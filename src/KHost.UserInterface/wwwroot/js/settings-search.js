@@ -29,6 +29,10 @@
             // In the panel's card header.
             title: ':scope > .kh-card__header .kh-card__title',
             rows: (section) => appRows(section),
+            // While searching every area shows, under its title; one left with no match is hidden.
+            areas: '.kh-app-settings__area',
+            // The page scrolls as a whole: the shell around settings pages.
+            scroller: '.kh-shell',
             hideWhileSearching: [],
         },
         venue: {
@@ -284,7 +288,7 @@
         // A new search starts from the top of what it found, not wherever the area was scrolled to.
         const onInput = () => {
             run();
-            const scroller = profile.scroller && scope() && scope().querySelector(profile.scroller);
+            const scroller = profile.scroller && (box.closest(profile.scroller) || (scope() && scope().querySelector(profile.scroller)));
             if (scroller) scroller.scrollTop = 0;
         };
         // Esc empties the box first; on an empty box it closes the dialog, as it does anywhere.

@@ -5,9 +5,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Pages.Settings;
 
-/// <summary>TODO 68: the page became a full-width, multi-column grid of per-section panels
-/// instead of one narrow card. These pin the grid itself, so a merge of two sections back into
-/// one panel or a dropped grid container goes red rather than silently reverting the layout.</summary>
+/// <summary>The page's panels sit in areas down the left, one shown at a time, as Edit Venue's
+/// sections do. These pin the areas and the panels in each, so a panel moved, merged or dropped
+/// goes red rather than silently changing the page.</summary>
 public class AppSettingsPageLayoutTests : BunitContext
 {
     // Every element id the pre-grid markup carried, gathered from the other AppSettingsPage test
@@ -52,30 +52,81 @@ public class AppSettingsPageLayoutTests : BunitContext
         Assert.NotNull(title.QuerySelector(".bi-gear-fill"));
 
         var body = card.QuerySelector(":scope > .kh-card__body")!;
-        Assert.NotNull(body.QuerySelector(":scope > .kh-app-settings__grid"));
+        Assert.NotNull(body.QuerySelector(":scope > .kh-app-settings__shell .kh-app-settings__grid"));
         Assert.NotNull(body.QuerySelector(":scope > .kh-app-settings__actions button"));
     }
 
+    private const string AreaButton = ".kh-app-settings__area-btn";
+
     [Fact]
-    public void Render_EachSection_IsItsOwnPanelInsideOneGridContainer()
+    public void Render_ListsTheAreasDownTheLeft_AndShowsConsoleFirst()
     {
         var page = Render<AppSettingsPage>();
 
-        var grid = page.Find(".kh-app-settings__grid");
-        var panels = grid.QuerySelectorAll(":scope > .kh-app-settings__panel");
+        Assert.Equal(["Console", "Screen & playback", "New venues", "Media & system", "Beta"],
+            page.FindAll(AreaButton).Select(b => b.TextContent.Trim()));
+        Assert.Equal(["console"], page.FindAll(".kh-app-settings__area--active").Select(a => a.GetAttribute("data-area")));
+        Assert.Equal("true", page.Find($"{AreaButton}[data-area='console']").GetAttribute("aria-current"));
+    }
 
-        // Interface, Screens, Updates, Lyrics, Break music, New venues, Ads, Pagination, Media, FFmpeg, Video, Beta: one panel each, not folded
-        // two-to-a-card, and every one is a direct child of the grid so the CSS grid actually
-        // lays them out rather than a wrapper it never sees.
-        Assert.Equal(12, panels.Length);
-        Assert.All(panels, panel => Assert.Contains("kh-card", panel.ClassList));
+    public static TheoryData<string, string[]> AreaPanels() => new()
+    {
+        { "console", ["Interface", "Lyrics", "Pagination"] },
+        { "playback", ["Screens", "Video", "Break music", "Ads"] },
+        { "venues", ["New venues"] },
+        { "system", ["Media", "FFmpeg", "Updates"] },
+        { "beta", ["Beta"] },
+    };
 
-        var titles = panels
-            .Select(panel => panel.QuerySelector(".kh-card__title")?.TextContent.Trim())
-            .ToList();
-        Assert.Equal(
-            ["Interface", "Screens", "Updates", "Lyrics", "Break music", "New venues", "Ads", "Pagination", "Media", "FFmpeg", "Video", "Beta"],
-            titles);
+    /// <summary>Each section is still its own panel (a card), in its area, in this order.</summary>
+    [Theory]
+    [MemberData(nameof(AreaPanels))]
+    public void Render_EachArea_HoldsItsPanelsInOrder(string area, string[] panels)
+    {
+        var page = Render<AppSettingsPage>();
+
+        var shown = page.Find($".kh-app-settings__area[data-area='{area}']").QuerySelectorAll(".kh-app-settings__panel");
+        Assert.All(shown, panel => Assert.Contains("kh-card", panel.ClassList));
+        Assert.Equal(panels, shown.Select(panel => panel.QuerySelector(".kh-card__title")!.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void Render_EveryPanel_IsInAnArea()
+    {
+        var page = Render<AppSettingsPage>();
+
+        Assert.Equal(12, page.FindAll(".kh-app-settings__panel").Count);
+        Assert.All(page.FindAll(".kh-app-settings__panel"), panel => Assert.NotNull(panel.Closest(".kh-app-settings__area")));
+    }
+
+    [Fact]
+    public void ClickingAnArea_ShowsItAlone_FromItsTop()
+    {
+        var page = Render<AppSettingsPage>();
+
+        page.Find($"{AreaButton}[data-area='system']").Click();
+
+        Assert.Equal(["system"], page.FindAll(".kh-app-settings__area--active").Select(a => a.GetAttribute("data-area")));
+        Assert.Null(page.Find($"{AreaButton}[data-area='console']").GetAttribute("aria-current"));
+        JSInterop.VerifyInvoke("scrollToTop");
+    }
+
+    /// <summary>Under the area shown, its panels, each a jump; one-panel areas list none.</summary>
+    [Fact]
+    public void TheAreaShown_ListsItsPanels_EachAJump()
+    {
+        var page = Render<AppSettingsPage>();
+        page.Find($"{AreaButton}[data-area='playback']").Click();
+
+        var jumps = page.FindAll(".kh-app-settings__jump");
+        Assert.Equal(["Screens", "Video", "Break music", "Ads"], jumps.Select(j => j.TextContent.Trim()));
+
+        jumps.Single(j => j.TextContent.Trim() == "Break music").Click();
+        var target = JSInterop.VerifyInvoke("scrollToStart").Arguments.Single()!.ToString()!;
+        Assert.Equal("Break music", page.Find(target).QuerySelector(".kh-card__title")!.TextContent.Trim());
+
+        page.Find($"{AreaButton}[data-area='venues']").Click();
+        Assert.Empty(page.FindAll(".kh-app-settings__jump"));
     }
 
     /// <summary>Closing a dialog by clicking outside it applies to every dialog, so it sits in Interface,
