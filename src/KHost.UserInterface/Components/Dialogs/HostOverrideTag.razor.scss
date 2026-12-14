@@ -1,4 +1,4 @@
-// Beside a row's label: the host's name, and the way back to the venue's value.
+// Beside a row's label: the way back to the venue's value (whose value it is, in its hover).
 .kh-host-tag {
     display: inline-flex;
     align-items: center;
@@ -11,17 +11,6 @@
     white-space: nowrap;
     vertical-align: middle;
     cursor: default;
-}
-
-.kh-host-tag__who {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3em;
-    padding: 1px 6px;
-    color: var(--kh-text);
-    background: var(--kh-bg-elevated);
-    border: 1px solid var(--kh-border-bright);
-    border-radius: 999px;
 }
 
 .kh-host-tag__drop {

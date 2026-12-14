@@ -5,7 +5,7 @@
     {
         <h3 class="kh-venue-settings__section-title">@Title@if (Field is not null)
             {<CascadingValue Value="this" IsFixed="true"><HostOverrideTag Field="@Field" /></CascadingValue>}@if (_count > 0 && Context is { } context)
-            {<span class="kh-venue-settings__host-count" title="@CountText(context)" aria-label="@CountText(context)">@_count @context.HostName</span>}</h3>
+            {<span class="kh-venue-settings__host-count" title="@CountText(context)" aria-label="@CountText(context)">@_count</span>}</h3>
     }
     <CascadingValue Value="this" IsFixed="true">
         @ChildContent

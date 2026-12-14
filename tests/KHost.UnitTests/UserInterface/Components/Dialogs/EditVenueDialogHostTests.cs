@@ -131,18 +131,31 @@ public class EditVenueDialogHostTests : BunitContext
         Assert.Equal("Save to Bar 21", Assert.Single(cut.FindAll(SaveToVenue)).TextContent.Trim());
     }
 
-    /// <summary>The host's own rows are tagged, with "↩ Venue's" always at hand; the hover is just
-    /// whose value it is.</summary>
+    /// <summary>The host's own rows carry "↩ Venue's" and nothing else: the button already says the
+    /// value isn't the venue's, so no badge beside it.</summary>
     [Fact]
-    public void TheHostsOwnRows_AreTagged_WithAWayBackToTheVenue()
+    public void TheHostsOwnRows_CarryOnlyTheWayBackToTheVenue()
     {
         PickMike();
 
         var tag = Render().Find("[data-host-field='LyricsOffsetMilliseconds']");
 
         Assert.Contains("kh-host-tag--host", tag.ClassList);
-        Assert.Contains("Mike's own value", tag.TextContent);
-        Assert.NotEmpty(tag.QuerySelectorAll(".kh-host-tag__drop"));
+        Assert.Equal("↩ Venue's", tag.TextContent.Trim());
+        Assert.Empty(tag.QuerySelectorAll(".kh-host-tag__who, .bi-person-badge"));
+        Assert.Equal("Mike's own value: drop it and follow the venue again", tag.QuerySelector(".kh-host-tag__drop")!.GetAttribute("title"));
+    }
+
+    /// <summary>A section's count is the number alone; the hover says whose.</summary>
+    [Fact]
+    public void ASectionsCount_IsTheNumberAlone_WithWhoseInTheHover()
+    {
+        PickMike();
+
+        var count = Section(Render(), "Lyrics").QuerySelector(".kh-venue-settings__host-count")!;
+
+        Assert.Equal("1", count.TextContent.Trim());
+        Assert.Equal("1 setting here is Mike's own", count.GetAttribute("title"));
     }
 
     /// <summary>Where a change goes is decided at Save, so a changed row is not tagged as anyone's.</summary>
@@ -314,7 +327,7 @@ public class EditVenueDialogHostTests : BunitContext
         var title = Section(Render(), "Layout").QuerySelector(".kh-venue-settings__section-title")!;
 
         Assert.NotNull(title.QuerySelector("[data-host-field='Layout']"));
-        Assert.Equal("1 Mike", title.QuerySelector(".kh-venue-settings__host-count")!.TextContent.Trim());
+        Assert.Equal("1", title.QuerySelector(".kh-venue-settings__host-count")!.TextContent.Trim());
     }
 
     [Fact]
@@ -323,8 +336,8 @@ public class EditVenueDialogHostTests : BunitContext
         PickMike(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
         var cut = Render();
 
-        Assert.Equal("1 Mike", Count(cut, "Lyrics"));
-        Assert.Equal("1 Mike", Count(cut, "Singers & guests"));
+        Assert.Equal("1", Count(cut, "Lyrics"));
+        Assert.Equal("1", Count(cut, "Singers & guests"));
         Assert.Null(Count(cut, "Playback"));
 
         cut.Find("[data-host-field='TippingEnabled'] .kh-host-tag__drop").Click();
