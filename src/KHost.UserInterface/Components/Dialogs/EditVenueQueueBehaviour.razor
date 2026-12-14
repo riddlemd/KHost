@@ -7,7 +7,7 @@
     <div class="kh-venue-queue-behaviour__rotation-row">
         <button type="button" class="kh-venue-queue-behaviour__rotation-btn kh-button kh-button--secondary"
                 @onclick="() => _rotationDialogOpen = true">
-            <Icon Name="people-fill" /> Edit Singer Queue Rotation Strategy
+            <Icon Name="people-fill" /> Edit singer queue rotation strategy
         </button>
         <HostOverrideTag Field="@nameof(EditVenueModel.QueueRotation)" />
     </div>
@@ -108,7 +108,7 @@
         </div>
         <label class="kh-venue-settings__row kh-form-check">
             <span class="kh-form-check-label">
-                Allow Singer Aliases<HostOverrideTag Field="@nameof(EditVenueModel.AllowAliases)" />
+                Allow singer aliases<HostOverrideTag Field="@nameof(EditVenueModel.AllowAliases)" />
                 <span class="kh-note">
                     Announce the name a song was signed up under, rather than the
                     singer&rsquo;s own.

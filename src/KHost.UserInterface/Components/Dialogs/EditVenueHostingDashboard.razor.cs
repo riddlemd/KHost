@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
-/// <summary>The venue dialog's "Hosting Dashboard" section: how the console works at this venue (or
+/// <summary>The venue dialog's "Hosting dashboard" section: how the console works at this venue (or
 /// for tonight's host), what was App Settings → Hosting Dashboard. The estimated wait rows sit in
 /// Queue behavior, beside the switch that shows the wait.</summary>
 public partial class EditVenueHostingDashboard

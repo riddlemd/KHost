@@ -15,7 +15,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     private static readonly string[] SectionTitles =
     [
         "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "“Up next” card", "Visualisations", "Break music", "Ads", "Queue behavior",
-        "Hosting Dashboard", "Guests on their phones", "Tipping", "Notes",
+        "Hosting dashboard", "Guests on their phones", "Tipping", "Notes",
     ];
 
     public EditVenueDialogSectionsTests()
@@ -92,18 +92,18 @@ public class EditVenueDialogSectionsTests : BunitContext
         {
             "Queue behavior",
             [
-                "Edit Singer Queue Rotation Strategy",
+                "Edit singer queue rotation strategy",
                 "Songs a singer may have queued", "Refuse a song another singer already has queued",
                 "Remove singers with no songs after",
                 "Warn when queueing a song already queued or recently sung", "Consider a song recently sung within",
                 "Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier",
-                "Allow Singer Aliases",
+                "Allow singer aliases",
                 "Clear queue when closing",
                 "Clear queued songs when closing",
                 "Remove singers who never sang",
             ]
         },
-        { "Hosting Dashboard", ["Song controls", "Default search mode"] },
+        { "Hosting dashboard", ["Song controls", "Default search mode"] },
     };
 
     /// <summary>The name is what a host opens the dialog for, so it is never behind a fold.</summary>
