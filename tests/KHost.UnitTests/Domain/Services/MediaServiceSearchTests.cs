@@ -3,6 +3,7 @@ using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
+using KHost.UnitTests.DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,7 +15,7 @@ namespace KHost.UnitTests.Domain.Services;
 /// carry.</remarks>
 public class MediaServiceSearchTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-media-search-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-media-search");
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly MediaService _service;
 
@@ -22,7 +23,7 @@ public class MediaServiceSearchTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
 
@@ -71,7 +72,7 @@ public class MediaServiceSearchTests : IDisposable
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch (IOException) { }
+        try { TempSqliteFile.Delete(_dbPath); } catch (IOException) { }
         GC.SuppressFinalize(this);
     }
 }

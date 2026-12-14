@@ -18,11 +18,11 @@ public class TipsRepositoryTests : IDisposable
 
     public TipsRepositoryTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-tips-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-tips");
 
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         var provider = services.BuildServiceProvider();
@@ -39,7 +39,7 @@ public class TipsRepositoryTests : IDisposable
         try
         {
             if (File.Exists(_dbPath))
-                File.Delete(_dbPath);
+                TempSqliteFile.Delete(_dbPath);
         }
         catch
         {

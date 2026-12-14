@@ -15,7 +15,7 @@ namespace KHost.UnitTests.DataAccess.Repositories;
 // it disposes every pooled handle in the process, including ones other tests are using right now.
 public class VisualisationPlaylistRepositoryTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-visualisations-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-visualisations");
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly VisualisationPlaylistRepository _repository;
     private readonly List<string> _extraPaths = [];
@@ -24,7 +24,7 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath};Pooling=False")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -38,9 +38,9 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
     /// <summary>A database of its own, migrated to just before the advanced playlist, deleted with the test's.</summary>
     private async Task<DefaultContext> MigratedToBeforeAdvancedAsync()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"khost-visualisations-advanced-{Guid.NewGuid():N}.db");
+        var path = TempSqliteFile.NewPath("khost-visualisations-advanced");
         _extraPaths.Add(path);
-        var context = new DefaultContext(new DbContextOptionsBuilder<DefaultContext>().UseSqlite($"Data Source={path};Pooling=False").Options);
+        var context = new DefaultContext(new DbContextOptionsBuilder<DefaultContext>().UseSqlite(TempSqliteFile.ConnectionString(path)).Options);
         await context.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().MigrateAsync("20261009024846_AddPerformanceBackground");
         Assert.Equal("Default Visualizations", (await context.VisualisationPlaylists.AsNoTracking().SingleAsync()).Name);
         return context;
@@ -48,8 +48,8 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
 
     public void Dispose()
     {
-        foreach (var path in _extraPaths) try { if (File.Exists(path)) File.Delete(path); } catch (IOException) { }
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch (IOException) { }
+        foreach (var path in _extraPaths) try { TempSqliteFile.Delete(path); } catch (IOException) { }
+        try { TempSqliteFile.Delete(_dbPath); } catch (IOException) { }
         GC.SuppressFinalize(this);
     }
 
@@ -123,8 +123,8 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
     [Fact]
     public async Task Migrate_ADatabaseFromBeforeTheDefaultPlaylist_GetsItOnUpgrade()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"khost-visualisations-preexisting-{Guid.NewGuid():N}.db");
-        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+        var path = TempSqliteFile.NewPath("khost-visualisations-preexisting");
+        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite(TempSqliteFile.ConnectionString(path)).Options;
         try
         {
             await using var context = new DefaultContext(options);
@@ -143,7 +143,7 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         }
         finally
         {
-            try { File.Delete(path); } catch (IOException) { }
+            try { TempSqliteFile.Delete(path); } catch (IOException) { }
         }
     }
 
@@ -282,8 +282,8 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
     [Fact]
     public async Task Migrate_AnEntryFromBeforeTheBuiltIns_TakesTheDefaults()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"khost-visualisations-old-{Guid.NewGuid():N}.db");
-        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+        var path = TempSqliteFile.NewPath("khost-visualisations-old");
+        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite(TempSqliteFile.ConnectionString(path)).Options;
         try
         {
             await using (var context = new DefaultContext(options))
@@ -307,7 +307,7 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         }
         finally
         {
-            try { File.Delete(path); } catch (IOException) { }
+            try { TempSqliteFile.Delete(path); } catch (IOException) { }
         }
     }
 
@@ -316,8 +316,8 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
     [Fact]
     public async Task Migrate_DropsDarkenBehindWords_AndKeepsTheRowThatHadIt()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"khost-visualisations-darken-{Guid.NewGuid():N}.db");
-        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+        var path = TempSqliteFile.NewPath("khost-visualisations-darken");
+        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite(TempSqliteFile.ConnectionString(path)).Options;
         try
         {
             await using (var context = new DefaultContext(options))
@@ -339,7 +339,7 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         }
         finally
         {
-            try { File.Delete(path); } catch (IOException) { }
+            try { TempSqliteFile.Delete(path); } catch (IOException) { }
         }
     }
 

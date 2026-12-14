@@ -15,10 +15,10 @@ public class PerformancesRepositoryNextQueuePositionTests : IDisposable
 
     public PerformancesRepositoryNextQueuePositionTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-nextpos-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-nextpos");
 
         var services = new ServiceCollection();
-        services.AddDbContextFactory<DefaultContext>(options => options.UseSqlite($"Data Source={_dbPath}"));
+        services.AddDbContextFactory<DefaultContext>(options => options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath)));
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
 
         using var context = _factory.CreateDbContext();
@@ -29,7 +29,7 @@ public class PerformancesRepositoryNextQueuePositionTests : IDisposable
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); }
+        try { TempSqliteFile.Delete(_dbPath); }
         catch (IOException) { }
 
         GC.SuppressFinalize(this);

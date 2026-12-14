@@ -19,11 +19,11 @@ public class MediaRepositoryPathDedupTests : IDisposable
 
     public MediaRepositoryPathDedupTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-dedup-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-dedup");
 
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         var provider = services.BuildServiceProvider();
@@ -40,7 +40,7 @@ public class MediaRepositoryPathDedupTests : IDisposable
         try
         {
             if (File.Exists(_dbPath))
-                File.Delete(_dbPath);
+                TempSqliteFile.Delete(_dbPath);
         }
         catch
         {

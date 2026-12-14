@@ -16,7 +16,7 @@ public class HostSettingsRepositoryTests : IDisposable
 {
     private static readonly Guid HostsGroupId = new("00000000-0000-0000-0000-000000000003");
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-hosts-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-hosts");
     private readonly List<string> _extraPaths = [];
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly HostSettingsRepository _repository;
@@ -25,7 +25,7 @@ public class HostSettingsRepositoryTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath};Pooling=False")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -39,7 +39,7 @@ public class HostSettingsRepositoryTests : IDisposable
     public void Dispose()
     {
         foreach (var path in _extraPaths.Append(_dbPath))
-            try { if (File.Exists(path)) File.Delete(path); } catch (IOException) { }
+            TempSqliteFile.Delete(path);
         GC.SuppressFinalize(this);
     }
 
@@ -59,9 +59,9 @@ public class HostSettingsRepositoryTests : IDisposable
     [Fact]
     public async Task Migrate_AGroupAlreadyCalledHosts_KeepsItUnderAnotherName()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"khost-hosts-upgrade-{Guid.NewGuid():N}.db");
+        var path = TempSqliteFile.NewPath("khost-hosts-upgrade");
         _extraPaths.Add(path);
-        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+        var options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite(TempSqliteFile.ConnectionString(path)).Options;
         var theirs = Guid.NewGuid();
 
         await using (var before = new DefaultContext(options))

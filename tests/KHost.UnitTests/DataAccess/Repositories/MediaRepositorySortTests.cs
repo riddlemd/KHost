@@ -16,11 +16,11 @@ public class MediaRepositorySortTests : IDisposable
 
     public MediaRepositorySortTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-sort-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-sort");
 
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         var provider = services.BuildServiceProvider();
@@ -37,7 +37,7 @@ public class MediaRepositorySortTests : IDisposable
         try
         {
             if (File.Exists(_dbPath))
-                File.Delete(_dbPath);
+                TempSqliteFile.Delete(_dbPath);
         }
         catch
         {

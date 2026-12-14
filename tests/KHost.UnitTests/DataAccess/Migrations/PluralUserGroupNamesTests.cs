@@ -15,15 +15,15 @@ public class PluralUserGroupNamesTests : IDisposable
     private const string RegularId = "00000000-0000-0000-0000-000000000002";
     private const string HostsId = "00000000-0000-0000-0000-000000000003";
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-plural-groups-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-plural-groups");
     private readonly DbContextOptions<DefaultContext> _options;
 
     public PluralUserGroupNamesTests()
-        => _options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite($"Data Source={_dbPath};Pooling=False").Options;
+        => _options = new DbContextOptionsBuilder<DefaultContext>().UseSqlite(TempSqliteFile.ConnectionString(_dbPath)).Options;
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch (IOException) { }
+        TempSqliteFile.Delete(_dbPath);
         GC.SuppressFinalize(this);
     }
 

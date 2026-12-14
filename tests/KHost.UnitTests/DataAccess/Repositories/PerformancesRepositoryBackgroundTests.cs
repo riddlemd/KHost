@@ -10,7 +10,7 @@ namespace KHost.UnitTests.DataAccess.Repositories;
 /// <summary>What a turn draws under its words is saved with it, through the migrated schema.</summary>
 public class PerformancesRepositoryBackgroundTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-background-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-background");
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly PerformancesRepository _repository;
 
@@ -18,7 +18,7 @@ public class PerformancesRepositoryBackgroundTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -31,7 +31,7 @@ public class PerformancesRepositoryBackgroundTests : IDisposable
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch (IOException) { }
+        try { TempSqliteFile.Delete(_dbPath); } catch (IOException) { }
         GC.SuppressFinalize(this);
     }
 

@@ -15,11 +15,11 @@ public class MediaRepositoryFtsTests : IDisposable
 
     public MediaRepositoryFtsTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-fts-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-fts");
 
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         var provider = services.BuildServiceProvider();
@@ -36,7 +36,7 @@ public class MediaRepositoryFtsTests : IDisposable
         try
         {
             if (File.Exists(_dbPath))
-                File.Delete(_dbPath);
+                TempSqliteFile.Delete(_dbPath);
         }
         catch
         {

@@ -6,6 +6,7 @@ using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
+using KHost.UnitTests.DataAccess;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,7 +16,7 @@ namespace KHost.UnitTests.Domain.Services;
 /// <summary>Whether a waiting turn plays its short version (Beta: short mode).</summary>
 public class PerformanceServiceUpdateShortTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-perf-short-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-perf-short");
     private readonly PerformancesRepository _repository;
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly PerformanceService _service;
@@ -24,7 +25,7 @@ public class PerformanceServiceUpdateShortTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         var factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -47,7 +48,7 @@ public class PerformanceServiceUpdateShortTests : IDisposable
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch (IOException) { }
+        try { TempSqliteFile.Delete(_dbPath); } catch (IOException) { }
         GC.SuppressFinalize(this);
     }
 

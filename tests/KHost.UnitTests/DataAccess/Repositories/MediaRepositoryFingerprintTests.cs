@@ -15,11 +15,11 @@ public class MediaRepositoryFingerprintTests : IDisposable
 
     public MediaRepositoryFingerprintTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-fingerprint-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-fingerprint");
 
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -191,7 +191,7 @@ public class MediaRepositoryFingerprintTests : IDisposable
         try
         {
             if (File.Exists(_dbPath))
-                File.Delete(_dbPath);
+                TempSqliteFile.Delete(_dbPath);
         }
         catch
         {

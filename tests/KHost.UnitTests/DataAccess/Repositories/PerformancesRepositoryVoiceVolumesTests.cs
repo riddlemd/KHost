@@ -10,7 +10,7 @@ namespace KHost.UnitTests.DataAccess.Repositories;
 /// <summary>Each singer's lead level is part of how a song was sung, and comes back with it.</summary>
 public class PerformancesRepositoryVoiceVolumesTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-voices-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-voices");
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly PerformancesRepository _repository;
 
@@ -18,7 +18,7 @@ public class PerformancesRepositoryVoiceVolumesTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -31,7 +31,7 @@ public class PerformancesRepositoryVoiceVolumesTests : IDisposable
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch (IOException) { }
+        try { TempSqliteFile.Delete(_dbPath); } catch (IOException) { }
         GC.SuppressFinalize(this);
     }
 
