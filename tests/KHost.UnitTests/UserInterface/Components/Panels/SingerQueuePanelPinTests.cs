@@ -10,7 +10,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
 /// <summary>The pin button on each queue row, before ↑ ↓ ×: a pinned singer stays in the queue with
-/// no songs, whatever the venue's "remove singers with no songs after".</summary>
+/// no songs, whatever the venue's "remove singers with no songs after". Shown only while that is on,
+/// the one thing a pin changes.</summary>
 public class SingerQueuePanelPinTests : BunitContext
 {
     private const string PinSelector = ".kh-singer-queue-panel__singer-queue__singer__pin-btn";
@@ -20,14 +21,16 @@ public class SingerQueuePanelPinTests : BunitContext
     private readonly KHostUser _ann = new() { Id = Guid.NewGuid(), Name = "Ann" };
     private readonly KHostUser _ben = new() { Id = Guid.NewGuid(), Name = "Ben" };
     private readonly PinnedSingers _pins;
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+    private Venue? _venue = new() { Name = "Bar 21", Settings = new() { RemoveIdleSingersAfterMinutes = 15 } };
 
     public SingerQueuePanelPinTests()
     {
         this.AddKHostTestDefaults(broker: _broker);
 
-        var venues = Substitute.For<IVenuesService>();
+        var venues = _venues;
         venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(new PaginatedResult<Venue>());
-        venues.ReadSelectedVenueAsync().Returns((Venue?)null);
+        venues.ReadSelectedVenueAsync().Returns(_ => Task.FromResult<Venue?>(_venue));
         var performances = Substitute.For<IPerformanceService>();
         performances.ReadQueuedAsync().Returns([]);
         performances.CountSungSinceAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<DateTime>()).Returns(new Dictionary<Guid, int>());
@@ -110,5 +113,43 @@ public class SingerQueuePanelPinTests : BunitContext
         _pins.Toggle(_ann.Id);
 
         panel.WaitForAssertion(() => Assert.Equal("bi-pin-angle-fill", Glyph(panel.FindAll(PinSelector)[0])));
+    }
+
+    /// <summary>With idle removal off a pin changes nothing, so no row offers one.</summary>
+    [Fact]
+    public void IdleRemovalOff_NoRowHasAPin()
+    {
+        _venue!.Settings.RemoveIdleSingersAfterMinutes = 0;
+
+        var panel = Render<SingerQueuePanel>();
+
+        Assert.Equal(2, panel.FindAll(".kh-singer-queue-panel__singer-queue__singer").Count);
+        Assert.Empty(panel.FindAll(PinSelector));
+    }
+
+    [Fact]
+    public void NoVenue_NoRowHasAPin()
+    {
+        _venue = null;
+
+        Assert.Empty(Render<SingerQueuePanel>().FindAll(PinSelector));
+    }
+
+    /// <summary>The setting in effect (a host's own included) is announced as a venue change; the pins
+    /// come and go with it, and a singer pinned meanwhile is still pinned when they return.</summary>
+    [Fact]
+    public void TurningIdleRemovalOffAndOn_HidesAndBringsBackThePins_PinsKept()
+    {
+        _pins.Toggle(_ben.Id);
+        var panel = Render<SingerQueuePanel>();
+
+        _venue!.Settings.RemoveIdleSingersAfterMinutes = 0;
+        _broker.Announce(new KHost.Abstractions.Messaging.Messages.SelectedVenueChanged());
+        panel.WaitForAssertion(() => Assert.Empty(panel.FindAll(PinSelector)));
+        Assert.True(_pins.IsPinned(_ben.Id));
+
+        _venue.Settings.RemoveIdleSingersAfterMinutes = 30;
+        _broker.Announce(new KHost.Abstractions.Messaging.Messages.SelectedVenueChanged());
+        panel.WaitForAssertion(() => Assert.Equal("true", panel.FindAll(PinSelector)[1].GetAttribute("aria-pressed")));
     }
 }
