@@ -76,6 +76,35 @@ public class EditVenueDialogHostTests : BunitContext
         Assert.Equal("Save", cut.Find(Save).TextContent.Trim());
     }
 
+    /// <summary>The settings search is in the strip under the header, which stays put while the body
+    /// scrolls; with no host it is the strip's only content.</summary>
+    [Fact]
+    public void NoHost_TheSearchIsTheStripUnderTheHeader()
+    {
+        var strip = Render().Find(".kh-dialog__subheader .kh-venue-edit-dialog__strip");
+
+        Assert.NotNull(strip.QuerySelector(".kh-settings-search input[type=search]"));
+        Assert.Empty(strip.QuerySelectorAll(Target));
+    }
+
+    /// <summary>One line: the "Saving to" switch on the left, the search on the right. No sentence
+    /// explaining where changes go; the switch says it.</summary>
+    [Fact]
+    public void WithAHost_TheSwitchThenTheSearch_OnOneLine_NoNote()
+    {
+        PickMike();
+
+        var cut = Render();
+        var strip = cut.Find(".kh-dialog__subheader .kh-venue-edit-dialog__strip");
+
+        Assert.Equal(["kh-venue-edit-dialog__target", "kh-settings-search"],
+            strip.Children.Select(c => c.ClassList.First()));
+        Assert.Empty(cut.FindAll(".kh-venue-edit-dialog__target-note"));
+
+        cut.Find(ToHost).Click();
+        Assert.Empty(cut.FindAll(".kh-venue-edit-dialog__target-note"));
+    }
+
     [Fact]
     public void AddingAVenue_OffersNoHostSide()
     {

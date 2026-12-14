@@ -1,5 +1,20 @@
 @use 'shared/truncate';
 
+// The strip under the header, one line: the "Saving to" switch (with a host picked) on the left,
+// the settings search on the right. On a narrow dialog the search wraps under the switch.
+.kh-venue-edit-dialog__strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+
+    ::deep .kh-settings-search {
+        flex: 0 1 380px;
+        justify-content: flex-end;
+        margin-left: auto;
+    }
+}
+
 // The "Saving to" switch: rendered in the dialog's own markup, handed to Dialog as its sub-header.
 .kh-venue-edit-dialog__target {
     display: flex;
@@ -44,8 +59,3 @@
     }
 }
 
-.kh-venue-edit-dialog__target-note {
-    min-width: 0;
-    font-size: 0.8rem;
-    color: var(--kh-text-muted);
-}

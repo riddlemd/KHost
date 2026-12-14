@@ -1,6 +1,17 @@
 .kh-app-settings {
     width: 100%;
 
+    // The settings search, right of the title.
+    > .kh-card__header {
+        gap: 12px;
+
+        ::deep .kh-settings-search {
+            flex: 0 1 520px;
+            justify-content: flex-end;
+            margin-left: auto;
+        }
+    }
+
     // The page's own card holds the section panels; its body carries no form, so it pads itself.
     &__body {
         padding: 1em;

@@ -1,0 +1,13 @@
+@* The search at the top of App Settings and Edit Venue. Markup only: settings-search.js reads the box
+   and does the searching in the page, so no key crosses the circuit. *@
+<div class="kh-settings-search" @ref="_root">
+    <div class="kh-settings-search__box">
+        <Icon Name="search" Class="kh-settings-search__icon" />
+        <input type="search" class="kh-settings-search__input" placeholder="Search settings" aria-label="Search settings"
+               autocomplete="off" spellcheck="false" />
+        <button type="button" class="kh-settings-search__clear" title="Clear search (Esc)" aria-label="Clear search">
+            <Icon Name="x-lg" />
+        </button>
+    </div>
+    <span class="kh-settings-search__count" aria-live="polite"></span>
+</div>

@@ -3,7 +3,7 @@
 @using KHost.UserInterface.Models
 
 @{
-    // Only with a host picked: with none, the dialog is as it always was.
+    // Only with a host picked: with none, the strip holds the search alone.
     RenderFragment? targetSwitch = _overrides is null ? null : @<div class="@(_rootClassName)__target" role="group" aria-label="Saving to">
         <span class="kh-label">Saving to</span>
         <span class="@(_rootClassName)__target-switch">
@@ -12,11 +12,13 @@
             <button type="button" class="@(_rootClassName)__target-host" title="Save as @(_host!.Name)'s own, at every venue" aria-pressed="@(HostMode ? "true" : "false")"
                     @onclick="() => ShowTarget(true)"><Icon Name="person-badge" /> Host: @_host!.Name</button>
         </span>
-        <span class="@(_rootClassName)__target-note">@TargetNote</span>
     </div>;
+
+    // The strip under the header stays put while the body scrolls: the switch on the left, the search right.
+    RenderFragment subHeader = @<div class="@(_rootClassName)__strip">@targetSwitch<SettingsSearch Profile="SettingsSearchProfile.Venue" /></div>;
 }
 
-<Dialog IsOpen="IsOpen" Class="@RootClass" OnClose="CloseAsync" OnEscape="EscapeAsync" SubHeader="targetSwitch">
+<Dialog IsOpen="IsOpen" Class="@RootClass" OnClose="CloseAsync" OnEscape="EscapeAsync" SubHeader="subHeader">
     <Header>
         <Icon Name="@(HostMode ? "person-badge" : "geo-alt-fill")" /> @Title
     </Header>
