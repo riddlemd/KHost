@@ -92,10 +92,6 @@ public sealed record AppSettings
     /// keeps what the room already hears.</remarks>
     public string? BreakMusicProvider { get; set; }
 
-    /// <summary>How long break music takes to fade, down and back up, for every provider.</summary>
-    /// <remarks>One of <see cref="BreakMusicFadeChoices"/>.</remarks>
-    public double BreakMusicFadeSeconds { get; set; } = BreakMusicService.ServiceOptions.DefaultFadeDuration.TotalSeconds;
-
     /// <summary>The shipped visualisation playlist a venue starts on when it is added.</summary>
     /// <remarks>A venue already made keeps the playlist it names.</remarks>
     public VenueBackgrounds NewVenueBackgrounds { get; set; } = VenueBackgrounds.Basic;
@@ -132,10 +128,6 @@ public sealed record AppSettings
     public const int DefaultPerformanceHistoryPageSize = 10;
     public const int MinPageSize = 1;
     public const int MaxPageSize = 500;
-
-    /// <summary>The break music fades the page offers, shortest first; none cuts at once.</summary>
-    /// <remarks>Short: a suspend waits out the fade before the singer is heard.</remarks>
-    public static readonly IReadOnlyList<double> BreakMusicFadeChoices = [0, 0.5, 1, 1.5, 2, 3, 4, 5];
 
     // Below one second is no segment at all; past ten, a seek or a key change waits a whole
     // segment before the screen has anything to play.

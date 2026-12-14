@@ -339,9 +339,9 @@ public class BreakMusicServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task SuspendAsync_WhilePlaying_StopsTheProviderWithTheConfiguredFade()
+    public async Task SuspendAsync_WhilePlaying_StopsTheProviderWithTheVenuesFade()
     {
-        _appSettings.FadeDuration = TimeSpan.FromSeconds(3);
+        _venues.ReadSelectedVenueAsync().Returns(Task.FromResult<Venue?>(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { BreakMusicFadeSeconds = 3 } }));
         await PlayingAsync();
 
         await _service.SuspendAsync();
@@ -354,7 +354,7 @@ public class BreakMusicServiceTests : IDisposable
     [Fact]
     public async Task SuspendAsync_WithANegativeFadeConfigured_StopsWithNone()
     {
-        _appSettings.FadeDuration = TimeSpan.FromSeconds(-2);
+        _venues.ReadSelectedVenueAsync().Returns(Task.FromResult<Venue?>(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { BreakMusicFadeSeconds = -2 } }));
         await PlayingAsync();
 
         await _service.SuspendAsync();
@@ -659,7 +659,7 @@ public class BreakMusicServiceTests : IDisposable
 
     // --- kept playing silently through a song (venue: KeepPlayingSilent) ---
 
-    private static readonly TimeSpan Fade = BreakMusicService.ServiceOptions.DefaultFadeDuration;
+    private static readonly TimeSpan Fade = TimeSpan.FromSeconds(BreakMusicFade.DefaultSeconds);
 
     private void Silent(bool providerCan = true)
     {

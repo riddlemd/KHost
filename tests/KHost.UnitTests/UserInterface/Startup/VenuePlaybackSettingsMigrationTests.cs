@@ -115,6 +115,45 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Equal(expected, _bar.Settings.OutroStopSeconds);
     }
 
+    // --- Break music fade ---
+
+    [Fact]
+    public async Task RunAsync_GivesEveryVenueTheBreakMusicFadeAppSettingsHeld_ThenForgetsIt()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "BreakMusic": { "Provider": "Jukebox", "FadeDuration": "00:00:03" } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(3, _bar.Settings.BreakMusicFadeSeconds);
+        Assert.Equal(3, _club.Settings.BreakMusicFadeSeconds);
+        Assert.Null(_configuration!["BreakMusic:FadeDuration"]);
+        Assert.Equal("Jukebox", _configuration["BreakMusic:Provider"]);
+    }
+
+    [Theory]
+    [InlineData("00:00:01.5")]
+    [InlineData("soon")]
+    public async Task RunAsync_TheDefaultOrAnUnreadableBreakMusicFade_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "BreakMusic": { "FadeDuration": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_configuration!["BreakMusic:FadeDuration"]);
+    }
+
+    /// <summary>As providers were handed it: never negative.</summary>
+    [Fact]
+    public async Task RunAsync_ANegativeBreakMusicFade_IsCarriedAsNone()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "BreakMusic": { "FadeDuration": "-00:00:02" } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(0, _bar.Settings.BreakMusicFadeSeconds);
+    }
+
     // --- Stop fade ---
 
     [Fact]

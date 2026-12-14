@@ -2,6 +2,7 @@ using System.Globalization;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Media;
+using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -9,7 +10,7 @@ using KHost.UserInterface.Services;
 namespace KHost.UserInterface.Startup;
 
 /// <summary>Gives every venue the App Settings that moved to the venue (stop fade, stop after the last
-/// lyric, default backing vocals volume, colour-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
+/// lyric, the break music fade, default backing vocals volume, colour-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
 /// estimate rounding, the singer changeover modifier and the default search mode), as App Settings
 /// held them, so an install from before the move sounds, looks and works as it always did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
@@ -21,6 +22,7 @@ internal sealed class VenuePlaybackSettingsMigration
     private const string PlaybackSection = "Playback";
     private const string ConsoleSection = "Console";
     private const string SearchSection = "Search";
+    private const string BreakMusicSection = "BreakMusic";
 
     /// <summary>Each moved key, by its App Settings section, and how its saved text becomes a change to
     /// a venue's settings (null when the venue already does what it said).</summary>
@@ -35,6 +37,7 @@ internal sealed class VenuePlaybackSettingsMigration
         (ConsoleSection, "EstimatedWaitRounding", ReadEstimatedWaitRounding),
         (ConsoleSection, "EstimatedWaitGapSeconds", ReadEstimatedWaitGap),
         (SearchSection, "DefaultMode", ReadDefaultSearchMode),
+        (BreakMusicSection, "FadeDuration", ReadBreakMusicFade),
     ];
 
     private readonly AppSettingsService _appSettings;
@@ -106,6 +109,15 @@ internal sealed class VenuePlaybackSettingsMigration
 
         var honoured = Math.Clamp(seconds, 1, OutroStop.MaxSeconds);
         return honoured == OutroStop.DefaultLastSeconds ? null : settings => settings.OutroStopLastSeconds = honoured;
+    }
+
+    // As providers were handed it: a time that reads, never negative, held within what is honoured.
+    private static Action<Venue.VenueSettings>? ReadBreakMusicFade(string saved)
+    {
+        if (!TimeSpan.TryParse(saved, CultureInfo.InvariantCulture, out var fade)) return null;
+
+        var seconds = BreakMusicFade.Honoured(fade.TotalSeconds);
+        return seconds == BreakMusicFade.DefaultSeconds ? null : settings => settings.BreakMusicFadeSeconds = seconds;
     }
 
     // As a load honoured it: a whole number held to a fader's range.

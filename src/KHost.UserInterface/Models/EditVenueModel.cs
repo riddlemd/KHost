@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Common.Chronography;
 using KHost.Common.Display;
+using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Playback;
 
 namespace KHost.UserInterface.Models;
@@ -177,6 +178,10 @@ public class EditVenueModel
     /// <see cref="OutroStop.Choices"/>; zero is off.</summary>
     public int OutroStopSeconds { get; set; }
 
+    /// <summary>How long break music fades down and up, in seconds: one of
+    /// <see cref="BreakMusicFade.Choices"/>, one and a half for a venue that never chose.</summary>
+    public double BreakMusicFadeSeconds { get; set; } = BreakMusicFade.DefaultSeconds;
+
     /// <summary>Where the backing voices start on a song nobody has mixed, 0–100; full for a venue
     /// that never chose.</summary>
     [Range(0, 100, ErrorMessage = "Between 0 and 100%.")]
@@ -309,6 +314,8 @@ public class EditVenueModel
             // The nearest the select offers, so a fade carried from a hand-edited App Setting still shows.
             StopFadeSeconds = StopFade.NearestChoice(settings.StopFadeSeconds ?? StopFade.DefaultSeconds),
             OutroStopSeconds = OutroStop.Of(settings),
+            // The nearest the select offers, so a fade carried from a hand-edited App Setting still shows.
+            BreakMusicFadeSeconds = BreakMusicFade.NearestChoice(settings.BreakMusicFadeSeconds ?? BreakMusicFade.DefaultSeconds),
             DefaultBackingVolume = DefaultBacking.Of(settings),
             ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
             SongControlStyle = settings.SongControlStyle,
@@ -400,6 +407,7 @@ public class EditVenueModel
         // Seconds in use are also what the dashboard toggle turns back on after an Off.
         if (OutroStopSeconds != OutroStop.Of(venue.Settings))
             OutroStop.Set(venue.Settings, OutroStopSeconds);
+        venue.Settings.BreakMusicFadeSeconds = BreakMusicFadeSeconds == BreakMusicFade.DefaultSeconds ? null : BreakMusicFadeSeconds;
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
         venue.Settings.SongControlStyle = SongControlStyle;

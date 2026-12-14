@@ -141,6 +141,29 @@ public class EditVenueModelTests
         Assert.Equal(4, venue.Settings.OutroStopLastSeconds);
     }
 
+    /// <summary>One and a half is stored as unset, so a venue nobody touched follows the default.</summary>
+    [Theory]
+    [InlineData(1.5, null)]
+    [InlineData(0, 0.0)]
+    [InlineData(4, 4.0)]
+    public void BreakMusicFade_TheDefaultStaysUnset(double picked, double? saved)
+    {
+        var venue = new Venue { Name = "Bar" };
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+
+        model.BreakMusicFadeSeconds = picked;
+        model.ApplyTo(venue);
+
+        Assert.Equal(saved, venue.Settings.BreakMusicFadeSeconds);
+    }
+
+    [Theory]
+    [InlineData(null, 1.5)]
+    [InlineData(1.4, 1.5)]
+    [InlineData(9.0, 5)]
+    public void BreakMusicFade_OpensOnTheNearestChoice(double? stored, double expected)
+        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { BreakMusicFadeSeconds = stored } }, new NewVenueDefaults(Guid.NewGuid(), null, null)).BreakMusicFadeSeconds);
+
     [Theory]
     [InlineData(25, 10)]
     [InlineData(-3, 0)]
@@ -426,6 +449,7 @@ public class EditVenueModelTests
         StopFadeSeconds = 8,
         OutroStopSeconds = 7,
         OutroStopLastSeconds = 7,
+        BreakMusicFadeSeconds = 3,
         DefaultBackingVolume = 60,
         ColorBlindFriendlyLyrics = true,
         SongControlStyle = SongControlStyle.Dials,

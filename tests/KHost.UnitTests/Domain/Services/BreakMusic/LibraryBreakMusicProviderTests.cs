@@ -177,12 +177,12 @@ public class LibraryBreakMusicProviderTests : IDisposable
         display.Name.Returns("Fading display");
         display.ConnectedDeviceId.Returns(AudioScreenId);
 
-        var options = Substitute.For<Microsoft.Extensions.Options.IOptionsMonitor<BreakMusicService.ServiceOptions>>();
-        options.CurrentValue.Returns(new BreakMusicService.ServiceOptions { FadeDuration = TimeSpan.FromSeconds(2) });
+        var settings = Substitute.For<IBreakMusicSettings>();
+        settings.FadeDuration.Returns(TimeSpan.FromSeconds(2));
 
         var provider = new LibraryBreakMusicProvider(
             NullLogger<LibraryBreakMusicProvider>.Instance,
-            _pools, _media, _streams, [display, _screens], _venues, _broker, options);
+            _pools, _media, _streams, [display, _screens], _venues, _broker, settings);
         return (provider, display);
     }
 

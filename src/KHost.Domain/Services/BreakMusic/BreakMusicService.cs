@@ -273,7 +273,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
                 && await TryMuteAsync(provider, cancellationToken);
 
             if (!_muted)
-                await provider.StopAsync(_options.CurrentValue.Fade, cancellationToken);
+                await provider.StopAsync(await FadeAsync(), cancellationToken);
 
             State = BreakMusicState.Suspended;
             return true;
@@ -376,7 +376,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
     {
         try
         {
-            return await provider.MuteAsync(_options.CurrentValue.Fade, cancellationToken);
+            return await provider.MuteAsync(await FadeAsync(), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -399,7 +399,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
 
             try
             {
-                await provider.UnmuteAsync(_options.CurrentValue.Fade, cancellationToken);
+                await provider.UnmuteAsync(await FadeAsync(), cancellationToken);
 
                 // A playlist that ran out under the singer has nothing left to bring up.
                 if (await provider.ReadPlaybackAsync(cancellationToken) is BreakMusicPlayback.Stopped or BreakMusicPlayback.Paused)
@@ -493,6 +493,11 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         => _venues is null ? BreakMusicDuringSong.SameTrack
             : (await _venues.ReadSelectedVenueAsync())?.Settings.BreakMusicDuringSong ?? BreakMusicDuringSong.SameTrack;
 
+    /// <summary>The selected venue's break music fade, read when it acts, so a venue switch or save
+    /// applies at the next fade. No venue fades the default.</summary>
+    private async Task<TimeSpan> FadeAsync()
+        => BreakMusicFade.Of(_venues is null ? null : (await _venues.ReadSelectedVenueAsync())?.Settings);
+
     public sealed class ServiceOptions
     {
         public const string SectionName = "BreakMusic";
@@ -500,12 +505,5 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         /// <summary>The <see cref="IBreakMusicProvider.SourceName"/> every venue plays from.</summary>
         public string? Provider { get; set; }
 
-        /// <summary>Every break music fade, down and up; see <see cref="IBreakMusicSettings.FadeDuration"/>.</summary>
-        public TimeSpan FadeDuration { get; set; } = DefaultFadeDuration;
-
-        public static readonly TimeSpan DefaultFadeDuration = TimeSpan.FromSeconds(1.5);
-
-        // A hand-edited negative reaches providers as zero: the contract promises never negative.
-        internal TimeSpan Fade => FadeDuration < TimeSpan.Zero ? TimeSpan.Zero : FadeDuration;
     }
 }

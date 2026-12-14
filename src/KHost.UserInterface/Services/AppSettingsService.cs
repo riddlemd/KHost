@@ -97,8 +97,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         PromptBeforeRemovingPerformance,
 
         BreakMusicProvider,
-        Duration(BreakMusicService.ServiceOptions.SectionName, "FadeDuration", s => s.BreakMusicFadeSeconds,
-            BreakMusicService.ServiceOptions.DefaultFadeDuration, BreakMusicFadeChoice),
 
         NewVenueBackgrounds,
         NewVenuePlaceholderImageId,
@@ -222,10 +220,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     // Read as well as save: a hand-edited value the select does not offer would show as none of them.
     private static double AdDurationChoice(double seconds) =>
         AppSettings.AdDurationChoices.MinBy(choice => Math.Abs(choice - seconds));
-
-    // Read as well as save: a hand-edited value the select does not offer would show as none of them.
-    private static double BreakMusicFadeChoice(double seconds) =>
-        AppSettings.BreakMusicFadeChoices.MinBy(choice => Math.Abs(choice - seconds));
 
     private static int SegmentClamp(int seconds) =>
         Math.Clamp(seconds, AppSettings.MinSegmentSeconds, AppSettings.MaxSegmentSeconds);

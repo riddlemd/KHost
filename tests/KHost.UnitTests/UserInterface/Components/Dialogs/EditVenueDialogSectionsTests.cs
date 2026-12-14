@@ -87,7 +87,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         },
         { "General", ["Placeholder image", "Night ends at", "Stop fade", "Stop after the last lyric", "Default backing vocals volume", "Lyrics offset", "Colour-blind friendly lyrics"] },
         { "“Up next” card", ["Preview over", "Put who is up on the screens by itself", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
-        { "Break music", ["Break music playlist", "During a singer's song", "Singer break crossfade"] },
+        { "Break music", ["Break music playlist", "During a singer's song", "Fade", "Singer break crossfade"] },
         { "Ads", ["Ad playlist"] },
         {
             "Queue behavior",

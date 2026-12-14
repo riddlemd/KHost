@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -29,8 +28,8 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
     private readonly IReadOnlyList<LocalScreenDisplayProvider> _screens;
     private readonly IVenuesService _venues;
 
-    // Read per start: the fade is an App Setting a host can change mid-shift. Null rises over none.
-    private readonly IOptionsMonitor<BreakMusicService.ServiceOptions>? _options;
+    // Read per start: the fade is the venue's, which a host can change mid-shift. Null rises over none.
+    private readonly IBreakMusicSettings? _settings;
 
     private MediaStreamSession? _stream;
     // Volatile, not locked, for the readers outside _lock (CurrentTrack, ReadPlaybackAsync): a
@@ -48,10 +47,10 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         IEnumerable<IDisplayProvider> displays,
         IVenuesService venues,
         IMessageBroker broker,
-        IOptionsMonitor<BreakMusicService.ServiceOptions>? options = null)
+        IBreakMusicSettings? settings = null)
         : base(logger)
     {
-        _options = options;
+        _settings = settings;
         _broker = broker;
         _pools = pools;
         _media = media;
@@ -83,7 +82,7 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         {
             // Rises over the break music fade, as every other provider's start does; a track
             // following another, or a skip, needs no rise.
-            return await PlayNextAsync(cancellationToken, _options?.CurrentValue.Fade ?? TimeSpan.Zero);
+            return await PlayNextAsync(cancellationToken, _settings?.FadeDuration ?? TimeSpan.Zero);
         }
         finally
         {

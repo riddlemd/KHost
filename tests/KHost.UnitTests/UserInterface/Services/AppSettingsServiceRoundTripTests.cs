@@ -35,7 +35,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Interface:PromptBeforeRemovingSinger", "False", nameof(AppSettings.PromptBeforeRemovingSinger), "False" },
         { "Interface:PromptBeforeRemovingPerformance", "False", nameof(AppSettings.PromptBeforeRemovingPerformance), "False" },
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
-        { "BreakMusic:FadeDuration", "00:00:03", nameof(AppSettings.BreakMusicFadeSeconds), "3" },
         { "Beta:MixerHelp", "True", nameof(AppSettings.MixerHelp), "True" },
         { "Beta:ShortMode", "True", nameof(AppSettings.ShortMode), "True" },
         { "Venues:NewVenueBackgrounds", "Advanced", nameof(AppSettings.NewVenueBackgrounds), "Advanced" },
@@ -170,8 +169,7 @@ public AppSettingsServiceRoundTripTests()
                 "PromptBeforeRemovingPerformance": true
               },
               "BreakMusic": {
-                "Provider": null,
-                "FadeDuration": "00:00:01.5000000"
+                "Provider": null
               },
               "Venues": {
                 "NewVenueBackgrounds": "Basic",

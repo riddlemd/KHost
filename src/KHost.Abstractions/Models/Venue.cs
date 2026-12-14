@@ -84,6 +84,12 @@ public class Venue : RepositoryModel
         /// last ones used here, never Off. Null is five.</summary>
         public int? OutroStopLastSeconds { get; set; }
 
+        /// <summary>How long break music takes to fade down (a singer taking the room, a pause) and back
+        /// up (a start or resume) at this venue, in seconds. Zero cuts at once. Null is one and a half.</summary>
+        /// <remarks>Every provider is handed it (<see cref="Services.IBreakMusicSettings.FadeDuration"/>),
+        /// so no plugin keeps a fade of its own. A change reaches the next fade.</remarks>
+        public double? BreakMusicFadeSeconds { get; set; }
+
         /// <summary>Moves apart timed-lyric colours a colour-blind viewer would confuse (duet singers,
         /// sung and unsung words) at this venue. Off when unset.</summary>
         /// <remarks>A change reaches the song already up.</remarks>

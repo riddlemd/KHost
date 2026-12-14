@@ -1,4 +1,5 @@
 @using KHost.Abstractions.Models
+@using KHost.Domain.Services.BreakMusic
 @using KHost.UserInterface.Models
 @using KHost.UserInterface.Services
 
@@ -29,6 +30,19 @@
         <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="BreakMusicDuringSong" Id="venue-break-music-during-song" Class="kh-form-select"
             Choices="BreakMusicDuringSongChoices.Choices" Value="Model.BreakMusicDuringSong"
             ValueChanged="v => Model.BreakMusicDuringSong = v" Label="BreakMusicDuringSongChoices.Label" />
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-break-music-fade" class="kh-form-label">Fade<HostOverrideTag Field="@nameof(EditVenueModel.BreakMusicFadeSeconds)" /></label>
+            <span class="kh-note">
+                How long break music takes to fade down when a singer starts or it is paused, and
+                back up when it starts or resumes.
+            </span>
+        </span>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="double" Id="venue-break-music-fade" Class="kh-form-select"
+            Choices="BreakMusicFade.Choices" Value="Model.BreakMusicFadeSeconds"
+            ValueChanged="v => Model.BreakMusicFadeSeconds = v" Label="FadeLabel" />
     </div>
 
     <label class="kh-venue-settings__row kh-form-check">

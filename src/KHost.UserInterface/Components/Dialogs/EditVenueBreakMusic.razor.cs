@@ -32,4 +32,11 @@ public partial class EditVenueBreakMusic
         if (!_breakMusicPools.Any(pool => pool.Id == Model.BreakMusicPoolId))
             Model.BreakMusicPoolId = null;
     }
+
+    private static string FadeLabel(double seconds) => seconds switch
+    {
+        0 => "No fade",
+        1 => "1 second",
+        _ => $"{seconds:0.#} seconds",
+    };
 }

@@ -669,6 +669,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("BreakMusicDuringSong");
 
+                            b1.Property<double?>("BreakMusicFadeSeconds");
+
                             b1.Property<Guid?>("BreakMusicPoolId");
 
                             b1.Property<bool>("ClearQueueOnClose");
