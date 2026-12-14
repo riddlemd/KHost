@@ -26,9 +26,10 @@ public class SoundBoardDialogTests : BunitContext
     private readonly IPluginsService _plugins = Substitute.For<IPluginsService>();
     private readonly List<DiscoveredPlugin> _discovered = [];
 
+    /// <summary>The clip every pad points at, in the run's own folder so it goes with the run.</summary>
     private static string WriteClip()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"khost-sound-board-{Guid.NewGuid():N}.mp3");
+        var path = Path.Combine(Directory.CreateDirectory(TestDataRoot.Folder).FullName, $"khost-sound-board-{Guid.NewGuid():N}.mp3");
         File.WriteAllBytes(path, [0x49, 0x44, 0x33]);
         return path;
     }
