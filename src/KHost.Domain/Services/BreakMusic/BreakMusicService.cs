@@ -15,6 +15,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
     private readonly List<IBreakMusicProvider> _providers;
     private readonly IOptionsMonitor<ServiceOptions> _options;
     private readonly IVenuesService? _venues;
+    private readonly IFlashService? _flash;
 
     private IBreakMusicProvider? _activeProvider;
 
@@ -23,11 +24,13 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         IEnumerable<IBreakMusicProvider> providers,
         IOptionsMonitor<ServiceOptions> options,
         IMessageBroker broker,
-        IVenuesService? venues = null)
+        IVenuesService? venues = null,
+        IFlashService? flash = null)
         : base(logger)
     {
         _options = options;
         _venues = venues;
+        _flash = flash;
         _broker = broker;
         _providers = [.. providers];
 
@@ -252,12 +255,12 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         if (_activeProvider is not { } provider)
             return;
 
-        var suspended = await RunLockedAsync(async () =>
+        var outcome = await RunLockedAsync(async () =>
         {
             // A second suspend (an ad in the gap after a song) would read the provider this service
             // stopped as Paused, and Restore would then leave the bed off for the rest of the night.
             if (State == BreakMusicState.Suspended)
-                return false;
+                return Suspension.None;
 
             // Asked before deciding: a provider driving another app can start, stop or pause
             // without this service hearing about it. Only what it cannot tell falls back to the
@@ -267,26 +270,52 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
             // Only playback is interrupted. Paused and Stopped are where a host put it, and coming
             // back on the song's behalf would override them.
             if (State != BreakMusicState.Playing)
-                return false;
+                return Suspension.None;
 
             _muted = await DuringSongAsync() == BreakMusicDuringSong.KeepPlayingSilent
                 && await TryMuteAsync(provider, cancellationToken);
 
-            if (!_muted)
-                await provider.StopAsync(await FadeAsync(), cancellationToken);
+            if (!_muted && !await TryStopForSongAsync(provider, cancellationToken))
+            {
+                // Stopped, not Suspended: the song's end would otherwise start it again, on top of
+                // whatever the host does about it meanwhile.
+                State = BreakMusicState.Stopped;
+                return Suspension.WouldNotStop;
+            }
 
             State = BreakMusicState.Suspended;
-            return true;
+            return Suspension.Suspended;
         }, cancellationToken);
 
-        if (!suspended)
+        if (outcome == Suspension.None)
             return;
 
-        Logger.LogInformation(_muted
-            ? "Break music silenced, still playing, for something with its own audio"
-            : "Break music suspended for something with its own audio");
+        if (outcome == Suspension.WouldNotStop)
+            _flash?.Show($"Break music didn't stop: pause it in {provider.DisplayName} if you can still hear it.", FlashType.Warning);
+        else
+            Logger.LogInformation(_muted
+                ? "Break music silenced, still playing, for something with its own audio"
+                : "Break music suspended for something with its own audio");
 
         _broker.Announce(new BreakMusicChanged());
+    }
+
+    private enum Suspension { None, Suspended, WouldNotStop }
+
+    /// <summary>Caller holds the lock. False when the provider threw: the song loads behind this,
+    /// and a provider that will not answer must not hold every song back.</summary>
+    private async Task<bool> TryStopForSongAsync(IBreakMusicProvider provider, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await provider.StopAsync(await FadeAsync(), cancellationToken);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "{Provider} could not be stopped for the song; it may still be playing", provider.SourceName);
+            return false;
+        }
     }
 
     public async Task RestoreAsync(CancellationToken cancellationToken = default)
@@ -490,13 +519,30 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
     /// <summary>The selected venue's choice, read when it acts, so a venue switch or save applies at
     /// the next song. No venue is today's behaviour.</summary>
     private async Task<BreakMusicDuringSong> DuringSongAsync()
-        => _venues is null ? BreakMusicDuringSong.SameTrack
-            : (await _venues.ReadSelectedVenueAsync())?.Settings.BreakMusicDuringSong ?? BreakMusicDuringSong.SameTrack;
+        => (await ReadVenueSettingsAsync())?.BreakMusicDuringSong ?? BreakMusicDuringSong.SameTrack;
 
     /// <summary>The selected venue's break music fade, read when it acts, so a venue switch or save
     /// applies at the next fade. No venue fades the default.</summary>
     private async Task<TimeSpan> FadeAsync()
-        => BreakMusicFade.Of(_venues is null ? null : (await _venues.ReadSelectedVenueAsync())?.Settings);
+        => BreakMusicFade.Of(await ReadVenueSettingsAsync());
+
+    /// <summary>A venue that cannot be read counts as none: a song starting or ending must not fail
+    /// over how the bed fades.</summary>
+    private async Task<Venue.VenueSettings?> ReadVenueSettingsAsync()
+    {
+        if (_venues is null)
+            return null;
+
+        try
+        {
+            return (await _venues.ReadSelectedVenueAsync())?.Settings;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not read the venue's break music settings; using the defaults");
+            return null;
+        }
+    }
 
     public sealed class ServiceOptions
     {

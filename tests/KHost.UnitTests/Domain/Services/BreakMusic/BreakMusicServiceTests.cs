@@ -14,6 +14,7 @@ public class BreakMusicServiceTests : IDisposable
 {
     private readonly IBreakMusicProvider _provider = Substitute.For<IBreakMusicProvider>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+    private readonly IFlashService _flash = Substitute.For<IFlashService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly IOptionsMonitor<BreakMusicService.ServiceOptions> _options = Substitute.For<IOptionsMonitor<BreakMusicService.ServiceOptions>>();
     private readonly BreakMusicService.ServiceOptions _appSettings = new();
@@ -26,7 +27,9 @@ public class BreakMusicServiceTests : IDisposable
         _venues.ReadSelectedVenueAsync().Returns(Task.FromResult<Venue?>(null));
         _options.CurrentValue.Returns(_ => _appSettings);
 
-        _service = new BreakMusicService(NullLogger<BreakMusicService>.Instance, [_provider], _options, _broker, _venues);
+        _provider.DisplayName.Returns("Jukebox");
+
+        _service = new BreakMusicService(NullLogger<BreakMusicService>.Instance, [_provider], _options, _broker, _venues, _flash);
     }
 
     public void Dispose()
@@ -981,5 +984,124 @@ public class BreakMusicServiceTests : IDisposable
         await _service.InitializeAsync();
 
         Assert.Equal("Bed Track", _service.CurrentTrack?.Title);
+    }
+
+    // --- a provider or venue read that fails while a song takes the room ---
+
+    private void TheProviderWillNotStop()
+        => _provider.StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("app not answering")));
+
+    private void TheVenueCannotBeRead()
+        => _venues.ReadSelectedVenueAsync().Returns(Task.FromException<Venue?>(new InvalidOperationException("database is locked")));
+
+    /// <summary>The song loads behind this: a provider that will not stop must not hold every song
+    /// back. Stopped, not Suspended, so the song's end does not try to start it again.</summary>
+    [Fact]
+    public async Task SuspendAsync_TheProviderWillNotStop_CarriesOnAndShowsItStopped()
+    {
+        await PlayingAsync();
+        TheProviderWillNotStop();
+
+        await _service.SuspendAsync();
+
+        Assert.Equal(BreakMusicState.Stopped, _service.State);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_TheProviderWillNotStop_TellsTheHostWhereToPauseIt()
+    {
+        await PlayingAsync();
+        TheProviderWillNotStop();
+
+        await _service.SuspendAsync();
+
+        _flash.Received(1).Show(Arg.Is<string>(text => text.Contains("Jukebox")), FlashType.Warning);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_TheProviderWillNotStop_AnnouncesTheChange()
+    {
+        await PlayingAsync();
+        TheProviderWillNotStop();
+        var raised = 0;
+        using var subscription = _broker.Subscribe<BreakMusicChanged>(_ => raised++);
+
+        await _service.SuspendAsync();
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_TheProviderWillNotStop_TheSongsEndLeavesItAlone()
+    {
+        await PlayingAsync();
+        TheProviderWillNotStop();
+        await _service.SuspendAsync();
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.DidNotReceive().StartAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Stopped, _service.State);
+    }
+
+    /// <summary>Silent first, then the ordinary stop, and neither works.</summary>
+    [Fact]
+    public async Task SuspendAsync_KeepPlayingSilent_NeitherMuteNorStopWorks_CarriesOnAndShowsItStopped()
+    {
+        Silent();
+        _provider.MuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(new InvalidOperationException("no level control")));
+        await PlayingAsync();
+        TheProviderWillNotStop();
+
+        await _service.SuspendAsync();
+
+        Assert.Equal(BreakMusicState.Stopped, _service.State);
+        _flash.Received(1).Show(Arg.Any<string>(), FlashType.Warning);
+    }
+
+    [Fact]
+    public async Task SuspendAsync_TheVenueCannotBeRead_StopsItOverTheDefaultFade()
+    {
+        await PlayingAsync();
+        TheVenueCannotBeRead();
+
+        await _service.SuspendAsync();
+
+        await _provider.Received(1).StopAsync(Fade, Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Suspended, _service.State);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_TheVenueCannotBeRead_StartsTheSameTrack()
+    {
+        VenueChooses(BreakMusicDuringSong.NewTrack);
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        TheVenueCannotBeRead();
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.DidNotReceive().SkipAsync(Arg.Any<CancellationToken>());
+        await _provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, _service.State);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_AfterAMute_TheVenueCannotBeRead_BringsItBackOverTheDefaultFade()
+    {
+        Silent();
+        await PlayingAsync();
+        await _service.SuspendAsync();
+        TheVenueCannotBeRead();
+        _provider.ClearReceivedCalls();
+
+        await _service.RestoreAsync();
+
+        await _provider.Received(1).UnmuteAsync(Fade, Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, _service.State);
     }
 }

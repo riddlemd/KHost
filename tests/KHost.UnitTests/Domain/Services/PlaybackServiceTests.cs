@@ -172,7 +172,8 @@ public class PlaybackServiceTests : IDisposable
         TimeSpan? displayStartTimeout = null,
         TimeProvider? time = null,
         int outroStopSeconds = 0,
-        bool crossfadeIntoBreakMusic = false)
+        bool crossfadeIntoBreakMusic = false,
+        IBreakMusicService? breakMusic = null)
     {
         PlaybackService? built = null;
 
@@ -208,7 +209,7 @@ public class PlaybackServiceTests : IDisposable
             [_renderer],
             new StreamingMediaRenderer(_mediaStreams), Substitute.For<IStemMixdown>()),
         [_screensProvider = ScreensAsADisplay(services), _display],
-        _breakMusic,
+        breakMusic ?? _breakMusic,
         Monitor(_options = new PlaybackService.ServiceOptions
         {
             // The delay exists to collapse a burst of presses; the collapsing has its own test.
@@ -3895,6 +3896,30 @@ public class PlaybackServiceTests : IDisposable
         await _service.TickAsync();
 
         await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A break music provider that throws on its stop (another app not answering) must not
+    /// hold the song back: the real break music service over such a provider.</summary>
+    [Fact]
+    public async Task LoadAsync_BreakMusicWillNotStop_TheSongStillLoads()
+    {
+        var bed = Substitute.For<IBreakMusicProvider>();
+        bed.SourceName.Returns("Jukebox");
+        bed.StartAsync(Arg.Any<CancellationToken>()).Returns(true);
+        bed.StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("app not answering")));
+        using var breakMusic = new KHost.Domain.Services.BreakMusic.BreakMusicService(
+            NullLogger<KHost.Domain.Services.BreakMusic.BreakMusicService>.Instance, [bed],
+            Monitor(new KHost.Domain.Services.BreakMusic.BreakMusicService.ServiceOptions()), _broker, _venuesService, _flash);
+        await breakMusic.InitializeAsync();
+        await breakMusic.StartAsync();
+        using var service = MakeService(TimeSpan.Zero, breakMusic: breakMusic);
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+
+        Assert.Same(performance, service.CurrentPerformance);
+        Assert.Equal(BreakMusicState.Stopped, breakMusic.State);
     }
 
     /// <summary>A silent still leaves the bed alone, but the ended song already put it down.</summary>
