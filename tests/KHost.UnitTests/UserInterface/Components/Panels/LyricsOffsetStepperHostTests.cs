@@ -79,9 +79,9 @@ public class LyricsOffsetStepperHostTests : BunitContext
         Assert.Equal("−70 ms", cut.Find(Value).TextContent.Trim());
     }
 
-    /// <summary>A host who leaves the offset to the venue changes the venue's, and gains nothing.</summary>
+    /// <summary>A host who left the offset to the venue makes it theirs; the venue's stays as it was.</summary>
     [Fact]
-    public async Task AHostWhoLeavesTheOffsetToTheVenue_StepsTheVenues()
+    public async Task AHostWhoLeftTheOffsetToTheVenue_MakesItTheirs_AndLeavesTheVenues()
     {
         _hostRows[_mike.Id] = """{"TippingEnabled":false}""";
         await _hosts.SelectHostAsync(_mike.Id);
@@ -89,8 +89,10 @@ public class LyricsOffsetStepperHostTests : BunitContext
 
         await cut.Find(Later).ClickAsync(new());
 
-        Assert.Equal(50, _stored.Settings.LyricsOffsetMilliseconds);
-        Assert.Equal(["TippingEnabled"], (await _hosts.ReadOverridesAsync(_mike.Id)).Select(p => p.Key));
+        var theirs = await _hosts.ReadOverridesAsync(_mike.Id);
+        Assert.Equal(50, theirs["LyricsOffsetMilliseconds"]!.GetValue<int>());
+        Assert.False(theirs["TippingEnabled"]!.GetValue<bool>());
+        Assert.Equal(40, _stored.Settings.LyricsOffsetMilliseconds);
         Assert.True(_stored.Settings.TippingEnabled);
     }
 }

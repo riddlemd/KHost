@@ -150,17 +150,9 @@ public partial class EditVenueDialog : IAsyncDisposable
 
         await SaveVenueAsync(venueModel);
 
-        // The host loses each changed row (so tonight shows what was saved) and each dropped one.
-        var kept = host.Keys.Where(key => !EditVenueModel.SettingsKeys.Values.Contains(key) || overrides.KeepsSaved(key))
-            .Except(overrides.ChangedKeys())
-            .ToList();
-        if (kept.Count == host.Keys.Count())
-            return;
-
-        var own = new JsonObject();
-        foreach (var key in kept)
-            own[key] = host.Overrides[key]?.DeepClone();
-        await Hosts.SaveOverridesAsync(host.Id, own);
+        // The host loses each changed row (so tonight shows what was saved) and each dropped one;
+        // whatever else they keep stays, as stored now.
+        await Hosts.UpdateOverridesAsync(host.Id, [], released: [.. overrides.ChangedKeys(), .. overrides.DroppedKeys()]);
     }
 
     /// <summary>Stores <paramref name="model"/> as the venue. A refusal (a taken name) is left to throw,
@@ -191,9 +183,8 @@ public partial class EditVenueDialog : IAsyncDisposable
         await ClearDraftAsync();
     }
 
-    /// <summary>Only the host's own settings: kept as saved, or as now set where changed or new. The
-    /// venue is written only when its own fields (name, Enabled, notes) changed, and then with its
-    /// own settings as they were.</summary>
+    /// <summary>The host's: each changed row becomes theirs. The venue is written only when its own
+    /// fields (name, Enabled, notes) changed, and then with its own settings as they were.</summary>
     private async Task SaveForHostAsync()
     {
         var (host, overrides, venue) = (_host!, _overrides!, Venue!);
@@ -211,19 +202,12 @@ public partial class EditVenueDialog : IAsyncDisposable
             await SaveVenueAsync(venueModel);
         }
 
+        // Each changed row becomes theirs and each dropped one follows the venue again; whatever else
+        // they keep stays, as stored now (another console may have changed it meanwhile).
         var applied = WithHostSettings(venue, host);
         _model.ApplyTo(applied);
-
-        var changed = overrides.ChangedKeys();
-        var own = VenueSettingsOverrides.Pick(applied.Settings, changed);
-        foreach (var key in overrides.HostKeys().Except(changed))
-            own[key] = host.Overrides[key]?.DeepClone();
-
-        // Anything of theirs this dialog has no row for is theirs still.
-        foreach (var key in host.Keys.Where(key => !EditVenueModel.SettingsKeys.Values.Contains(key)))
-            own[key] = host.Overrides[key]?.DeepClone();
-
-        await Hosts.SaveOverridesAsync(host.Id, own);
+        await Hosts.UpdateOverridesAsync(host.Id, VenueSettingsOverrides.Pick(applied.Settings, overrides.ChangedKeys()),
+            released: overrides.DroppedKeys());
 
         // Null: nothing for the caller to store. DialogHost closes after it.
         if (!venueChanged)

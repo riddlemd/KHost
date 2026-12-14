@@ -65,7 +65,15 @@ public class EditVenueDialogHostTests : BunitContext
 
     /// <summary>Mike, tonight's host, keeps his own lyrics offset.</summary>
     private void PickMike(JsonObject? overrides = null)
-        => _hosts.Selected.Returns(new HostSelection(_mike, "Mike", overrides ?? new JsonObject { ["LyricsOffsetMilliseconds"] = -80 }));
+    {
+        var picked = overrides ?? new JsonObject { ["LyricsOffsetMilliseconds"] = -80 };
+        _hosts.Selected.Returns(new HostSelection(_mike, "Mike", picked));
+        // Stored as picked, unless a test changes them from "another console" after the dialog opens.
+        StoreMikes(picked);
+    }
+
+    private void StoreMikes(JsonObject overrides)
+        => _hosts.ReadOverridesAsync(_mike).Returns(_ => Task.FromResult((JsonObject)overrides.DeepClone()));
 
     [Fact]
     public void NoHost_APlainSave_NoTags()
@@ -377,6 +385,40 @@ public class EditVenueDialogHostTests : BunitContext
         Assert.Contains("There is already a venue called “The Loft”.", cut.Find(".kh-venue-settings__section--head .validation-message").TextContent);
         Assert.Contains(JSInterop.Invocations, call => call.Identifier == "showVenueErrors");
         await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+    }
+
+    /// <summary>Saving here changes only what changed here: one of Mike's settings changed from another
+    /// console while the dialog was open stays his.</summary>
+    [Fact]
+    public async Task SaveForTheHost_KeepsWhatAnotherConsoleChangedMeanwhile()
+    {
+        PickMike();
+        JsonObject? stored = null;
+        _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
+        var cut = Render();
+        StoreMikes(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
+
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(SaveForHost).ClickAsync(new());
+
+        Assert.False(stored!["TippingEnabled"]!.GetValue<bool>());
+        Assert.False(stored["ShowQueueToGuests"]!.GetValue<bool>());
+        Assert.Equal(-80, stored["LyricsOffsetMilliseconds"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task SaveToTheVenue_KeepsWhatAnotherConsoleChangedMeanwhile()
+    {
+        PickMike();
+        JsonObject? stored = null;
+        _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
+        var cut = Render();
+        StoreMikes(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
+
+        cut.Find(LyricsOffset).Change("10");
+        await cut.Find(SaveToVenue).ClickAsync(new());
+
+        Assert.Equal(["TippingEnabled"], stored!.Select(p => p.Key));
     }
 
     [Fact]

@@ -6,10 +6,9 @@ namespace KHost.UserInterface.Services;
 
 /// <summary>Saves a venue setting changed from a dashboard shortcut: as tonight's host's own when a
 /// host is picked, else on the selected venue.</summary>
-/// <remarks>Unlike a save through <see cref="IVenuesService.UpdateAsync"/> on the venue in effect, which
-/// goes to the host only for settings they already keep, a shortcut's change is the host's from the
-/// first click: a host at the console is running their own show. The venue row is then never written.
-/// Either save announces the change, so every reader of the venue reads it again.</remarks>
+/// <remarks>The same rule as a save through <see cref="IVenuesService.UpdateAsync"/> of the venue in
+/// effect: with a host picked a change is theirs from the first click, and the venue row is never
+/// written. Either save announces the change, so every reader of the venue reads it again.</remarks>
 public static class TonightsSetting
 {
     /// <summary>Applies <paramref name="change"/> to the settings in effect and saves what it changed.</summary>
@@ -38,11 +37,7 @@ public static class TonightsSetting
             return true;
 
         // Everything else they keep stays theirs.
-        var own = await hosts.ReadOverridesAsync(host.Id);
-        foreach (var key in changed)
-            own[key] = now[key]?.DeepClone();
-
-        await hosts.SaveOverridesAsync(host.Id, own);
+        await hosts.UpdateOverridesAsync(host.Id, VenueSettingsOverrides.Pick(after, changed));
         return true;
     }
 }

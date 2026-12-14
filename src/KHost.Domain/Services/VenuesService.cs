@@ -117,8 +117,9 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
     }
 
     /// <remarks>A venue read through <see cref="ReadSelectedVenueAsync"/> with a host's settings on it
-    /// is split: each changed setting the host overrides is saved as the host's, everything else
-    /// (other settings, the name, notes) to the venue, which never receives a host's value.</remarks>
+    /// is tonight's: each changed setting is saved as the host's, whether or not they kept it before,
+    /// and only the venue's own fields (name, notes) reach the venue, which never receives a host's
+    /// value.</remarks>
     public override async Task UpdateAsync(Venue entity)
     {
         ClampToRange(entity);
@@ -174,12 +175,9 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         var now = VenueSettingsOverrides.ToJson(entity.Settings);
         var changed = VenueSettingsOverrides.ChangedKeys(read.Settings, now);
 
-        var overrides = await hosts.ReadOverridesAsync(read.HostId);
-        var toHost = changed.Where(overrides.ContainsKey).ToList();
-        var toVenue = changed.Except(toHost).ToList();
-
-        // The venue as stored, taking only what is the venue's: never a host's value.
-        if (await ReadAsync(entity.Id) is { } stored)
+        // The venue's own fields are the venue's. Its settings are not written from here at all: with a
+        // host picked a change is theirs, and the venue's change only through Edit Venue's "Save to".
+        if (await ReadAsync(entity.Id) is { } stored && !SameOwnFields(stored, entity))
         {
             stored.Name = entity.Name;
             stored.NameFolded = entity.NameFolded;
@@ -187,18 +185,14 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
             stored.Address = entity.Address;
             stored.Phone = entity.Phone;
             stored.Enabled = entity.Enabled;
-            stored.Settings = VenueSettingsOverrides.Merge(stored.Settings, VenueSettingsOverrides.Pick(entity.Settings, toVenue));
 
             await base.UpdateAsync(stored);
         }
 
-        if (toHost.Count > 0)
+        if (changed.Count > 0)
         {
-            foreach (var key in toHost)
-                overrides[key] = now[key]?.DeepClone();
-
-            await hosts.SaveOverridesAsync(read.HostId, overrides);
-            Logger.LogInformation("Saved {Settings} to host {UserId}, not venue {VenueId}", string.Join(", ", toHost), read.HostId, entity.Id);
+            await hosts.UpdateOverridesAsync(read.HostId, VenueSettingsOverrides.Pick(entity.Settings, changed));
+            Logger.LogInformation("Saved {Settings} to host {UserId}, not venue {VenueId}", string.Join(", ", changed), read.HostId, entity.Id);
         }
 
         // The instance may be saved again; the next save compares with this one.
@@ -207,6 +201,9 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         if (entity.Id == SelectedVenueId)
             _broker.Announce(new SelectedVenueChanged());
     }
+
+    private static bool SameOwnFields(Venue a, Venue b)
+        => a.Name == b.Name && a.Notes == b.Notes && a.Address == b.Address && a.Phone == b.Phone && a.Enabled == b.Enabled;
 
     /// <summary>A copy of <paramref name="venue"/> wearing the host's settings.</summary>
     private static Venue Merge(Venue venue, HostSelection host)
