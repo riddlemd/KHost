@@ -173,6 +173,10 @@ public class EditVenueModel
     /// five for a venue that never chose.</summary>
     public double StopFadeSeconds { get; set; } = StopFade.DefaultSeconds;
 
+    /// <summary>"Stop after the last lyric": seconds after the last sung word, one of
+    /// <see cref="OutroStop.Choices"/>; zero is off.</summary>
+    public int OutroStopSeconds { get; set; }
+
     /// <summary>Where the backing voices start on a song nobody has mixed, 0–100; full for a venue
     /// that never chose.</summary>
     [Range(0, 100, ErrorMessage = "Between 0 and 100%.")]
@@ -304,6 +308,7 @@ public class EditVenueModel
             LyricsOffsetMilliseconds = Math.Clamp(settings.LyricsOffsetMilliseconds, -2000, 2000),
             // The nearest the select offers, so a fade carried from a hand-edited App Setting still shows.
             StopFadeSeconds = StopFade.NearestChoice(settings.StopFadeSeconds ?? StopFade.DefaultSeconds),
+            OutroStopSeconds = OutroStop.Of(settings),
             DefaultBackingVolume = DefaultBacking.Of(settings),
             ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
             SongControlStyle = settings.SongControlStyle,
@@ -392,6 +397,9 @@ public class EditVenueModel
         venue.Settings.LyricsOffsetMilliseconds = LyricsOffsetMilliseconds;
         // Left unset at the default, so a venue nobody touched keeps following it.
         venue.Settings.StopFadeSeconds = StopFadeSeconds == StopFade.DefaultSeconds ? null : StopFadeSeconds;
+        // Seconds in use are also what the dashboard toggle turns back on after an Off.
+        if (OutroStopSeconds != OutroStop.Of(venue.Settings))
+            OutroStop.Set(venue.Settings, OutroStopSeconds);
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
         venue.Settings.SongControlStyle = SongControlStyle;

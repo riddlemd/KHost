@@ -765,6 +765,10 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<TimeOnly?>("NightEndsAt");
 
+                            b1.Property<int?>("OutroStopLastSeconds");
+
+                            b1.Property<int?>("OutroStopSeconds");
+
                             b1.Property<bool>("PromptBeforeRemovingPerformance");
 
                             b1.Property<bool>("PromptBeforeRemovingSinger");

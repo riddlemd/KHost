@@ -8,8 +8,8 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Startup;
 
-/// <summary>Gives every venue the App Settings that moved to the venue (stop fade, default backing
-/// vocals volume, colour-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
+/// <summary>Gives every venue the App Settings that moved to the venue (stop fade, stop after the last
+/// lyric, default backing vocals volume, colour-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
 /// estimate rounding, the singer changeover modifier and the default search mode), as App Settings
 /// held them, so an install from before the move sounds, looks and works as it always did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
@@ -27,6 +27,8 @@ internal sealed class VenuePlaybackSettingsMigration
     private static readonly IReadOnlyList<(string Section, string Key, Func<string, Action<Venue.VenueSettings>?> Read)> Moved =
     [
         (PlaybackSection, "StopFadeDuration", ReadStopFade),
+        (PlaybackSection, "OutroStopSeconds", ReadOutroStop),
+        (PlaybackSection, "OutroStopLastSeconds", ReadOutroStopLast),
         (PlaybackSection, "DefaultBackingVolume", ReadDefaultBacking),
         (PlaybackSection, "ColorBlindFriendlyLyrics", ReadColorBlind),
         (ConsoleSection, "SongControlStyle", ReadSongControlStyle),
@@ -86,6 +88,24 @@ internal sealed class VenuePlaybackSettingsMigration
 
         var seconds = StopFade.Honoured(fade.TotalSeconds);
         return seconds == StopFade.DefaultSeconds ? null : settings => settings.StopFadeSeconds = seconds;
+    }
+
+    // As App Settings read it: a whole number held to the choices; Off is what every venue already does.
+    private static Action<Venue.VenueSettings>? ReadOutroStop(string saved)
+    {
+        if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
+
+        var honoured = Math.Clamp(seconds, 0, OutroStop.MaxSeconds);
+        return honoured == 0 ? null : settings => settings.OutroStopSeconds = honoured;
+    }
+
+    // As the toggle read it: never Off; five is what every venue already turns back on.
+    private static Action<Venue.VenueSettings>? ReadOutroStopLast(string saved)
+    {
+        if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
+
+        var honoured = Math.Clamp(seconds, 1, OutroStop.MaxSeconds);
+        return honoured == OutroStop.DefaultLastSeconds ? null : settings => settings.OutroStopLastSeconds = honoured;
     }
 
     // As a load honoured it: a whole number held to a fader's range.

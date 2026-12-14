@@ -75,6 +75,15 @@ public class Venue : RepositoryModel
         /// loads; a level the turn was sung at wins.</remarks>
         public int? DefaultBackingVolume { get; set; }
 
+        /// <summary>How long a song plays on past its last sung word at this venue before it is
+        /// stopped with the stop fade, in seconds; up to ten. Null (or zero) lets every outro run out.</summary>
+        /// <remarks>Songs with no timed words are never cut short. A change reaches the song already up.</remarks>
+        public int? OutroStopSeconds { get; set; }
+
+        /// <summary>The seconds the dashboard's "Stop after the last lyric" toggle turns back on: the
+        /// last ones used here, never Off. Null is five.</summary>
+        public int? OutroStopLastSeconds { get; set; }
+
         /// <summary>Moves apart timed-lyric colours a colour-blind viewer would confuse (duet singers,
         /// sung and unsung words) at this venue. Off when unset.</summary>
         /// <remarks>A change reaches the song already up.</remarks>

@@ -64,17 +64,17 @@ public class AppSettingsPageLayoutTests : BunitContext
         var grid = page.Find(".kh-app-settings__grid");
         var panels = grid.QuerySelectorAll(":scope > .kh-app-settings__panel");
 
-        // Interface, Screens, Updates, Playback, Lyrics, Break music, New venues, Ads, Pagination, Media, FFmpeg, Video, Beta: one panel each, not folded
+        // Interface, Screens, Updates, Lyrics, Break music, New venues, Ads, Pagination, Media, FFmpeg, Video, Beta: one panel each, not folded
         // two-to-a-card, and every one is a direct child of the grid so the CSS grid actually
         // lays them out rather than a wrapper it never sees.
-        Assert.Equal(13, panels.Length);
+        Assert.Equal(12, panels.Length);
         Assert.All(panels, panel => Assert.Contains("kh-card", panel.ClassList));
 
         var titles = panels
             .Select(panel => panel.QuerySelector(".kh-card__title")?.TextContent.Trim())
             .ToList();
         Assert.Equal(
-            ["Interface", "Screens", "Updates", "Playback", "Lyrics", "Break music", "New venues", "Ads", "Pagination", "Media", "FFmpeg", "Video", "Beta"],
+            ["Interface", "Screens", "Updates", "Lyrics", "Break music", "New venues", "Ads", "Pagination", "Media", "FFmpeg", "Video", "Beta"],
             titles);
     }
 

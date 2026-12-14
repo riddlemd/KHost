@@ -180,10 +180,6 @@ public partial class AppSettingsPage : IDisposable
 
     private static string LeadInGraceLabel(int seconds) => seconds == 0 ? "Off" : $"{seconds} seconds";
 
-    private static IReadOnlyList<int> OutroStopChoices => KHost.UserInterface.Services.AppSettings.OutroStopChoices;
-
-    private static string OutroStopLabel(int seconds) => seconds == 0 ? "Off" : SecondsLabel(seconds) + " after";
-
     private static IReadOnlyList<double> BreakMusicFadeChoices => KHost.UserInterface.Services.AppSettings.BreakMusicFadeChoices;
 
     private static string BreakMusicFadeLabel(double seconds) => seconds switch

@@ -32,6 +32,18 @@
     </div>
 
     <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-outro-stop" class="kh-form-label">Stop after the last lyric<HostOverrideTag Field="@nameof(EditVenueModel.OutroStopSeconds)" /></label>
+            <span class="kh-note">
+                Ends a song this long after its last sung word, fading out over the stop fade.
+                Songs without timed lyrics play to the end.
+            </span>
+        </span>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="int" Id="venue-outro-stop" Class="kh-form-select"
+            Choices="OutroStop.Choices" Value="Model.OutroStopSeconds" ValueChanged="SetOutroStop" Label="OutroStopLabel" />
+    </div>
+
+    <div class="kh-venue-settings__row">
         <label for="venue-default-backing-volume" class="kh-form-label">Default backing vocals volume<HostOverrideTag Field="@nameof(EditVenueModel.DefaultBackingVolume)" /></label>
         <InputAffix Suffix="%">
             <InputNumber id="venue-default-backing-volume" class="kh-form-control" @bind-Value="Model.DefaultBackingVolume"

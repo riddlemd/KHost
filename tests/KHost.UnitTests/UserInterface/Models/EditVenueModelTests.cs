@@ -100,6 +100,53 @@ public class EditVenueModelTests
     ];
 
     /// <summary>The model holds no copy of the older placement settings to drift from the layout.</summary>
+    /// <summary>Off is stored as unset, as are the seconds the toggle defaults to, so a venue nobody
+    /// touched stays empty.</summary>
+    [Fact]
+    public void OutroStop_OffAndUntouched_SavesNothing()
+    {
+        var venue = new Venue { Name = "Bar" };
+
+        EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null)).ApplyTo(venue);
+
+        Assert.Null(venue.Settings.OutroStopSeconds);
+        Assert.Null(venue.Settings.OutroStopLastSeconds);
+    }
+
+    /// <summary>Seconds picked in Edit Venue are what the bar's toggle turns back on after an Off.</summary>
+    [Fact]
+    public void OutroStop_SecondsPicked_AreWhatTheToggleTurnsBackOn()
+    {
+        var venue = new Venue { Name = "Bar" };
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+
+        model.OutroStopSeconds = 3;
+        model.ApplyTo(venue);
+
+        Assert.Equal(3, venue.Settings.OutroStopSeconds);
+        Assert.Equal(3, venue.Settings.OutroStopLastSeconds);
+    }
+
+    /// <summary>Turned off in Edit Venue: the seconds it ran at stay remembered for the toggle.</summary>
+    [Fact]
+    public void OutroStop_TurnedOff_KeepsTheSecondsForTheToggle()
+    {
+        var venue = new Venue { Name = "Bar", Settings = new Venue.VenueSettings { OutroStopSeconds = 4, OutroStopLastSeconds = 4 } };
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+
+        model.OutroStopSeconds = 0;
+        model.ApplyTo(venue);
+
+        Assert.Null(venue.Settings.OutroStopSeconds);
+        Assert.Equal(4, venue.Settings.OutroStopLastSeconds);
+    }
+
+    [Theory]
+    [InlineData(25, 10)]
+    [InlineData(-3, 0)]
+    public void OutroStop_AHandEditedValue_OpensWithinTheChoices(int stored, int expected)
+        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { OutroStopSeconds = stored } }, new NewVenueDefaults(Guid.NewGuid(), null, null)).OutroStopSeconds);
+
     [Fact]
     public void TheModel_HasNoPlacementOfItsOwn()
     {
@@ -377,6 +424,8 @@ public class EditVenueModelTests
         NightEndsAt = new TimeOnly(2, 0),
         LyricsOffsetMilliseconds = -120,
         StopFadeSeconds = 8,
+        OutroStopSeconds = 7,
+        OutroStopLastSeconds = 7,
         DefaultBackingVolume = 60,
         ColorBlindFriendlyLyrics = true,
         SongControlStyle = SongControlStyle.Dials,

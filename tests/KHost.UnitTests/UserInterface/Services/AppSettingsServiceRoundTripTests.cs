@@ -17,9 +17,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
     /// and how that property reads.</summary>
     public static TheoryData<string, string, string, string> Paths => new()
     {
-        { "Playback:OutroStopSeconds", "4", nameof(AppSettings.OutroStopSeconds), "4" },
-        // Equal to OutroStopSeconds: a save records the seconds in use as the ones to turn back on.
-        { "Playback:OutroStopLastSeconds", "4", nameof(AppSettings.OutroStopLastSeconds), "4" },
         { "Playback:LeadInGraceSeconds", "5", nameof(AppSettings.LeadInGraceSeconds), "5" },
         { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
         { "Playback:DynamicLeadInPauseSeconds", "4", nameof(AppSettings.DynamicLeadInPauseSeconds), "4" },
@@ -144,8 +141,6 @@ public AppSettingsServiceRoundTripTests()
             """
             {
               "Playback": {
-                "OutroStopSeconds": 0,
-                "OutroStopLastSeconds": 5,
                 "LeadInGraceSeconds": 0,
                 "DynamicLeadIns": false,
                 "DynamicLeadInPauseSeconds": 3

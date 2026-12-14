@@ -89,7 +89,7 @@ public class AppSettingsServiceTests : IDisposable
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
         Assert.Equal(4, overlay.RootElement.GetProperty("MediaStream").GetProperty("SegmentSeconds").GetInt32());
-        Assert.Equal(0, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
+        Assert.Equal(0, overlay.RootElement.GetProperty("Playback").GetProperty("LeadInGraceSeconds").GetInt32());
     }
 
     /// <summary>Before it is saved, the setting reads as what the room already hears, so the
@@ -215,26 +215,11 @@ public class AppSettingsServiceTests : IDisposable
         Assert.False(service.RestartRequired);
     }
 
-    [Theory]
-    [InlineData(null, 0)]
-    [InlineData("4", 4)]
-    [InlineData("25", 10)]
-    [InlineData("-3", 0)]
-    public async Task OutroStopSeconds_DefaultsToOff_ClampsToTheChoices_AndRoundTrips(string? typed, int expected)
-    {
-        var service = typed is null ? Service() : Service(new KeyValuePair<string, string?>("Playback:OutroStopSeconds", typed));
-
-        Assert.Equal(expected, service.Current.OutroStopSeconds);
-
-        await service.SaveAsync(new AppSettings { OutroStopSeconds = 7 });
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(7, overlay.RootElement.GetProperty("Playback").GetProperty("OutroStopSeconds").GetInt32());
-    }
-
     /// <summary>Moved to the venue: App Settings neither reads nor writes them.</summary>
     [Theory]
     [InlineData("Playback", "StopFadeDuration")]
+    [InlineData("Playback", "OutroStopSeconds")]
+    [InlineData("Playback", "OutroStopLastSeconds")]
     [InlineData("Playback", "DefaultBackingVolume")]
     [InlineData("Playback", "ColorBlindFriendlyLyrics")]
     [InlineData("Console", "SongControlStyle")]
@@ -485,73 +470,6 @@ public class AppSettingsServiceTests : IDisposable
         Assert.Equal(VenueBackgrounds.Advanced, FromOverlay().Current.NewVenueBackgrounds);
     }
 
-    private async Task<JsonElement> PlaybackOverlayAsync()
-    {
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        return overlay.RootElement.GetProperty("Playback").Clone();
-    }
-
-    /// <summary>The console header's one-click toggles save through these: a host who never opened
-    /// App Settings must not have every default pinned by one click. On with no seconds ever chosen
-    /// is 5 s, written as those two keys alone.</summary>
-    [Fact]
-    public async Task SaveOutroStopAsync_OnWithNothingChosen_IsFiveSeconds_AndWritesThoseKeysAlone()
-    {
-        Directory.CreateDirectory(_directory);
-        await File.WriteAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName),
-            """{ "MediaStream": { "SegmentSeconds": 4 } }""");
-
-        await Service().SaveOutroStopAsync(true);
-
-        var playback = await PlaybackOverlayAsync();
-        Assert.Equal(["OutroStopSeconds", "OutroStopLastSeconds"], playback.EnumerateObject().Select(p => p.Name));
-        Assert.Equal(5, FromOverlay().Current.OutroStopSeconds);
-        Assert.Equal(4, FromOverlay().Current.SegmentSeconds);
-    }
-
-    /// <summary>Off then on again brings back the seconds that were set, not the default.</summary>
-    [Fact]
-    public async Task SaveOutroStopAsync_OffThenOn_BringsBackTheSecondsThatWereSet()
-    {
-        await Service().SaveAsync(new AppSettings { OutroStopSeconds = 7 });
-
-        await FromOverlay().SaveOutroStopAsync(false);
-        Assert.Equal(0, FromOverlay().Current.OutroStopSeconds);
-        Assert.Equal(7, FromOverlay().Current.OutroStopLastSeconds);
-
-        await FromOverlay().SaveOutroStopAsync(true);
-        Assert.Equal(7, FromOverlay().Current.OutroStopSeconds);
-    }
-
-    /// <summary>Seconds set before the toggle existed (no remembered value yet) are still what Off keeps.</summary>
-    [Fact]
-    public async Task SaveOutroStopAsync_Off_KeepsSecondsSetByHand()
-    {
-        var service = Service(new KeyValuePair<string, string?>("Playback:OutroStopSeconds", "3"));
-
-        await service.SaveOutroStopAsync(false);
-
-        var playback = await PlaybackOverlayAsync();
-        Assert.Equal(0, playback.GetProperty("OutroStopSeconds").GetInt32());
-        Assert.Equal(3, playback.GetProperty("OutroStopLastSeconds").GetInt32());
-    }
-
-    /// <summary>A remembered value of Off (hand-edited) can't make "on" mean Off.</summary>
-    [Theory]
-    [InlineData("0", 1)]
-    [InlineData("99", 10)]
-    public void OutroStopLastSeconds_ReadsAsOneOfTheOnChoices(string stored, int expected)
-        => Assert.Equal(expected, Service(new KeyValuePair<string, string?>("Playback:OutroStopLastSeconds", stored)).Current.OutroStopLastSeconds);
-
-    [Fact]
-    public async Task SavingSecondsOnThePage_IsWhatTheToggleTurnsBackOn()
-    {
-        await Service().SaveAsync(new AppSettings { OutroStopSeconds = 9 });
-
-        Assert.Equal(9, FromOverlay().Current.OutroStopLastSeconds);
-    }
-
     [Fact]
     public async Task NewVenuePlaceholderImageId_DefaultsToNone_AndRoundTripsThroughTheOverlay()
     {
@@ -669,7 +587,7 @@ public class AppSettingsServiceTests : IDisposable
     {
         var service = Service();
 
-        await service.SaveAsync(new AppSettings { OutroStopSeconds = 3, SegmentSeconds = 4 });
+        await service.SaveAsync(new AppSettings { LeadInGraceSeconds = 5, SegmentSeconds = 4 });
 
         Assert.False(service.RestartRequired);
     }

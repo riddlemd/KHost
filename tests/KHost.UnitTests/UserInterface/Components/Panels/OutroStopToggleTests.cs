@@ -1,35 +1,43 @@
 using Bunit;
+using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
-using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>The break music bar's shortcut to "Stop after the last lyric": it shows what is saved and
-/// saves the flip through the one-setting save.</summary>
+/// <summary>The break music bar's shortcut to the venue's "Stop after the last lyric": it shows the
+/// setting in effect and saves the flip on the venue (or tonight's host: TonightsSettingTests).</summary>
 public class OutroStopToggleTests : BunitContext
 {
     private const string Toggle = "button[aria-label='Stop after the last lyric']";
 
-    private readonly IAppSettingsService _appSettings = Substitute.For<IAppSettingsService>();
+    private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
-    private AppSettings _saved = new();
+    private Venue? _venue = new() { Name = "Bar 21" };
 
     public OutroStopToggleTests()
     {
-        _appSettings.Current.Returns(_ => _saved with { });
-        Services.AddSingleton(_appSettings);
-        Services.AddSingleton(_flash);
+        this.AddKHostTestDefaults(broker: _broker, flash: _flash);
+
+        // Each read is a fresh copy, as the real service hands out.
+        _venues.ReadSelectedVenueAsync().Returns(_ => Task.FromResult(_venue is null ? null : new Venue { Id = _venue.Id, Name = _venue.Name, Settings = _venue.Settings.Clone() }));
+        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(call => { _venue!.Settings = call.Arg<Venue>().Settings.Clone(); return Task.CompletedTask; });
+        Services.AddSingleton(_venues);
     }
 
     [Theory]
-    [InlineData(4, 5, "true", "on, 4 s — click to turn off")]
-    [InlineData(0, 7, "false", "off — click to turn on (7 s)")]
-    public void ShowsTheSavedSetting_AndTheSecondsOnWouldUse(int seconds, int last, string pressed, string says)
+    [InlineData(4, 7, "true", "on, 4 s — click to turn off")]
+    [InlineData(null, 7, "false", "off — click to turn on (7 s)")]
+    [InlineData(null, null, "false", "off — click to turn on (5 s)")]
+    public void ShowsTheVenuesSetting_AndTheSecondsOnWouldUse(int? seconds, int? last, string pressed, string says)
     {
-        _saved = new AppSettings { OutroStopSeconds = seconds, OutroStopLastSeconds = last };
+        _venue!.Settings.OutroStopSeconds = seconds;
+        _venue.Settings.OutroStopLastSeconds = last;
 
         var button = Render<OutroStopToggle>().Find(Toggle);
 
@@ -40,11 +48,11 @@ public class OutroStopToggleTests : BunitContext
 
     /// <summary>Music + out, the same in both states: on is the button's border and fill.</summary>
     [Theory]
-    [InlineData(0)]
+    [InlineData(null)]
     [InlineData(5)]
-    public void TheIcon_IsANoteWithAnArrowOut(int seconds)
+    public void TheIcon_IsANoteWithAnArrowOut(int? seconds)
     {
-        _saved = new AppSettings { OutroStopSeconds = seconds };
+        _venue!.Settings.OutroStopSeconds = seconds;
 
         var glyph = Render<OutroStopToggle>().Find($"{Toggle} .kh-outro-stop-toggle__glyph");
 
@@ -52,39 +60,60 @@ public class OutroStopToggleTests : BunitContext
             glyph.QuerySelectorAll("i").Select(i => i.ClassList.First(c => c.StartsWith("bi-"))));
     }
 
-    [Theory]
-    [InlineData(0, true)]
-    [InlineData(3, false)]
-    public async Task Click_SavesTheFlip(int seconds, bool turnsOn)
+    /// <summary>On brings back the seconds last used; off keeps them for next time.</summary>
+    [Fact]
+    public async Task Click_OffThenOn_BringsBackTheSecondsThatWereSet()
     {
-        _saved = new AppSettings { OutroStopSeconds = seconds };
+        _venue!.Settings.OutroStopSeconds = 7;
         var cut = Render<OutroStopToggle>();
 
         await cut.Find(Toggle).ClickAsync(new());
+        Assert.Null(_venue.Settings.OutroStopSeconds);
+        Assert.Equal(7, _venue.Settings.OutroStopLastSeconds);
+        Assert.Equal("false", cut.Find(Toggle).GetAttribute("aria-pressed"));
 
-        await _appSettings.Received(1).SaveOutroStopAsync(turnsOn);
+        await cut.Find(Toggle).ClickAsync(new());
+        Assert.Equal(7, _venue.Settings.OutroStopSeconds);
+        Assert.EndsWith("on, 7 s — click to turn off", cut.Find(Toggle).GetAttribute("title"));
     }
 
-    /// <summary>Read back from the settings after the save, so it shows what was written.</summary>
     [Fact]
-    public async Task AfterTheSave_ItShowsTheNewValue()
+    public async Task Click_OnWithNothingEverChosen_IsFiveSeconds()
     {
-        _appSettings.SaveOutroStopAsync(true).Returns(_ =>
-        {
-            _saved = _saved with { OutroStopSeconds = 5 };
-            return Task.CompletedTask;
-        });
         var cut = Render<OutroStopToggle>();
 
         await cut.Find(Toggle).ClickAsync(new());
 
-        Assert.Equal("true", cut.Find(Toggle).GetAttribute("aria-pressed"));
+        Assert.Equal(5, _venue!.Settings.OutroStopSeconds);
+    }
+
+    /// <summary>Edit Venue, another console or another host: the bar follows the setting in effect.</summary>
+    [Fact]
+    public void FollowsAChangeMadeElsewhere()
+    {
+        var cut = Render<OutroStopToggle>();
+
+        _venue!.Settings.OutroStopSeconds = 3;
+        _broker.Announce(new SelectedVenueChanged());
+
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find(Toggle).GetAttribute("aria-pressed")));
+    }
+
+    [Fact]
+    public void WithNoVenue_IsGreyedOut()
+    {
+        _venue = null;
+
+        var button = Render<OutroStopToggle>().Find(Toggle);
+
+        Assert.True(button.HasAttribute("disabled"));
+        Assert.Equal("Stop after the last lyric: select a venue to use it", button.GetAttribute("title"));
     }
 
     [Fact]
     public async Task ASaveThatFails_SaysSo()
     {
-        _appSettings.SaveOutroStopAsync(Arg.Any<bool>()).Returns(Task.FromException(new IOException("disk full")));
+        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(Task.FromException(new IOException("disk full")));
         var cut = Render<OutroStopToggle>();
 
         await cut.Find(Toggle).ClickAsync(new());
