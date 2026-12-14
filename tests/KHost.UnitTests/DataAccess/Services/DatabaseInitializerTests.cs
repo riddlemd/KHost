@@ -113,7 +113,7 @@ public class DatabaseInitializerTests
             using var context = factory.CreateDbContext();
             Assert.Equal(MediaStatus.Broken, context.Media.Single(m => m.FilePath == "stalled.mp4").Status);
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public class DatabaseInitializerTests
             using var context = factory.CreateDbContext();
             Assert.Equal(MediaStatus.Broken, context.Media.Single(m => m.FilePath == "rendering.khv").Status);
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public class DatabaseInitializerTests
             using var context = factory.CreateDbContext();
             Assert.Equal(1, context.Media.Count(m => m.FilePath == "stalled.mp4"));
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     [Fact]
@@ -167,7 +167,7 @@ public class DatabaseInitializerTests
             Assert.Equal(MediaStatus.Ready, context.Media.Single(m => m.FilePath == "ready.mp4").Status);
             Assert.Equal(MediaStatus.Broken, context.Media.Single(m => m.FilePath == "broken.mp4").Status);
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class DatabaseInitializerTests
             using var context = factory.CreateDbContext();
             Assert.Equal(2, context.Media.Count(m => m.Status == MediaStatus.Broken));
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     // ── rows a provider marked ephemeral or single-use ─────────────────────────────────
@@ -227,7 +227,7 @@ public class DatabaseInitializerTests
 
             Assert.Equal(expected, StatusOf(factory, file));
         }
-        finally { Delete(dbPath); Delete(file); }
+        finally { TempSqliteFile.Delete(dbPath); Delete(file); }
     }
 
     /// <summary>A kill before the close pass, or a hand delete, leaves a Ready row with no file.</summary>
@@ -244,7 +244,7 @@ public class DatabaseInitializerTests
 
             Assert.Equal(MediaStatus.NotDownloaded, StatusOf(factory, file));
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     [Fact]
@@ -260,7 +260,7 @@ public class DatabaseInitializerTests
 
             Assert.Equal(MediaStatus.Ready, StatusOf(factory, file));
         }
-        finally { Delete(dbPath); Delete(file); }
+        finally { TempSqliteFile.Delete(dbPath); Delete(file); }
     }
 
     /// <summary>An unmarked row is the host's own; a missing file there is a Broken it should see, not a download.</summary>
@@ -277,7 +277,7 @@ public class DatabaseInitializerTests
 
             Assert.Equal(MediaStatus.Ready, StatusOf(factory, file));
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     private static void SeedMedia(IDbContextFactory<DefaultContext> factory, params (string FilePath, MediaStatus Status)[] rows)
@@ -315,7 +315,7 @@ public class DatabaseInitializerTests
             using var context = factory.CreateDbContext();
             Assert.Equal(["account-1", "remote-1"], context.UserForeignKeys.Select(k => k.Key).OrderBy(k => k).ToArray());
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     /// <summary>The migration adds the sort columns empty, because SQL cannot run the fold.</summary>
@@ -345,15 +345,15 @@ public class DatabaseInitializerTests
                 .Single();
             Assert.Equal(("exito", "bjork"), (folded.Title, folded.Artist));
         }
-        finally { Delete(dbPath); }
+        finally { TempSqliteFile.Delete(dbPath); }
     }
 
     private static (IDbContextFactory<DefaultContext> Factory, string Path) NewDatabase()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"khost-dbinit-{Guid.NewGuid():N}.db");
+        var path = TempSqliteFile.NewPath("khost-dbinit");
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(o =>
-            o.UseSqlite($"Data Source={path}").UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+            o.UseSqlite(TempSqliteFile.ConnectionString(path)).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         var factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
         using (var context = factory.CreateDbContext()) context.Database.Migrate();
         return (factory, path);

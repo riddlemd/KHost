@@ -10,7 +10,7 @@ namespace KHost.UnitTests.DataAccess.Repositories;
 /// <summary>Against a database built by the migrations, so the table is exactly what an upgrade gets.</summary>
 public class MediaSongVolumeRepositoryTests : IDisposable
 {
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"khost-song-volume-{Guid.NewGuid():N}.db");
+    private readonly string _dbPath = TempSqliteFile.NewPath("khost-song-volume");
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly MediaSongVolumeRepository _repository;
     private readonly Guid _mediaId;
@@ -19,7 +19,7 @@ public class MediaSongVolumeRepositoryTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath};Pooling=False")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -36,7 +36,7 @@ public class MediaSongVolumeRepositoryTests : IDisposable
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); } catch (IOException) { }
+        TempSqliteFile.Delete(_dbPath);
         GC.SuppressFinalize(this);
     }
 

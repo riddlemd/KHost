@@ -16,11 +16,11 @@ public class MediaRepositorySourceTests : IDisposable
 
     public MediaRepositorySourceTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-media-source-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-media-source");
 
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -92,7 +92,7 @@ public class MediaRepositorySourceTests : IDisposable
 
     public void Dispose()
     {
-        try { File.Delete(_dbPath); }
+        try { TempSqliteFile.Delete(_dbPath); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }

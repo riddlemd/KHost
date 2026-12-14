@@ -6,7 +6,7 @@ namespace KHost.UnitTests.Secrets;
 /// survive an update of an app without an Apple Developer team ID.</summary>
 public class FileSecretStoreTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "khost-file-secrets-tests", Guid.NewGuid().ToString("N"));
+    private readonly string _root = Path.Combine(Path.GetTempPath(), $"khost-file-secrets-tests-{Guid.NewGuid():N}");
 
     [Fact]
     public void Get_NothingFiled_IsNull()

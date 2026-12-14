@@ -17,10 +17,10 @@ public class PerformancesRepositoryContextDisposalTests : IDisposable
 
     public PerformancesRepositoryContextDisposalTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-disposal-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-disposal");
 
         var services = new ServiceCollection();
-        services.AddDbContextFactory<DefaultContext>(options => options.UseSqlite($"Data Source={_dbPath}"));
+        services.AddDbContextFactory<DefaultContext>(options => options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath)));
         var provider = services.BuildServiceProvider();
 
         using (var context = provider.GetRequiredService<IDbContextFactory<DefaultContext>>().CreateDbContext())
@@ -32,7 +32,7 @@ public class PerformancesRepositoryContextDisposalTests : IDisposable
 
     public void Dispose()
     {
-        try { if (File.Exists(_dbPath)) File.Delete(_dbPath); }
+        try { TempSqliteFile.Delete(_dbPath); }
         catch (IOException) { }
 
         GC.SuppressFinalize(this);

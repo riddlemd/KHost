@@ -15,11 +15,11 @@ public class SearchCaseAndFallbackTests : IDisposable
 
     public SearchCaseAndFallbackTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"khost-search-{Guid.NewGuid():N}.db");
+        _dbPath = TempSqliteFile.NewPath("khost-search");
 
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
-            options.UseSqlite($"Data Source={_dbPath}")
+            options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
                    .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -323,7 +323,7 @@ public class SearchCaseAndFallbackTests : IDisposable
         try
         {
             if (File.Exists(_dbPath))
-                File.Delete(_dbPath);
+                TempSqliteFile.Delete(_dbPath);
         }
         catch
         {
