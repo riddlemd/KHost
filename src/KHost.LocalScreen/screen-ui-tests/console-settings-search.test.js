@@ -78,6 +78,57 @@ test("a section's own name keeps the whole section", () => {
     assert.equal(search.summary(result, 'queue behavior'), '3 settings in 1 section');
 });
 
+/// The screen area as Edit Venue has it: a section named Marquee, a group named Marquee inside
+/// Colours, and settings elsewhere that only mention the marquee in passing.
+const screen = [
+    {
+        title: 'Theme',
+        units: [
+            { names: 'Primary', notes: 'Marquee singers and divider.' },
+            { names: 'Text', notes: 'Unsung words.' },
+        ],
+    },
+    {
+        title: 'Colours',
+        units: [
+            { group: 'Lyrics', names: 'Sung words', notes: '' },
+            { group: 'Marquee', names: 'Background opacity', notes: '' },
+            { group: 'Marquee', names: 'Text color', notes: '' },
+        ],
+    },
+    { title: 'Layout', units: [{ names: 'Show draft on screen Marquee Lyrics QR code', notes: '' }] },
+    {
+        title: 'Marquee',
+        units: [
+            { group: 'Content', names: 'Message', notes: '' },
+            { group: 'Look', names: 'Scroll speed', notes: '' },
+        ],
+    },
+];
+
+test("a section or group the search names shows whole; settings that only mention it don't", () => {
+    const result = search.filter(screen, 'marquee');
+
+    assert.deepEqual(result.sections.map((s) => s.units), [[false, false], [false, true, true], [false], [true, true]]);
+    assert.equal(search.summary(result, 'marquee'), '4 settings in 2 sections');
+});
+
+test('a group the search names shows alone, even with no section of that name', () => {
+    const result = search.filter(screen, 'lyrics');
+
+    assert.deepEqual(result.sections.map((s) => s.units), [[false, false], [true, false, false], [false], [false, false]]);
+});
+
+test("a group's name counts toward its settings when no section or group is named outright", () => {
+    const result = search.filter(screen, 'marquee opacity');
+
+    assert.deepEqual(result.sections.map((s) => s.units), [[false, false], [false, true, false], [false], [false, false]]);
+});
+
+test('a word in a section name and a word in a setting narrow it down together', () => {
+    assert.deepEqual(search.filter(screen, 'marquee speed').sections[3].units, [false, true]);
+});
+
 test('matches across sections are counted together', () => {
     assert.equal(search.summary(search.filter(model, 'singer'), 'singer'), '5 settings in 2 sections');
 });

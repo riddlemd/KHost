@@ -3,9 +3,11 @@
 // with none, shows every Edit Venue area that has a match (not just the one picked), and highlights
 // the words.
 //
-// A setting matches when every word typed is found in its section's name, its own name or its
-// description (a word by its stem, so "remove" finds "removing"). What isn't on the page isn't
-// searched: a row hidden because its feature is off stays hidden.
+// A section or group the search names (every word in its name: "marquee") shows whole, and then
+// settings elsewhere that only mention it are left out. Otherwise a setting matches when every
+// word typed is found in its section's or group's name, its own name or its description (a word
+// by its stem, so "remove" finds "removing"). What isn't on the page isn't searched: a row hidden
+// because its feature is off stays hidden.
 //
 // Rows are hidden with an attribute Blazor does not own (data-kh-search-hidden), so a re-render
 // leaves it alone, and a change to the page while searching (a section filling in, a host picked)
@@ -38,6 +40,7 @@
             rows: (section) => venueRows(section),
             // While searching every area shows, under its title; one left with no match is hidden.
             areas: '.kh-venue-area',
+            scroller: '.kh-venue-edit-dialog__pane',
             // The venue's name and Enabled box are not settings anyone searches for.
             hideWhileSearching: ['.kh-venue-settings__section--head'],
         },
@@ -64,17 +67,22 @@
         return normalize(query).split(' ').filter(Boolean).map(stem);
     }
 
-    /// model: [{ title, units: [{ names, notes }] }]. Null for an empty search: everything shows.
+    /// model: [{ title, units: [{ group?, names, notes }] }]. Null for an empty search: everything shows.
     function filter(model, query) {
         const wanted = words(query);
         if (!wanted.length) return null;
+
+        const names = (text) => { const t = normalize(text); return t.length > 0 && wanted.every((word) => t.includes(word)); };
+        // Named outright: then only what is named shows, not every setting mentioning the word.
+        const named = model.some((section) => names(section.title) || section.units.some((unit) => names(unit.group)));
 
         let shown = 0;
         let sectionCount = 0;
         const sections = model.map((section) => {
             const title = normalize(section.title);
             const units = section.units.map((unit) => {
-                const haystack = `${title} ${normalize(unit.names)} ${normalize(unit.notes)}`;
+                if (named) return names(section.title) || names(unit.group);
+                const haystack = `${title} ${normalize(unit.group)} ${normalize(unit.names)} ${normalize(unit.notes)}`;
                 return wanted.every((word) => haystack.includes(word));
             });
             const count = units.filter(Boolean).length;
@@ -140,7 +148,9 @@
                 const names = nameEls.length ? nameEls.map(textOf).join(' ') : els.map(textOf).join(' ');
                 const notes = els.map((e) => [...e.querySelectorAll(NOTES)].map((n) => n.textContent).join(' ')
                     + (e.classList.contains('kh-app-settings__description') ? ' ' + e.textContent : '')).join(' ');
-                return { els, nameEls: nameEls.length ? nameEls : els, names, notes };
+                // The group a row sits in (Colours › Marquee) names it as its section does.
+                const groupTitle = els[0].closest('.kh-venue-settings-group')?.querySelector('.kh-venue-settings-group__title');
+                return { els, nameEls: nameEls.length ? nameEls : els, group: groupTitle ? groupTitle.textContent : '', names, notes };
             });
             return { el, titleEl, title: textOf(titleEl), units };
         });
@@ -271,7 +281,12 @@
             run();
         }
 
-        const onInput = () => run();
+        // A new search starts from the top of what it found, not wherever the area was scrolled to.
+        const onInput = () => {
+            run();
+            const scroller = profile.scroller && scope() && scope().querySelector(profile.scroller);
+            if (scroller) scroller.scrollTop = 0;
+        };
         // Esc empties the box first; on an empty box it closes the dialog, as it does anywhere.
         const onKeyDown = (event) => {
             if (event.key !== 'Escape' || !input.value) return;
