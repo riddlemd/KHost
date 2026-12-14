@@ -65,7 +65,15 @@ public class EditVenueDialogHostTests : BunitContext
 
     /// <summary>Mike, tonight's host, keeps his own lyrics offset.</summary>
     private void PickMike(JsonObject? overrides = null)
-        => _hosts.Selected.Returns(new HostSelection(_mike, "Mike", overrides ?? new JsonObject { ["LyricsOffsetMilliseconds"] = -80 }));
+    {
+        var picked = overrides ?? new JsonObject { ["LyricsOffsetMilliseconds"] = -80 };
+        _hosts.Selected.Returns(new HostSelection(_mike, "Mike", picked));
+        // Stored as picked, unless a test changes them from "another console" after the dialog opens.
+        StoreMikes(picked);
+    }
+
+    private void StoreMikes(JsonObject overrides)
+        => _hosts.ReadOverridesAsync(_mike).Returns(_ => Task.FromResult((JsonObject)overrides.DeepClone()));
 
     [Fact]
     public void NoHost_APlainSave_NoTags()
@@ -231,6 +239,26 @@ public class EditVenueDialogHostTests : BunitContext
         await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
     }
 
+    /// <summary>A double click on "Save to": the second lands while the first is still writing.</summary>
+    [Fact]
+    public async Task SaveToTheVenue_PressedAgainWhileSaving_SavesOnce()
+    {
+        PickMike();
+        var hold = new TaskCompletionSource();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, async (Venue v) => { _saves.Add(v); await hold.Task; }));
+
+        cut.Find(ShowQueue).Change(false);
+        var first = cut.Find(SaveToVenue).ClickAsync(new());
+        var second = cut.Find(SaveToVenue).ClickAsync(new());
+        hold.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Single(_saves);
+    }
+
     /// <summary>Changing a row the host keeps and saving it to the venue drops the host's value, so
     /// tonight shows what was saved.</summary>
     [Fact]
@@ -281,6 +309,116 @@ public class EditVenueDialogHostTests : BunitContext
         cut.Find(SaveForHost).Click();
 
         await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+    }
+
+    /// <summary>A refused save, then a save the other way: the second writes only its own. "Save to"
+    /// refused (a taken name) once left the changed rows in the dialog's copy of the venue, so a
+    /// "Save for Mike" after fixing the name put Mike's rows into the venue, for every host.</summary>
+    [Fact]
+    public async Task SaveToTheVenue_Refused_ThenSaveForTheHost_LeavesTheVenuesSettingsAlone()
+    {
+        PickMike();
+        _hosts.SaveOverridesAsync(_mike, Arg.Any<JsonObject>()).Returns(Task.CompletedTask);
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue v) =>
+            {
+                if (v?.Name == "The Loft") throw new KHostException("Name taken", "Pick another", "T-1");
+                _saves.Add(v);
+            }));
+
+        cut.Find(ShowQueue).Change(false);
+        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        await cut.Find(SaveToVenue).ClickAsync(new());
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
+        await cut.Find(SaveForHost).ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.Single(_saves));
+        var venue = Assert.IsType<Venue>(_saves[0]);
+        Assert.Equal("Bar 22", venue.Name);
+        Assert.True(venue.Settings.ShowQueueToGuests);
+    }
+
+    /// <summary>The same the other way round: "Save for Mike" with a taken name, then "Save to" the venue.</summary>
+    [Fact]
+    public async Task SaveForTheHost_Refused_ThenSaveToTheVenue_WritesOnlyTheChangedRows()
+    {
+        PickMike();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue v) =>
+            {
+                if (v?.Name == "The Loft") throw new KHostException("Name taken", "Pick another", "T-1");
+                _saves.Add(v);
+            }));
+
+        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        await cut.Find(SaveForHost).ClickAsync(new());
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(SaveToVenue).ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.Single(_saves));
+        var venue = Assert.IsType<Venue>(_saves[0]);
+        Assert.Equal("Bar 22", venue.Name);
+        Assert.False(venue.Settings.ShowQueueToGuests);
+        Assert.Equal(40, venue.Settings.LyricsOffsetMilliseconds);
+    }
+
+    /// <summary>The store refusing the name is said under the Name box, shown as any refused Save is
+    /// (the Venue area brought up, a search hiding it cleared), and nothing is saved for the host.</summary>
+    [Fact]
+    public async Task SaveForTheHost_TheStoreRefusingTheName_IsSaidUnderIt_AndNothingIsSavedForTheHost()
+    {
+        PickMike();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue _) => throw new KHostException("There is already a venue called “The Loft”.", "Pick another.", "KH-VENUE-NAME-TAKEN") { Field = "Name" }));
+
+        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(SaveForHost).ClickAsync(new());
+
+        Assert.Contains("There is already a venue called “The Loft”.", cut.Find(".kh-venue-settings__section--head .validation-message").TextContent);
+        Assert.Contains(JSInterop.Invocations, call => call.Identifier == "showVenueErrors");
+        await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+    }
+
+    /// <summary>Saving here changes only what changed here: one of Mike's settings changed from another
+    /// console while the dialog was open stays his.</summary>
+    [Fact]
+    public async Task SaveForTheHost_KeepsWhatAnotherConsoleChangedMeanwhile()
+    {
+        PickMike();
+        JsonObject? stored = null;
+        _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
+        var cut = Render();
+        StoreMikes(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
+
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(SaveForHost).ClickAsync(new());
+
+        Assert.False(stored!["TippingEnabled"]!.GetValue<bool>());
+        Assert.False(stored["ShowQueueToGuests"]!.GetValue<bool>());
+        Assert.Equal(-80, stored["LyricsOffsetMilliseconds"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task SaveToTheVenue_KeepsWhatAnotherConsoleChangedMeanwhile()
+    {
+        PickMike();
+        JsonObject? stored = null;
+        _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
+        var cut = Render();
+        StoreMikes(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
+
+        cut.Find(LyricsOffset).Change("10");
+        await cut.Find(SaveToVenue).ClickAsync(new());
+
+        Assert.Equal(["TippingEnabled"], stored!.Select(p => p.Key));
     }
 
     [Fact]

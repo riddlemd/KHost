@@ -24,8 +24,9 @@ public class VenuesRepositoryTests : IDisposable
         var taken = await Assert.ThrowsAsync<KHostException>(
             () => _repository.CreateAsync(new Venue { Name = "The Alley" }));
 
-        Assert.Contains("The Alley", taken.WhatHappened);
+        Assert.Equal("There is already a venue called “The Alley”.", taken.WhatHappened);
         Assert.Equal("KH-VENUE-NAME-TAKEN", taken.ReferenceCode);
+        Assert.Equal("Name", taken.Field);
     }
 
     [Fact]
@@ -40,6 +41,7 @@ public class VenuesRepositoryTests : IDisposable
         var taken = await Assert.ThrowsAsync<KHostException>(() => _repository.UpdateAsync(renamed));
 
         Assert.Equal("KH-VENUE-NAME-TAKEN", taken.ReferenceCode);
+        Assert.Equal("Name", taken.Field);
         Assert.Equal("The Annex", (await _repository.ReadAsync(annex.Id))!.Name);
     }
 

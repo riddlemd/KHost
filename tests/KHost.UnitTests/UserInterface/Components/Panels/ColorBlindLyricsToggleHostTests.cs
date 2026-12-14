@@ -12,9 +12,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>The header's color-blind toggle changes whatever is in effect: tonight's host's own
-/// setting when they keep one, else the venue's. The real venues and hosts services, over stores in
-/// memory.</summary>
+/// <summary>The header's color-blind toggle: with a host picked it is theirs, whether or not they kept
+/// one before; with none, the venue's. The real venues and hosts services, over stores in memory.</summary>
 public class ColorBlindLyricsToggleHostTests : BunitContext
 {
     private const string Toggle = "button[aria-label='Color-blind friendly lyrics']";
@@ -73,9 +72,9 @@ public class ColorBlindLyricsToggleHostTests : BunitContext
         Assert.Equal("false", cut.Find(Toggle).GetAttribute("aria-pressed"));
     }
 
-    /// <summary>A host who leaves it to the venue changes the venue's, and gains nothing.</summary>
+    /// <summary>A host who left it to the venue makes it theirs; the venue's stays as it was.</summary>
     [Fact]
-    public async Task AHostWhoLeavesItToTheVenue_FlipsTheVenues()
+    public async Task AHostWhoLeftItToTheVenue_MakesItTheirs_AndLeavesTheVenues()
     {
         _hostRows[_mike.Id] = """{"TippingEnabled":false}""";
         await _hosts.SelectHostAsync(_mike.Id);
@@ -83,7 +82,9 @@ public class ColorBlindLyricsToggleHostTests : BunitContext
 
         await cut.Find(Toggle).ClickAsync(new());
 
-        Assert.True(_stored.Settings.ColorBlindFriendlyLyrics);
-        Assert.Equal(["TippingEnabled"], (await _hosts.ReadOverridesAsync(_mike.Id)).Select(p => p.Key));
+        var theirs = await _hosts.ReadOverridesAsync(_mike.Id);
+        Assert.True(theirs["ColorBlindFriendlyLyrics"]!.GetValue<bool>());
+        Assert.False(theirs["TippingEnabled"]!.GetValue<bool>());
+        Assert.False(_stored.Settings.ColorBlindFriendlyLyrics);
     }
 }

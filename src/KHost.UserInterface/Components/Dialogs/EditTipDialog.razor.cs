@@ -1,4 +1,3 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Models;
@@ -11,7 +10,6 @@ namespace KHost.UserInterface.Components.Dialogs;
 public partial class EditTipDialog : IAsyncDisposable
 {
     [Inject] private IJSRuntime JS { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IUsersService UsersService { get; set; } = default!;
 
     private const string _rootClassName = "kh-tip-edit-dialog";
@@ -107,18 +105,7 @@ public partial class EditTipDialog : IAsyncDisposable
         tip.PaymentMethod = _model.PaymentMethod;
         tip.Notes = _model.Notes;
 
-        // DialogHost closes after awaiting this itself; closing again here would also fire
-        // OnClose's onCancel, marking a successful save as a cancel.
-        try
-        {
-            await OnSave.InvokeAsync(tip);
-        }
-        catch (KHostException refused)
-        {
-            // A name or entry the store refuses: the host's to correct, here, with nothing else
-            // they typed lost. DialogHost closes only after a save returns, so the dialog stays open.
-            Flash.Show(refused.WhatHappened, FlashType.Warning);
-        }
+        await OnSave.InvokeAsync(tip);
     }
 
     private async Task<IReadOnlyList<KHostUser>> SearchSingersAsync(string query)

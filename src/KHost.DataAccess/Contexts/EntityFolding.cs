@@ -17,6 +17,9 @@ internal static class EntityFolding
     // Named, not nameof: most are shadow properties, kept off the models a plugin sees.
     internal const string SearchFolded = "SearchFolded";
     internal const string NameFolded = "NameFolded";
+
+    /// <summary>What a folded column adds to the name of the column it folds.</summary>
+    internal const string FoldedSuffix = "Folded";
     internal const string NotesFolded = "NotesFolded";
     internal const string TitleFolded = "TitleFolded";
     internal const string ArtistFolded = "ArtistFolded";

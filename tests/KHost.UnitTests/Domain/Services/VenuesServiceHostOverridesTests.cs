@@ -104,8 +104,10 @@ public class VenuesServiceHostOverridesTests
         Assert.Equal(40, _stored.Settings.LyricsOffsetMilliseconds);
     }
 
+    /// <summary>With a host picked, a changed setting is theirs, whether or not they kept it before:
+    /// the venue changes only through Edit Venue's "Save to".</summary>
     [Fact]
-    public async Task Update_ASettingTheHostLeavesToTheVenue_GoesToTheVenue()
+    public async Task Update_ASettingTheHostDidNotKeep_BecomesTheirs_AndTheVenueIsNotWritten()
     {
         _hosts.Pick(new JsonObject { ["LyricsOffsetMilliseconds"] = -80 });
         var venue = await _service.ReadSelectedVenueAsync();
@@ -113,8 +115,10 @@ public class VenuesServiceHostOverridesTests
         venue!.Settings.MarqueeMessage = "Two for one";
         await _service.UpdateAsync(venue);
 
-        Assert.Equal("Two for one", _stored.Settings.MarqueeMessage);
-        Assert.Null(_hosts.Saved);
+        Assert.Equal("Two for one", _hosts.Saved!["MarqueeMessage"]!.GetValue<string>());
+        Assert.Equal(-80, _hosts.Saved!["LyricsOffsetMilliseconds"]!.GetValue<int>());
+        Assert.NotEqual("Two for one", _stored.Settings.MarqueeMessage);
+        Assert.Empty(_saved);
     }
 
     /// <summary>The leak this routing exists to stop: saving the reading must not write the host's
@@ -132,11 +136,12 @@ public class VenuesServiceHostOverridesTests
         var saved = Assert.Single(_saved);
         Assert.Equal(40, saved.Settings.LyricsOffsetMilliseconds);
         Assert.True(saved.Settings.TippingEnabled);
+        Assert.NotEqual("Two for one", saved.Settings.MarqueeMessage);
         Assert.Equal("Bar 22", saved.Name);
     }
 
     [Fact]
-    public async Task Update_BothKinds_SplitsThem()
+    public async Task Update_EveryChangedSetting_IsTheHosts()
     {
         _hosts.Pick(new JsonObject { ["LyricsOffsetMilliseconds"] = -80 });
         var venue = await _service.ReadSelectedVenueAsync();
@@ -145,8 +150,8 @@ public class VenuesServiceHostOverridesTests
         venue.Settings.TippingEnabled = false;
         await _service.UpdateAsync(venue);
 
-        Assert.Equal(["LyricsOffsetMilliseconds"], _hosts.Saved!.Select(p => p.Key));
-        Assert.False(_stored.Settings.TippingEnabled);
+        Assert.Equal(["LyricsOffsetMilliseconds", "TippingEnabled"], _hosts.Saved!.Select(p => p.Key).Order());
+        Assert.True(_stored.Settings.TippingEnabled);
         Assert.Equal(40, _stored.Settings.LyricsOffsetMilliseconds);
     }
 

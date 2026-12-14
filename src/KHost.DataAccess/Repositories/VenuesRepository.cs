@@ -24,30 +24,6 @@ internal class VenuesRepository : BaseSearchableRepository<Venue>, IVenuesReposi
     protected override IReadOnlyDictionary<string, Expression<Func<Venue, object>>> SortColumns => _sortColumns;
     protected override Expression<Func<Venue, object>> DefaultSortExpression => v => v.NameFolded;
 
-    private const string NameIndex = "Venues.Name";
-
-    // Translated here, as for singers: the constraint is a fact of this layer, and an untranslated
-    // DbUpdateException reaches Blazor as an unhandled exception and puts up the console's error bar.
-    public override async Task<Venue> CreateAsync(Venue entity)
-    {
-        try
-        {
-            return await base.CreateAsync(entity);
-        }
-        catch (DbUpdateException ex) when (IsNameTaken(ex))
-        {
-            throw NameTaken(entity.Name, ex);
-        }
-    }
-
-    private static bool IsNameTaken(DbUpdateException ex) => IsUniqueViolation(ex, NameIndex);
-
-    private static KHostException NameTaken(string name, Exception inner)
-        => new($"There is already a venue called “{name}”.",
-               "Pick a name no other venue uses.",
-               "KH-VENUE-NAME-TAKEN",
-               inner);
-
     /// <summary>The console saves a venue it read earlier, so nothing tracks it. Attaching it with
     /// <c>Update</c> fails once its settings hold a list (the screen layout's components): EF keys
     /// each item in a JSON list by a hidden position it only knows for items it loaded. So load the
@@ -63,14 +39,7 @@ internal class VenuesRepository : BaseSearchableRepository<Venue>, IVenuesReposi
         if (stored is null)
         {
             // Not there to replace: keep the base behaviour (EF reports the missing row).
-            try
-            {
-                await base.UpdateAsync(entity);
-            }
-            catch (DbUpdateException ex) when (IsNameTaken(ex))
-            {
-                throw NameTaken(entity.Name, ex);
-            }
+            await base.UpdateAsync(entity);
             return;
         }
 
@@ -81,9 +50,9 @@ internal class VenuesRepository : BaseSearchableRepository<Venue>, IVenuesReposi
         {
             await context.SaveChangesAsync();
         }
-        catch (DbUpdateException ex) when (IsNameTaken(ex))
+        catch (DbUpdateException ex) when (Taken(ex, entity) is { } taken)
         {
-            throw NameTaken(entity.Name, ex);
+            throw taken;
         }
         catch (Exception ex)
         {

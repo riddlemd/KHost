@@ -13,7 +13,7 @@
     </Header>
     <Body>
         <CascadingValue Value="_overrides">
-        <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmit" class="kh-venue-settings kh-venue-settings--columns">
+        <EditForm EditContext="EditContext" OnValidSubmit="SubmitAsync" OnInvalidSubmit="OnInvalidSubmit" class="kh-venue-settings kh-venue-settings--columns">
             <DataAnnotationsValidator />
             <div class="@(_rootClassName)__shell">
                 @* The areas down the left, one shown at a time; under the one shown, its sections, each a jump. *@
@@ -141,7 +141,7 @@
             <SplitButton Class="@($"{_rootClassName}__save")" OnClick="SubmitAsync" Title="@($"Save for {_host.Name}")">
                 <Text><Icon Name="person-badge" /> Save for @_host.Name</Text>
                 <Buttons>
-                    <button type="button" @onclick="SaveToVenueAsync"><Icon Name="geo-alt-fill" /> Save to @Venue!.Name</button>
+                    <button type="button" @onclick="() => RunSaveAsync(SaveToVenueAsync)"><Icon Name="geo-alt-fill" /> Save to @Venue!.Name</button>
                 </Buttons>
             </SplitButton>
         }

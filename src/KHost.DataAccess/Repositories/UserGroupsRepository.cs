@@ -61,6 +61,10 @@ internal class UserGroupsRepository : BaseSearchableRepository<KHostUserGroup>, 
     protected override IReadOnlyDictionary<string, Expression<Func<KHostUserGroup, object>>> SortColumns => _sortColumns;
     protected override Expression<Func<KHostUserGroup, object>> DefaultSortExpression => g => EF.Property<string>(g, EntityFolding.NameFolded);
 
+    protected override string Noun => "group";
+
+    protected override string ReferenceName => "GROUP";
+
     protected override IQueryable<KHostUserGroup> ApplySearchFilters(IQueryable<KHostUserGroup> queryable, string query)
     {
         if (string.IsNullOrWhiteSpace(query))

@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { createFakeDom } = require('./fake-dom.js');
 
 const scriptPath = path.resolve(__dirname, '..', '..', 'KHost.UserInterface', 'wwwroot', 'js', 'settings-search.js');
 
@@ -142,4 +143,30 @@ test('no match says so, quoting what was typed', () => {
 
 test('curly and straight quotes match each other', () => {
     assert.equal(search.filter(model, 'singer’s').shown, 1);
+});
+
+/// A dialog opened from inside another (Edit Venue's "Edit singer queue rotation strategy") is drawn
+/// inside it, so its sections sit inside the outer dialog's settings. The outer search must leave
+/// them alone: it hid the inner dialog's Mode section and the rows that didn't match.
+test('a search covers its own dialog, not one opened inside it', () => {
+    const { element } = createFakeDom();
+    const nest = (parent, className) => { const el = element(); el.className = className; parent.appendChild(el); return el; };
+    const venue = element(); venue.className = 'kh-dialog kh-venue-edit-dialog';
+    const box = nest(venue, 'kh-settings-search');
+    const form = nest(venue, 'kh-venue-settings');
+    const own = nest(form, 'kh-venue-settings__section');
+    const rotation = nest(nest(form, 'kh-scrim'), 'kh-dialog kh-singer-queue-dialog');
+    const inner = nest(rotation, 'kh-venue-settings__section');
+
+    assert.equal(search.ownedBy(box, own), true);
+    assert.equal(search.ownedBy(box, inner), false);
+});
+
+test('on a page with no dialog (App Settings), everything on it is the search\'s own', () => {
+    const { element } = createFakeDom();
+    const page = element(); page.className = 'kh-app-settings';
+    const box = element(); box.className = 'kh-settings-search'; page.appendChild(box);
+    const panel = element(); panel.className = 'kh-app-settings__panel'; page.appendChild(panel);
+
+    assert.equal(search.ownedBy(box, panel), true);
 });

@@ -12,6 +12,14 @@ window.showVenueErrors = function(selector) {
     const message = dialog && dialog.querySelector('.kh-venue-area .validation-message');
     if (!message) return;
 
+    // A search hiding the field hides its message with it, and Save would seem to do nothing: the
+    // error wins, so the search is cleared (through the box, as the clear button does).
+    const search = dialog.querySelector('.kh-settings-search__input');
+    if (search && search.value && message.closest('[data-kh-search-hidden]')) {
+        search.value = '';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
     const area = message.closest('.kh-venue-area');
     if (!area.classList.contains('kh-venue-area--active')) {
         const button = dialog.querySelector('[data-area="' + area.dataset.area + '"]:not(.kh-venue-area)');

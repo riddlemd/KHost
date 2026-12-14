@@ -36,7 +36,7 @@
 
         @if (_allowAliases)
         {
-            <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync" class="@($"{_rootClassName}__alias")">
+            <EditForm EditContext="EditContext" OnValidSubmit="SubmitAsync" class="@($"{_rootClassName}__alias")">
                 <DataAnnotationsValidator />
 
                 <label for="edit-performance-sung-as" class="kh-form-label">Singing As</label>

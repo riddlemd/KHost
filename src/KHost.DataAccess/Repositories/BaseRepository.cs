@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Linq.Expressions;
+using System.Text.RegularExpressions;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories.Components;
@@ -10,7 +12,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KHost.DataAccess.Repositories;
 
-internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryModel
+internal abstract partial class BaseRepository<T> : IRepository<T> where T : RepositoryModel
 {
     private static readonly string _entityTypeName = typeof(T).Name;
 
@@ -39,6 +41,49 @@ internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryM
         => ex.InnerException is SqliteException { SqliteErrorCode: SqliteConstraintViolation } sqlite
            && sqlite.Message.Contains(columns, StringComparison.Ordinal);
 
+    /// <summary>What one of these is called in a sentence: "There is already a <i>venue</i> called …".</summary>
+    protected virtual string Noun => _entityTypeName.Replace("KHost", "").ToLowerInvariant();
+
+    /// <summary>The middle of the reference code: KH-<i>VENUE</i>-NAME-TAKEN.</summary>
+    protected virtual string ReferenceName => _entityTypeName.Replace("KHost", "").ToUpperInvariant();
+
+    /// <summary>What to do about a value already in use.</summary>
+    protected virtual string TakenSuggestion(string field) => $"Pick a {field.ToLowerInvariant()} no other {Noun} uses.";
+
+    /// <summary>A save refused because one of the entity's unique columns already holds its value,
+    /// said as the host can act on it and against the field it names; null for any other failure.</summary>
+    /// <remarks>Every table gets this from here, so a new unique column needs no code of its own. A
+    /// folded column (<c>NameFolded</c>) is reported as the field it folds. A column the entity has no
+    /// property for (a join key), or its own key, is not the host's to correct and stays untranslated.</remarks>
+    protected KHostException? Taken(DbUpdateException ex, T entity)
+    {
+        if (ex.InnerException is not SqliteException { SqliteErrorCode: SqliteConstraintViolation } sqlite)
+            return null;
+
+        var failed = UniqueColumn().Match(sqlite.Message);
+        if (!failed.Success)
+            return null;
+
+        var column = failed.Groups["column"].Value;
+        var field = column.EndsWith(EntityFolding.FoldedSuffix, StringComparison.Ordinal) ? column[..^EntityFolding.FoldedSuffix.Length] : column;
+        // The key clashing is a program error, not a value the host chose.
+        if (field == nameof(RepositoryModel.Id) || typeof(T).GetProperty(field)?.GetValue(entity) is not { } value)
+            return null;
+
+        var whatHappened = field == "Name"
+            ? $"There is already a {Noun} called “{value}”."
+            : $"There is already a {Noun} with that {field.ToLowerInvariant()}.";
+
+        return new KHostException(whatHappened, TakenSuggestion(field), $"KH-{ReferenceName}-{field.ToUpperInvariant()}-TAKEN", ex)
+        {
+            Field = field,
+        };
+    }
+
+    /// <summary>SQLite's "UNIQUE constraint failed: Table.Column[, Table.Column…]": the first column.</summary>
+    [GeneratedRegex(@"UNIQUE constraint failed: \w+\.(?<column>\w+)")]
+    private static partial Regex UniqueColumn();
+
     public virtual async Task<T> CreateAsync(T entity)
     {
         using var context = await ContextFactory.CreateDbContextAsync();
@@ -48,6 +93,10 @@ internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryM
         try
         {
             await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (Taken(ex, entity) is { } taken)
+        {
+            throw taken;
         }
         catch (Exception ex)
         {
@@ -75,6 +124,10 @@ internal abstract class BaseRepository<T> : IRepository<T> where T : RepositoryM
         try
         {
             await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (Taken(ex, entity) is { } taken)
+        {
+            throw taken;
         }
         catch (Exception ex)
         {

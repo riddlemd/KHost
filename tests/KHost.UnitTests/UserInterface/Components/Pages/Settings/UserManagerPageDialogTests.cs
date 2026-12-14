@@ -57,7 +57,8 @@ public class UserManagerPageDialogTests : BunitContext
         Services.AddSingleton<IMessageBroker>(broker);
     }
 
-    /// <summary>The name is the host's to correct, so nothing else typed into the dialog is lost.</summary>
+    /// <summary>The name is the host's to correct, so nothing else typed into the dialog is lost. The
+    /// store's refusal is said under the Name box; names ignore case, so "ADA" is Ada's.</summary>
     [Fact]
     public async Task RenamingToATakenName_KeepsTheDialogOpenWithTheWarning()
     {
@@ -69,12 +70,13 @@ public class UserManagerPageDialogTests : BunitContext
         await page.FindAll("tr").First(r => r.TextContent.Contains("Bob")).QuerySelector(".kh-singer-manager__edit-btn")!.ClickAsync(new());
 
         host.WaitForAssertion(() => Assert.Single(host.FindAll(".kh-user-edit-dialog")));
-        host.Find(".kh-user-edit-dialog input.kh-form-control").Change("Ada");
+        host.Find(".kh-user-edit-dialog input.kh-form-control").Change("ADA");
         await host.Find(".kh-user-edit-dialog__save-btn").ClickAsync(new());
 
-        _flash.Received(1).Show(Arg.Is<string>(s => s.Contains("Ada")), FlashType.Warning);
+        host.WaitForAssertion(() => Assert.Contains("There is already a singer called “ADA”.",
+            host.Find(".kh-user-edit-dialog .validation-message").TextContent));
         Assert.Single(host.FindAll(".kh-user-edit-dialog"));
-        Assert.Equal("Ada", host.Find(".kh-user-edit-dialog input.kh-form-control").GetAttribute("value"));
+        Assert.Equal("ADA", host.Find(".kh-user-edit-dialog input.kh-form-control").GetAttribute("value"));
         Assert.Equal(["Ada", "Bob"], (await _users.ReadAllAsync(1, 10)).Items.Select(u => u.Name).Order().ToArray());
     }
 

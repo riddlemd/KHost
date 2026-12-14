@@ -180,4 +180,69 @@ public class DialogHostSaveTests : BunitContext
         host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-error-dialog")));
         Assert.Equal((1, 1), (retries, closes));
     }
+    /// <summary>A second click lands while the first answer is still being carried out: the caller
+    /// hears one answer (one delete, one tip), never two.</summary>
+    [Fact]
+    public async Task Confirm_PressedAgainWhileTheFirstRuns_ConfirmsOnce()
+    {
+        var host = Render<DialogHost>();
+        var confirms = 0;
+        var hold = new TaskCompletionSource();
+
+        await _dialogService.ShowConfirmationAsync("Remove Ada?", async () => { confirms++; await hold.Task; });
+        var button = host.Find(".kh-confirmation-dialog__confirm-btn");
+
+        var first = button.ClickAsync(new());
+        var second = button.ClickAsync(new());
+        hold.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-confirmation-dialog")));
+        Assert.Equal(1, confirms);
+    }
+
+    [Fact]
+    public async Task Submit_PressedAgainWhileTheFirstRuns_SubmitsOnce()
+    {
+        var host = Render<DialogHost>();
+        var submits = 0;
+        var hold = new TaskCompletionSource();
+
+        await _dialogService.RequestTextPromptAsync(
+            "Sign in", null, [new TextPromptField("login", "Login")],
+            onSubmit: async _ => { submits++; await hold.Task; });
+        host.Find("#kh-text-prompt-dialog-login").Input("host@example.com");
+        var button = host.Find(".kh-text-prompt-dialog__submit-btn");
+
+        var first = button.ClickAsync(new());
+        var second = button.ClickAsync(new());
+        hold.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-text-prompt-dialog")));
+        Assert.Equal(1, submits);
+    }
+
+    /// <summary>A save the store refused leaves the dialog open on what was typed; Save then tries
+    /// again rather than being taken for an answer already given.</summary>
+    [Fact]
+    public async Task ARefusedSave_CanBeTriedAgain()
+    {
+        var host = Render<DialogHost>();
+        var saves = 0;
+
+        await _dialogService.RequestEditAsync(
+            new KHostUserGroup { Id = Guid.NewGuid(), Name = "Staff" },
+            onSave: _ => ++saves == 1
+                ? throw new KHostException("That name is taken.", "Pick another.", "KH-TEST")
+                : Task.CompletedTask);
+
+        await host.Find(".kh-user-group-edit-dialog__save-btn").ClickAsync(new());
+        Assert.Single(host.FindAll(".kh-user-group-edit-dialog"));
+
+        await host.Find(".kh-user-group-edit-dialog__save-btn").ClickAsync(new());
+
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".kh-user-group-edit-dialog")));
+        Assert.Equal(2, saves);
+    }
 }

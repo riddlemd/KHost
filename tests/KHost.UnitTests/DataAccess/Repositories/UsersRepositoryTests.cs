@@ -32,8 +32,10 @@ public class UsersRepositoryTests : IDisposable
 
         var taken = await Assert.ThrowsAsync<KHostException>(() => _repository.CreateAsync(User("admin")));
 
-        Assert.Contains("admin", taken.WhatHappened);
+        Assert.Equal("There is already a singer called “admin”.", taken.WhatHappened);
+        Assert.Equal("Names ignore case and accents, so pick one that differs by more than those.", taken.Suggestion);
         Assert.Equal("KH-USER-NAME-TAKEN", taken.ReferenceCode);
+        Assert.Equal("Name", taken.Field);
     }
 
     [Fact]

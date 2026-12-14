@@ -1,4 +1,3 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
@@ -31,7 +30,6 @@ public partial class EditVenueDialog : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IHostsService Hosts { get; set; } = default!;
 
     private bool _isNew;
@@ -41,7 +39,7 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     // The venue's own model as the dialog opened, with a host picked: what "Save to" the venue
     // starts from, so rows nobody changed keep the venue's values rather than the host's.
-    private EditVenueModel? _venueOwn;
+    private NewVenueDefaults _defaults = default!;
     private HostSelection? _host;
     private HostOverrideContext? _overrides;
 
@@ -111,14 +109,13 @@ public partial class EditVenueDialog : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         _isNew = Venue is null;
-        var defaults = NewVenueDefaults.From(AppSettings.Current);
+        var defaults = _defaults = NewVenueDefaults.From(AppSettings.Current);
         _model = EditVenueModel.From(Venue, defaults);
         EditContext = new EditContext(_model);
 
         if (Venue is { } venue && Hosts.Selected is { } host)
         {
             _host = host;
-            _venueOwn = EditVenueModel.From(venue, defaults);
             _model = Tidied(EditVenueModel.From(WithHostSettings(venue, host), defaults));
             EditContext = new EditContext(_model);
             _overrides = new HostOverrideContext(host.Name, host.Keys, () => _model,
@@ -147,28 +144,20 @@ public partial class EditVenueDialog : IAsyncDisposable
         var (host, overrides) = (_host!, _overrides!);
 
         // The venue as it was, with every changed row and the venue's own fields as now set.
-        var venueModel = _venueOwn!;
+        var venueModel = VenueAsOpened();
         foreach (var field in overrides.ChangedFields().Concat(VenueOwnFields))
             Copy(field, _model, venueModel);
 
-        if (!await SaveVenueAsync(venueModel))
-            return;
+        await SaveVenueAsync(venueModel);
 
-        // The host loses each changed row (so tonight shows what was saved) and each dropped one.
-        var kept = host.Keys.Where(key => !EditVenueModel.SettingsKeys.Values.Contains(key) || overrides.KeepsSaved(key))
-            .Except(overrides.ChangedKeys())
-            .ToList();
-        if (kept.Count == host.Keys.Count())
-            return;
-
-        var own = new JsonObject();
-        foreach (var key in kept)
-            own[key] = host.Overrides[key]?.DeepClone();
-        await Hosts.SaveOverridesAsync(host.Id, own);
+        // The host loses each changed row (so tonight shows what was saved) and each dropped one;
+        // whatever else they keep stays, as stored now.
+        await Hosts.UpdateOverridesAsync(host.Id, [], released: [.. overrides.ChangedKeys(), .. overrides.DroppedKeys()]);
     }
 
-    /// <summary>Stores <paramref name="model"/> as the venue; false when the store refused it.</summary>
-    private async Task<bool> SaveVenueAsync(EditVenueModel model)
+    /// <summary>Stores <paramref name="model"/> as the venue. A refusal (a taken name) is left to throw,
+    /// which ends the save: <see cref="EditDialogBase.RunSaveAsync"/> says it under the field.</summary>
+    private async Task SaveVenueAsync(EditVenueModel model)
     {
         // Applied to a copy, never to Venue itself: a save the caller ends up refusing must leave
         // nothing half-edited on the instance the rest of the app is still showing.
@@ -188,62 +177,47 @@ public partial class EditVenueDialog : IAsyncDisposable
 
         model.ApplyTo(venue);
 
-        // DialogHost closes after awaiting this itself; closing again here would also fire
-        // OnClose's onCancel, marking a successful save as a cancel.
-        try
-        {
-            await OnSave.InvokeAsync(venue);
-        }
-        catch (KHostException refused)
-        {
-            // A name another venue has: the host's to correct, here, with every other section's
-            // edits and the screen's draft kept. DialogHost closes only after a save returns.
-            Flash.Show(refused.WhatHappened, FlashType.Warning);
-            return false;
-        }
+        await OnSave.InvokeAsync(venue);
 
         // After the save, so the screen goes from the draft straight to the same layout saved.
         await ClearDraftAsync();
-        return true;
     }
 
-    /// <summary>Only the host's own settings: kept as saved, or as now set where changed or new. The
-    /// venue is written only when its own fields (name, Enabled, notes) changed, and then with its
-    /// own settings as they were.</summary>
+    /// <summary>The host's: each changed row becomes theirs. The venue is written only when its own
+    /// fields (name, Enabled, notes) changed, and then with its own settings as they were.</summary>
     private async Task SaveForHostAsync()
     {
         var (host, overrides, venue) = (_host!, _overrides!, Venue!);
 
         // The caller is handed the venue to store only when its own fields changed; else null.
-        var venueChanged = VenueOwnFields.Any(field => !Same(field, _model, _venueOwn!));
+        var opened = VenueAsOpened();
+        var venueChanged = VenueOwnFields.Any(field => !Same(field, _model, opened));
         if (venueChanged)
         {
-            var venueModel = _venueOwn!;
+            var venueModel = VenueAsOpened();
             foreach (var field in VenueOwnFields)
                 Copy(field, _model, venueModel);
 
-            if (!await SaveVenueAsync(venueModel))
-                return;
+            // A refusal (a taken name) stops here: nothing is saved for the host either.
+            await SaveVenueAsync(venueModel);
         }
 
+        // Each changed row becomes theirs and each dropped one follows the venue again; whatever else
+        // they keep stays, as stored now (another console may have changed it meanwhile).
         var applied = WithHostSettings(venue, host);
         _model.ApplyTo(applied);
-
-        var changed = overrides.ChangedKeys();
-        var own = VenueSettingsOverrides.Pick(applied.Settings, changed);
-        foreach (var key in overrides.HostKeys().Except(changed))
-            own[key] = host.Overrides[key]?.DeepClone();
-
-        // Anything of theirs this dialog has no row for is theirs still.
-        foreach (var key in host.Keys.Where(key => !EditVenueModel.SettingsKeys.Values.Contains(key)))
-            own[key] = host.Overrides[key]?.DeepClone();
-
-        await Hosts.SaveOverridesAsync(host.Id, own);
+        await Hosts.UpdateOverridesAsync(host.Id, VenueSettingsOverrides.Pick(applied.Settings, overrides.ChangedKeys()),
+            released: overrides.DroppedKeys());
 
         // Null: nothing for the caller to store. DialogHost closes after it.
         if (!venueChanged)
             await OnSave.InvokeAsync(null!);
     }
+
+    /// <summary>A new copy of the venue as the dialog opened on it, for one save to fill in.</summary>
+    /// <remarks>Never the held one: a save the store refuses (a taken name) would leave its rows in
+    /// it, and the next save, the other way, would carry them into the venue.</remarks>
+    private EditVenueModel VenueAsOpened() => EditVenueModel.From(Venue!, _defaults);
 
     /// <summary>The fields that are the venue's alone, never a host's: every field not a setting.</summary>
     private static readonly IReadOnlyList<string> VenueOwnFields = [.. typeof(EditVenueModel).GetProperties()

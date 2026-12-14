@@ -143,8 +143,8 @@
         return rows;
     }
 
-    function index(profile, content) {
-        return [...content.querySelectorAll(profile.section)].map((el) => {
+    function index(profile, content, owns) {
+        return [...content.querySelectorAll(profile.section)].filter(owns).map((el) => {
             const titleEl = el.querySelector(profile.title);
             const units = profile.rows(el).map((els) => {
                 const nameEls = els.flatMap((e) => (e.matches(NAMES) ? [e] : [...e.querySelectorAll(NAMES)]));
@@ -190,6 +190,13 @@
         return ranges;
     }
 
+    /// Whether el is part of what box searches: in the same dialog (or, on a page, in none). A dialog
+    /// opened from inside another (Edit Venue's queue rotation) is drawn inside it, and its settings
+    /// are not the outer search's to hide or count.
+    function ownedBy(box, el) {
+        return el.closest('.kh-dialog') === box.closest('.kh-dialog');
+    }
+
     function setHidden(el, hidden) {
         if (hidden) el.setAttribute(HIDDEN, '');
         else el.removeAttribute(HIDDEN);
@@ -203,6 +210,8 @@
         const doc = box.ownerDocument;
         const scope = () => box.closest(profile.scope);
         const content = () => scope() && scope().querySelector(profile.content);
+
+        const owns = (el) => ownedBy(box, el);
 
         const controller = { ranges: [] };
         controllers.add(controller);
@@ -224,7 +233,7 @@
             if (!area) return;
             running = true;
             try {
-                const sections = index(profile, area);
+                const sections = index(profile, area, owns);
                 const result = filter(sections, input.value);
                 box.classList.toggle('kh-settings-search--active', input.value.length > 0);
                 controller.ranges = [];
@@ -255,13 +264,13 @@
                 if (profile.areas) {
                     area.setAttribute(SEARCHING, '');
                     for (const a of area.querySelectorAll(profile.areas)) {
-                        const inside = [...a.querySelectorAll(profile.section)];
+                        const inside = [...a.querySelectorAll(profile.section)].filter(owns);
                         setHidden(a, inside.length > 0 && inside.every((el) => el.hasAttribute(HIDDEN)));
                     }
                 }
 
                 for (const selector of profile.hideWhileSearching)
-                    for (const el of scope().querySelectorAll(selector)) setHidden(el, true);
+                    for (const el of scope().querySelectorAll(selector)) if (owns(el)) setHidden(el, true);
 
                 count.textContent = summary(result, input.value);
                 redrawHighlights();
@@ -325,12 +334,12 @@
                 clear.removeEventListener('click', onClear);
                 doc.removeEventListener('keydown', onDocumentKey);
                 const area = content();
-                if (area) restore(index(profile, area));
+                if (area) restore(index(profile, area, owns));
                 controllers.delete(controller);
                 redrawHighlights();
             },
         };
     }
 
-    root.KHostSettingsSearch = { attach, filter, summary, stem, normalize };
+    root.KHostSettingsSearch = { attach, filter, summary, stem, normalize, ownedBy };
 })(typeof window !== 'undefined' ? window : globalThis);

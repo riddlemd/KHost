@@ -53,12 +53,6 @@ public sealed class HostOverrideContext
     public bool IsOverridden(string field)
         => EditVenueModel.SettingsKeyOf(field) is { } key && KeepsSaved(key);
 
-    /// <summary>Every setting that is the host's once Save stores it for them: kept, plus changed.</summary>
-    public IReadOnlyList<string> HostKeys()
-        => [.. EditVenueModel.SettingsKeys
-            .Where(pair => KeepsSaved(pair.Value) || Changed(pair.Key))
-            .Select(pair => pair.Value)];
-
     /// <summary>The settings changed since the dialog opened.</summary>
     public IReadOnlyList<string> ChangedKeys()
         => [.. EditVenueModel.SettingsKeys.Where(pair => Changed(pair.Key)).Select(pair => pair.Value)];
@@ -66,6 +60,9 @@ public sealed class HostOverrideContext
     /// <summary>The dialog fields of the settings changed since the dialog opened.</summary>
     public IReadOnlyList<string> ChangedFields()
         => [.. EditVenueModel.SettingsKeys.Keys.Where(Changed)];
+
+    /// <summary>The settings handed back with "↩ Venue's" since the dialog opened.</summary>
+    public IReadOnlyList<string> DroppedKeys() => [.. _dropped];
 
     /// <summary>Whether the host keeps <paramref name="key"/> as saved and undropped.</summary>
     public bool KeepsSaved(string key) => _saved.Contains(key) && !_dropped.Contains(key);
