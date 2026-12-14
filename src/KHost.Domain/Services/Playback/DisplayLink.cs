@@ -66,9 +66,20 @@ internal sealed class DisplayLink
     /// <summary>Whether the display carrying the song can ride it down rather than cut it.</summary>
     /// <remarks>A device that has not listed itself yet is taken to fade: over-waiting is a pause
     /// nobody hears, while under-waiting cuts a song off mid-word.</remarks>
+    /// <remarks>A provider that throws reading it is taken to fade, for the same reason.</remarks>
     public bool CanFade()
-        => ConnectedDisplay.Find(All) is { } connected
-            && (connected.Device is null || connected.Device.SupportsFade);
+    {
+        try
+        {
+            return ConnectedDisplay.Find(All) is { } connected
+                && (connected.Device is null || connected.Device.SupportsFade);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read whether the connected display can fade; fading anyway");
+            return true;
+        }
+    }
 
     public void ForgetSession()
     {
@@ -98,17 +109,24 @@ internal sealed class DisplayLink
 
     /// <summary>Makes one call on whatever the song is coming out of.</summary>
     /// <remarks>A provider that throws is logged, never rethrown: the caller is moving the show on
-    /// and a display that has gone must not stop it.</remarks>
+    /// and a display that has gone must not stop it. Finding the display is inside that too, since
+    /// a provider can throw just being asked what is connected.</remarks>
     public async Task SendAsync(
         Func<IDisplayProvider, Task> call,
         [CallerArgumentExpression(nameof(call))] string what = "")
     {
-        if (ConnectedDisplay.Find(All) is not { } connected) return;
+        IDisplayProvider? provider = null;
 
-        try { await call(connected.Provider); }
+        try
+        {
+            if (ConnectedDisplay.Find(All) is not { } connected) return;
+
+            provider = connected.Provider;
+            await call(provider);
+        }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to send {Call} to {Provider}", what, connected.Provider.Name);
+            _logger.LogWarning(ex, "Failed to send {Call} to {Provider}", what, provider?.Name ?? "the connected display");
         }
     }
 

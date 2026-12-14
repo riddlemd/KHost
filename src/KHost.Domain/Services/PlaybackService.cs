@@ -894,11 +894,23 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         _broker.Announce(new PlaybackChanged());
 
-        await _link.SendAsync(display => display.StopAsync(fade));
+        try
+        {
+            await _link.SendAsync(display => display.StopAsync(fade));
 
-        if (fade > TimeSpan.Zero)
-            await Task.Delay(fade, _time);
+            if (fade > TimeSpan.Zero)
+                await Task.Delay(fade, _time);
+        }
+        finally
+        {
+            // Reached whatever the display did: left in Stopping, every later Stop returns at the
+            // top and the song never ends.
+            await FinishStopAsync(stop);
+        }
+    }
 
+    private async Task FinishStopAsync(int stop)
+    {
         // Play or Load during the fade supersedes this stop, and so does a later stop.
         if (State != PlaybackState.Stopping || Volatile.Read(ref _stopGeneration) != stop)
             return;
@@ -1446,11 +1458,18 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         if (!_clock.TryClaim(generation)) return;
 
-        // As a stop does, so the song's last frame comes down; unfaded, the song being over.
-        // Before EndedAsync, which may start a gap ad this would otherwise stop.
-        await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
-
-        ResetState();
+        try
+        {
+            // As a stop does, so the song's last frame comes down; unfaded, the song being over.
+            // Before EndedAsync, which may start a gap ad this would otherwise stop.
+            await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
+        }
+        finally
+        {
+            // Reached whatever the display did: only the reset releases the claim, and until it
+            // does every later conclusion is refused and the song plays on with nothing to end it.
+            ResetState();
+        }
 
         Logger.LogInformation("Playback concluded: {Why}", why);
 

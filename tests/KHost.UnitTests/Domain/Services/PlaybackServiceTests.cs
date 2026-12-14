@@ -2260,6 +2260,70 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(PlaybackState.Stopped, service.State);
     }
 
+    // --- a display plugin that throws when asked what is connected ---
+
+    /// <summary>Plays the song on a plugin display, then has that display throw on every read of its
+    /// device list, as a plugin whose connection broke mid-song can.</summary>
+    private async Task<Performance> PlayOnADisplayThatThenThrowsAsync(PlaybackService service, TimeSpan? duration = null)
+    {
+        ConnectScreens(0);
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+
+        var (performance, media) = CreatePerformance();
+        if (duration is { } length) media.Duration = length;
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        Assert.Equal(PlaybackState.Playing, service.State);
+
+        _display.Devices.Returns(_ => throw new InvalidOperationException("receiver connection broke"));
+        return performance;
+    }
+
+    /// <summary>Left in Stopping, every later Stop returns at its first line and the song never ends.</summary>
+    [Fact]
+    public async Task StopAsync_TheDisplayThrowsOnARead_StillEndsTheSong()
+    {
+        var performance = await PlayOnADisplayThatThenThrowsAsync(_service);
+
+        await _service.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+    }
+
+    /// <summary>The faded stop asks the display whether it can fade before anything else.</summary>
+    [Fact]
+    public async Task StopAsync_Faded_TheDisplayThrowsOnARead_StillEndsTheSong()
+    {
+        var fade = TimeSpan.FromSeconds(2);
+        using var service = MakeService(fade);
+        var performance = await PlayOnADisplayThatThenThrowsAsync(service);
+
+        var stop = service.StopAsync();
+        _clock.Advance(fade);
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, service.State);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+    }
+
+    /// <summary>The conclusion's claim is released only by the reset after it: a throw before that
+    /// left the song Playing with every later conclusion refused.</summary>
+    [Fact]
+    public async Task ClockEnd_TheDisplayThrowsOnARead_StillConcludesTheSong()
+    {
+        var performance = await PlayOnADisplayThatThenThrowsAsync(_service, TimeSpan.FromMilliseconds(1));
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        await _service.TickAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+    }
+
     // The host waits out the fade it asks for, so a receiver that cuts dead would otherwise buy
     // the room five seconds of silence before the queue moved on.
     [Fact]
