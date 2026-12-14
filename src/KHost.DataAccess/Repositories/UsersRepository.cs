@@ -23,45 +23,17 @@ internal class UsersRepository : BaseSearchableRepository<KHostUser, UserSearchO
     {
     }
 
-    private const string FoldedNameIndex = "Users.NameFolded";
 
     private const string ForeignKeyIndex = "UserForeignKeys.Source, UserForeignKeys.Key";
 
-    // Translated here rather than in the service: the constraint is a fact of this layer, and an
-    // untranslated DbUpdateException reaches Blazor as an unhandled exception and kills the circuit.
-    public override async Task<KHostUser> CreateAsync(KHostUser entity)
-    {
-        try
-        {
-            return await base.CreateAsync(entity);
-        }
-        catch (DbUpdateException ex) when (IsNameTaken(ex))
-        {
-            throw NameTaken(entity.Name, ex);
-        }
-    }
+    protected override string Noun => "singer";
 
-    public override async Task UpdateAsync(KHostUser entity)
-    {
-        try
-        {
-            await base.UpdateAsync(entity);
-        }
-        catch (DbUpdateException ex) when (IsNameTaken(ex))
-        {
-            throw NameTaken(entity.Name, ex);
-        }
-    }
-
-    private static bool IsNameTaken(DbUpdateException ex) => IsUniqueViolation(ex, FoldedNameIndex);
+    protected override string ReferenceName => "USER";
 
     // Names are matched folded, so "Mike" and "mike" collide and the message has to explain why a
     // name that looks free is not.
-    private static KHostException NameTaken(string name, Exception inner)
-        => new($"There is already a singer called “{name}”.",
-               "Names ignore case and accents, so pick one that differs by more than those.",
-               "KH-USER-NAME-TAKEN",
-               inner);
+    protected override string TakenSuggestion(string field)
+        => "Names ignore case and accents, so pick one that differs by more than those.";
 
     public async Task<KHostUser?> FindByNameAsync(string name)
     {

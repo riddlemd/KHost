@@ -1,3 +1,4 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Repositories;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,6 +15,33 @@ public class UserGroupsRepositoryTests : IDisposable
 
     public UserGroupsRepositoryTests()
         => _repository = new UserGroupsRepository(_database, NullLogger<BaseRepository<KHostUserGroup>>.Instance);
+
+    /// <summary>A group name already in use is the host's to correct: said plainly, against the Name
+    /// field, rather than as a database error that closes Edit Group.</summary>
+    [Fact]
+    public async Task CreateAsync_ATakenName_IsRefusedAgainstTheName()
+    {
+        await _repository.CreateAsync(new KHostUserGroup { Name = "Staff" });
+
+        var taken = await Assert.ThrowsAsync<KHostException>(() => _repository.CreateAsync(new KHostUserGroup { Name = "Staff" }));
+
+        Assert.Equal("There is already a group called “Staff”.", taken.WhatHappened);
+        Assert.Equal("KH-GROUP-NAME-TAKEN", taken.ReferenceCode);
+        Assert.Equal("Name", taken.Field);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_RenamingOntoATakenName_IsRefusedAgainstTheName()
+    {
+        await _repository.CreateAsync(new KHostUserGroup { Name = "Staff" });
+        var crew = await _repository.CreateAsync(new KHostUserGroup { Name = "Friday crew" });
+        crew.Name = "Staff";
+
+        var taken = await Assert.ThrowsAsync<KHostException>(() => _repository.UpdateAsync(crew));
+
+        Assert.Equal("Name", taken.Field);
+        Assert.Equal("Friday crew", (await _repository.ReadAsync(crew.Id))!.Name);
+    }
 
     [Fact]
     public async Task AddUserToGroupAsync_MakesTheUserAMember()
