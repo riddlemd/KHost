@@ -280,11 +280,21 @@ public partial class AppSettingsPage : IDisposable
         {
             _error = result.Error;
             Flash.Show(_error ?? "App settings were not saved.", FlashType.Warning);
-            // The refused toggle must not keep looking flipped.
-            _model = AppSettings.Current;
+            // A refused setting must not keep looking changed, but every other edit stays as typed to
+            // be saved again: putting back the whole page lost them all.
+            if (result.Field is { } field)
+                PutBack(field);
         }
 
         _restartRequired = AppSettings.RestartRequired;
         _saving = false;
+    }
+
+    /// <summary>Puts one setting back as stored; a name no setting has puts back nothing.</summary>
+    private void PutBack(string field)
+    {
+        // Qualified: the injected service is also called AppSettings on this page.
+        if (typeof(KHost.UserInterface.Services.AppSettings).GetProperty(field) is { CanRead: true, CanWrite: true } property)
+            property.SetValue(_model, property.GetValue(AppSettings.Current));
     }
 }

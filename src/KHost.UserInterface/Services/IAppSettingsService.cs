@@ -159,4 +159,10 @@ public interface IAppSettingsService
     Task SaveNewVenuePlaceholderImageAsync(Guid? mediaId, ImageScaling? scaling);
 }
 
-public sealed record AppSettingsSaveResult(bool Saved, string? Error = null);
+/// <summary>What a save of the page came to.</summary>
+/// <param name="Saved">False when the save was refused: nothing was written.</param>
+/// <param name="Error">Why it was refused, in words the host can act on.</param>
+/// <param name="Field">The <see cref="AppSettings"/> property the refusal is about, when it is about one
+/// setting: the page puts that one back and keeps everything else typed. Null for a refusal of the
+/// save as a whole.</param>
+public sealed record AppSettingsSaveResult(bool Saved, string? Error = null, string? Field = null);
