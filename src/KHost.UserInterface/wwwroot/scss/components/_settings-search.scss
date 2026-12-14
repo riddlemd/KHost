@@ -1,0 +1,11 @@
+// What settings-search.js hides and highlights. Global: the rows belong to other components, and the
+// attribute is one Blazor does not render, so a re-render leaves a search's hiding alone.
+[data-kh-search-hidden] {
+    display: none !important;
+}
+
+// Drawn over the page's own text (CSS Custom Highlight API); nothing is added to the markup.
+::highlight(kh-settings-search) {
+    background-color: color-mix(in srgb, var(--kh-primary-bright) 40%, transparent);
+    color: inherit;
+}

@@ -145,4 +145,12 @@ public class AppSettingsPageLayoutTests : BunitContext
         foreach (var id in ExpectedIds)
             Assert.NotNull(grid.QuerySelector($"#{id}"));
     }
+    /// <summary>The settings search sits in the page card's header, right of the title, above every panel.</summary>
+    [Fact]
+    public void TheSearch_SitsInThePageHeader()
+    {
+        var header = Render<AppSettingsPage>().Find(".kh-app-settings > .kh-card__header");
+
+        Assert.NotNull(header.QuerySelector(".kh-card__title + .kh-settings-search input[type=search]"));
+    }
 }

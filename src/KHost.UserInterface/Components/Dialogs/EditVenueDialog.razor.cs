@@ -73,10 +73,6 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     private string RootClass => HostMode ? $"{_rootClassName} {_rootClassName}--host" : _rootClassName;
 
-    private string TargetNote => HostMode
-        ? $"Changes are {_host!.Name}'s own, at every venue. The rest follows {Venue!.Name}."
-        : $"Changes are {Venue!.Name}'s. Rows marked {_host!.Name} use {_host.Name}'s value tonight.";
-
     protected override async Task OnInitializedAsync()
     {
         _isNew = Venue is null;

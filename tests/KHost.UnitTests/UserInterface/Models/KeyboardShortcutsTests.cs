@@ -40,6 +40,7 @@ public class KeyboardShortcutsTests
     [InlineData("ctrl", "alt", "enter")]
     [InlineData("ctrl", "backspace")]
     [InlineData("ctrl", "b")]
+    [InlineData("ctrl", "f")]
     [InlineData("esc")]
     [InlineData("alt", "←")]
     [InlineData("alt", "→")]

@@ -1,0 +1,84 @@
+// The box: a field with a magnifier inside its left edge and a clear button inside its right, which
+// shows only while there is something to clear. The count line beside it says what is shown.
+.kh-settings-search {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+
+    &__box {
+        position: relative;
+        display: flex;
+        align-items: center;
+        flex: 1 1 320px;
+        min-width: 160px;
+        max-width: 420px;
+    }
+
+    ::deep .kh-settings-search__icon {
+        position: absolute;
+        left: 9px;
+        font-size: 12px;
+        color: var(--kh-text-muted);
+        pointer-events: none;
+    }
+
+    &__input {
+        width: 100%;
+        height: var(--kh-control-height);
+        padding: 0 28px;
+        background: var(--kh-bg-input);
+        border: 1px solid var(--kh-border);
+        border-radius: var(--kh-radius);
+        color: var(--kh-text);
+        font: inherit;
+        font-size: 0.875rem;
+        font-weight: 400;
+        // It sits in card headers, which are uppercase with wide tracking; typing is not.
+        text-transform: none;
+        letter-spacing: normal;
+
+        &:focus {
+            outline: none;
+            border-color: var(--kh-primary-bright);
+        }
+
+        // The webview's own clear cross would sit beside ours.
+        &::-webkit-search-cancel-button {
+            display: none;
+        }
+    }
+
+    &__clear {
+        position: absolute;
+        right: 4px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: none;
+        color: var(--kh-text-muted);
+        cursor: pointer;
+
+        &:hover {
+            color: var(--kh-text);
+        }
+    }
+
+    &--active &__clear {
+        display: inline-flex;
+    }
+
+    &__count {
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: var(--kh-text-muted);
+        white-space: nowrap;
+        text-transform: none;
+        letter-spacing: normal;
+    }
+}
