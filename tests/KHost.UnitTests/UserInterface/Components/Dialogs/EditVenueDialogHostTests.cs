@@ -25,6 +25,7 @@ public class EditVenueDialogHostTests : BunitContext
     private const string ShowQueue = "#venue-show-queue-to-guests";
 
     private readonly IHostsService _hosts = Substitute.For<IHostsService>();
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
     private readonly Guid _mike = Guid.NewGuid();
     private readonly List<Venue?> _saves = [];
@@ -61,7 +62,15 @@ public class EditVenueDialogHostTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(plugins);
         Services.AddSingleton(_hosts);
+
+        _venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>())
+            .Returns(_ => new PaginatedResult<Venue> { Items = [_venue, TheLoft], TotalCount = 2 });
+        Services.AddSingleton(_venues);
     }
+
+    private static readonly Venue TheLoft = new() { Name = "The Loft" };
+
+    private const string NameBox = ".kh-venue-settings__section--head input";
 
     /// <summary>Mike, tonight's host, keeps his own lyrics offset.</summary>
     private void PickMike(JsonObject? overrides = null)
@@ -304,7 +313,7 @@ public class EditVenueDialogHostTests : BunitContext
     }
 
     /// <summary>A refused save, then a save the other way: the second writes only its own. "Save to"
-    /// refused (a taken name) once left the changed rows in the dialog's copy of the venue, so a
+    /// refused by the store (a name another console took a moment ago) once left the changed rows in the dialog's copy of the venue, so a
     /// "Save for Mike" after fixing the name put Mike's rows into the venue, for every host.</summary>
     [Fact]
     public async Task SaveToTheVenue_Refused_ThenSaveForTheHost_LeavesTheVenuesSettingsAlone()
@@ -316,12 +325,12 @@ public class EditVenueDialogHostTests : BunitContext
             .Add(p => p.Venue, _venue)
             .Add(p => p.OnSave, (Venue v) =>
             {
-                if (v?.Name == "The Loft") throw new KHostException("Name taken", "Pick another", "T-1");
+                if (v?.Name == "Bar 99") throw new KHostException("Name taken", "Pick another", "T-1");
                 _saves.Add(v);
             }));
 
         cut.Find(ShowQueue).Change(false);
-        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 99");
         await cut.Find(SaveToVenue).ClickAsync(new());
         cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
         await cut.Find(SaveForHost).ClickAsync(new());
@@ -342,11 +351,11 @@ public class EditVenueDialogHostTests : BunitContext
             .Add(p => p.Venue, _venue)
             .Add(p => p.OnSave, (Venue v) =>
             {
-                if (v?.Name == "The Loft") throw new KHostException("Name taken", "Pick another", "T-1");
+                if (v?.Name == "Bar 99") throw new KHostException("Name taken", "Pick another", "T-1");
                 _saves.Add(v);
             }));
 
-        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 99");
         await cut.Find(SaveForHost).ClickAsync(new());
         cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
         cut.Find(ShowQueue).Change(false);
@@ -357,6 +366,88 @@ public class EditVenueDialogHostTests : BunitContext
         Assert.Equal("Bar 22", venue.Name);
         Assert.False(venue.Settings.ShowQueueToGuests);
         Assert.Equal(40, venue.Settings.LyricsOffsetMilliseconds);
+    }
+
+    /// <summary>A name another venue has is said under the Name box before anything is saved, as
+    /// "Name is required" is.</summary>
+    [Fact]
+    public async Task Save_ANameAnotherVenueHas_IsSaidUnderTheName_AndNothingIsSaved()
+    {
+        var cut = Render();
+
+        cut.Find(NameBox).Change("The Loft");
+        await cut.Find(Save).ClickAsync(new());
+
+        Assert.Empty(_saves);
+        Assert.Contains("There is already a venue called “The Loft”.", cut.Find(".validation-message").TextContent);
+        // Shown as any refused Save is: the Venue area brought up and a search hiding it cleared.
+        Assert.Contains(JSInterop.Invocations, call => call.Identifier == "showVenueErrors");
+    }
+
+    [Fact]
+    public async Task Save_ItsOwnName_Saves()
+    {
+        var cut = Render();
+
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(Save).ClickAsync(new());
+
+        Assert.Single(_saves);
+    }
+
+    /// <summary>Venue names are unique exactly as typed (the store's rule): "the loft" is not "The Loft".</summary>
+    [Fact]
+    public async Task Save_ANameDifferingOnlyInCase_Saves()
+    {
+        var cut = Render();
+
+        cut.Find(NameBox).Change("the loft");
+        await cut.Find(Save).ClickAsync(new());
+
+        Assert.Single(_saves);
+    }
+
+    [Fact]
+    public async Task Save_AfterChangingATakenName_TriesAgain()
+    {
+        var cut = Render();
+        cut.Find(NameBox).Change("The Loft");
+        await cut.Find(Save).ClickAsync(new());
+
+        cut.Find(NameBox).Change("Bar 22");
+        Assert.Empty(cut.FindAll(".validation-message"));
+        await cut.Find(Save).ClickAsync(new());
+
+        Assert.Equal("Bar 22", Assert.IsType<Venue>(Assert.Single(_saves)).Name);
+    }
+
+    /// <summary>Every save path asks first: "Save for Mike" with a taken rename saves nothing for him.</summary>
+    [Fact]
+    public async Task SaveForTheHost_ATakenRename_IsSaidUnderTheName_AndNothingIsSaved()
+    {
+        PickMike();
+        var cut = Render();
+
+        cut.Find(NameBox).Change("The Loft");
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(SaveForHost).ClickAsync(new());
+
+        Assert.Empty(_saves);
+        await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+        Assert.Contains("There is already a venue called “The Loft”.", cut.Find(".validation-message").TextContent);
+    }
+
+    [Fact]
+    public async Task SaveToTheVenue_ATakenRename_IsSaidUnderTheName_AndNothingIsSaved()
+    {
+        PickMike();
+        var cut = Render();
+
+        cut.Find(NameBox).Change("The Loft");
+        await cut.Find(SaveToVenue).ClickAsync(new());
+
+        Assert.Empty(_saves);
+        Assert.Contains("There is already a venue called “The Loft”.", cut.Find(".validation-message").TextContent);
     }
 
     [Fact]
