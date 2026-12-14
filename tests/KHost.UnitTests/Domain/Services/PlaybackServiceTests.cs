@@ -6271,7 +6271,7 @@ public class PlaybackServiceTests : IDisposable
         await VenueOutroStopAsync(3);
         await PlayToAsync(service, TimeSpan.FromSeconds(6));
         await WaitUntilAsync(() => _timedLyrics.ReceivedCalls().Count() > readsBefore);
-        await Task.Delay(50);
+        await service.LastWordReading.WaitAsync(TimeSpan.FromSeconds(5));
 
         await PlayToAsync(service, TimeSpan.FromSeconds(12.9));
         Assert.Equal(PlaybackState.Playing, service.State);

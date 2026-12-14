@@ -798,16 +798,20 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _sound.ScheduleRebuild();
     }
 
+    /// <summary>The words read started by <see cref="ReadLastWordIfSwitchedOn"/>, done once it has landed.</summary>
+    internal Task LastWordReading { get; private set; } = Task.CompletedTask;
+
     /// <summary>The outro stop switched on mid-song (the dashboard toggle) applies to that song too:
     /// its words are read once, off the tick, and the stop counts from them as at load.</summary>
     private void ReadLastWordIfSwitchedOn()
     {
+        // Kept so a test can wait for the read to land instead of guessing how long it takes.
         if (_lastWordRead || OutroStopSeconds <= 0 || CurrentPerformance is null
             || CurrentMedia is not { } media)
             return;
 
         _lastWordRead = true;
-        _ = Task.Run(async () =>
+        LastWordReading = Task.Run(async () =>
         {
             var lastWord = await LastWordEndAsync(media);
             if (ReferenceEquals(media, CurrentMedia))
