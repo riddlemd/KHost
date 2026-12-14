@@ -499,12 +499,12 @@ namespace KHost.DataAccess.Migrations
                     b.Property<int>("Brightness")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Colour")
+                    b.Property<string>("Color")
                         .IsRequired()
                         .HasMaxLength(7)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("ColourScheme")
+                    b.Property<int>("ColorScheme")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Position")
@@ -669,6 +669,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("BreakMusicDuringSong");
 
+                            b1.Property<double?>("BreakMusicFadeSeconds");
+
                             b1.Property<Guid?>("BreakMusicPoolId");
 
                             b1.Property<bool>("ClearQueueOnClose");
@@ -764,6 +766,10 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<string>("NextSingerWordEdgeColor");
 
                             b1.Property<TimeOnly?>("NightEndsAt");
+
+                            b1.Property<int?>("OutroStopLastSeconds");
+
+                            b1.Property<int?>("OutroStopSeconds");
 
                             b1.Property<bool>("PromptBeforeRemovingPerformance");
 

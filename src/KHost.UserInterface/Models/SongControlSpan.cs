@@ -1,6 +1,6 @@
 namespace KHost.UserInterface.Models;
 
-/// <summary>Where a control's coloured span starts and ends, as fractions of its travel.</summary>
+/// <summary>Where a control's colored span starts and ends, as fractions of its travel.</summary>
 /// <remarks>Shared by the slider and dial so the same value never reads two ways.</remarks>
 public readonly record struct SongControlSpan(double From, double To, bool IsPositive, bool IsAtRest)
 {
@@ -24,9 +24,9 @@ public readonly record struct SongControlSpan(double From, double To, bool IsPos
         };
     }
 
-    /// <summary>Nothing at rest paints as transparent, not a zero-length coloured dash.</summary>
+    /// <summary>Nothing at rest paints as transparent, not a zero-length colored dash.</summary>
     /// <remarks>A round line cap draws a dot even on a zero-length dash.</remarks>
-    public string Colour => IsAtRest
+    public string Color => IsAtRest
         ? "transparent"
         : IsPositive ? "var(--kh-success)" : "var(--kh-danger)";
 

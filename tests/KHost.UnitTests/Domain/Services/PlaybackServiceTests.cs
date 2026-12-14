@@ -183,6 +183,7 @@ public class PlaybackServiceTests : IDisposable
         {
             _venue.Settings.StopFadeSeconds = stopFadeDuration.TotalSeconds;
             _venue.Settings.DefaultBackingVolume = defaultBackingVolume;
+            _venue.Settings.OutroStopSeconds = outroStopSeconds;
         }
 
         var services = Substitute.For<IServiceProvider>();
@@ -217,7 +218,6 @@ public class PlaybackServiceTests : IDisposable
             StreamRetireGrace = retireGrace ?? TimeSpan.Zero,
             // Most tests tick with no display reporting; the wait for one has its own tests.
             DisplayStartTimeout = displayStartTimeout ?? TimeSpan.Zero,
-            OutroStopSeconds = outroStopSeconds,
         }),
         _audioTracks,
         _mediaGate,
@@ -6103,7 +6103,7 @@ public class PlaybackServiceTests : IDisposable
         await PlayToAsync(service, TimeSpan.FromSeconds(5));
         var readsBefore = _timedLyrics.ReceivedCalls().Count();
 
-        _options.OutroStopSeconds = 3;
+        await VenueOutroStopAsync(3);
         await PlayToAsync(service, TimeSpan.FromSeconds(6));
         await WaitUntilAsync(() => _timedLyrics.ReceivedCalls().Count() > readsBefore);
         await Task.Delay(50);
@@ -6124,7 +6124,7 @@ public class PlaybackServiceTests : IDisposable
         await service.PlayAsync();
         await PlayToAsync(service, TimeSpan.FromSeconds(30));
 
-        _options.OutroStopSeconds = 3;
+        await VenueOutroStopAsync(3);
         await TickUntilStoppedAsync(service);
 
         Assert.Equal(PlaybackState.Stopped, service.State);
@@ -6140,7 +6140,7 @@ public class PlaybackServiceTests : IDisposable
         await service.PlayAsync();
         await PlayToAsync(service, TimeSpan.FromSeconds(11));
 
-        _options.OutroStopSeconds = 0;
+        await VenueOutroStopAsync(0);
         await PlayToAsync(service, TimeSpan.FromSeconds(30));
 
         Assert.Equal(PlaybackState.Playing, service.State);
@@ -6154,7 +6154,7 @@ public class PlaybackServiceTests : IDisposable
         await service.PlayAdAsync(new AdPlayback { Visual = CreateAd(), Duration = TimeSpan.FromSeconds(30) });
         var readsBefore = _timedLyrics.ReceivedCalls().Count();
 
-        _options.OutroStopSeconds = 3;
+        await VenueOutroStopAsync(3);
         _clock.Advance(TimeSpan.FromSeconds(5));
         await service.TickAsync();
         await Task.Delay(50);
@@ -6306,6 +6306,15 @@ public class PlaybackServiceTests : IDisposable
         => _queueService.Users.Returns([new KHostUser { Id = id, Name = name }]);
 
     private void VenueCrossfades(bool on) => _venue!.Settings.CrossfadeIntoBreakMusic = on;
+
+    /// <summary>The venue's "Stop after the last lyric" changed mid-song (Edit Venue or the bar's
+    /// toggle): saved, then announced, as a save is.</summary>
+    private async Task VenueOutroStopAsync(int seconds)
+    {
+        _venue!.Settings.OutroStopSeconds = seconds;
+        _broker.Announce(new SelectedVenueChanged());
+        await Task.Delay(20);
+    }
 
     private void ArrangeVenue(bool allowAliases) => _venue!.Settings.AllowAliases = allowAliases;
 

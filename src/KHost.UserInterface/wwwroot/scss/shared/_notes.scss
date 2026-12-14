@@ -20,7 +20,7 @@
         margin-top: 0.5em;
     }
 
-    /* Something actually wrong. Colour alone, not a filled block, so it doesn't drown neighbours;
+    /* Something actually wrong. Color alone, not a filled block, so it doesn't drown neighbours;
        danger-bright, not the subtle token, which these dark themes use as a background. */
     &--warning {
         color: var(--kh-danger-bright);

@@ -62,7 +62,7 @@ public class EditVenueDialogLyricProgressTests : BunitContext
     {
         var cut = Render(new Venue.VenueSettings { LyricProgress = mode });
 
-        Assert.Contains("Screen layout", cut.Find(PlacementNoteSelector).TextContent);
+        Assert.Contains("Layout", cut.Find(PlacementNoteSelector).TextContent);
         Assert.Empty(cut.FindAll("#venue-lyric-progress-position"));
         Assert.Empty(cut.FindAll("#venue-lyric-progress-size"));
     }

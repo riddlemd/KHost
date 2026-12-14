@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 // The strip under the header: the settings search, on the right.
 .kh-venue-edit-dialog__strip {
     display: flex;
@@ -9,5 +11,127 @@
         flex: 0 1 380px;
         justify-content: flex-end;
         margin-left: auto;
+    }
+}
+
+// The areas down the left, the area shown on the right, each scrolling on its own.
+.kh-venue-edit-dialog__shell {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    height: 100%;
+}
+
+.kh-venue-edit-dialog__rail {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.75rem 0.5rem;
+    border-right: 1px solid var(--kh-border);
+    background: var(--kh-bg-elevated);
+}
+
+.kh-venue-edit-dialog__area-btn {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kh-text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--kh-radius);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--kh-text);
+    }
+
+    &[aria-current="true"] {
+        color: var(--kh-text);
+        background: var(--kh-primary-subtle);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kh-success);
+        outline-offset: -2px;
+    }
+}
+
+.kh-venue-edit-dialog__area-name {
+    @include truncate.one-line;
+}
+
+.kh-venue-edit-dialog__area-count {
+    margin-left: auto;
+    padding: 1px 7px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--kh-text);
+    background: var(--kh-bg-card);
+    border: 1px solid var(--kh-border-bright);
+    border-radius: 999px;
+}
+
+.kh-venue-edit-dialog__jumps {
+    display: flex;
+    flex-direction: column;
+    margin: 2px 0 0.5rem;
+}
+
+.kh-venue-edit-dialog__jump {
+    padding: 0.2rem 0.6rem 0.2rem 2.1rem;
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    color: var(--kh-text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--kh-text);
+        background: var(--kh-bg-card);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kh-success);
+        outline-offset: -2px;
+    }
+}
+
+.kh-venue-edit-dialog__pane {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 1rem 1.25rem 1.5rem;
+}
+
+// A narrow window: the areas become a row of buttons above the settings, without the jumps.
+@media (max-width: 760px) {
+    .kh-venue-edit-dialog__shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .kh-venue-edit-dialog__rail {
+        flex-direction: row;
+        flex-wrap: wrap;
+        border-right: 0;
+        border-bottom: 1px solid var(--kh-border);
+    }
+
+    .kh-venue-edit-dialog__area-btn {
+        width: auto;
+    }
+
+    .kh-venue-edit-dialog__jumps {
+        display: none;
     }
 }

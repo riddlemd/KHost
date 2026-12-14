@@ -48,52 +48,52 @@ public class TimedLyricsServiceTests
         return venues;
     }
 
-    private static TimedLyrics OnePageNamingNoColours() => SomeLyrics() with
+    private static TimedLyrics OnePageNamingNoColors() => SomeLyrics() with
     {
         Pages = [new LyricPage { ShowFromSeconds = 1, ShowUntilSeconds = 5 }],
     };
 
-    /// <summary>What the timing leaves uncoloured takes the venue's theme, in the one place the
+    /// <summary>What the timing leaves uncolored takes the venue's theme, in the one place the
     /// screen and the burn-in both read through.</summary>
     [Fact]
-    public async Task GetTimedLyricsAsync_AVenueWithATheme_ColoursWhatTheTimingLeavesUnset()
+    public async Task GetTimedLyricsAsync_AVenueWithATheme_ColorsWhatTheTimingLeavesUnset()
     {
         var venues = VenueWith(new Venue.VenueSettings { ThemeHighlightColor = "#ff0000", ThemeTextColor = "#00ff00" });
 
-        var lyrics = await Service(venues, Provider(claims: true, answer: OnePageNamingNoColours())).GetTimedLyricsAsync(SourceFile);
+        var lyrics = await Service(venues, Provider(claims: true, answer: OnePageNamingNoColors())).GetTimedLyricsAsync(SourceFile);
 
         Assert.Equal((new LyricColor(255, 0, 0), new LyricColor(0, 255, 0)), (lyrics!.Pages[0].Active, lyrics.Pages[0].Inactive));
     }
 
-    /// <summary>Filled ahead of the colour-blind adjustment, which then works on the colours the room sees.</summary>
+    /// <summary>Filled ahead of the color-blind adjustment, which then works on the colors the room sees.</summary>
     [Fact]
-    public async Task GetTimedLyricsAsync_ColourBlindFriendly_SeparatesTheVenuesColours()
+    public async Task GetTimedLyricsAsync_ColorBlindFriendly_SeparatesTheVenuesColors()
     {
         var venues = VenueWith(new Venue.VenueSettings { ThemeHighlightColor = "#808080", ThemeTextColor = "#828282", ColorBlindFriendlyLyrics = true });
 
-        var lyrics = await Service(venues, Provider(claims: true, answer: OnePageNamingNoColours())).GetTimedLyricsAsync(SourceFile);
+        var lyrics = await Service(venues, Provider(claims: true, answer: OnePageNamingNoColors())).GetTimedLyricsAsync(SourceFile);
 
         Assert.NotNull(lyrics!.Pages[0].Active);
         Assert.NotEqual(new LyricColor(0x82, 0x82, 0x82), lyrics.Pages[0].Inactive);
     }
 
     [Fact]
-    public async Task GetTimedLyricsAsync_NoVenueSelected_LeavesTheTimingsColoursAlone()
+    public async Task GetTimedLyricsAsync_NoVenueSelected_LeavesTheTimingsColorsAlone()
     {
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().Returns((Venue?)null);
-        var answer = OnePageNamingNoColours();
+        var answer = OnePageNamingNoColors();
 
         Assert.Same(answer, await Service(venues, Provider(claims: true, answer: answer)).GetTimedLyricsAsync(SourceFile));
     }
 
-    /// <summary>A venue that cannot be read costs the song its venue colours, never its words.</summary>
+    /// <summary>A venue that cannot be read costs the song its venue colors, never its words.</summary>
     [Fact]
     public async Task GetTimedLyricsAsync_TheVenueCannotBeRead_ShowsTheWordsAsSupplied()
     {
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().ThrowsAsync(new InvalidOperationException("database gone"));
-        var answer = OnePageNamingNoColours();
+        var answer = OnePageNamingNoColors();
 
         Assert.Same(answer, await Service(venues, Provider(claims: true, answer: answer)).GetTimedLyricsAsync(SourceFile));
     }
@@ -249,7 +249,7 @@ public class TimedLyricsServiceTests
     };
 
     [Fact]
-    public async Task GetTimedLyricsAsync_ColorBlindFriendlyOff_LeavesConfusableColoursAlone()
+    public async Task GetTimedLyricsAsync_ColorBlindFriendlyOff_LeavesConfusableColorsAlone()
     {
         var answer = ConfusableDuet();
 
@@ -258,24 +258,24 @@ public class TimedLyricsServiceTests
         Assert.Same(answer, lyrics);
     }
 
-    /// <summary>The selected venue's setting: a venue that turns it on gets the moved colours.</summary>
+    /// <summary>The selected venue's setting: a venue that turns it on gets the moved colors.</summary>
     [Fact]
-    public async Task GetTimedLyricsAsync_TheVenueIsColourBlindFriendly_SeparatesConfusableColours()
+    public async Task GetTimedLyricsAsync_TheVenueIsColorBlindFriendly_SeparatesConfusableColors()
     {
         var venues = VenueWith(new Venue.VenueSettings { ColorBlindFriendlyLyrics = true });
 
         var lyrics = await Service(venues, Provider(claims: true, answer: ConfusableDuet())).GetTimedLyricsAsync(SourceFile);
 
-        // Both the screen and the burn-in read through here, so both draw the moved colours.
+        // Both the screen and the burn-in read through here, so both draw the moved colors.
         Assert.Equal(new LyricColor(0xFB, 0xFE, 0xFF), lyrics!.Pages[0].Inactive);
         Assert.Equal(new LyricColor(0xE2, 0xBD, 0xCC), lyrics.Pages[1].Inactive);
     }
 
-    /// <summary>A venue that leaves it off, or none selected, shows the song's own colours.</summary>
+    /// <summary>A venue that leaves it off, or none selected, shows the song's own colors.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetTimedLyricsAsync_NoColourBlindVenue_LeavesConfusableColoursAlone(bool venueSelected)
+    public async Task GetTimedLyricsAsync_NoColorBlindVenue_LeavesConfusableColorsAlone(bool venueSelected)
     {
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().Returns(venueSelected ? new Venue { Name = "The Bar" } : null);
@@ -465,12 +465,12 @@ public class TimedLyricsServiceTests
             Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = offset, MarqueeMessage = message, ColorBlindFriendlyLyrics = colorBlind },
         });
 
-    /// <summary>Colour-blind friendly turned on or off at the venue (Edit Venue, the Now Playing
+    /// <summary>Color-blind friendly turned on or off at the venue (Edit Venue, the Now Playing
     /// toggle, or another venue selected): the song already up is told.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task TheSelectedVenuesColourBlindSettingMoved_Announces(bool was)
+    public async Task TheSelectedVenuesColorBlindSettingMoved_Announces(bool was)
     {
         var (venues, announced, lifetime) = WatchedVenue(offset: 0, colorBlind: was);
         using var _ = lifetime;
@@ -483,7 +483,7 @@ public class TimedLyricsServiceTests
 
     /// <summary>A venue save that leaves it as it was moves no word, so says nothing.</summary>
     [Fact]
-    public async Task AVenueSaveThatKeepsTheColourBlindSetting_AnnouncesNothing()
+    public async Task AVenueSaveThatKeepsTheColorBlindSetting_AnnouncesNothing()
     {
         var (venues, announced, lifetime) = WatchedVenue(offset: 0, colorBlind: true);
         using var _ = lifetime;
@@ -570,7 +570,7 @@ public class TimedLyricsServiceTests
         var (monitor, announced, lifetime) = Watched();
         using var _ = lifetime;
 
-        monitor.Reload(new PlaybackService.ServiceOptions { OutroStopSeconds = 3, LeadInGraceSeconds = 5 });
+        monitor.Reload(new PlaybackService.ServiceOptions { LeadInGraceSeconds = 5 });
         Settled();
 
         Assert.Equal(0, announced());

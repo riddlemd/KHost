@@ -3,8 +3,8 @@ using KHost.Domain.Services;
 
 namespace KHost.UnitTests.Domain.Services;
 
-/// <summary>Which colours a colour-blind viewer would confuse, and how they are moved apart. Expected
-/// colours are the research script's own output for the same input, matched exactly.</summary>
+/// <summary>Which colors a color-blind viewer would confuse, and how they are moved apart. Expected
+/// colors are the research script's own output for the same input, matched exactly.</summary>
 public class ColorBlindSafeLyricsTests
 {
     private static LyricColor Hex(string hex) => new(
@@ -49,7 +49,7 @@ public class ColorBlindSafeLyricsTests
     }
 
     [Fact]
-    public void Separate_ASongInTheThemeColours_IsReturnedAsItIs()
+    public void Separate_ASongInTheThemeColors_IsReturnedAsItIs()
     {
         var lyrics = Song(Page(null, 0, 10, null, null));
 
@@ -136,7 +136,7 @@ public class ColorBlindSafeLyricsTests
     }
 
     [Fact]
-    public void Separate_AnUnsetColourThatDoesNotMove_StaysUnset()
+    public void Separate_AnUnsetColorThatDoesNotMove_StaysUnset()
     {
         var fixedUp = ColorBlindSafeLyrics.Separate(Duet("Lisa", "#FF0000", null, "(Adlib)", "#009D00", "#D2FFD2"));
 
@@ -145,7 +145,7 @@ public class ColorBlindSafeLyricsTests
     }
 
     [Fact]
-    public void Separate_AnUnsetColourThatHasToMove_IsSetExplicitly()
+    public void Separate_AnUnsetColorThatHasToMove_IsSetExplicitly()
     {
         // A left to the theme, B a shade off it: something of A's must change, and says so.
         var lyrics = Duet("A", null, null, "B", "#8659FA", "#FEFEFE");
@@ -159,7 +159,7 @@ public class ColorBlindSafeLyricsTests
     }
 
     [Fact]
-    public void Separate_GivesTheSameColoursEveryTime_WhicheverSingerAppearsFirst()
+    public void Separate_GivesTheSameColorsEveryTime_WhicheverSingerAppearsFirst()
     {
         var first = ColorBlindSafeLyrics.Separate(Duet("A", "#0B96CA", "#D7F2FD", "B", "#F52C77", "#FDD7E6"));
         var again = ColorBlindSafeLyrics.Separate(Duet("A", "#0B96CA", "#D7F2FD", "B", "#F52C77", "#FDD7E6"));
@@ -172,9 +172,9 @@ public class ColorBlindSafeLyricsTests
         Assert.Equal(Seen(first, "B"), Seen(swapped, "B"));
     }
 
-    /// <summary>The media gave two singers one colour, so they are meant to read as one singer.</summary>
+    /// <summary>The media gave two singers one color, so they are meant to read as one singer.</summary>
     [Fact]
-    public void Separate_SingersInTheSameColours_AreLeftAlike()
+    public void Separate_SingersInTheSameColors_AreLeftAlike()
     {
         var lyrics = Duet("A", "#0B96CA", "#FFFFFF", "B", "#0B96CA", "#FFFFFF");
 
@@ -206,7 +206,7 @@ public class ColorBlindSafeLyricsTests
     [Fact]
     public void PushApart_NeverDarkensBelowTheFloor()
     {
-        // White cannot rise, so everything rests on the other colour coming down.
+        // White cannot rise, so everything rests on the other color coming down.
         var (up, down) = ColorBlindSafeLyrics.PushApart(Hex("#FFFFFF"), Hex("#FFFFFF"));
 
         Assert.Equal(Hex("#FFFFFF"), up);

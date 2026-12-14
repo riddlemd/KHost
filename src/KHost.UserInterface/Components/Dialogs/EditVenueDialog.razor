@@ -15,90 +15,115 @@
         <CascadingValue Value="_overrides">
         <EditForm EditContext="EditContext" OnValidSubmit="SaveAsync" OnInvalidSubmit="OnInvalidSubmit" class="kh-venue-settings kh-venue-settings--columns">
             <DataAnnotationsValidator />
-            <div class="kh-venue-settings__section kh-venue-settings__section--head">
-                <div class="kh-venue-settings__field">
-                    <label class="kh-form-label">Name</label>
-                    <InputText class="kh-form-control" @bind-Value="_model.Name" autofocus />
-                    <ValidationMessage For="() => _model.Name" />
-                </div>
+            <div class="@(_rootClassName)__shell">
+                @* The areas down the left, one shown at a time; under the one shown, its sections, each a jump. *@
+                <nav class="@(_rootClassName)__rail" aria-label="Venue settings">
+                    @foreach (var area in Areas)
+                    {
+                        var count = _overrides is null ? 0 : _areaCounts.GetValueOrDefault(area.Key);
+                        <button type="button" class="@(_rootClassName)__area-btn" data-area="@area.Key"
+                                aria-current="@(area.Key == _area ? "true" : null)" @onclick="() => ShowAreaAsync(area.Key)">
+                            <Icon Name="@area.Icon" /> <span class="@(_rootClassName)__area-name">@area.Title</span>
+                            @if (count > 0)
+                            {
+                                <span class="@(_rootClassName)__area-count" title="@AreaCountText(count)" aria-label="@AreaCountText(count)">@count</span>
+                            }
+                        </button>
+                        @if (area.Key == _area && area.Sections.Count > 0)
+                        {
+                            <div class="@(_rootClassName)__jumps">
+                                @foreach (var section in area.Sections)
+                                {
+                                    <button type="button" class="@(_rootClassName)__jump" @onclick="() => JumpToAsync(section)">@section</button>
+                                }
+                            </div>
+                        }
+                    }
+                </nav>
 
-                <label class="kh-venue-settings__row kh-form-check">
-                    <span class="kh-form-check-label">Enabled</span>
-                    <InputCheckbox class="kh-form-check-input" @bind-Value="_model.Enabled" />
-                </label>
+                <div class="@(_rootClassName)__pane">
+                    <VenueSettingsArea Key="venue" Title="Venue" Active="@(_area == "venue")" CountChanged="AreaCountChanged">
+                        <div class="kh-venue-settings__section--head">
+                            <div class="kh-venue-settings__field">
+                                <label class="kh-form-label">Name</label>
+                                <InputText class="kh-form-control" @bind-Value="_model.Name" autofocus />
+                                <ValidationMessage For="() => _model.Name" />
+                            </div>
+
+                            <label class="kh-venue-settings__row kh-form-check">
+                                <span class="kh-form-check-label">Enabled</span>
+                                <InputCheckbox class="kh-form-check-input" @bind-Value="_model.Enabled" />
+                            </label>
+                        </div>
+
+                        <EditVenueDetails Model="_model" />
+                    </VenueSettingsArea>
+
+                    <VenueSettingsArea Key="screen" Title="Screen" Active="@(_area == "screen")" CountChanged="AreaCountChanged">
+                        <EditVenueTheme Model="_model" />
+
+                        <EditVenueScreenLayout Model="_model" VenueId="Venue?.Id" @bind-ShowingDraft="_showingDraft"
+                                               LayoutChanged="RedrawSections" />
+
+                        <EditVenueBackgrounds Model="_model" VisualisationPlaylists="_visualisationPlaylists" />
+
+                        <EditVenueMarquee Model="_model" />
+
+                        <EditVenueLyricProgress Model="_model" />
+
+                        <EditVenueQrCodes Model="_model" />
+
+                        <EditVenueNextSinger Model="_model" />
+                    </VenueSettingsArea>
+
+                    <VenueSettingsArea Key="songs" Title="Songs &amp; music" Active="@(_area == "songs")" CountChanged="AreaCountChanged">
+                        <EditVenuePlayback Model="_model" />
+
+                        <EditVenueBreakMusic Model="_model" />
+
+                        <EditVenueAds Model="_model" />
+                    </VenueSettingsArea>
+
+                    <VenueSettingsArea Key="queue" Title="Queue &amp; singers" Active="@(_area == "queue")" CountChanged="AreaCountChanged">
+                        <EditVenueQueueBehaviour Model="_model" />
+
+                        <VenueSettingsSection Title="Singers &amp; guests">
+                            <label class="kh-venue-settings__row kh-form-check">
+                                <span class="kh-form-check-label">
+                                    Allow singer aliases<HostOverrideTag Field="@nameof(EditVenueModel.AllowAliases)" />
+                                    <span class="kh-note">
+                                        Announce the name a song was signed up under, rather than the
+                                        singer&rsquo;s own.
+                                    </span>
+                                </span>
+                                <InputCheckbox id="venue-allow-aliases" class="kh-form-check-input" @bind-Value="_model.AllowAliases" />
+                            </label>
+
+                            <label class="kh-venue-settings__row kh-form-check">
+                                <span class="kh-form-check-label">Track tips for singers<HostOverrideTag Field="@nameof(EditVenueModel.TippingEnabled)" /></span>
+                                <InputCheckbox class="kh-form-check-input" @bind-Value="_model.TippingEnabled" />
+                            </label>
+
+                            @* Signing up itself is the lock in the singer queue's header, open at every launch. *@
+                            <label class="kh-venue-settings__row kh-form-check">
+                                <span class="kh-form-check-label">
+                                    Show guests on their phones what is queued<HostOverrideTag Field="@nameof(EditVenueModel.ShowQueueToGuests)" />
+                                    <span class="kh-note">
+                                        Read only, and the whole room&rsquo;s queue rather than their own
+                                        picks. A guest can never reorder it.
+                                    </span>
+                                </span>
+                                <InputCheckbox id="venue-show-queue-to-guests" class="kh-form-check-input"
+                                               @bind-Value="_model.ShowQueueToGuests" />
+                            </label>
+                        </VenueSettingsSection>
+                    </VenueSettingsArea>
+
+                    <VenueSettingsArea Key="dashboard" Title="Hosting dashboard" Active="@(_area == "dashboard")" CountChanged="AreaCountChanged">
+                        <EditVenueHostingDashboard Model="_model" />
+                    </VenueSettingsArea>
+                </div>
             </div>
-
-            <EditVenueGeneral Model="_model" />
-
-            <EditVenueTheme Model="_model" />
-
-            <EditVenueScreenLayout Model="_model" VenueId="Venue?.Id" @bind-ShowingDraft="_showingDraft"
-                                   LayoutChanged="RedrawSections" />
-
-            <EditVenueMarquee Model="_model" />
-
-            <EditVenueLyricProgress Model="_model" />
-
-            <EditVenueQrCodes Model="_model" />
-
-            <EditVenueNextSinger Model="_model" />
-
-            <VenueSettingsSection Title="Visualisations">
-
-                <div class="kh-venue-settings__row">
-                    <span class="kh-venue-settings__labelled">
-                        <label class="kh-form-label">Visualisation playlist<HostOverrideTag Field="@nameof(EditVenueModel.VisualisationPlaylistId)" /></label>
-                        <span class="kh-note">
-                            Drawn under a song with timed lyrics and no picture of its own, one
-                            entry per song, on the local screen only. Set them up under
-                            Settings &rsaquo; Visualisations Manager.
-                        </span>
-                    </span>
-                    <VenuePlaylistPicker TItem="VisualisationPlaylist"
-                                         Items="_visualisationPlaylists"
-                                         Name="@(playlist => playlist.Name)"
-                                         @bind-SelectedId="_model.VisualisationPlaylistId"
-                                         Placeholder="None: black under the words" />
-                </div>
-            </VenueSettingsSection>
-
-            <EditVenueBreakMusic Model="_model" />
-
-            <EditVenueAds Model="_model" />
-
-            <EditVenueQueueBehaviour Model="_model" />
-
-            <EditVenueHostingDashboard Model="_model" />
-
-            <VenueSettingsSection Title="Guests on their phones">
-
-                @* Signing up itself is the lock in the singer queue's header, open at every launch. *@
-                <label class="kh-venue-settings__row kh-form-check">
-                    <span class="kh-form-check-label">
-                        Show them what is queued<HostOverrideTag Field="@nameof(EditVenueModel.ShowQueueToGuests)" />
-                        <span class="kh-note">
-                            Read only, and the whole room&rsquo;s queue rather than their own
-                            picks. A guest can never reorder it.
-                        </span>
-                    </span>
-                    <InputCheckbox id="venue-show-queue-to-guests" class="kh-form-check-input"
-                                   @bind-Value="_model.ShowQueueToGuests" />
-                </label>
-            </VenueSettingsSection>
-
-            <VenueSettingsSection Title="Tipping">
-
-                <label class="kh-venue-settings__row kh-form-check">
-                    <span class="kh-form-check-label">Track tips for singers<HostOverrideTag Field="@nameof(EditVenueModel.TippingEnabled)" /></span>
-                    <InputCheckbox class="kh-form-check-input" @bind-Value="_model.TippingEnabled" />
-                </label>
-            </VenueSettingsSection>
-
-            <VenueSettingsSection Title="Notes">
-                <InputTextArea class="kh-form-control" @bind-Value="_model.Notes" rows="3"
-                               placeholder="Anything worth remembering about this venue…" />
-                <ValidationMessage For="() => _model.Notes" />
-            </VenueSettingsSection>
 
             <button type="submit" class="kh-hidden"></button>
         </EditForm>

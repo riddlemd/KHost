@@ -481,7 +481,7 @@
             backdrop-filter: blur(16px) saturate(140%);
         }
 
-        /* The venue's colour as a layer rather than the band's own background: it can then be held
+        /* The venue's color as a layer rather than the band's own background: it can then be held
            under full opacity without taking the text down with it. */
         .kh-marquee::before {
             content: '';
@@ -550,7 +550,7 @@
 
         .kh-chip__sub { font-size: calc(2.4vh * var(--kh-s)); opacity: 0.78; }
 
-        /* The singer in the sung words' colour, the next singer in the up-next card's name colour,
+        /* The singer in the sung words' color, the next singer in the up-next card's name color,
            each with the screen's own when the venue has no theme. */
         .kh-chip--singer .kh-chip__main { color: var(--lyrics-sung, #8558fa); }
         .kh-chip--next .kh-chip__main { color: var(--next-name-fg, #33ccff); }
@@ -608,7 +608,7 @@
         #nextSinger[data-background="blackout"] .kh-next__panel { background: none; }
 
         /* An outline sits under the fill (paint-order), so it thickens the letters' edge rather than
-           eating into them; a shadow or glow is text-shadow in the edge colour. */
+           eating into them; a shadow or glow is text-shadow in the edge color. */
         #nextSinger .kh-next__label,
         #nextSinger .kh-next__singer,
         #nextSinger .kh-next__song {
@@ -692,7 +692,7 @@
         }
 
 
-        /* A hairline of the text colour on the edge facing the picture. It reads as the band
+        /* A hairline of the text color on the edge facing the picture. It reads as the band
            having a lit edge rather than as a box someone drew a border around. */
         .kh-marquee::after {
             content: '';
@@ -781,7 +781,7 @@
         }
 
         /* "Up next" as its own chip the room can skip, filled rather than outlined: at this size a
-           999px border reads as brackets. Both colours are the venue's pair, inverted. */
+           999px border reads as brackets. Both colors are the venue's pair, inverted. */
         .marquee-label {
             font-size: 0.55em;
             font-weight: 700;
@@ -796,7 +796,7 @@
         }
 
         .marquee-sep {
-            /* currentColor + 0.38 is today's look: a venue that has never chosen a divider colour
+            /* currentColor + 0.38 is today's look: a venue that has never chosen a divider color
                must see this exactly. */
             color: var(--marquee-sep-fg, currentColor);
             opacity: var(--marquee-sep-opacity, 0.38);

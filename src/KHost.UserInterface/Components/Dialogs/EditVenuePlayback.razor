@@ -1,0 +1,59 @@
+@using KHost.Domain.Services.Playback
+@using KHost.UserInterface.Models
+
+<VenueSettingsSection Title="Playback">
+    <div class="kh-venue-settings__row">
+        <label for="venue-stop-fade" class="kh-form-label">Stop fade<HostOverrideTag Field="@nameof(EditVenueModel.StopFadeSeconds)" /></label>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="double" Id="venue-stop-fade" Class="kh-form-select"
+            Choices="StopFade.Choices" Value="Model.StopFadeSeconds" ValueChanged="SetStopFade" Label="StopFadeLabel" />
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-outro-stop" class="kh-form-label">Stop after the last lyric<HostOverrideTag Field="@nameof(EditVenueModel.OutroStopSeconds)" /></label>
+            <span class="kh-note">
+                Ends a song this long after its last sung word, fading out over the stop fade.
+                Songs without timed lyrics play to the end.
+            </span>
+        </span>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="int" Id="venue-outro-stop" Class="kh-form-select"
+            Choices="OutroStop.Choices" Value="Model.OutroStopSeconds" ValueChanged="SetOutroStop" Label="OutroStopLabel" />
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <label for="venue-default-backing-volume" class="kh-form-label">Default backing vocals volume<HostOverrideTag Field="@nameof(EditVenueModel.DefaultBackingVolume)" /></label>
+        <InputAffix Suffix="%">
+            <InputNumber id="venue-default-backing-volume" class="kh-form-control" @bind-Value="Model.DefaultBackingVolume"
+                         min="0" max="100" step="5" />
+        </InputAffix>
+    </div>
+    <ValidationMessage For="() => Model.DefaultBackingVolume" />
+</VenueSettingsSection>
+
+<VenueSettingsSection Title="Lyrics">
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-lyrics-offset" class="kh-form-label">Lyrics offset<HostOverrideTag Field="@nameof(EditVenueModel.LyricsOffsetMilliseconds)" /></label>
+            <span class="kh-note">
+                Moves the words against the music, for a room whose screen runs ahead of or behind
+                its sound, as some wireless displays do. Positive shows them later, negative earlier.
+            </span>
+        </span>
+        <InputAffix Suffix="ms">
+            <InputNumber id="venue-lyrics-offset" class="kh-form-control" @bind-Value="Model.LyricsOffsetMilliseconds"
+                         min="-2000" max="2000" step="10" />
+        </InputAffix>
+    </div>
+    <ValidationMessage For="() => Model.LyricsOffsetMilliseconds" />
+
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
+            Color-blind friendly lyrics<HostOverrideTag Field="@nameof(EditVenueModel.ColorBlindFriendlyLyrics)" />
+            <span class="kh-note">
+                Makes duet singers and sung and unsung words easier to tell apart for
+                color-blind viewers, by separating colors that would look alike.
+            </span>
+        </span>
+        <InputCheckbox id="venue-color-blind-lyrics" class="kh-form-check-input" @bind-Value="Model.ColorBlindFriendlyLyrics" />
+    </label>
+</VenueSettingsSection>

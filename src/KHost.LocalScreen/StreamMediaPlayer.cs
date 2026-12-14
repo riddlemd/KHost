@@ -241,7 +241,7 @@ internal sealed class StreamMediaPlayer
         _logger.LogInformation("Visualiser {State}",
             command.Enabled
                 ? $"on, {(command.VideoUrl is not null ? "a video" : command.BuiltIn is not null ? $"built-in '{command.BuiltIn}'" : command.PresetUrl is null ? $"preset '{command.PresetName}'" : "an imported preset")}"
-                  + $" at {command.Brightness}% brightness, {command.Saturation}% colour"
+                  + $" at {command.Brightness}% brightness, {command.Saturation}% color"
                   + (command.VideoUrl is null ? $", {command.Sensitivity}% sensitivity" : "")
                   + (command.LevelsUrl is null ? "" : ", with host levels")
                 : "off");
@@ -257,12 +257,12 @@ internal sealed class StreamMediaPlayer
         presetName = command.PresetName, presetUrl = command.PresetUrl,
         // Lowercased here, as show-image's scaling is: the page knows its own words, not this enum.
         builtIn = command.BuiltIn, barCount = command.BarCount,
-        colourScheme = command.ColourScheme.ToString().ToLowerInvariant(), colour = command.Colour,
+        colorScheme = command.ColorScheme.ToString().ToLowerInvariant(), color = command.Color,
         brightness = command.Brightness, saturation = command.Saturation, sensitivity = command.Sensitivity,
         levels = command.LevelsUrl, videoUrl = command.VideoUrl, venuePalette = command.VenuePalette,
     };
 
-    /// <summary>The venue's colours; a null leaves that part in the page's own colour.</summary>
+    /// <summary>The venue's colors; a null leaves that part in the page's own color.</summary>
     public void SetScreenTheme(SetScreenThemeCommand command)
     {
         _logger.LogInformation("Screen theme: background {Background}, sung words {Sung}",

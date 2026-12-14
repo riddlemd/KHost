@@ -32,7 +32,7 @@ function page() {
     const transport = [];
     screen.screenChrome = screen.createScreenChrome({
         doc: dom.doc,
-        overlay: { setColours() {} },
+        overlay: { setColors() {} },
         visualiser: { active: false, setLook() {}, freeze() {}, setAudio() {}, show: () => Promise.resolve(true), hide() {} },
         background: dom.element('audio'),
         loadVisualiserLevels() {},

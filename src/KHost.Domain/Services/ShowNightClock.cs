@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
 
-/// <summary>When tonight began, by the selected venue's own cut-off (Edit Venue → General → Night
+/// <summary>When tonight began, by the selected venue's own cut-off (Edit Venue → Venue → Night
 /// ends at, 4:00 am unless changed): what "tonight" means for tips, songs sung tonight and the
 /// first-time boost.</summary>
 /// <remarks>The rule itself is <see cref="ShowNight"/>.</remarks>

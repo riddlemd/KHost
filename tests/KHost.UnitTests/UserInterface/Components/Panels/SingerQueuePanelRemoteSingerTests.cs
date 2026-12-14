@@ -78,9 +78,9 @@ public class SingerQueuePanelRemoteSingerTests : BunitContext
     }
 
     [Fact]
-    public void TheMark_CarriesItsMeaningInWordsRatherThanOnlyInColour()
+    public void TheMark_CarriesItsMeaningInWordsRatherThanOnlyInColor()
     {
-        // It is a coloured dot: a host on a low-contrast theme, or one who cannot tell the hue
+        // It is a colored dot: a host on a low-contrast theme, or one who cannot tell the hue
         // apart, has nothing else unless the row says what it means.
         var mark = Assert.Single(Render<SingerQueuePanel>().FindAll(RemoteMarkSelector));
 

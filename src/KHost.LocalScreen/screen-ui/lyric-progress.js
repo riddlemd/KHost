@@ -34,8 +34,8 @@ const PROGRESS_MARQUEE_GAP = 0.014;
 /// Inset from the screen's sides, as a share of its width.
 const PROGRESS_SIDE_INSET = 0.03;
 
-/// The screen's own sung-words colour, for a lane the song gave none and a venue with no theme.
-const PROGRESS_OWN_COLOUR = '#8558fa';
+/// The screen's own sung-words color, for a lane the song gave none and a venue with no theme.
+const PROGRESS_OWN_COLOR = '#8558fa';
 
 /// At most this often: the bars move by a pixel a second, so a full frame rate buys nothing.
 const PROGRESS_FRAME_MS = 33;
@@ -143,7 +143,7 @@ function createLyricProgress(layer, clock, {
     boxLayer.appendChild(box);
 
     let progress = null;
-    let sungColour = PROGRESS_OWN_COLOUR;
+    let sungColor = PROGRESS_OWN_COLOR;
     let frame = 0;
     let lastDrawn = -Infinity;
 
@@ -191,7 +191,7 @@ function createLyricProgress(layer, clock, {
 
     // What stays put between ticks (the track, the outro's hatching and every lane), drawn once on an
     // off-page canvas and stamped each tick; drawn again only when the bars, their size or the
-    // sung colour change. Only the wash and the playhead move.
+    // sung color change. Only the wash and the playhead move.
     let still = null;
     let stillKey = null;
     let stillFor = null;
@@ -244,7 +244,7 @@ function createLyricProgress(layer, clock, {
             const band = lyricProgressLaneBand(index, lanes.length);
             const y = band.y * trackH;
             const h = band.height * trackH;
-            ctx.fillStyle = lane.color || sungColour;
+            ctx.fillStyle = lane.color || sungColor;
             for (const span of lane.spans || []) {
                 const x = xOf(span.start);
                 roundedRect(ctx, x, y, Math.max(2, xOf(span.end) - x), h, Math.min(3, h / 2));
@@ -256,7 +256,7 @@ function createLyricProgress(layer, clock, {
 
     /// The still part, ready to stamp at the bars' pixel size; null where no off-page canvas can be had.
     function stillLayer(pixelW, pixelH, ratio, trackW, trackH) {
-        const key = `${trackW},${trackH},${ratio},${sungColour}`;
+        const key = `${trackW},${trackH},${ratio},${sungColor}`;
         if (still && stillKey === key && stillFor === progress) return still;
 
         still = still || doc.createElement('canvas');
@@ -333,7 +333,7 @@ function createLyricProgress(layer, clock, {
         const radius = Math.max(3, Math.min(trackH * 0.42, 14));
         ctx.beginPath();
         ctx.arc(Math.max(radius, Math.min(trackW - radius, head)), trackH / 2, radius, 0, Math.PI * 2);
-        ctx.shadowColor = sungColour;
+        ctx.shadowColor = sungColor;
         ctx.shadowBlur = radius * 1.6;
         ctx.fillStyle = '#ffffff';
         ctx.fill();
@@ -409,9 +409,9 @@ function createLyricProgress(layer, clock, {
             tick();
         },
 
-        /// The venue's sung-words colour, for lanes the song gave none; null puts the screen's own back.
-        setColours({ sung } = {}) {
-            sungColour = sung || PROGRESS_OWN_COLOUR;
+        /// The venue's sung-words color, for lanes the song gave none; null puts the screen's own back.
+        setColors({ sung } = {}) {
+            sungColor = sung || PROGRESS_OWN_COLOR;
         },
     };
 }
@@ -434,8 +434,8 @@ registerComponent('lyric-progress', {
     },
 
     update(layer, content, ctx = {}) {
-        // The venue's sung colour, for lanes the song gave none.
-        layer.khProgress.setColours({ sung: ctx.theme && ctx.theme.lyricsSung });
+        // The venue's sung color, for lanes the song gave none.
+        layer.khProgress.setColors({ sung: ctx.theme && ctx.theme.lyricsSung });
         layer.khProgress.set(content || null);
         return !!content;
     },

@@ -75,8 +75,8 @@ internal class VisualisationPlaylistRepository : BaseSearchableRepository<Visual
                 Saturation = entry.Saturation,
                 Sensitivity = entry.Sensitivity,
                 BarCount = entry.BarCount,
-                ColourScheme = entry.ColourScheme,
-                Colour = entry.Colour,
+                ColorScheme = entry.ColorScheme,
+                Color = entry.Color,
                 RespectsVenueTheme = entry.RespectsVenueTheme,
             });
         }

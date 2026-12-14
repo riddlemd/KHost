@@ -365,14 +365,14 @@ public partial class VisualisationsManagerPage : IDisposable
             : $"{entry.PresetName} (not there any more)";
 
     private static string DescribeLook(VisualisationEntry entry)
-        => $"Brightness {entry.Brightness}% · Colour {entry.Saturation}%"
+        => $"Brightness {entry.Brightness}% · Color {entry.Saturation}%"
            // A video plays as it is, deaf to the song.
            + (entry.PresetSource == VisualiserPresetSource.Video ? "" : $" · Sensitivity {entry.Sensitivity}%")
            + (entry.PresetSource != VisualiserPresetSource.BuiltIn ? ""
-               : (VisualisationLookEditor.HasBars(entry) ? $" · {entry.BarCount} bars" : "") + entry.ColourScheme switch
+               : (VisualisationLookEditor.HasBars(entry) ? $" · {entry.BarCount} bars" : "") + entry.ColorScheme switch
                {
-                   VisualiserColourScheme.Theme => " · Accent colour",
-                   VisualiserColourScheme.Single => $" · {entry.Colour}",
-                   _ => " · Classic colours",
+                   VisualiserColorScheme.Theme => " · Accent color",
+                   VisualiserColorScheme.Single => $" · {entry.Color}",
+                   _ => " · Classic colors",
                });
 }

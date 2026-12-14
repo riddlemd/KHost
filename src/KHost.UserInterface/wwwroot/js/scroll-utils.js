@@ -5,11 +5,32 @@ window.scrollIntoViewSmooth = function(selector) {
     }
 };
 
-// A field that failed validation inside a collapsed section would leave Save looking dead.
-window.openSectionsWithErrors = function(selector) {
-    document.querySelectorAll(selector + ' details').forEach(function(section) {
-        if (section.querySelector('.validation-message')) section.open = true;
+// A field that failed validation in an area not shown would leave Save looking dead: show the
+// first such area (its button down the left), then bring the message into view once it is drawn.
+window.showVenueErrors = function(selector) {
+    const dialog = document.querySelector(selector);
+    const message = dialog && dialog.querySelector('.kh-venue-area .validation-message');
+    if (!message) return;
+
+    const area = message.closest('.kh-venue-area');
+    if (!area.classList.contains('kh-venue-area--active')) {
+        const button = dialog.querySelector('[data-area="' + area.dataset.area + '"]:not(.kh-venue-area)');
+        if (button) button.click();
+    }
+    requestAnimationFrame(function() {
+        requestAnimationFrame(function() { message.scrollIntoView({ block: 'center' }); });
     });
+};
+
+// The venue dialog: a new area starts from its top; a section's jump brings its title to the top.
+window.scrollToTop = function(selector) {
+    const element = document.querySelector(selector);
+    if (element) element.scrollTop = 0;
+};
+
+window.scrollToStart = function(selector) {
+    const element = document.querySelector(selector);
+    if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 // A note cut short in a two-column settings row shows its whole text on hover. Set as the pointer

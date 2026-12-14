@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace KHost.UserInterface.Components;
 
 /// <summary>For a control that writes its model itself rather than through an <c>Input*</c>
-/// component (a colour picker, a preset button, a picker's callback).</summary>
+/// component (a color picker, a preset button, a picker's callback).</summary>
 public static class FormChanges
 {
     /// <summary>Tells the form <paramref name="field"/> changed, so what listens to it (Edit Venue's

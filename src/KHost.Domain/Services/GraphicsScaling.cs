@@ -3,8 +3,8 @@ namespace KHost.Domain.Services;
 /// <summary>How far a graphics-only source (a .cdg) is scaled up before it reaches a display, named
 /// by the height of the picture it becomes.</summary>
 /// <remarks>Scaled here, on whole pixels, because a display left to do it smears the blocks, and an
-/// encode at the native 300x216 halves the colour resolution of a picture that is nothing but hard
-/// colour edges.</remarks>
+/// encode at the native 300x216 halves the color resolution of a picture that is nothing but hard
+/// color edges.</remarks>
 public static class GraphicsScaling
 {
     /// <summary>The native picture, unscaled.</summary>

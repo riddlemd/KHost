@@ -10,7 +10,7 @@ public static class VisualisationLooks
     /// <summary>Copies every look setting from <paramref name="source"/> onto <paramref name="target"/>,
     /// each inside its range: a preset name only for a preset, a video only for a video, the
     /// percentages clamped, the bar count the nearest on offer, an unknown palette as classic and a
-    /// colour that is not <c>#rrggbb</c> as <see cref="VisualisationEntry.DefaultColour"/>.</summary>
+    /// color that is not <c>#rrggbb</c> as <see cref="VisualisationEntry.DefaultColor"/>.</summary>
     public static void CopyWithinRangesTo(this IVisualisationLook source, IVisualisationLook target)
     {
         var video = source.PresetSource == VisualiserPresetSource.Video;
@@ -22,8 +22,8 @@ public static class VisualisationLooks
         target.Saturation = Math.Clamp(source.Saturation, VisualisationEntry.MinSaturation, VisualisationEntry.MaxSaturation);
         target.Sensitivity = Math.Clamp(source.Sensitivity, VisualisationEntry.MinSensitivity, VisualisationEntry.MaxSensitivity);
         target.BarCount = VisualisationEntry.BarCounts.MinBy(count => Math.Abs(count - source.BarCount));
-        target.ColourScheme = Enum.IsDefined(source.ColourScheme) ? source.ColourScheme : VisualiserColourScheme.Classic;
-        target.Colour = ScreenColours.HexOrNull(source.Colour) ?? VisualisationEntry.DefaultColour;
+        target.ColorScheme = Enum.IsDefined(source.ColorScheme) ? source.ColorScheme : VisualiserColorScheme.Classic;
+        target.Color = ScreenColors.HexOrNull(source.Color) ?? VisualisationEntry.DefaultColor;
         target.RespectsVenueTheme = source.RespectsVenueTheme;
     }
 

@@ -145,18 +145,18 @@ public class VisualisationPlaylistServiceTests
 
         await Service().ReplaceEntriesAsync(_playlist.Id,
         [
-            new() { PresetName = "a", BarCount = 20, ColourScheme = (VisualiserColourScheme)9, Colour = "red" },
-            new() { PresetName = "b", BarCount = 50, ColourScheme = VisualiserColourScheme.Single, Colour = "#AABBCC" },
-            new() { PresetName = "c", BarCount = 32, ColourScheme = VisualiserColourScheme.Theme, Colour = "#12345" },
+            new() { PresetName = "a", BarCount = 20, ColorScheme = (VisualiserColorScheme)9, Color = "red" },
+            new() { PresetName = "b", BarCount = 50, ColorScheme = VisualiserColorScheme.Single, Color = "#AABBCC" },
+            new() { PresetName = "c", BarCount = 32, ColorScheme = VisualiserColorScheme.Theme, Color = "#12345" },
         ]);
 
         Assert.Equal(
             [
-                (16, VisualiserColourScheme.Classic, VisualisationEntry.DefaultColour),
-                (64, VisualiserColourScheme.Single, "#aabbcc"),
-                (32, VisualiserColourScheme.Theme, VisualisationEntry.DefaultColour),
+                (16, VisualiserColorScheme.Classic, VisualisationEntry.DefaultColor),
+                (64, VisualiserColorScheme.Single, "#aabbcc"),
+                (32, VisualiserColorScheme.Theme, VisualisationEntry.DefaultColor),
             ],
-            saved!.Select(e => (e.BarCount, e.ColourScheme, e.Colour)));
+            saved!.Select(e => (e.BarCount, e.ColorScheme, e.Color)));
     }
 
     [Fact]

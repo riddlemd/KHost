@@ -55,8 +55,8 @@ public partial class WizardStepBackgrounds
             {
                 builtIn = option.PreviewScene,
                 barCount = 32,
-                colourScheme = "classic",
-                colour = VisualisationEntry.DefaultColour,
+                colorScheme = "classic",
+                color = VisualisationEntry.DefaultColor,
                 brightness = 100,
                 saturation = 100,
                 sensitivity = 100,

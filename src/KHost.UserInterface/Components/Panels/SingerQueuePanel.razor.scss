@@ -72,7 +72,7 @@
                 flex-shrink: 0;
             }
 
-            // Pinned: kept in the queue with no songs. Coloured so a glance down the queue finds them.
+            // Pinned: kept in the queue with no songs. Colored so a glance down the queue finds them.
             &__pin-btn--pinned {
                 color: var(--kh-primary-bright);
             }
@@ -93,7 +93,7 @@
             }
 
             // The dot for a singer who joined by phone. The icon slot is already reserved even
-            // at 180px. The provider's own coral, hardcoded: a brand colour isn't this app's to restyle.
+            // at 180px. The provider's own coral, hardcoded: a brand color isn't this app's to restyle.
             &__remote {
                 position: absolute;
                 right: -0.1em;

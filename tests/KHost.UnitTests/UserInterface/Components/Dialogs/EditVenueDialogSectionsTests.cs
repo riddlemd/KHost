@@ -8,15 +8,22 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>The venue dialog opens with every titled section folded, and a refused save unfolds
-/// the ones holding the reason.</summary>
+/// <summary>The venue dialog's areas down the left, one shown at a time with its sections open; a
+/// refused save shows the area holding the reason.</summary>
 public class EditVenueDialogSectionsTests : BunitContext
 {
-    private static readonly string[] SectionTitles =
-    [
-        "General", "Theme", "Screen colours", "Screen layout", "Screen marquee", "Lyric progress", "Screen QR codes", "“Up next” card", "Visualisations", "Break music", "Ads", "Queue behavior",
-        "Hosting Dashboard", "Guests on their phones", "Tipping", "Notes",
-    ];
+    private static readonly string[] AreaTitles = ["Venue", "Screen", "Songs & music", "Queue & singers", "Hosting dashboard"];
+
+    /// <summary>Each area's titled sections, top to bottom. Venue and Hosting dashboard are one
+    /// untitled run of rows each.</summary>
+    public static TheoryData<string, string[]> AreaSections() => new()
+    {
+        { "Venue", [] },
+        { "Screen", ["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"] },
+        { "Songs & music", ["Playback", "Lyrics", "Break music", "Ads"] },
+        { "Queue & singers", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"] },
+        { "Hosting dashboard", [] },
+    };
 
     public EditVenueDialogSectionsTests()
     {
@@ -47,12 +54,75 @@ public class EditVenueDialogSectionsTests : BunitContext
     }
 
     [Fact]
-    public void Opening_FoldsEveryTitledSection()
+    public void Opening_ListsTheAreasDownTheLeft_AndShowsTheVenueFirst()
     {
-        var sections = Render().FindAll("details.kh-venue-settings__section");
+        var cut = Render();
 
-        Assert.Equal(SectionTitles, sections.Select(s => s.QuerySelector("summary")!.TextContent.Trim()));
-        Assert.All(sections, section => Assert.False(section.HasAttribute("open"), section.TextContent));
+        Assert.Equal(AreaTitles, cut.FindAll(AreaButton).Select(b => b.TextContent.Trim()));
+        Assert.Equal(["venue"], cut.FindAll(".kh-venue-area--active").Select(a => a.GetAttribute("data-area")));
+        Assert.Equal("true", cut.Find($"{AreaButton}[data-area='venue']").GetAttribute("aria-current"));
+    }
+
+    /// <summary>The name is what a host opens the dialog for: it is in the area the dialog opens on.</summary>
+    [Fact]
+    public void Opening_PutsTheNameInTheVenueArea()
+        => Assert.Equal("venue", Render().Find(".kh-venue-settings__section--head input").Closest(".kh-venue-area")!.GetAttribute("data-area"));
+
+    [Theory]
+    [MemberData(nameof(AreaSections))]
+    public void EachArea_HoldsItsSectionsInOrder(string area, string[] sections)
+        => Assert.Equal(sections, Area(Render(), area).QuerySelectorAll(".kh-venue-settings__section-title").Select(TitleText));
+
+    /// <summary>Every area holds something, and nothing sits outside one.</summary>
+    [Fact]
+    public void EverySection_IsInAnArea()
+    {
+        var cut = Render();
+
+        Assert.All(cut.FindAll(".kh-venue-settings__section"), section => Assert.NotNull(section.Closest(".kh-venue-area")));
+        Assert.Equal(AreaTitles.Length, cut.FindAll(".kh-venue-area").Count);
+    }
+
+    [Fact]
+    public void ClickingAnArea_ShowsItAlone_FromItsTop()
+    {
+        var cut = Render();
+
+        cut.Find($"{AreaButton}[data-area='queue']").Click();
+
+        Assert.Equal(["queue"], cut.FindAll(".kh-venue-area--active").Select(a => a.GetAttribute("data-area")));
+        Assert.Null(cut.Find($"{AreaButton}[data-area='venue']").GetAttribute("aria-current"));
+        JSInterop.VerifyInvoke("scrollToTop");
+    }
+
+    /// <summary>Under the area shown, its sections: one click to any of them.</summary>
+    [Fact]
+    public void TheAreaShown_ListsItsSections_EachAJump()
+    {
+        var cut = Render();
+        cut.Find($"{AreaButton}[data-area='screen']").Click();
+
+        var jumps = cut.FindAll(".kh-venue-edit-dialog__jump");
+        Assert.Equal(["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"],
+            jumps.Select(j => j.TextContent.Trim()));
+
+        jumps.Single(j => j.TextContent.Trim() == "Marquee").Click();
+        var target = JSInterop.VerifyInvoke("scrollToStart").Arguments.Single()!.ToString()!;
+        Assert.Equal("Marquee", TitleText(cut.Find(target).QuerySelector(".kh-venue-settings__section-title")!));
+    }
+
+    /// <summary>An area of one untitled run of rows has nothing to jump to.</summary>
+    [Fact]
+    public void AnAreaWithoutSections_ListsNoJumps()
+        => Assert.Empty(Render().FindAll(".kh-venue-edit-dialog__jump"));
+
+    [Fact]
+    public void EverySection_HasItsOwnId()
+    {
+        var ids = Render().FindAll(".kh-venue-settings__section").Select(s => s.Id).ToList();
+
+        Assert.All(ids, id => Assert.False(string.IsNullOrEmpty(id)));
+        Assert.Equal(ids.Count, ids.Distinct().Count());
     }
 
     /// <summary>The fixed control column and one-line notes hang off this modifier, which the
@@ -76,72 +146,59 @@ public class EditVenueDialogSectionsTests : BunitContext
         Assert.Equal(rows, RowLabels(cut, section));
     }
 
+    /// <summary>Keyed by section title, or by area for an area that is one untitled run of rows.</summary>
     public static TheoryData<string, string[]> SectionRowOrders() => new()
     {
+        { "Venue", ["Night ends at", "Notes"] },
+        { "Backgrounds", ["Placeholder image", "Visualisation playlist"] },
         {
-            "Screen marquee",
+            "Marquee",
             [
                 "Message", "Entry format", "Singers to show",
                 "Text size", "Scroll speed", "Divider", "Hold “Up next” at the edge instead of scrolling it",
             ]
         },
-        { "General", ["Placeholder image", "Night ends at", "Stop fade", "Default backing vocals volume", "Lyrics offset", "Colour-blind friendly lyrics"] },
+        { "Playback", ["Stop fade", "Stop after the last lyric", "Default backing vocals volume"] },
+        { "Lyrics", ["Lyrics offset", "Color-blind friendly lyrics"] },
         { "“Up next” card", ["Preview over", "Put who is up on the screens by itself", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
-        { "Break music", ["Break music playlist", "During a singer's song", "Singer break crossfade"] },
+        { "Break music", ["Break music playlist", "During a singer's song", "Fade", "Singer break crossfade"] },
         { "Ads", ["Ad playlist"] },
-        {
-            "Queue behavior",
-            [
-                "Edit Singer Queue Rotation Strategy",
-                "Songs a singer may have queued", "Refuse a song another singer already has queued",
-                "Remove singers with no songs after",
-                "Warn when queueing a song already queued or recently sung", "Consider a song recently sung within",
-                "Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier",
-                "Allow Singer Aliases",
-                "Clear queue when closing",
-                "Clear queued songs when closing",
-                "Remove singers who never sang",
-            ]
-        },
-        { "Hosting Dashboard", ["Song controls", "Default search mode"] },
+        { "Rotation", ["Edit singer queue rotation strategy"] },
+        { "Limits", ["Songs a singer may have queued", "Refuse a song another singer already has queued", "Remove singers with no songs after"] },
+        { "Duplicate songs", ["Warn when queueing a song already queued or recently sung", "Consider a song recently sung within"] },
+        { "Showing the queue", ["Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier"] },
+        { "Closing", ["Clear queue when closing", "Clear queued songs when closing", "Remove singers who never sang"] },
+        { "Singers & guests", ["Allow singer aliases", "Track tips for singers", "Show guests on their phones what is queued"] },
+        { "Hosting dashboard", ["Song controls", "Default search mode"] },
     };
 
-    /// <summary>The name is what a host opens the dialog for, so it is never behind a fold.</summary>
+    /// <summary>A reason in an area not shown would leave Save looking as if it did nothing.</summary>
     [Fact]
-    public void Opening_LeavesTheNameOutsideAnyFold()
-    {
-        var name = Render().Find(".kh-venue-settings__section--head input");
-
-        Assert.Null(name.Closest("details"));
-    }
-
-    /// <summary>A reason inside a folded section would leave Save looking as if it did nothing.</summary>
-    [Fact]
-    public void Saving_Refused_UnfoldsTheSectionsHoldingTheReason()
+    public void Saving_Refused_ShowsTheAreaHoldingTheReason()
     {
         var cut = Render(new Venue { Name = "" });
 
         cut.Find(".kh-venue-edit-dialog__save-btn").Click();
 
-        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("openSectionsWithErrors"));
+        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("showVenueErrors"));
     }
 
     /// <summary>Enter in a field submits the form itself rather than pressing Save.</summary>
     [Fact]
-    public void SubmittingTheForm_Refused_UnfoldsTheSectionsHoldingTheReason()
+    public void SubmittingTheForm_Refused_ShowsTheAreaHoldingTheReason()
     {
         var cut = Render(new Venue { Name = "" });
 
         cut.Find("form").Submit();
 
-        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("openSectionsWithErrors"));
+        cut.WaitForAssertion(() => JSInterop.VerifyInvoke("showVenueErrors"));
     }
 
-    /// <summary>A refused field must say why under itself, or the unfolded section shows nothing and
-    /// Save still looks dead. These had no message until a refused song limit showed the gap.</summary>
+    /// <summary>A refused field must say why under itself, or the area shown holds nothing and Save
+    /// still looks dead. These had no message until a refused song limit showed the gap.</summary>
     [Theory]
-    [InlineData("Queue behavior", "#venue-remote-song-limit")]
-    [InlineData("Screen marquee", "#marquee-singer-count")]
+    [InlineData("Limits", "#venue-remote-song-limit")]
+    [InlineData("Marquee", "#marquee-singer-count")]
     public void Saving_AFieldOutOfRange_SaysWhyInsideItsSection(string section, string field)
     {
         var cut = Render(new Venue
@@ -152,14 +209,13 @@ public class EditVenueDialogSectionsTests : BunitContext
 
         cut.Find(".kh-venue-edit-dialog__save-btn").Click();
 
-        var fold = cut.FindAll("details.kh-venue-settings__section")
-            .Single(d => d.QuerySelector("summary")!.TextContent.Trim() == section);
-        Assert.NotNull(fold.QuerySelector(field));
-        Assert.NotEmpty(fold.QuerySelectorAll(".validation-message"));
+        var titled = Section(cut, section);
+        Assert.NotNull(titled.QuerySelector(field));
+        Assert.NotEmpty(titled.QuerySelectorAll(".validation-message"));
     }
 
     [Fact]
-    public void Saving_Accepted_UnfoldsNothing()
+    public void Saving_Accepted_ShowsNoArea()
     {
         Venue? saved = null;
         var cut = Render(new Venue { Name = "The Lounge" }, venue => saved = venue);
@@ -167,21 +223,41 @@ public class EditVenueDialogSectionsTests : BunitContext
         cut.Find(".kh-venue-edit-dialog__save-btn").Click();
 
         cut.WaitForAssertion(() => Assert.NotNull(saved));
-        JSInterop.VerifyNotInvoke("openSectionsWithErrors");
+        JSInterop.VerifyNotInvoke("showVenueErrors");
     }
 
-    /// <summary>Each row's label as the host reads it, top to bottom, inside one section: the label's
-    /// own words, not the note nested under them.</summary>
-    private static List<string> RowLabels(IRenderedComponent<EditVenueDialog> cut, string section)
-        => cut.FindAll("details.kh-venue-settings__section")
-            .Single(d => d.QuerySelector("summary")!.TextContent.Trim() == section)
-            .QuerySelectorAll(".kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behaviour__rotation-row")
+    private const string AreaButton = ".kh-venue-edit-dialog__area-btn";
+
+    private static AngleSharp.Dom.IElement Area(IRenderedComponent<EditVenueDialog> cut, string title)
+        => cut.FindAll(".kh-venue-area").Single(a => a.QuerySelector(".kh-venue-area__title")!.TextContent.Trim() == title);
+
+    private static AngleSharp.Dom.IElement Section(IRenderedComponent<EditVenueDialog> cut, string title)
+        => cut.FindAll(".kh-venue-settings__section")
+            .Single(s => s.QuerySelector(".kh-venue-settings__section-title") is { } t && TitleText(t) == title);
+
+    /// <summary>A title's own words, not a host's tag or count beside them.</summary>
+    private static string TitleText(AngleSharp.Dom.IElement title)
+        => title.ChildNodes.Where(n => n.NodeType == AngleSharp.Dom.NodeType.Text)
+            .Select(n => n.TextContent.Trim()).FirstOrDefault(t => t.Length > 0) ?? "";
+
+    /// <summary>Each row's label as the host reads it, top to bottom, inside one section (or one
+    /// area's untitled rows): the label's own words, not the note nested under them.</summary>
+    private static List<string> RowLabels(IRenderedComponent<EditVenueDialog> cut, string key)
+    {
+        var titled = cut.FindAll(".kh-venue-settings__section")
+            .SingleOrDefault(s => s.QuerySelector(".kh-venue-settings__section-title") is { } t && TitleText(t) == key);
+        var scope = titled ?? Area(cut, key);
+
+        // The venue's name and Enabled box lead the Venue area outside any section: not settings rows.
+        return scope.QuerySelectorAll(".kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behaviour__rotation-row")
+            .Where(row => row.Closest(".kh-venue-settings__section") is not null)
             .Select(row => row.QuerySelector(".kh-form-label, .kh-form-check-label, button")!)
             .Select(label => label.ChildNodes
                 .Where(node => node.NodeType == AngleSharp.Dom.NodeType.Text)
                 .Select(node => node.TextContent.Trim())
                 .FirstOrDefault(text => text.Length > 0) ?? label.TextContent.Trim())
             .ToList();
+    }
 
     private IRenderedComponent<EditVenueDialog> Render(Venue? venue = null, Action<Venue>? onSave = null)
         => Render<EditVenueDialog>(ps =>

@@ -1,10 +1,13 @@
-@* Collapsed until opened: the venue dialog is long, and a host usually came for one section. The
-   open state is the browser's own, never set from here, so a re-render cannot snap one shut. *@
-<details class="kh-venue-settings__section kh-venue-settings__section--collapsible">
-    <summary class="kh-venue-settings__section-title">@Title@if (Field is not null)
-        {<CascadingValue Value="this" IsFixed="true"><HostOverrideTag Field="@Field" /></CascadingValue>}@if (_count > 0 && Context is { } context)
-        {<span class="kh-venue-settings__host-count" title="@CountText(context)" aria-label="@CountText(context)">@_count @context.HostName</span>}</summary>
+@* One section of an area, always open: the area down the left is the fold now. Untitled for an area
+   that is one run of rows (Venue, Hosting dashboard). *@
+<section class="kh-venue-settings__section" id="@Id">
+    @if (Title is not null)
+    {
+        <h3 class="kh-venue-settings__section-title">@Title@if (Field is not null)
+            {<CascadingValue Value="this" IsFixed="true"><HostOverrideTag Field="@Field" /></CascadingValue>}@if (_count > 0 && Context is { } context)
+            {<span class="kh-venue-settings__host-count" title="@CountText(context)" aria-label="@CountText(context)">@_count</span>}</h3>
+    }
     <CascadingValue Value="this" IsFixed="true">
         @ChildContent
     </CascadingValue>
-</details>
+</section>

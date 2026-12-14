@@ -1,11 +1,11 @@
 namespace KHost.UserInterface.Models;
 
-/// <summary>A ready-made venue theme: the four theme colours as <c>#rrggbb</c>.</summary>
+/// <summary>A ready-made venue theme: the four theme colors as <c>#rrggbb</c>.</summary>
 public sealed record VenueThemePreset(string Id, string Name, string Primary, string Highlight, string Text, string Shadow);
 
 /// <summary>The themes a host can start a venue from.</summary>
-/// <remarks>Picking one only fills the venue's four theme colours; nothing records which was picked, so
-/// editing any colour afterwards leaves the venue on a theme of its own.</remarks>
+/// <remarks>Picking one only fills the venue's four theme colors; nothing records which was picked, so
+/// editing any color afterwards leaves the venue on a theme of its own.</remarks>
 public static class VenueThemePresets
 {
     public static readonly IReadOnlyList<VenueThemePreset> All =
@@ -22,7 +22,7 @@ public static class VenueThemePresets
         new("holiday", "Holiday Party", "#c8102e", "#f5c242", "#ffffff", "#0d1a10"),
     ];
 
-    /// <summary>The preset whose four colours these are, as lowercase <c>#rrggbb</c>, or null.</summary>
+    /// <summary>The preset whose four colors these are, as lowercase <c>#rrggbb</c>, or null.</summary>
     public static VenueThemePreset? Matching(string? primary, string? highlight, string? text, string? shadow)
         => All.FirstOrDefault(p => p.Primary == primary && p.Highlight == highlight && p.Text == text && p.Shadow == shadow);
 }

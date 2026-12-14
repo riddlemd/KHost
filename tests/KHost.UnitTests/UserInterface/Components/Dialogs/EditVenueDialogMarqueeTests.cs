@@ -64,7 +64,7 @@ public class EditVenueDialogMarqueeTests : BunitContext
     {
         var cut = Render(new Venue.VenueSettings());
 
-        Assert.Contains("Screen layout", cut.Find(OffNoteSelector).TextContent);
+        Assert.Equal("Off. Place it under Layout.", cut.Find(OffNoteSelector).TextContent.Trim());
         Assert.Empty(cut.FindAll(SingerCountSelector));
     }
 
@@ -125,9 +125,9 @@ public class EditVenueDialogMarqueeTests : BunitContext
         Assert.Equal("7", cut.Find(SingerCountSelector).GetAttribute("value"));
     }
 
-    /// <summary>A native colour input has no empty state, so an unset venue needs a fallback.</summary>
+    /// <summary>A native color input has no empty state, so an unset venue needs a fallback.</summary>
     [Fact]
-    public void MarqueeOn_NoColoursStored_FallsBackRatherThanShowingBlack()
+    public void MarqueeOn_NoColorsStored_FallsBackRatherThanShowingBlack()
     {
         var cut = Render(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -255,7 +255,7 @@ public class EditVenueDialogMarqueeTests : BunitContext
     }
 
     [Fact]
-    public void MarqueeOn_NoSingerOrSongColourStored_FallsBackRatherThanShowingBlack()
+    public void MarqueeOn_NoSingerOrSongColorStored_FallsBackRatherThanShowingBlack()
     {
         var cut = Render(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -265,7 +265,7 @@ public class EditVenueDialogMarqueeTests : BunitContext
     }
 
     [Fact]
-    public void MarqueeOn_ShowsTheVenuesStoredSingerSongAndDividerColours()
+    public void MarqueeOn_ShowsTheVenuesStoredSingerSongAndDividerColors()
     {
         var cut = Render(new Venue.VenueSettings
         {

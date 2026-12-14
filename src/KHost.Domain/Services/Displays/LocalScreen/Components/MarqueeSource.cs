@@ -51,7 +51,7 @@ internal sealed class MarqueeSource : IScreenComponentSource
             ? await CountSongsAsync(context.Services, queued)
             : 0;
         var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
-        var colours = settings.ResolveScreenColours();
+        var colors = settings.ResolveScreenColors();
 
         var segments = new List<MarqueeSegment>();
         foreach (var (entry, index) in upcoming.Select((entry, index) => (entry, index)))
@@ -69,11 +69,11 @@ internal sealed class MarqueeSource : IScreenComponentSource
             Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, queued.Count, songs,
                 context.Services?.GetService<IHostsService>()?.Selected?.Name),
 
-            BackgroundColor = colours.MarqueeBackground,
-            TextColor = colours.MarqueeText,
-            SingerColor = colours.MarqueeSinger,
-            SongColor = colours.MarqueeSong,
-            DividerColor = colours.MarqueeDivider,
+            BackgroundColor = colors.MarqueeBackground,
+            TextColor = colors.MarqueeText,
+            SingerColor = colors.MarqueeSinger,
+            SongColor = colors.MarqueeSong,
+            DividerColor = colors.MarqueeDivider,
             DividerGlyph = glyph,
             BackgroundOpacityPercent = settings.MarqueeBackgroundOpacity,
             FontSizePixels = settings.MarqueeFontSizePixels,

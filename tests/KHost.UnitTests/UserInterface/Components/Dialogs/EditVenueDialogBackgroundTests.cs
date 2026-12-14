@@ -106,8 +106,8 @@ public class EditVenueDialogBackgroundTests : BunitContext
     }
 
     private static AngleSharp.Dom.IElement VisualisationPicker(IRenderedComponent<EditVenueDialog> cut)
-        => cut.FindAll(".kh-venue-settings__section")
-            .Single(section => section.TextContent.Contains("Visualisation playlist"))
+        => cut.FindAll(".kh-venue-settings__row")
+            .Single(row => row.TextContent.Contains("Visualisation playlist"))
             .QuerySelector(".kh-combobox__input")!;
 
     private IRenderedComponent<EditVenueDialog> Render(

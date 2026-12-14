@@ -72,7 +72,7 @@ public class LyricLanesTests
         Assert.Equal([new SungSpan(0, 5)], lanes.Single(lane => lane.Voice == "a").Spans);
     }
 
-    /// <summary>A hand-off where both sing at once stays two lanes, not one bar recoloured.</summary>
+    /// <summary>A hand-off where both sing at once stays two lanes, not one bar recolored.</summary>
     [Fact]
     public void SungSpansByVoice_OverlappingSingers_StayInSeparateLanes()
     {
@@ -107,7 +107,7 @@ public class LyricLanesTests
     }
 
     [Fact]
-    public void SungSpansByVoice_PagesInSeveralColours_TakesTheColourMostPagesCarry()
+    public void SungSpansByVoice_PagesInSeveralColors_TakesTheColorMostPagesCarry()
     {
         var lane = Assert.Single(LyricLanes.SungSpansByVoice(Lyrics(
             Page("a", Green, Line(0, 1)),
@@ -118,7 +118,7 @@ public class LyricLanesTests
     }
 
     [Fact]
-    public void SungSpansByVoice_NoPageCarriesAColour_LeavesTheLaneUncoloured()
+    public void SungSpansByVoice_NoPageCarriesAColor_LeavesTheLaneUncolored()
     {
         var lane = Assert.Single(LyricLanes.SungSpansByVoice(Lyrics(Page("a", null, Line(0, 1)))));
 
@@ -149,7 +149,7 @@ public class LyricLanesTests
     }
 
     [Fact]
-    public void SungSpansAsOneLane_TwoSingers_MergesEveryStretchIntoOneUncolouredLane()
+    public void SungSpansAsOneLane_TwoSingers_MergesEveryStretchIntoOneUncoloredLane()
     {
         var lane = LyricLanes.SungSpansAsOneLane(Lyrics(
             Page("a", Blue, Line(0, 10)),

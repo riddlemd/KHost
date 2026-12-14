@@ -21,7 +21,7 @@ public static partial class ThemeCss
            && !value.AsSpan().ContainsAny(_forbidden)
            && !value.Contains("/*", StringComparison.Ordinal);
 
-    /// <summary>A colour must also be a hex literal: shades are re-derived from it (<see cref="DeriveShades"/>).</summary>
+    /// <summary>A color must also be a hex literal: shades are re-derived from it (<see cref="DeriveShades"/>).</summary>
     public static bool IsValidFor(ThemeVariable field, string? value)
         => IsValidValue(value)
            && (field.Kind != ThemeVariableKind.Color || TryParseHex(value, out _, out _, out _));
@@ -81,7 +81,7 @@ public static partial class ThemeCss
         return true;
     }
 
-    /// <summary>Re-bases every translucent shade on its source colour, keeping its own alpha.</summary>
+    /// <summary>Re-bases every translucent shade on its source color, keeping its own alpha.</summary>
     /// <remarks>Only the hue went stale; a non-<c>rgba()</c> shade falls back to its usual alpha.</remarks>
     public static void DeriveShades(Dictionary<string, string> values)
     {

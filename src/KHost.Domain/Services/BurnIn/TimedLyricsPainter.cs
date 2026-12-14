@@ -8,7 +8,7 @@ namespace KHost.Domain.Services.BurnIn;
 /// words and their chase, count-ins and lead-ins, onto a transparent frame an encode lays over the
 /// picture.</summary>
 /// <remarks>The same rules the local screen draws by (<c>screen-ui/lyrics-overlay.js</c>), so a song
-/// reads alike whichever display it reaches: the page fitted and centred in the frame, colours the
+/// reads alike whichever display it reaches: the page fitted and centred in the frame, colors the
 /// timing leaves unset taken from the same theme, the wipe linear with no easing, a count-in that
 /// eases over one step and clears as the next page arrives, a line-start lead-in running to the
 /// leading edge of the line, a lead-in part way along it shown as a dot count over its own syllable
@@ -22,11 +22,11 @@ namespace KHost.Domain.Services.BurnIn;
 /// </remarks>
 public sealed class TimedLyricsPainter
 {
-    /// <summary>The screen's theme colour for words already sung, when the timing names none.</summary>
-    /// <remarks>The colour-blind adjustment's own, so it judges the fallback actually painted.</remarks>
+    /// <summary>The screen's theme color for words already sung, when the timing names none.</summary>
+    /// <remarks>The color-blind adjustment's own, so it judges the fallback actually painted.</remarks>
     internal static readonly SKColor ThemeActive = ColorOf(ColorBlindSafeLyrics.ThemeActive, SKColors.Empty);
 
-    /// <summary>The theme colour for words not yet reached, when the timing names none.</summary>
+    /// <summary>The theme color for words not yet reached, when the timing names none.</summary>
     internal static readonly SKColor ThemeInactive = ColorOf(ColorBlindSafeLyrics.ThemeInactive, SKColors.Empty);
 
     /// <summary>The outline under every word, the lead-in's edge and the countdown's.</summary>
@@ -381,7 +381,7 @@ public sealed class TimedLyricsPainter
     }
 
     /// <summary>At the line's start, a small block that travels in to arrive as the first syllable
-    /// lights. Part way along the line, the run would cross words already sung in the same colour,
+    /// lights. Part way along the line, the run would cross words already sung in the same color,
     /// so a count of dots sits over the target syllable instead — see <see cref="PaintLeadInDots"/>.
     /// </summary>
     private void PaintLeadIn(SKCanvas canvas, PageLayout page, LineLayout line, double t)

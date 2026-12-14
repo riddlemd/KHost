@@ -26,7 +26,7 @@ public class EditThemeModel : IValidatableObject
             if (!ThemeCss.IsValidValue(value))
                 yield return new ValidationResult($"{field.Label} is not a usable value.");
             else if (!ThemeCss.IsValidFor(field, value))
-                yield return new ValidationResult($"{field.Label} has to be a hex colour, such as #5D2B90.");
+                yield return new ValidationResult($"{field.Label} has to be a hex color, such as #5D2B90.");
         }
     }
 }

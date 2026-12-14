@@ -64,7 +64,7 @@ test('marquee_NothingToSay_HidesTheBandAndSaysSo', () => {
     assert.equal(draw(null), false);
 });
 
-test('marquee_Entries_DrawTwoLabelledCopiesWithColouredChipsAndDividers', () => {
+test('marquee_Entries_DrawTwoLabelledCopiesWithColoredChipsAndDividers', () => {
     const { element, draw } = component('marquee');
 
     draw({
@@ -97,7 +97,7 @@ test('marquee_PinnedLabel_IsLeftOutOfTheScrollingCopies', () => {
     assert.equal(element.dataset.pinned, 'true');
 });
 
-test('marquee_Colours_AreSetAsCssVariablesAndRemovedWhenUnset', () => {
+test('marquee_Colors_AreSetAsCssVariablesAndRemovedWhenUnset', () => {
     const { element, draw } = component('marquee');
     const variable = (name) => element.style.getPropertyValue(name);
 
@@ -150,7 +150,7 @@ test('marquee_LapDuration_FollowsTheSpeedWithAFloor', () => {
     assert.equal(durationFor(8000, 1000), '10s', 'a speed past the cap is held to it');
 });
 
-test('marquee_ColourOnlyResend_KeepsTheSameNodesSoTheScrollRunsOn', () => {
+test('marquee_ColorOnlyResend_KeepsTheSameNodesSoTheScrollRunsOn', () => {
     const { element, draw } = component('marquee');
     const track = element.querySelector('.kh-marquee__track');
     const entries = [{ kind: 'singer', text: 'Ana' }];

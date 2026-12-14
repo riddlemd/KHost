@@ -5,7 +5,7 @@
 
     &__primary {
         border-radius: var(--kh-radius) 0 0 var(--kh-radius);
-        // Width only: the shorthand would also reset the colour to the text colour.
+        // Width only: the shorthand would also reset the color to the text color.
         border-right-width: 0;
     }
 

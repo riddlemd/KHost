@@ -56,7 +56,7 @@ public class MediaManagerPageColumnTests : BunitContext
     }
 
     /// <summary>Plain icons, as every other list's row buttons (the singer queue's among them): Edit
-    /// in the usual colour, Remove in the danger colour, neither boxed in a border.</summary>
+    /// in the usual color, Remove in the danger color, neither boxed in a border.</summary>
     [Fact]
     public void RowButtons_ArePlainIcons_LikeTheSingerQueues()
     {

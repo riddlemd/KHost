@@ -107,7 +107,7 @@
             font-weight: 600;
         }
 
-        // Weight carries this, not the rail's colour: the greyscale themes have an accent barely
+        // Weight carries this, not the rail's color: the greyscale themes have an accent barely
         // distinguishable from the text, and "you are here" has to survive them too.
         &--current {
             border-left-color: var(--kh-primary-bright);

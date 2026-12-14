@@ -48,14 +48,14 @@ public class PerformancesRepositoryBackgroundTests : IDisposable
             Saturation = 60,
             Sensitivity = 250,
             BarCount = 64,
-            ColourScheme = VisualiserColourScheme.Single,
-            Colour = "#ff0000",
+            ColorScheme = VisualiserColorScheme.Single,
+            Color = "#ff0000",
         }));
 
         var read = (await _repository.ReadAsync(created.Id))!.Background!;
 
-        Assert.Equal((PerformanceBackgroundType.Look, VisualiserPresetSource.Video, (Guid?)video, 140, 60, 250, 64, VisualiserColourScheme.Single, "#ff0000"),
-            (read.Type, read.PresetSource, read.VideoMediaId, read.Brightness, read.Saturation, read.Sensitivity, read.BarCount, read.ColourScheme, read.Colour));
+        Assert.Equal((PerformanceBackgroundType.Look, VisualiserPresetSource.Video, (Guid?)video, 140, 60, 250, 64, VisualiserColorScheme.Single, "#ff0000"),
+            (read.Type, read.PresetSource, read.VideoMediaId, read.Brightness, read.Saturation, read.Sensitivity, read.BarCount, read.ColorScheme, read.Color));
     }
 
     [Fact]

@@ -9,7 +9,7 @@ using Microsoft.JSInterop;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "Up next" card section: what the card is drawn over, how it is drawn,
-/// and a preview of it. Its colours stay with the rest of the screen's, under Screen colours.</summary>
+/// and a preview of it. Its colors stay with the rest of the screen's, under Colors.</summary>
 /// <remarks>The preview is the screen's own page between singers, fed the same messages as the
 /// Screen layout preview, so the card looks exactly as the screen will draw it. A backdrop choice
 /// swaps the picture behind it for white, black or a black-and-white photo, to judge contrast.</remarks>

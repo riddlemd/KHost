@@ -12,7 +12,7 @@ namespace KHost.Domain.Services;
 /// Host-only: not a plugin contract.</summary>
 public interface ISongTiming
 {
-    /// <summary>The owning provider's timing with no host adjustment (no venue offset or colours, no
+    /// <summary>The owning provider's timing with no host adjustment (no venue offset or colors, no
     /// lead-ins), so every time is where it sits in the audio. Null when nobody claims the file
     /// or its owner has no timing for it; throws when the owner fails to read it.</summary>
     Task<TimedLyrics?> GetTimingAsWrittenAsync(string filePath, CancellationToken cancellationToken = default);
@@ -21,7 +21,7 @@ public interface ISongTiming
 /// <inheritdoc cref="ITimedLyricsService"/>
 /// <remarks>Also the one place <see cref="TimedLyricsSettingsChanged"/> is announced from: it owns
 /// the adjustments, and hearing the options rather than the settings page catches a hand edit too.
-/// The lyrics offset and colour-blind friendly lyrics are the selected venue's, so a
+/// The lyrics offset and color-blind friendly lyrics are the selected venue's, so a
 /// <see cref="SelectedVenueChanged"/> that moved either is announced the same way; one that did not
 /// says nothing, since most venue saves move no word.</remarks>
 public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStartsWithTheHost, IDisposable
@@ -92,7 +92,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         if (lyrics is null) return null;
 
         var venue = await SelectedVenueSettingsAsync(filePath);
-        return Adjusted(InVenueColours(lyrics, venue, filePath), VenueAdjustments.Of(venue), filePath);
+        return Adjusted(InVenueColors(lyrics, venue, filePath), VenueAdjustments.Of(venue), filePath);
     }
 
     /// <remarks>Lets the owner's failure through, so a caller that remembers the answer can tell
@@ -119,7 +119,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     }
 
     /// <summary>The selected venue's settings as stored now; null when none is selected, or it could
-    /// not be read, which costs the song its venue colours and offset rather than its words.</summary>
+    /// not be read, which costs the song its venue colors and offset rather than its words.</summary>
     private async Task<Venue.VenueSettings?> SelectedVenueSettingsAsync(string filePath)
     {
         if (_venues is null) return null;
@@ -130,27 +130,27 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' in the song's own colours and timing: the venue could not be read", filePath);
+            _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' in the song's own colors and timing: the venue could not be read", filePath);
             return null;
         }
     }
 
-    /// <summary>The words the timing leaves uncoloured, in the selected venue's colours.</summary>
-    private TimedLyrics InVenueColours(TimedLyrics lyrics, Venue.VenueSettings? settings, string filePath)
+    /// <summary>The words the timing leaves uncolored, in the selected venue's colors.</summary>
+    private TimedLyrics InVenueColors(TimedLyrics lyrics, Venue.VenueSettings? settings, string filePath)
     {
         if (settings is null) return lyrics;
 
         try
         {
-            var colours = settings.ResolveScreenColours();
-            return VenueLyricColours.FillUnset(lyrics,
-                VenueLyricColours.FromHex(colours.LyricsSung),
-                VenueLyricColours.FromHex(colours.LyricsUnsung),
-                VenueLyricColours.FromHex(colours.LyricsOutline));
+            var colors = settings.ResolveScreenColors();
+            return VenueLyricColors.FillUnset(lyrics,
+                VenueLyricColors.FromHex(colors.LyricsSung),
+                VenueLyricColors.FromHex(colors.LyricsUnsung),
+                VenueLyricColors.FromHex(colors.LyricsOutline));
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' in the song's own colours: the venue's could not be applied", filePath);
+            _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' in the song's own colors: the venue's could not be applied", filePath);
             return lyrics;
         }
     }
@@ -161,7 +161,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         var settings = _options.CurrentValue;
 
         if (venue.ColorBlind)
-            lyrics = AdjustedOrAsIs(lyrics, ColorBlindSafeLyrics.Separate, "separating its colours", filePath);
+            lyrics = AdjustedOrAsIs(lyrics, ColorBlindSafeLyrics.Separate, "separating its colors", filePath);
 
         if (settings.DynamicLeadIns)
             lyrics = AdjustedOrAsIs(lyrics, l => LeadInGenerator.AddMissing(l, settings.DynamicLeadInPauseSeconds), "adding lead-ins", filePath);

@@ -87,7 +87,7 @@ public class SoundBoardDialogTests : BunitContext
     [Fact]
     public void ASavedPad_PlaysItsClipFromTheSoundBoardRoute_OnItsKey()
     {
-        _board = new Board { Pads = [new SoundBoardPad { Slot = 9, Name = "Airhorn", MediaId = _clip.Id, Colour = "#22a06b" }] };
+        _board = new Board { Pads = [new SoundBoardPad { Slot = 9, Name = "Airhorn", MediaId = _clip.Id, Color = "#22a06b" }] };
 
         var pad = Open().Find("[data-slot='9']");
 
@@ -449,7 +449,7 @@ public class SoundBoardDialogTests : BunitContext
     }
 
     private static SoundBoardPad PackPad(int slot, string sound, string name)
-        => new() { Slot = slot, Name = name, PluginId = PackId, PluginSound = sound, PluginName = "Pub Pack", Colour = "#c78a1c" };
+        => new() { Slot = slot, Name = name, PluginId = PackId, PluginSound = sound, PluginName = "Pub Pack", Color = "#c78a1c" };
 
     [Fact]
     public void APackPad_PlaysFromThePacksSoundRoute_WhileThePackIsLoaded()
@@ -463,7 +463,7 @@ public class SoundBoardDialogTests : BunitContext
         Assert.DoesNotContain("kh-sound-board__pad--off", pad.ClassList);
     }
 
-    /// <summary>The pack is switched off: the pad keeps its place, name and colour, plays nothing and says why.</summary>
+    /// <summary>The pack is switched off: the pad keeps its place, name and color, plays nothing and says why.</summary>
     [Fact]
     public void APackPad_WhileThePackIsOff_IsDisabled_KeepingItsLook_AndSaysWhy()
     {

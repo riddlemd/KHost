@@ -2,12 +2,12 @@ using KHost.Abstractions.Models;
 
 namespace KHost.Common.Display;
 
-/// <summary>Every colour a venue asks a display to draw in, each as <c>#rrggbb</c> or null for the
+/// <summary>Every color a venue asks a display to draw in, each as <c>#rrggbb</c> or null for the
 /// display's own.</summary>
-/// <remarks>A venue's own setting wins; one left unset takes the theme colour it falls back to; a
-/// colour with neither is null. <see cref="VisualisationPalette"/> is main, light and dark, for a
+/// <remarks>A venue's own setting wins; one left unset takes the theme color it falls back to; a
+/// color with neither is null. <see cref="VisualisationPalette"/> is main, light and dark, for a
 /// visualisation that respects the venue's theme.</remarks>
-public sealed record ScreenColourSet
+public sealed record ScreenColorSet
 {
     /// <inheritdoc cref="Venue.VenueSettings.ScreenBackgroundColor"/>
     public string? Background { get; init; }
@@ -54,11 +54,11 @@ public sealed record ScreenColourSet
     public IReadOnlyList<string>? VisualisationPalette { get; init; }
 }
 
-/// <summary>Resolves a venue's colours for a display.</summary>
-public static class ScreenColours
+/// <summary>Resolves a venue's colors for a display.</summary>
+public static class ScreenColors
 {
-    /// <summary>The colours the venue's settings describe.</summary>
-    public static ScreenColourSet ResolveScreenColours(this Venue.VenueSettings settings)
+    /// <summary>The colors the venue's settings describe.</summary>
+    public static ScreenColorSet ResolveScreenColors(this Venue.VenueSettings settings)
     {
         var primary = HexOrNull(settings.ThemePrimaryColor);
         var highlight = HexOrNull(settings.ThemeHighlightColor);
@@ -69,7 +69,7 @@ public static class ScreenColours
 
         var main = primary ?? highlight ?? shadow;
 
-        return new ScreenColourSet
+        return new ScreenColorSet
         {
             Background = Own(settings.ScreenBackgroundColor, shadow),
             LyricsSung = Own(settings.LyricsSungColor, highlight),
@@ -95,10 +95,10 @@ public static class ScreenColours
         };
     }
 
-    /// <summary>Whether <paramref name="colour"/> is <c>#rrggbb</c>, the one form a colour is kept in.</summary>
-    public static bool IsHexColour(string? colour)
-        => colour is { } c && c.Trim() is { Length: 7 } t && t[0] == '#' && t.Skip(1).All(Uri.IsHexDigit);
+    /// <summary>Whether <paramref name="color"/> is <c>#rrggbb</c>, the one form a color is kept in.</summary>
+    public static bool IsHexColor(string? color)
+        => color is { } c && c.Trim() is { Length: 7 } t && t[0] == '#' && t.Skip(1).All(Uri.IsHexDigit);
 
-    /// <summary><paramref name="colour"/> trimmed and lowercased when it is <c>#rrggbb</c>; null otherwise.</summary>
-    public static string? HexOrNull(string? colour) => IsHexColour(colour) ? colour!.Trim().ToLowerInvariant() : null;
+    /// <summary><paramref name="color"/> trimmed and lowercased when it is <c>#rrggbb</c>; null otherwise.</summary>
+    public static string? HexOrNull(string? color) => IsHexColor(color) ? color!.Trim().ToLowerInvariant() : null;
 }

@@ -10,7 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
 /// <summary>What Edit Venue's two previews (Screen layout, "Up next") are sent when a control that
-/// writes the venue without the form hearing changes it: a colour, the theme preset, the placeholder
+/// writes the venue without the form hearing changes it: a color, the theme preset, the placeholder
 /// image. Both previews share screen-preview.js; every "post" is recorded.</summary>
 public class EditVenueDialogPreviewSyncTests : BunitContext
 {
@@ -48,18 +48,18 @@ public class EditVenueDialogPreviewSyncTests : BunitContext
     }
 
     [Fact]
-    public void ACardColour_IsSentToThePreviews()
+    public void ACardColor_IsSentToThePreviews()
     {
         var cut = Render();
         cut.WaitForAssertion(() => Assert.NotEmpty(Posts()));
 
-        cut.Find("#venue-colour-next-panel").Change("#123456");
+        cut.Find("#venue-color-next-panel").Change("#123456");
 
         cut.WaitForAssertion(() => Assert.Contains(Posts(), p => p.Contains("#123456", StringComparison.OrdinalIgnoreCase)));
     }
 
     [Fact]
-    public void AMarqueeColour_IsSentToThePreviews()
+    public void AMarqueeColor_IsSentToThePreviews()
     {
         var cut = Render();
         cut.WaitForAssertion(() => Assert.NotEmpty(Posts()));

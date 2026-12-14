@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>The selected venue's colour-blind friendly lyrics, one click from the song.</summary>
+/// <summary>The selected venue's color-blind friendly lyrics, one click from the song.</summary>
 /// <remarks>Read from and saved on the venue as it is in effect (<see cref="IVenuesService.ReadSelectedVenueAsync"/>),
 /// where Edit Venue keeps it, so the two never disagree: the venues service saves the value to
 /// tonight's host when they keep their own, else to the venue. A second console follows on the
@@ -24,10 +24,10 @@ public partial class ColorBlindLyricsToggle : IDisposable
     private bool _saving;
 
     private string Title => !_hasVenue
-        ? "Colour-blind friendly lyrics: select a venue to use it"
+        ? "Color-blind friendly lyrics: select a venue to use it"
         : _on
-            ? "Colour-blind friendly lyrics: on — click to turn off"
-            : "Colour-blind friendly lyrics: off — click to turn on";
+            ? "Color-blind friendly lyrics: on — click to turn off"
+            : "Color-blind friendly lyrics: off — click to turn on";
 
     protected override async Task OnInitializedAsync()
     {
@@ -79,7 +79,7 @@ public partial class ColorBlindLyricsToggle : IDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Flash.Show("Colour-blind friendly lyrics could not be saved.", FlashType.Warning);
+            Flash.Show("Color-blind friendly lyrics could not be saved.", FlashType.Warning);
         }
         finally
         {

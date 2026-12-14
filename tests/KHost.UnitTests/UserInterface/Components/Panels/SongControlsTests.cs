@@ -224,7 +224,7 @@ public class SongControlsTests : BunitContext
     [InlineData(0, null)]
     [InlineData(2, "kh-song-control__value--up")]
     [InlineData(-2, "kh-song-control__value--down")]
-    public void Readout_TakesItsColourFromTheSign(int pitch, string? expected)
+    public void Readout_TakesItsColorFromTheSign(int pitch, string? expected)
     {
         _playback.Pitch.Returns(pitch);
 
@@ -440,7 +440,7 @@ public class SongControlsTests : BunitContext
     [InlineData(0, "transparent")]
     [InlineData(3, "var(--kh-success)")]
     [InlineData(-3, "var(--kh-danger)")]
-    public void Dial_ColoursItsArcBySign(int pitch, string expected)
+    public void Dial_ColorsItsArcBySign(int pitch, string expected)
     {
         _venue!.Settings.SongControlStyle = SongControlStyle.Dials;
         _playback.Pitch.Returns(pitch);

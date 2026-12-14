@@ -50,9 +50,9 @@ public class MarqueeSourceTests
         _media.ReadsMany(_songs.GetValueOrDefault);
     }
 
-    /// <summary>A venue that left the marquee's colours to its theme gets them from the theme.</summary>
+    /// <summary>A venue that left the marquee's colors to its theme gets them from the theme.</summary>
     [Fact]
-    public async Task ReadAsync_ColoursLeftUnset_ComeFromTheVenuesTheme()
+    public async Task ReadAsync_ColorsLeftUnset_ComeFromTheVenuesTheme()
     {
         Arrange(new Venue.VenueSettings
         {
@@ -69,9 +69,9 @@ public class MarqueeSourceTests
             (command.BackgroundColor, command.TextColor, command.SingerColor, command.SongColor, command.DividerColor));
     }
 
-    /// <summary>The venue's own marquee colour wins over its theme.</summary>
+    /// <summary>The venue's own marquee color wins over its theme.</summary>
     [Fact]
-    public async Task ReadAsync_AnOwnColour_WinsOverTheTheme()
+    public async Task ReadAsync_AnOwnColor_WinsOverTheTheme()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, ThemePrimaryColor = "#222222", MarqueeSingerColor = "#abcdef" });
 
@@ -332,7 +332,7 @@ public class MarqueeSourceTests
 
     /// <summary>Where it rides is the layout's, sent apart; the band carries only its look.</summary>
     [Fact]
-    public async Task ReadAsync_CarriesTheColours()
+    public async Task ReadAsync_CarriesTheColors()
     {
         Arrange(new Venue.VenueSettings
         {
@@ -348,11 +348,11 @@ public class MarqueeSourceTests
         Assert.Equal("#f2f2f5", command.TextColor);
     }
 
-    /// <summary>A cleared colour must not hand the screen an empty CSS value instead of a default.</summary>
+    /// <summary>A cleared color must not hand the screen an empty CSS value instead of a default.</summary>
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
-    public async Task ReadAsync_BlankColoursAndMessage_ArriveAsNull(string blank)
+    public async Task ReadAsync_BlankColorsAndMessage_ArriveAsNull(string blank)
     {
         Arrange(new Venue.VenueSettings
         {
@@ -593,10 +593,10 @@ public class MarqueeSourceTests
         Assert.Equal("Africa - Priya", Assert.Single(Turns(command)));
     }
 
-    // --- structured segments, so a display can colour a singer's name apart from a song's title ---
+    // --- structured segments, so a display can color a singer's name apart from a song's title ---
 
     /// <summary>The default format's song then singer, each in its own kind, with the literal
-    /// " - " between them kept as plain text so it takes the band's own colour, not either one's.</summary>
+    /// " - " between them kept as plain text so it takes the band's own color, not either one's.</summary>
     [Fact]
     public async Task ReadAsync_SingerHasASong_SegmentsSongThenSinger()
     {
@@ -611,7 +611,7 @@ public class MarqueeSourceTests
             entries.Select(s => (s.Kind, s.Text)));
     }
 
-    /// <summary>Nothing queued is one plain singer segment — there is no song run to colour.</summary>
+    /// <summary>Nothing queued is one plain singer segment — there is no song run to color.</summary>
     [Fact]
     public async Task ReadAsync_SingerHasNoSong_SegmentsSingerAlone()
     {
@@ -636,7 +636,7 @@ public class MarqueeSourceTests
     }
 
     /// <summary>The venue's own line is "other" wording; it never becomes a segment array of its
-    /// own, so it keeps the band's plain colour regardless of the singer/song choices.</summary>
+    /// own, so it keeps the band's plain color regardless of the singer/song choices.</summary>
     [Fact]
     public async Task ReadAsync_MessageOnly_CarriesNoEntrySegments()
     {
@@ -649,7 +649,7 @@ public class MarqueeSourceTests
     }
 
     [Fact]
-    public async Task ReadAsync_NoColoursChosen_LeaveSingerSongAndDividerColourNull()
+    public async Task ReadAsync_NoColorsChosen_LeaveSingerSongAndDividerColorNull()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
 
@@ -661,7 +661,7 @@ public class MarqueeSourceTests
     }
 
     [Fact]
-    public async Task ReadAsync_CarriesTheVenuesSingerSongAndDividerColours()
+    public async Task ReadAsync_CarriesTheVenuesSingerSongAndDividerColors()
     {
         Arrange(new Venue.VenueSettings
         {

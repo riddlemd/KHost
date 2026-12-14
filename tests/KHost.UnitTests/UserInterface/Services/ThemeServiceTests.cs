@@ -359,7 +359,7 @@ public class ThemeServiceTests : IDisposable
     // Mirrors JsonFileCacheService's own options, so what these tests see written is the shape that
     // reaches cache/themes.json.
     [Fact]
-    public async Task SaveAsync_DropsAColourThatIsNotAHexLiteral()
+    public async Task SaveAsync_DropsAColorThatIsNotAHexLiteral()
     {
         var service = await CreateInitialisedAsync();
 
@@ -377,7 +377,7 @@ public class ThemeServiceTests : IDisposable
         var saved = service.Read("named")!;
 
         Assert.False(saved.Variables.ContainsKey("--kh-primary"));
-        // A non-colour field is untouched by the rule.
+        // A non-color field is untouched by the rule.
         Assert.Equal("10px", saved.Variables["--kh-radius"]);
     }
 

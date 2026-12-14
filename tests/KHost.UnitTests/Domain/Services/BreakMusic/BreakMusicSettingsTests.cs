@@ -1,38 +1,61 @@
+using KHost.Abstractions.Messaging.Messages;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Services;
 using KHost.Domain.Services.BreakMusic;
-using Microsoft.Extensions.Options;
+using KHost.Domain.Services.Messaging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.Domain.Services.BreakMusic;
 
+/// <summary>The fade every provider reads: the selected venue's, kept current as it changes.</summary>
 public class BreakMusicSettingsTests
 {
-    private readonly IOptionsMonitor<BreakMusicService.ServiceOptions> _options = Substitute.For<IOptionsMonitor<BreakMusicService.ServiceOptions>>();
-    private BreakMusicService.ServiceOptions _current = new();
+    private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+    private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
+    private Venue? _venue = new() { Name = "Bar" };
 
-    public BreakMusicSettingsTests() => _options.CurrentValue.Returns(_ => _current);
+    public BreakMusicSettingsTests()
+        => _venues.ReadSelectedVenueAsync().Returns(_ => _venue);
 
     [Fact]
-    public void FadeDuration_Unset_IsTheDefault()
+    public void FadeDuration_AVenueThatNeverChose_IsOneAndAHalfSeconds()
+        => Assert.Equal(TimeSpan.FromSeconds(1.5), new BreakMusicSettings(_venues, _broker).FadeDuration);
+
+    [Fact]
+    public void FadeDuration_IsTheSelectedVenues()
     {
-        Assert.Equal(BreakMusicService.ServiceOptions.DefaultFadeDuration, new BreakMusicSettings(_options).FadeDuration);
+        _venue!.Settings.BreakMusicFadeSeconds = 3;
+
+        Assert.Equal(TimeSpan.FromSeconds(3), new BreakMusicSettings(_venues, _broker).FadeDuration);
     }
 
-    /// <summary>App Settings promises the change takes effect on save, so a plugin holding the
-    /// settings object must see a save without being rebuilt.</summary>
+    /// <summary>A plugin holding the settings object sees a save, a venue switch or a host picked
+    /// without being rebuilt.</summary>
     [Fact]
-    public void FadeDuration_FollowsASaveMadeAfterConstruction()
+    public async Task FadeDuration_FollowsAVenueChangeAfterConstruction()
     {
-        var settings = new BreakMusicSettings(_options);
+        using var settings = new BreakMusicSettings(_venues, _broker);
 
-        _current = new() { FadeDuration = TimeSpan.FromSeconds(4) };
+        _venue!.Settings.BreakMusicFadeSeconds = 4;
+        _broker.Announce(new SelectedVenueChanged());
 
+        for (var i = 0; i < 50 && settings.FadeDuration != TimeSpan.FromSeconds(4); i++) await Task.Delay(10);
         Assert.Equal(TimeSpan.FromSeconds(4), settings.FadeDuration);
     }
 
     [Fact]
     public void FadeDuration_Negative_ReadsAsZero()
     {
-        _current = new() { FadeDuration = TimeSpan.FromSeconds(-1) };
+        _venue!.Settings.BreakMusicFadeSeconds = -1;
 
-        Assert.Equal(TimeSpan.Zero, new BreakMusicSettings(_options).FadeDuration);
+        Assert.Equal(TimeSpan.Zero, new BreakMusicSettings(_venues, _broker).FadeDuration);
+    }
+
+    [Fact]
+    public void FadeDuration_NoVenue_IsTheDefault()
+    {
+        _venue = null;
+
+        Assert.Equal(TimeSpan.FromSeconds(1.5), new BreakMusicSettings(_venues, _broker).FadeDuration);
     }
 }

@@ -14,17 +14,6 @@ public sealed record AppSettings
     public string? FFmpegPath { get; set; }
     public string? MediaDirectory { get; set; }
 
-    /// <summary>Seconds a song plays on past its last sung word before it stops with the venue's
-    /// stop fade; zero lets every outro run out. One of <see cref="OutroStopChoices"/>.</summary>
-    public int OutroStopSeconds { get; set; }
-
-    /// <summary>The seconds the dashboard's "Stop after the last lyric" toggle turns back on: the
-    /// last ones used, never Off.</summary>
-    public int OutroStopLastSeconds { get; set; } = DefaultOutroStopSeconds;
-
-    /// <summary>What the toggle turns on before any seconds were ever chosen.</summary>
-    public const int DefaultOutroStopSeconds = 5;
-
     public int SegmentSeconds { get; set; } = 2;
 
     /// <summary>The frame height a CD+G is scaled into; one of <see cref="GraphicsScaling.Heights"/>,
@@ -62,7 +51,7 @@ public sealed record AppSettings
     /// <summary>Whether Now Playing shows the selected venue's lyrics offset with buttons to tune it
     /// during a song.</summary>
     /// <remarks>Off by default: most rooms never need an offset, and the header has little room.
-    /// The offset itself is the venue's (Edit Venue → General).</remarks>
+    /// The offset itself is the venue's (Edit Venue → Songs &amp; music → Lyrics).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
 
     /// <summary>Whether a click on the dimmed area around a dialog closes it, as Esc does.</summary>
@@ -103,10 +92,6 @@ public sealed record AppSettings
     /// keeps what the room already hears.</remarks>
     public string? BreakMusicProvider { get; set; }
 
-    /// <summary>How long break music takes to fade, down and back up, for every provider.</summary>
-    /// <remarks>One of <see cref="BreakMusicFadeChoices"/>.</remarks>
-    public double BreakMusicFadeSeconds { get; set; } = BreakMusicService.ServiceOptions.DefaultFadeDuration.TotalSeconds;
-
     /// <summary>The shipped visualisation playlist a venue starts on when it is added.</summary>
     /// <remarks>A venue already made keeps the playlist it names.</remarks>
     public VenueBackgrounds NewVenueBackgrounds { get; set; } = VenueBackgrounds.Basic;
@@ -144,13 +129,6 @@ public sealed record AppSettings
     public const int MinPageSize = 1;
     public const int MaxPageSize = 500;
 
-    /// <summary>The break music fades the page offers, shortest first; none cuts at once.</summary>
-    /// <remarks>Short: a suspend waits out the fade before the singer is heard.</remarks>
-    public static readonly IReadOnlyList<double> BreakMusicFadeChoices = [0, 0.5, 1, 1.5, 2, 3, 4, 5];
-
-    /// <summary>Off, then each whole second up to <see cref="OutroStop.MaxSeconds"/>.</summary>
-    public static readonly IReadOnlyList<int> OutroStopChoices = [.. Enumerable.Range(0, OutroStop.MaxSeconds + 1)];
-
     // Below one second is no segment at all; past ten, a seek or a key change waits a whole
     // segment before the screen has anything to play.
     public const int MinSegmentSeconds = 1;
@@ -170,11 +148,6 @@ public interface IAppSettingsService
 
     /// <summary>Writes the overlay.</summary>
     Task<AppSettingsSaveResult> SaveAsync(AppSettings settings);
-
-    /// <summary>Turns <see cref="AppSettings.OutroStopSeconds"/> on (to
-    /// <see cref="AppSettings.OutroStopLastSeconds"/>) or Off, keeping every other key in the overlay as it
-    /// is. The seconds are remembered across an Off.</summary>
-    Task SaveOutroStopAsync(bool on);
 
     /// <summary>Saves <see cref="AppSettings.NewVenueBackgrounds"/> alone, keeping every other key in
     /// the overlay as it is.</summary>

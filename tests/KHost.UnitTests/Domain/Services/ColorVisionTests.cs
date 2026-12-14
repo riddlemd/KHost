@@ -3,7 +3,7 @@ using static KHost.Domain.Services.ColorVision;
 
 namespace KHost.UnitTests.Domain.Services;
 
-/// <summary>The measurements the colour-blind rule stands on, against published reference values.</summary>
+/// <summary>The measurements the color-blind rule stands on, against published reference values.</summary>
 public class ColorVisionTests
 {
     private static LyricColor Hex(string hex) => new(
@@ -19,7 +19,7 @@ public class ColorVisionTests
         => Assert.Equal(expected, DeltaE2000((l1, a1, b1), (l2, a2, b2)), 4);
 
     [Fact]
-    public void Contrast_IsTwentyOneForBlackOnWhite_AndOneForAColourOnItself()
+    public void Contrast_IsTwentyOneForBlackOnWhite_AndOneForAColorOnItself()
     {
         Assert.Equal(21, Contrast(Hex("#000000"), Hex("#FFFFFF")), 6);
         Assert.Equal(21, Contrast(Hex("#FFFFFF"), Hex("#000000")), 6);
@@ -49,7 +49,7 @@ public class ColorVisionTests
     }
 
     [Fact]
-    public void Lab_OfWhite_IsFullLightnessWithNoColour()
+    public void Lab_OfWhite_IsFullLightnessWithNoColor()
     {
         var (l, a, b) = Lab(Hex("#FFFFFF"));
 

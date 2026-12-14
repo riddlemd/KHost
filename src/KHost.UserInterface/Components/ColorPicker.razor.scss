@@ -1,4 +1,4 @@
-.kh-colour-picker {
+.kh-color-picker {
     position: relative;
     display: inline-flex;
     flex: 0 0 auto;
@@ -22,7 +22,7 @@
         }
     }
 
-    // Drawn on the colour itself, so a light mark with a black edge reads on any colour.
+    // Drawn on the color itself, so a light mark with a black edge reads on any color.
     &__clear {
         position: absolute;
         top: 2px;

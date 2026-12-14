@@ -10,7 +10,7 @@ public sealed record ThemeVariable(string Key, string Label, string Group, Theme
 
 /// <summary>The editable surface of a theme: 56 of the 57 custom properties a stylesheet needs.</summary>
 /// <remarks>Translucent shades are stored, not derived; see <see cref="ShadeRecipes"/>. A saved theme or a plugin's
-/// stylesheet may still set properties dropped from here (Accent, Link colour and the like, which nothing read):
+/// stylesheet may still set properties dropped from here (Accent, Link color and the like, which nothing read):
 /// they are left out when it is built or duplicated, never refused.</remarks>
 public static class ThemeVariableCatalog
 {
@@ -23,7 +23,7 @@ public static class ThemeVariableCatalog
     public const string ShapeGroup = "Shape & Type";
     public const string BackdropsGroup = "Backdrops";
 
-    /// <summary>Group order as the editor renders it; colour groups first, then the typed-in ones.</summary>
+    /// <summary>Group order as the editor renders it; color groups first, then the typed-in ones.</summary>
     public static readonly IReadOnlyList<string> Groups =
     [
         BrandGroup, SurfacesGroup, TextGroup, StatusGroup, AccentsGroup, ShadesGroup, ShapeGroup, BackdropsGroup
@@ -91,8 +91,8 @@ public static class ThemeVariableCatalog
         new("--kh-table-stripe", "Table stripe", BackdropsGroup, ThemeVariableKind.Text, "rgba(0, 0, 0, 0.2)")
     ];
 
-    /// <summary>How each shade relates to its source colour, as (shade, source, usual alpha).</summary>
-    /// <remarks>Used only when a host re-derives shades after changing a base colour.</remarks>
+    /// <summary>How each shade relates to its source color, as (shade, source, usual alpha).</summary>
+    /// <remarks>Used only when a host re-derives shades after changing a base color.</remarks>
     public static readonly IReadOnlyList<(string Key, string Source, double Alpha)> ShadeRecipes =
     [
         ("--kh-primary-glow", "--kh-primary", 0.45),

@@ -4,13 +4,13 @@ using KHost.IPC.SignalR.Contracts;
 
 namespace KHost.Domain.Services.Displays.LocalScreen;
 
-/// <summary>Splits one upcoming turn's wording into coloured runs, host-side, so a display never
+/// <summary>Splits one upcoming turn's wording into colored runs, host-side, so a display never
 /// has to parse <see cref="Venue.VenueSettings.MarqueeEntryFormat"/> itself.</summary>
 /// <remarks>Kept out of <c>KHost.Common</c> deliberately: <see cref="MarqueeSegment"/> is an IPC wire
 /// type, not a plugin contract, and folding this in with <see cref="MarqueeText"/> would pull a
-/// published-package shape change for a display nothing but the local screen currently colours.
+/// published-package shape change for a display nothing but the local screen currently colors.
 /// Reuses <see cref="MarqueeText"/>'s tags and default format, so the two can never disagree on what
-/// a turn says — only on how it is coloured. Public so the venue dialog's preview composes the
+/// a turn says — only on how it is colored. Public so the venue dialog's preview composes the
 /// band through the same rules as the screen.</remarks>
 public static class MarqueeEntrySegmenter
 {

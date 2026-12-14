@@ -71,7 +71,7 @@ public partial class EditVenueScreenLayout : IAsyncDisposable
     /// <summary>Raised after every edit to the layout, so the sections that read it redraw.</summary>
     [Parameter] public EventCallback LayoutChanged { get; set; }
 
-    /// <summary>The dialog's form: an edit in another section (a colour, the marquee's message)
+    /// <summary>The dialog's form: an edit in another section (a color, the marquee's message)
     /// redraws the preview too.</summary>
     [CascadingParameter] public EditContext? EditContext { get; set; }
 

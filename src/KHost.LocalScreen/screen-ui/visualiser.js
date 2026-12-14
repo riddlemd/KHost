@@ -125,7 +125,7 @@ function findVisualiserPreset(presets, name) {
     return found ? found.preset : null;
 }
 
-/// The CSS filter for a look's brightness and colour, in percent; empty when both are as made.
+/// The CSS filter for a look's brightness and color, in percent; empty when both are as made.
 /// A filter on the canvas rather than a pass in the engine: the compositor applies it for free.
 function visualiserFilter(brightness, saturation) {
     const b = Number.isFinite(brightness) ? brightness : 100;
@@ -483,14 +483,14 @@ function createVisualiser(canvas, { engine, presets, reportError, frame, cancelF
                 });
         },
 
-        /// How it is drawn: brightness and colour in percent, sensitivity in percent of the swing.
-        /// The built-in styles also take a bar count and a colour scheme; a preset ignores them.
-        setLook({ brightness, saturation, sensitivity: react, barCount, colourScheme, colour, venuePalette } = {}) {
+        /// How it is drawn: brightness and color in percent, sensitivity in percent of the swing.
+        /// The built-in styles also take a bar count and a color scheme; a preset ignores them.
+        setLook({ brightness, saturation, sensitivity: react, barCount, colorScheme, color, venuePalette } = {}) {
             canvas.style.filter = visualiserFilter(brightness, saturation);
             if (eqCanvas) eqCanvas.style.filter = canvas.style.filter;
             if (videoEl) videoEl.style.filter = canvas.style.filter;
             sensitivity = Number.isFinite(react) ? Math.max(0, react) / 100 : 1;
-            look = { barCount, colourScheme, colour, palette: venuePalette };
+            look = { barCount, colorScheme, color, palette: venuePalette };
             if (eq) eq.setOptions(look);
         },
 

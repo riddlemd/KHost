@@ -21,7 +21,7 @@ public interface IVisualisationLook
     /// <see cref="VisualisationEntry.MaxBrightness"/>; 100 draws it as made.</summary>
     int Brightness { get; set; }
 
-    /// <summary>Percent of the preset's own colour, <see cref="VisualisationEntry.MinSaturation"/> to
+    /// <summary>Percent of the preset's own color, <see cref="VisualisationEntry.MinSaturation"/> to
     /// <see cref="VisualisationEntry.MaxSaturation"/>; 0 is greyscale.</summary>
     int Saturation { get; set; }
 
@@ -32,13 +32,13 @@ public interface IVisualisationLook
     /// <summary>How many bars a built-in bar style draws, one of <see cref="VisualisationEntry.BarCounts"/>.</summary>
     int BarCount { get; set; }
 
-    /// <summary>How a built-in visualisation is coloured.</summary>
-    VisualiserColourScheme ColourScheme { get; set; }
+    /// <summary>How a built-in visualisation is colored.</summary>
+    VisualiserColorScheme ColorScheme { get; set; }
 
-    /// <summary>The colour for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>.</summary>
-    string Colour { get; set; }
+    /// <summary>The color for <see cref="VisualiserColorScheme.Single"/>, as <c>#rrggbb</c>.</summary>
+    string Color { get; set; }
 
-    /// <summary>Whether a built-in draws in the venue's theme colours, in place of
-    /// <see cref="ColourScheme"/>, at a venue that has a theme. A preset or a video draws as it is.</summary>
+    /// <summary>Whether a built-in draws in the venue's theme colors, in place of
+    /// <see cref="ColorScheme"/>, at a venue that has a theme. A preset or a video draws as it is.</summary>
     bool RespectsVenueTheme { get; set; }
 }

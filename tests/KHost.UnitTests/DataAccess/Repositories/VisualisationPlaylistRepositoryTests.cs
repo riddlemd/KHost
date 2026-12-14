@@ -87,8 +87,8 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         Assert.Equal(ShippedVisualisationPlaylists.AdvancedScenes, playlist.Entries.Select(e => e.PresetName));
         Assert.Equal(Enumerable.Range(0, 9), playlist.Entries.Select(e => e.Position));
         Assert.All(playlist.Entries, e => Assert.Equal(
-            (VisualiserPresetSource.BuiltIn, 100, 100, 100, 32, "#33ccff", VisualiserColourScheme.Classic),
-            (e.PresetSource, e.Brightness, e.Saturation, e.Sensitivity, e.BarCount, e.Colour, e.ColourScheme)));
+            (VisualiserPresetSource.BuiltIn, 100, 100, 100, 32, "#33ccff", VisualiserColorScheme.Classic),
+            (e.PresetSource, e.Brightness, e.Saturation, e.Sensitivity, e.BarCount, e.Color, e.ColorScheme)));
     }
 
     /// <summary>An install from before the advanced playlist: the shipped name moves to Basic
@@ -187,12 +187,12 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
 
         await _repository.ReplaceEntriesAsync(playlist.Id,
         [
-            new() { PresetName = "mirrored-bars", PresetSource = VisualiserPresetSource.BuiltIn, BarCount = 64, ColourScheme = VisualiserColourScheme.Single, Colour = "#ff8800" },
+            new() { PresetName = "mirrored-bars", PresetSource = VisualiserPresetSource.BuiltIn, BarCount = 64, ColorScheme = VisualiserColorScheme.Single, Color = "#ff8800" },
         ]);
 
         var entry = Assert.Single((await _repository.ReadWithEntriesAsync(playlist.Id))!.Entries);
-        Assert.Equal((VisualiserPresetSource.BuiltIn, "mirrored-bars", 64, VisualiserColourScheme.Single, "#ff8800"),
-            (entry.PresetSource, entry.PresetName, entry.BarCount, entry.ColourScheme, entry.Colour));
+        Assert.Equal((VisualiserPresetSource.BuiltIn, "mirrored-bars", 64, VisualiserColorScheme.Single, "#ff8800"),
+            (entry.PresetSource, entry.PresetName, entry.BarCount, entry.ColorScheme, entry.Color));
     }
 
     /// <summary>The entry is copied field by field, so a new field is easily left behind.</summary>
@@ -219,7 +219,7 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         Assert.All(entries, e => Assert.True(e.RespectsVenueTheme, e.PresetName));
     }
 
-    /// <summary>On upgrade a host's own entries keep the colours they were given; the shipped ones,
+    /// <summary>On upgrade a host's own entries keep the colors they were given; the shipped ones,
     /// having none of their own to keep, take the venue's.</summary>
     [Fact]
     public async Task Migrate_ADatabaseFromBeforeVenueThemes_TurnsItOnForTheShippedPlaylistsOnly()
@@ -239,6 +239,26 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         Assert.False(entries.Single(e => e.VisualisationPlaylistId == Guid.Parse(ownPlaylist)).RespectsVenueTheme);
         Assert.All(entries.Where(e => e.VisualisationPlaylistId != Guid.Parse(ownPlaylist)), e => Assert.True(e.RespectsVenueTheme, e.PresetName));
         Assert.Equal(14, entries.Count(e => e.VisualisationPlaylistId != Guid.Parse(ownPlaylist)));
+    }
+
+    /// <summary>The columns were named Colour and ColourScheme until the code said "color": an entry
+    /// saved under them keeps its color and scheme through the rename.</summary>
+    [Fact]
+    public async Task Migrate_AnEntrySavedUnderTheColourColumns_KeepsItsColorAndScheme()
+    {
+        await using var context = await MigratedToBeforeAdvancedAsync();
+        await context.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().MigrateAsync("20261009150303_AddAdvancedBackgroundsPlaylist");
+        var ownPlaylist = Guid.NewGuid().ToString().ToUpperInvariant();
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO VisualisationPlaylists (Id, Name, NameFolded, Shuffle) VALUES ({0}, 'Mine', 'mine', 0)", ownPlaylist);
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO VisualisationEntries (Id, VisualisationPlaylistId, Position, PresetSource, PresetName, Brightness, Saturation, Sensitivity, BarCount, Colour, ColourScheme) VALUES ({0}, {1}, 0, 2, 'ambient-bokeh', 100, 100, 100, 32, '#ff8800', 2)",
+            Guid.NewGuid().ToString().ToUpperInvariant(), ownPlaylist);
+
+        await context.Database.MigrateAsync();
+
+        var mine = (await context.VisualisationEntries.AsNoTracking().ToListAsync()).Single(e => e.VisualisationPlaylistId == Guid.Parse(ownPlaylist));
+        Assert.Equal(("#ff8800", (VisualiserColorScheme)2), (mine.Color, mine.ColorScheme));
     }
 
     [Fact]
@@ -281,8 +301,8 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
 
                 // Not .SingleAsync(): the same run also seeds the default playlist's five entries.
                 var entry = await context.VisualisationEntries.SingleAsync(e => e.VisualisationPlaylistId == Guid.Parse(playlistId));
-                Assert.Equal((VisualisationEntry.DefaultBarCount, VisualiserColourScheme.Classic, VisualisationEntry.DefaultColour),
-                    (entry.BarCount, entry.ColourScheme, entry.Colour));
+                Assert.Equal((VisualisationEntry.DefaultBarCount, VisualiserColorScheme.Classic, VisualisationEntry.DefaultColor),
+                    (entry.BarCount, entry.ColorScheme, entry.Color));
             }
         }
         finally

@@ -100,6 +100,76 @@ public class EditVenueModelTests
     ];
 
     /// <summary>The model holds no copy of the older placement settings to drift from the layout.</summary>
+    /// <summary>Off is stored as unset, as are the seconds the toggle defaults to, so a venue nobody
+    /// touched stays empty.</summary>
+    [Fact]
+    public void OutroStop_OffAndUntouched_SavesNothing()
+    {
+        var venue = new Venue { Name = "Bar" };
+
+        EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null)).ApplyTo(venue);
+
+        Assert.Null(venue.Settings.OutroStopSeconds);
+        Assert.Null(venue.Settings.OutroStopLastSeconds);
+    }
+
+    /// <summary>Seconds picked in Edit Venue are what the bar's toggle turns back on after an Off.</summary>
+    [Fact]
+    public void OutroStop_SecondsPicked_AreWhatTheToggleTurnsBackOn()
+    {
+        var venue = new Venue { Name = "Bar" };
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+
+        model.OutroStopSeconds = 3;
+        model.ApplyTo(venue);
+
+        Assert.Equal(3, venue.Settings.OutroStopSeconds);
+        Assert.Equal(3, venue.Settings.OutroStopLastSeconds);
+    }
+
+    /// <summary>Turned off in Edit Venue: the seconds it ran at stay remembered for the toggle.</summary>
+    [Fact]
+    public void OutroStop_TurnedOff_KeepsTheSecondsForTheToggle()
+    {
+        var venue = new Venue { Name = "Bar", Settings = new Venue.VenueSettings { OutroStopSeconds = 4, OutroStopLastSeconds = 4 } };
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+
+        model.OutroStopSeconds = 0;
+        model.ApplyTo(venue);
+
+        Assert.Null(venue.Settings.OutroStopSeconds);
+        Assert.Equal(4, venue.Settings.OutroStopLastSeconds);
+    }
+
+    /// <summary>One and a half is stored as unset, so a venue nobody touched follows the default.</summary>
+    [Theory]
+    [InlineData(1.5, null)]
+    [InlineData(0, 0.0)]
+    [InlineData(4, 4.0)]
+    public void BreakMusicFade_TheDefaultStaysUnset(double picked, double? saved)
+    {
+        var venue = new Venue { Name = "Bar" };
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+
+        model.BreakMusicFadeSeconds = picked;
+        model.ApplyTo(venue);
+
+        Assert.Equal(saved, venue.Settings.BreakMusicFadeSeconds);
+    }
+
+    [Theory]
+    [InlineData(null, 1.5)]
+    [InlineData(1.4, 1.5)]
+    [InlineData(9.0, 5)]
+    public void BreakMusicFade_OpensOnTheNearestChoice(double? stored, double expected)
+        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { BreakMusicFadeSeconds = stored } }, new NewVenueDefaults(Guid.NewGuid(), null, null)).BreakMusicFadeSeconds);
+
+    [Theory]
+    [InlineData(25, 10)]
+    [InlineData(-3, 0)]
+    public void OutroStop_AHandEditedValue_OpensWithinTheChoices(int stored, int expected)
+        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { OutroStopSeconds = stored } }, new NewVenueDefaults(Guid.NewGuid(), null, null)).OutroStopSeconds);
+
     [Fact]
     public void TheModel_HasNoPlacementOfItsOwn()
     {
@@ -278,18 +348,18 @@ public class EditVenueModelTests
     public void NextSingerPanelOpacity_AnOddNumber_OpensOnTheNearestChoice()
         => Assert.Equal(75, EditVenueModel.From(new Venue { Name = "Room", Settings = new Venue.VenueSettings { NextSingerPanelOpacity = 73 } }, Defaults).NextSingerPanelOpacity);
 
-    /// <summary>A preset sets every style choice and leaves the colours as they were.</summary>
+    /// <summary>A preset sets every style choice and leaves the colors as they were.</summary>
     [Fact]
-    public void NextSingerCardPreset_SetsTheStyle_NotTheColours()
+    public void NextSingerCardPreset_SetsTheStyle_NotTheColors()
     {
         var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() }, Defaults);
-        var colours = (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor);
+        var colors = (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor);
 
         NextSingerCardPresets.All.Single(p => p.Name == "High contrast").ApplyTo(model);
 
         Assert.Equal((100, NextSingerPanelBlur.Off, NextSingerPanelEdge.Thick, NextSingerWordEdge.Outline, true, NextSingerNameSize.Large),
             (model.NextSingerPanelOpacity, model.NextSingerPanelBlur, model.NextSingerPanelEdge, model.NextSingerWordEdge, model.NextSingerFullStrengthLines, model.NextSingerNameSize));
-        Assert.Equal(colours, (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor));
+        Assert.Equal(colors, (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor));
     }
 
     /// <summary>The Default preset is the card exactly as a venue that never set any of it.</summary>
@@ -377,6 +447,9 @@ public class EditVenueModelTests
         NightEndsAt = new TimeOnly(2, 0),
         LyricsOffsetMilliseconds = -120,
         StopFadeSeconds = 8,
+        OutroStopSeconds = 7,
+        OutroStopLastSeconds = 7,
+        BreakMusicFadeSeconds = 3,
         DefaultBackingVolume = 60,
         ColorBlindFriendlyLyrics = true,
         SongControlStyle = SongControlStyle.Dials,

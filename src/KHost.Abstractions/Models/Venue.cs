@@ -75,7 +75,22 @@ public class Venue : RepositoryModel
         /// loads; a level the turn was sung at wins.</remarks>
         public int? DefaultBackingVolume { get; set; }
 
-        /// <summary>Moves apart timed-lyric colours a colour-blind viewer would confuse (duet singers,
+        /// <summary>How long a song plays on past its last sung word at this venue before it is
+        /// stopped with the stop fade, in seconds; up to ten. Null (or zero) lets every outro run out.</summary>
+        /// <remarks>Songs with no timed words are never cut short. A change reaches the song already up.</remarks>
+        public int? OutroStopSeconds { get; set; }
+
+        /// <summary>The seconds the dashboard's "Stop after the last lyric" toggle turns back on: the
+        /// last ones used here, never Off. Null is five.</summary>
+        public int? OutroStopLastSeconds { get; set; }
+
+        /// <summary>How long break music takes to fade down (a singer taking the room, a pause) and back
+        /// up (a start or resume) at this venue, in seconds. Zero cuts at once. Null is one and a half.</summary>
+        /// <remarks>Every provider is handed it (<see cref="Services.IBreakMusicSettings.FadeDuration"/>),
+        /// so no plugin keeps a fade of its own. A change reaches the next fade.</remarks>
+        public double? BreakMusicFadeSeconds { get; set; }
+
+        /// <summary>Moves apart timed-lyric colors a color-blind viewer would confuse (duet singers,
         /// sung and unsung words) at this venue. Off when unset.</summary>
         /// <remarks>A change reaches the song already up.</remarks>
         public bool ColorBlindFriendlyLyrics { get; set; }
@@ -234,7 +249,7 @@ public class Venue : RepositoryModel
         /// <summary>Pins "Up next" at the leading edge, unscrolled; a modifier, not a style.</summary>
         public bool MarqueePinLabel { get; set; }
 
-        /// <summary>Percent of the band that is colour rather than picture; null takes the screen's
+        /// <summary>Percent of the band that is color rather than picture; null takes the screen's
         /// own default, which is what most venues want. Unlike the pixel and speed settings above,
         /// zero is a real choice (fully transparent), so it cannot double as "unset".</summary>
         public int? MarqueeBackgroundOpacity { get; set; }
@@ -315,32 +330,32 @@ public class Venue : RepositoryModel
         /// and the two "hide during song" switches), which a saved layout also writes back.</summary>
         public ScreenLayout? ScreenLayout { get; set; }
 
-        // The venue's theme: four colours every screen colour below falls back to when the venue
-        // leaves its own unset. Each is #rrggbb, or null for none; a colour with neither its own
-        // setting nor its theme colour takes the screen's own.
+        // The venue's theme: four colors every screen color below falls back to when the venue
+        // leaves its own unset. Each is #rrggbb, or null for none; a color with neither its own
+        // setting nor its theme color takes the screen's own.
 
-        /// <summary>The theme's main colour: the marquee divider, and the main colour of a
+        /// <summary>The theme's main color: the marquee divider, and the main color of a
         /// visualisation that respects the venue's theme.</summary>
         public string? ThemePrimaryColor { get; set; }
 
         /// <summary>The theme's accent: sung words, singer names, and a respecting visualisation's
-        /// light colour.</summary>
+        /// light color.</summary>
         public string? ThemeHighlightColor { get; set; }
 
-        /// <summary>The theme's text colour: unsung words and the text of every card and band.</summary>
+        /// <summary>The theme's text color: unsung words and the text of every card and band.</summary>
         public string? ThemeTextColor { get; set; }
 
-        /// <summary>The theme's dark colour: the screen's background, outlines, the panels behind
-        /// cards and bands, and a respecting visualisation's dark colour.</summary>
+        /// <summary>The theme's dark color: the screen's background, outlines, the panels behind
+        /// cards and bands, and a respecting visualisation's dark color.</summary>
         public string? ThemeShadowColor { get; set; }
 
         /// <summary>Behind everything the screen draws. Null takes the theme's shadow.</summary>
         public string? ScreenBackgroundColor { get; set; }
 
-        /// <summary>Sung words, where the song's timing names no colour. Null takes the theme's highlight.</summary>
+        /// <summary>Sung words, where the song's timing names no color. Null takes the theme's highlight.</summary>
         public string? LyricsSungColor { get; set; }
 
-        /// <summary>Words not yet sung, where the timing names no colour. Null takes the theme's text.</summary>
+        /// <summary>Words not yet sung, where the timing names no color. Null takes the theme's text.</summary>
         public string? LyricsUnsungColor { get; set; }
 
         /// <summary>The edge round every word. Null takes the theme's shadow.</summary>
@@ -370,13 +385,13 @@ public class Venue : RepositoryModel
         /// <summary>The line round the "Up next" card's panel. None when unset.</summary>
         public NextSingerPanelEdge NextSingerPanelEdge { get; set; }
 
-        /// <summary>That line's colour. Null takes the theme's text.</summary>
+        /// <summary>That line's color. Null takes the theme's text.</summary>
         public string? NextSingerPanelEdgeColor { get; set; }
 
         /// <summary>The edge round each of the "Up next" card's words. None when unset.</summary>
         public NextSingerWordEdge NextSingerWordEdge { get; set; }
 
-        /// <summary>That edge's colour. Null takes the theme's shadow.</summary>
+        /// <summary>That edge's color. Null takes the theme's shadow.</summary>
         public string? NextSingerWordEdgeColor { get; set; }
 
         /// <summary>Draws the card's "Up next" label and song line at full strength rather than faded

@@ -49,17 +49,17 @@ public class EditVenueDialogGroupsTests : BunitContext
     public void TheMarquee_EachRow_SitsInItsGroup(string row, string group)
         => Assert.Equal(group, GroupOf(Render(new Venue.VenueSettings { MarqueeEnabled = true }), row));
 
-    public static TheoryData<string> MarqueeColourRows =>
+    public static TheoryData<string> MarqueeColorRows =>
         ["#marquee-background", "#marquee-background-opacity", "#marquee-text", "#marquee-singer-color", "#marquee-song-color", "#marquee-divider-color"];
 
-    /// <summary>Every colour lives with the screen's others, the marquee's included, and can be set
+    /// <summary>Every color lives with the screen's others, the marquee's included, and can be set
     /// before the marquee is turned on.</summary>
-    [Theory, MemberData(nameof(MarqueeColourRows))]
-    public void TheMarqueesColours_SitInScreenColoursEvenWithTheMarqueeOff(string row)
+    [Theory, MemberData(nameof(MarqueeColorRows))]
+    public void TheMarqueesColors_SitInColorsEvenWithTheMarqueeOff(string row)
     {
         var cut = Render(new Venue.VenueSettings { MarqueeEnabled = false });
 
-        Assert.Equal(("Marquee", "Screen colours"), (GroupOf(cut, row), SectionOf(cut, row)));
+        Assert.Equal(("Marquee", "Colors"), (GroupOf(cut, row), SectionOf(cut, row)));
     }
 
     [Fact]
@@ -75,23 +75,24 @@ public class EditVenueDialogGroupsTests : BunitContext
     public void TheQrCode_EachRow_SitsInItsGroup(string row, string group)
         => Assert.Equal(group, GroupOf(Render(new Venue.VenueSettings { QrCodeSource = "remote" }), row));
 
+    /// <summary>The queue's groups became sections of the Queue &amp; singers area.</summary>
     public static TheoryData<string, string> QueueRows => new()
     {
         { "#venue-remote-song-limit", "Limits" },
         { "#venue-refuse-song-queued-for-another-singer", "Limits" },
         { "#duplicate-window", "Duplicate songs" },
-        { "#venue-allow-aliases", "Showing the queue" },
+        { "#venue-allow-aliases", "Singers & guests" },
     };
 
     [Theory, MemberData(nameof(QueueRows))]
-    public void TheQueue_EachRow_SitsInItsGroup(string row, string group)
-        => Assert.Equal(group, GroupOf(Render(new Venue.VenueSettings { WarnOnDuplicateSong = true }), row));
+    public void TheQueue_EachRow_SitsInItsSection(string row, string section)
+        => Assert.Equal(section, SectionOf(Render(new Venue.VenueSettings { WarnOnDuplicateSong = true }), row));
 
     private static string? GroupOf(IRenderedComponent<EditVenueDialog> cut, string row)
         => cut.Find(row).Closest(".kh-venue-settings-group")?.QuerySelector(".kh-venue-settings-group__title")?.TextContent;
 
     private static string? SectionOf(IRenderedComponent<EditVenueDialog> cut, string row)
-        => cut.Find(row).Closest("details")?.QuerySelector("summary")?.TextContent.Trim();
+        => cut.Find(row).Closest(".kh-venue-settings__section")?.QuerySelector(".kh-venue-settings__section-title")?.TextContent.Trim();
 
     private IRenderedComponent<EditVenueDialog> Render(Venue.VenueSettings settings)
         => Render<EditVenueDialog>(ps => ps

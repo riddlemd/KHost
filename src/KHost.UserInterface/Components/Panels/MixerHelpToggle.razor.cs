@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>Opens mixer help from the Now Playing header, beside the colour-blind toggle (Beta).</summary>
+/// <summary>Opens mixer help from the Now Playing header, beside the color-blind toggle (Beta).</summary>
 /// <remarks>Shown while App Settings → Beta → Mixer help is on; greyed out unless a singer's song is
 /// loaded, since break music and ads have no moves.</remarks>
 public partial class MixerHelpToggle : IDisposable

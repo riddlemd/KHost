@@ -20,7 +20,7 @@
                 @* A pad whose sound is out of reach keeps its place and look, dimmed, with no data-url:
                    the board's script plays only pads that have one, so its click and key do nothing. *@
                 <div class="@(_rootClassName)__pad @(sound.IsUnavailable ? $"{_rootClassName}__pad--off" : null) @(IsEditing(at, song) ? $"{_rootClassName}__pad--editing" : null) @DragClass(at, song)"
-                     style="--kh-pad: @pad.Colour"
+                     style="--kh-pad: @pad.Color"
                      role="button" tabindex="0" aria-disabled="@(sound.IsUnavailable ? "true" : null)"
                      draggable="@(_editing is null ? "true" : "false")"
                      @ondragstart="() => DragStart(at, song)" @ondragend="DragEnd"
@@ -184,14 +184,14 @@
                         </div>
                     </div>
                     <div class="@(_rootClassName)__field">
-                        <span class="kh-label">Colour</span>
+                        <span class="kh-label">Color</span>
                         <div class="@(_rootClassName)__swatches">
-                            @foreach (var colour in SoundBoard.Colours)
+                            @foreach (var color in SoundBoard.Colors)
                             {
-                                var c = colour;
-                                <button type="button" class="@(_rootClassName)__swatch @(editing.Colour == c ? $"{_rootClassName}__swatch--on" : null)"
-                                        style="--kh-pad: @c" title="@c" aria-label="@($"Colour {c}")" aria-pressed="@(editing.Colour == c ? "true" : "false")"
-                                        @onclick="() => editing.Colour = c"></button>
+                                var c = color;
+                                <button type="button" class="@(_rootClassName)__swatch @(editing.Color == c ? $"{_rootClassName}__swatch--on" : null)"
+                                        style="--kh-pad: @c" title="@c" aria-label="@($"Color {c}")" aria-pressed="@(editing.Color == c ? "true" : "false")"
+                                        @onclick="() => editing.Color = c"></button>
                             }
                         </div>
                     </div>

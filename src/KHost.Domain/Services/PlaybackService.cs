@@ -23,13 +23,6 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         public const string SectionName = "Playback";
 
-        /// <summary>How long a song plays on past its last sung word before it is stopped, with the
-        /// ordinary stop and the venue's stop fade; zero lets every outro run to the end.</summary>
-        /// <remarks>The words are read at load only while this is on, so switching it on applies from
-        /// the next song; a new number of seconds applies to the song already playing. Songs with no
-        /// timed words are never cut short. Clamped to <see cref="OutroStop.MaxSeconds"/>.</remarks>
-        public int OutroStopSeconds { get; set; }
-
         /// <summary>Collapses a burst of key, tempo, mix or lyric-setting changes into one stream
         /// rebuild, each a hole in the song.</summary>
         /// <remarks>Bound from <c>Playback:PitchSettleDelay</c>, the key it was first saved under.</remarks>
@@ -161,6 +154,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private volatile int _stopFadeMilliseconds = (int)StopFade.Of(null).TotalMilliseconds;
 
     private TimeSpan VenueStopFade => TimeSpan.FromMilliseconds(_stopFadeMilliseconds);
+
+    /// <summary>The selected venue's "Stop after the last lyric", in seconds (zero is off), read at the
+    /// same moments: the playhead checks it on every tick, and a change reaches the song already up.</summary>
+    private volatile int _outroStopSeconds;
+
+    private int OutroStopSeconds => _outroStopSeconds;
 
     /// <summary>Where the selected venue starts backing on an unmixed song, read at the same moments.</summary>
     private volatile int _defaultBackingVolume = DefaultBacking.Of(null);
@@ -296,6 +295,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             _crossfadeIntoBreakMusic = settings?.CrossfadeIntoBreakMusic == true;
             _stopFadeMilliseconds = (int)StopFade.Of(settings).TotalMilliseconds;
             _defaultBackingVolume = DefaultBacking.Of(settings);
+            _outroStopSeconds = OutroStop.Of(settings);
         }
         catch (Exception ex)
         {
@@ -464,7 +464,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             await _sound.TakeSongVolumeAsync(media);
 
             // Only when wanted: reading the words is a second parse of the song beside the screen's.
-            _lastWordRead = Options.OutroStopSeconds > 0;
+            _lastWordRead = OutroStopSeconds > 0;
             _lastWordEnd = _lastWordRead ? await LastWordEndAsync(media) : null;
 
             _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
@@ -723,7 +723,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         Position = target;
 
         // Back before the stop point, the outro is the room's again and earns its stop again.
-        if (OutroStop.StopAt(LastWordEndPlayed, Options.OutroStopSeconds) is { } stopAt && target < stopAt)
+        if (OutroStop.StopAt(LastWordEndPlayed, OutroStopSeconds) is { } stopAt && target < stopAt)
             _outroStopTaken = false;
 
         _clock.ReleaseHold();
@@ -773,7 +773,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (CurrentMedia is not { } media) return;
 
         // The offset moves the last word too, and the outro stop counts from where the room sees it.
-        if (CurrentPerformance is not null && Options.OutroStopSeconds > 0)
+        if (CurrentPerformance is not null && OutroStopSeconds > 0)
         {
             var lastWord = await LastWordEndAsync(media);
             if (ReferenceEquals(media, CurrentMedia))
@@ -802,7 +802,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// its words are read once, off the tick, and the stop counts from them as at load.</summary>
     private void ReadLastWordIfSwitchedOn()
     {
-        if (_lastWordRead || Options.OutroStopSeconds <= 0 || CurrentPerformance is null
+        if (_lastWordRead || OutroStopSeconds <= 0 || CurrentPerformance is null
             || CurrentMedia is not { } media)
             return;
 
@@ -1513,7 +1513,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (HasOutroRunItsCourse())
         {
             _outroStopTaken = true;
-            Logger.LogInformation("Stopping {Seconds}s into the outro, at {Position}", Options.OutroStopSeconds, Position);
+            Logger.LogInformation("Stopping {Seconds}s into the outro, at {Position}", OutroStopSeconds, Position);
 
             // Off the tick: the stop waits out its fade, and the clock must not stall for it.
             DeferConclusion(async () =>
@@ -1605,7 +1605,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             && CurrentPerformance is not null
             && !IsPlayingAd
             && !_outroStopTaken
-            && OutroStop.StopAt(LastWordEndPlayed, Options.OutroStopSeconds) is { } stopAt
+            && OutroStop.StopAt(LastWordEndPlayed, OutroStopSeconds) is { } stopAt
             && Position >= stopAt;
 
     private bool HasPlaybackEnded()

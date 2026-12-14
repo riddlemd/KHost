@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "Break music" section: what plays between singers. The card naming
-/// it on screen is placed in the Screen layout section.</summary>
+/// it on screen is placed in the Screen area's Layout section.</summary>
 public partial class EditVenueBreakMusic
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
@@ -32,4 +32,11 @@ public partial class EditVenueBreakMusic
         if (!_breakMusicPools.Any(pool => pool.Id == Model.BreakMusicPoolId))
             Model.BreakMusicPoolId = null;
     }
+
+    private static string FadeLabel(double seconds) => seconds switch
+    {
+        0 => "No fade",
+        1 => "1 second",
+        _ => $"{seconds:0.#} seconds",
+    };
 }

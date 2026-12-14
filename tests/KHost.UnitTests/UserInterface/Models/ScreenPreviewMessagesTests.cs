@@ -120,7 +120,7 @@ public class ScreenPreviewMessagesTests
     }
 
     [Fact]
-    public void TheMarquee_NamesMadeUpSingersInTheVenuesColoursAndDivider()
+    public void TheMarquee_NamesMadeUpSingersInTheVenuesColorsAndDivider()
     {
         var model = Model();
         model.ThemePrimaryColor = "#112233";
@@ -196,9 +196,9 @@ public class ScreenPreviewMessagesTests
         Assert.Empty(MarqueeEntries(model));
     }
 
-    /// <summary>Resolved the one way every display resolves a venue's colours.</summary>
+    /// <summary>Resolved the one way every display resolves a venue's colors.</summary>
     [Fact]
-    public void TheTheme_IsTheVenuesResolvedColours()
+    public void TheTheme_IsTheVenuesResolvedColors()
     {
         var model = Model();
         model.ThemeHighlightColor = "#aabbcc";
@@ -272,7 +272,7 @@ public class ScreenPreviewMessagesTests
         => EditVenueModel.From(new Venue { Name = "The Lounge" }, new NewVenueDefaults(Guid.NewGuid(), null));
 
     /// <summary>The preview's theme is the screen's own message for the same venue, field for field,
-    /// so the editor never shows colours or a card the room would not get.</summary>
+    /// so the editor never shows colors or a card the room would not get.</summary>
     [Fact]
     public void Theme_IsWhatTheScreenAppSendsThePageForTheSameVenue()
     {

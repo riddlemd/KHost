@@ -63,13 +63,13 @@ public sealed record LyricCountIn
     /// one. Zero for no countdown.</summary>
     public int Steps { get; init; }
 
-    /// <summary>The colour of the part already filled, or null to leave it to the screen's theme.</summary>
+    /// <summary>The color of the part already filled, or null to leave it to the screen's theme.</summary>
     public LyricColor? Active { get; init; }
 
-    /// <summary>The colour of the part still to fill, or null for the screen's theme.</summary>
+    /// <summary>The color of the part still to fill, or null for the screen's theme.</summary>
     public LyricColor? Inactive { get; init; }
 
-    /// <summary>The outline's colour, or null for the screen's theme.</summary>
+    /// <summary>The outline's color, or null for the screen's theme.</summary>
     public LyricColor? Border { get; init; }
 
     /// <summary>The outline's thickness, in the timing's own units; zero for none.</summary>
@@ -91,10 +91,10 @@ public sealed record LyricPage
     /// <summary>The lines on it, top to bottom.</summary>
     public IReadOnlyList<LyricLine> Lines { get; init; } = [];
 
-    /// <summary>The colour of a syllable already sung, or null to leave it to the screen's theme.</summary>
+    /// <summary>The color of a syllable already sung, or null to leave it to the screen's theme.</summary>
     public LyricColor? Active { get; init; }
 
-    /// <summary>The colour of a syllable not yet reached, or null for the screen's theme.</summary>
+    /// <summary>The color of a syllable not yet reached, or null for the screen's theme.</summary>
     public LyricColor? Inactive { get; init; }
 
     /// <summary>The singer who sings this page, named as the media names them.</summary>
@@ -159,7 +159,7 @@ public sealed record LyricSyllable(double StartSeconds, double EndSeconds, strin
 /// <param name="Height">Height, in the timing's own units.</param>
 public sealed record LyricBox(double X, double Y, double Width, double Height);
 
-/// <summary>A colour the timing asked for.</summary>
+/// <summary>A color the timing asked for.</summary>
 /// <param name="R">Red, 0-255.</param>
 /// <param name="G">Green, 0-255.</param>
 /// <param name="B">Blue, 0-255.</param>

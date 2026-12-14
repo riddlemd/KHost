@@ -24,10 +24,10 @@ public class ScreenPageLayoutTests
 
     /// <summary>The venue dialog shows these as what an unset marquee singer or song is drawn in.</summary>
     [Theory]
-    [InlineData(".marquee-singer", "--marquee-singer-fg", KHost.UserInterface.Models.ScreenColourDefaults.MarqueeSinger)]
-    [InlineData(".marquee-song", "--marquee-song-fg", KHost.UserInterface.Models.ScreenColourDefaults.MarqueeSong)]
-    public void AMarqueeNameLeftUnset_IsTheColourTheDialogShows(string selector, string variable, string colour)
-        => Assert.Matches(new Regex(Regex.Escape(selector) + @"\s*\{\s*color:\s*var\(" + Regex.Escape(variable) + @",\s*" + Regex.Escape(colour) + @"\)"), Page);
+    [InlineData(".marquee-singer", "--marquee-singer-fg", KHost.UserInterface.Models.ScreenColorDefaults.MarqueeSinger)]
+    [InlineData(".marquee-song", "--marquee-song-fg", KHost.UserInterface.Models.ScreenColorDefaults.MarqueeSong)]
+    public void AMarqueeNameLeftUnset_IsTheColorTheDialogShows(string selector, string variable, string color)
+        => Assert.Matches(new Regex(Regex.Escape(selector) + @"\s*\{\s*color:\s*var\(" + Regex.Escape(variable) + @",\s*" + Regex.Escape(color) + @"\)"), Page);
 
     /// <summary>The number that decides which of two overlapping things the room actually sees.</summary>
     private static int ZIndexOf(string selector)

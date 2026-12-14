@@ -243,7 +243,7 @@ public class UpNextServiceTests : IDisposable
         Assert.True(await WaitUntilAsync(() => counted() == 1));
     }
 
-    /// <summary>Most venue edits are colours and wording; only the alias rule renames anybody.</summary>
+    /// <summary>Most venue edits are colors and wording; only the alias rule renames anybody.</summary>
     [Fact]
     public async Task SelectedVenueChanged_OnlyTheAliasRuleMovesTheList()
     {

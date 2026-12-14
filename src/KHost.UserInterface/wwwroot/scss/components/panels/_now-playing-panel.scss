@@ -366,8 +366,8 @@
         }
     }
 
-    // A data colour arrives as the rect's fill attribute, which any CSS fill would override; only a
-    // lane the song gave no colour takes the theme's.
+    // A data color arrives as the rect's fill attribute, which any CSS fill would override; only a
+    // lane the song gave no color takes the theme's.
     &__lane-span--themed {
         fill: var(--kh-primary-bright);
     }

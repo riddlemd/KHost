@@ -3,8 +3,8 @@
         <label for="@Id" class="kh-form-label">@Label@if (Field is not null) {<HostOverrideTag Field="@Field" />}</label>
         <span class="kh-note" title="@Note">@Note</span>
     </span>
-    <span class="kh-themed-colour">
-        <ColourPicker Id="@Id" Value="@Value" ValueChanged="ChangedAsync" Fallback="@Fallback"
+    <span class="kh-themed-color">
+        <ColorPicker Id="@Id" Value="@Value" ValueChanged="ChangedAsync" Fallback="@Fallback"
                       Clearable ClearTitle="@ClearTitle" />
     </span>
 </div>

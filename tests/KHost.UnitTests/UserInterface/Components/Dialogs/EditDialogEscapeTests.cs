@@ -55,7 +55,7 @@ public class EditDialogEscapeTests : BunitContext
         Assert.True(closed);
     }
 
-    /// <summary>A control that writes the model without telling the form (a colour picker, a preset
+    /// <summary>A control that writes the model without telling the form (a color picker, a preset
     /// button, a plain checkbox) still counts: what Save would store is compared with what opened.</summary>
     [Fact]
     public async Task Escape_AfterAChangeTheFormNeverHeard_Asks()

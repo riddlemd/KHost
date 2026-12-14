@@ -20,449 +20,459 @@
                     <div class="kh-alert--warning">Changes take effect after restarting KHost.</div>
                 }
 
-                <div class="kh-app-settings__grid">
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="sliders" />
-                            <span class="kh-card__title">Interface</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Click outside a dialog to close it" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        Clicking the dimmed area around a dialog closes it, as Esc does.
-                                        A dialog with unsaved changes still asks first.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="close-dialogs-outside-click" class="kh-form-check-input"
-                                                   @bind-Value="_model.CloseDialogsOnOutsideClick" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Ask before removing a singer from the queue" Applies="takes effect on save" IsCheckbox="true">
-                                <InputCheckbox id="prompt-before-removing-singer" class="kh-form-check-input"
-                                               @bind-Value="_model.PromptBeforeRemovingSinger" />
-                            </SettingRow>
-                            <SettingRow Label="Ask before removing a song from the queue" Applies="takes effect on save" IsCheckbox="true">
-                                <InputCheckbox id="prompt-before-removing-song" class="kh-form-check-input"
-                                               @bind-Value="_model.PromptBeforeRemovingPerformance" />
-                            </SettingRow>
-                        </div>
-                    </section>
-
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="tv-fill" />
-                            <span class="kh-card__title">Screens</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Open a screen when KHost starts" Applies="takes effect when KHost next starts" IsCheckbox="true">
-                                <InputCheckbox id="launch-screen-on-startup" class="kh-form-check-input"
-                                               @bind-Value="_model.LaunchScreenOnStartup" />
-                            </SettingRow>
-                        </div>
-                    </section>
-
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="arrow-clockwise" />
-                            <span class="kh-card__title">Updates</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Update automatically" Applies="takes effect when KHost next starts" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        KHost looks for a new version only as it starts. On, it downloads it in the
-                                        background and installs it the next time KHost starts, never mid-show. Off, it
-                                        tells you one is available and downloads nothing.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    @* Before the box, so the box stays in the same column as every other checkbox. *@
-                                    @if (Updates is not null)
-                                    {
-                                        <button id="check-for-updates" type="button"
-                                                class="kh-button kh-button--secondary kh-app-settings__check-updates"
-                                                disabled="@UpdateBusy" @onclick="CheckForUpdatesAsync"
-                                                title="Look for a new version now and download it, showing how far along it is">
-                                            Check for updates
-                                        </button>
-                                    }
-                                    <InputCheckbox id="automatic-updates" class="kh-form-check-input"
-                                                   @bind-Value="_model.AutomaticUpdates" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Update channel" Applies="takes effect at the next update check">
-                                <Note>
-                                    <span class="kh-note">
-                                        Stable gets the releases everyone gets. Test also gets test builds (versions like
-                                        2.4.0-beta.1) before they are released, to try new features early. Switching
-                                        back to Stable returns to the latest stable version, even an older one: KHost
-                                        backs up its database and settings first and installs it as KHost closes.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="UpdateChannel" Id="update-channel" Choices="UpdateChannels"
-                                                  Value="_model.UpdateChannel" ValueChanged="v => _model.UpdateChannel = v"
-                                                  Label="v => v.ToString()" />
-                                </ChildContent>
-                            </SettingRow>
-                            @if (UpdateStatusText is { } updateStatus)
+                @* The areas down the left, one shown at a time; under the one shown, its panels, each a
+                   jump. As Edit Venue's areas. *@
+                <div class="kh-app-settings__shell">
+                    <nav class="kh-app-settings__rail" aria-label="App settings">
+                        @foreach (var area in Areas)
+                        {
+                            <button type="button" class="kh-app-settings__area-btn" data-area="@area.Key"
+                                    aria-current="@(area.Key == _area ? "true" : null)" @onclick="() => ShowAreaAsync(area.Key)">
+                                <Icon Name="@area.Icon" /> <span class="kh-app-settings__area-name">@area.Title</span>
+                            </button>
+                            @if (area.Key == _area && area.Panels.Count > 1)
                             {
-                                <p id="update-status" class="kh-note kh-app-settings__update-status" role="status">@updateStatus</p>
+                                <div class="kh-app-settings__jumps">
+                                    @foreach (var panel in area.Panels)
+                                    {
+                                        <button type="button" class="kh-app-settings__jump" @onclick="() => JumpToAsync(panel)">@panel</button>
+                                    }
+                                </div>
                             }
-                        </div>
-                    </section>
+                        }
+                    </nav>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="play-circle-fill" />
-                            <span class="kh-card__title">Playback</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Stop after the last lyric" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        Ends a song this long after its last sung word, fading out over the venue's stop fade
-                                        (Edit Venue &rsaquo; General).
-                                        Songs without timed lyrics play to the end.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="int" Id="outro-stop" Choices="OutroStopChoices"
-                                                  Value="_model.OutroStopSeconds" ValueChanged="v => _model.OutroStopSeconds = v"
-                                                  Label="OutroStopLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
+                    <div class="kh-app-settings__pane">
+                        <div class="kh-app-settings__grid">
+                            <div class="kh-app-settings__area@(_area == "console" ? " kh-app-settings__area--active" : "")" data-area="console">
+                                <h2 class="kh-app-settings__area-title">Console</h2>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-interface">
+                                <div class="kh-card__header">
+                                    <Icon Name="sliders" />
+                                    <span class="kh-card__title">Interface</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Click outside a dialog to close it" Applies="takes effect on save" IsCheckbox="true">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Clicking the dimmed area around a dialog closes it, as Esc does.
+                                                A dialog with unsaved changes still asks first.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <InputCheckbox id="close-dialogs-outside-click" class="kh-form-check-input"
+                                                           @bind-Value="_model.CloseDialogsOnOutsideClick" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="Ask before removing a singer from the queue" Applies="takes effect on save" IsCheckbox="true">
+                                        <InputCheckbox id="prompt-before-removing-singer" class="kh-form-check-input"
+                                                       @bind-Value="_model.PromptBeforeRemovingSinger" />
+                                    </SettingRow>
+                                    <SettingRow Label="Ask before removing a song from the queue" Applies="takes effect on save" IsCheckbox="true">
+                                        <InputCheckbox id="prompt-before-removing-song" class="kh-form-check-input"
+                                                       @bind-Value="_model.PromptBeforeRemovingPerformance" />
+                                    </SettingRow>
+                                </div>
+                            </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="chat-quote-fill" />
-                            <span class="kh-card__title">Lyrics</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <p class="kh-note kh-app-settings__intro">
-                                Only for songs with timed lyrics, whose words the screen draws or burns in. CD+G and
-                                video files carry their words in the picture, which these never change.
-                            </p>
-                            <SettingRow Label="Lead-in grace" Applies="takes effect from the next song">
-                                <Note>
-                                    <span class="kh-note">
-                                        Holds the start of a song whose words begin almost at once, so the singer
-                                        is led in. Songs with their own intro are not delayed beyond it.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="int" Id="lead-in-grace" Choices="LeadInGraceChoices"
-                                                  Value="_model.LeadInGraceSeconds" ValueChanged="v => _model.LeadInGraceSeconds = v"
-                                                  Label="LeadInGraceLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Enable dynamic lead-ins" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        Runs a marker into the first line of a page and into a line after a long
-                                        pause, where the song's timing gives none.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="dynamic-lead-ins" class="kh-form-check-input" @bind-Value="_model.DynamicLeadIns" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Lead-in after a pause of" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        How long the singing has to stop before the next line gets a lead-in.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="int" Id="dynamic-lead-in-pause" Choices="DynamicLeadInPauseChoices"
-                                                  Value="_model.DynamicLeadInPauseSeconds" ValueChanged="v => _model.DynamicLeadInPauseSeconds = v"
-                                                  Label="SecondsLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Show the offset on Now Playing" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        Puts the venue's lyrics offset (Edit Venue &rsaquo; General) in the Now Playing header
-                                        with buttons that move it 10 ms at a time, so it can be tuned by eye during a song.
-                                        Click the value to set it back to 0.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="show-lyrics-offset" class="kh-form-check-input" @bind-Value="_model.ShowLyricsOffsetControl" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-lyrics">
+                                <div class="kh-card__header">
+                                    <Icon Name="chat-quote-fill" />
+                                    <span class="kh-card__title">Lyrics</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <p class="kh-note kh-app-settings__intro">
+                                        Only for songs with timed lyrics, whose words the screen draws or burns in. CD+G and
+                                        video files carry their words in the picture, which these never change.
+                                    </p>
+                                    <SettingRow Label="Lead-in grace" Applies="takes effect from the next song">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Holds the start of a song whose words begin almost at once, so the singer
+                                                is led in. Songs with their own intro are not delayed beyond it.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <ChoiceSelect TValue="int" Id="lead-in-grace" Choices="LeadInGraceChoices"
+                                                          Value="_model.LeadInGraceSeconds" ValueChanged="v => _model.LeadInGraceSeconds = v"
+                                                          Label="LeadInGraceLabel" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="Enable dynamic lead-ins" Applies="takes effect on save" IsCheckbox="true">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Runs a marker into the first line of a page and into a line after a long
+                                                pause, where the song's timing gives none.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <InputCheckbox id="dynamic-lead-ins" class="kh-form-check-input" @bind-Value="_model.DynamicLeadIns" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="Lead-in after a pause of" Applies="takes effect on save">
+                                        <Note>
+                                            <span class="kh-note">
+                                                How long the singing has to stop before the next line gets a lead-in.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <ChoiceSelect TValue="int" Id="dynamic-lead-in-pause" Choices="DynamicLeadInPauseChoices"
+                                                          Value="_model.DynamicLeadInPauseSeconds" ValueChanged="v => _model.DynamicLeadInPauseSeconds = v"
+                                                          Label="SecondsLabel" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="Show the offset on Now Playing" Applies="takes effect on save" IsCheckbox="true">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Puts the venue's lyrics offset (Edit Venue &rsaquo; Songs &amp; music &rsaquo; Lyrics) in the Now Playing header
+                                                with buttons that move it 10 ms at a time, so it can be tuned by eye during a song.
+                                                Click the value to set it back to 0.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <InputCheckbox id="show-lyrics-offset" class="kh-form-check-input" @bind-Value="_model.ShowLyricsOffsetControl" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                </div>
+                            </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="music-note-list" />
-                            <span class="kh-card__title">Break music</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Plays from" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        What fills the room between singers, at every venue. With this
-                                        host's playlists, each venue picks its playlist in its own settings.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="string" Id="break-music-provider" Choices="BreakMusicChoices"
-                                                  Value="_model.BreakMusicProvider!" ValueChanged="v => _model.BreakMusicProvider = v"
-                                                  Label="BreakMusicLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Fade" Applies="takes effect on save">
-                                <Note>
-                                    <span class="kh-note">
-                                        How long break music takes to fade down when a singer starts or it is
-                                        paused, and back up when it starts or resumes.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="double" Id="break-music-fade" Choices="BreakMusicFadeChoices"
-                                                  Value="_model.BreakMusicFadeSeconds" ValueChanged="v => _model.BreakMusicFadeSeconds = v"
-                                                  Label="BreakMusicFadeLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-pagination">
+                                <div class="kh-card__header">
+                                    <Icon Name="list-ol" />
+                                    <span class="kh-card__title">Pagination</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Media library rows per page" Applies="takes effect when the list next loads">
+                                        <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.MediaPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
+                                    </SettingRow>
+                                    <SettingRow Label="Users rows per page" Applies="takes effect when the list next loads">
+                                        <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.UsersPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
+                                    </SettingRow>
+                                    <SettingRow Label="User groups rows per page" Applies="takes effect when the list next loads">
+                                        <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.UserGroupsPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
+                                    </SettingRow>
+                                    <SettingRow Label="Venues rows per page" Applies="takes effect when the list next loads">
+                                        <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.VenuesPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
+                                    </SettingRow>
+                                    <SettingRow Label="Tips rows per page" Applies="takes effect when the list next loads">
+                                        <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.TipsPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
+                                    </SettingRow>
+                                    <SettingRow Label="Performance history rows per page" Applies="takes effect when the dialog next opens">
+                                        <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.PerformanceHistoryPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
+                                    </SettingRow>
+                                </div>
+                            </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="stars" />
-                            <span class="kh-card__title">New venues</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Default Visualization" Applies="used for venues added after saving">
-                                <Note>
-                                    <span class="kh-note">
-                                        The visualisation playlist under the words at a venue you add. Advanced
-                                        draws clouds, gas and nebulas and needs a screen that runs WebGL; without
-                                        it the screen shows black. Each venue can change its own in its settings.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="VenueBackgrounds" Id="new-venue-backgrounds" Choices="VenueBackgroundsChoices"
-                                                  Value="_model.NewVenueBackgrounds" ValueChanged="v => _model.NewVenueBackgrounds = v"
-                                                  Label="VenueBackgroundsLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            @* Stacked, not a SettingRow: a preview and a picker need the panel's whole width. *@
-                            <div class="kh-app-settings__stacked">
-                                <span class="kh-app-settings__labelled">
-                                    Placeholder image
-                                    <span class="kh-app-settings__apply">used for venues added after saving</span>
-                                    <span class="kh-note">
-                                        Shown on a new venue's screen whenever nothing is playing. None leaves
-                                        it blank. Each venue can change its own in its settings.
-                                    </span>
-                                </span>
-                                <PlaceholderImageEditor IdPrefix="new-venue-placeholder" ShowPickerLabel="false"
-                                                        MediaId="_model.NewVenuePlaceholderImageId"
-                                                        MediaIdChanged="id => _model.NewVenuePlaceholderImageId = id"
-                                                        Scaling="_model.NewVenuePlaceholderImageScaling"
-                                                        ScalingChanged="s => _model.NewVenuePlaceholderImageScaling = s" />
                             </div>
-                        </div>
-                    </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="megaphone-fill" />
-                            <span class="kh-card__title">Ads</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Default ad duration" Applies="takes effect on save">
-                                <ChoiceSelect TValue="double" Id="ad-default-duration" Choices="AdDurationChoices"
-                                              Value="_model.AdDefaultDurationSeconds" ValueChanged="v => _model.AdDefaultDurationSeconds = v"
-                                              Label="AdDurationLabel" />
-                            </SettingRow>
-                        </div>
-                    </section>
+                            <div class="kh-app-settings__area@(_area == "playback" ? " kh-app-settings__area--active" : "")" data-area="playback">
+                                <h2 class="kh-app-settings__area-title">Screen &amp; playback</h2>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-screens">
+                                <div class="kh-card__header">
+                                    <Icon Name="tv-fill" />
+                                    <span class="kh-card__title">Screens</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Open a screen when KHost starts" Applies="takes effect when KHost next starts" IsCheckbox="true">
+                                        <InputCheckbox id="launch-screen-on-startup" class="kh-form-check-input"
+                                                       @bind-Value="_model.LaunchScreenOnStartup" />
+                                    </SettingRow>
+                                </div>
+                            </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="list-ol" />
-                            <span class="kh-card__title">Pagination</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Media library rows per page" Applies="takes effect when the list next loads">
-                                <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.MediaPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
-                            </SettingRow>
-                            <SettingRow Label="Users rows per page" Applies="takes effect when the list next loads">
-                                <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.UsersPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
-                            </SettingRow>
-                            <SettingRow Label="User groups rows per page" Applies="takes effect when the list next loads">
-                                <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.UserGroupsPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
-                            </SettingRow>
-                            <SettingRow Label="Venues rows per page" Applies="takes effect when the list next loads">
-                                <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.VenuesPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
-                            </SettingRow>
-                            <SettingRow Label="Tips rows per page" Applies="takes effect when the list next loads">
-                                <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.TipsPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
-                            </SettingRow>
-                            <SettingRow Label="Performance history rows per page" Applies="takes effect when the dialog next opens">
-                                <InputNumber class="kh-form-control kh-app-settings__number" @bind-Value="_model.PerformanceHistoryPageSize" min="@MinPageSize" max="@MaxPageSize" step="1" />
-                            </SettingRow>
-                        </div>
-                    </section>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-video">
+                                <div class="kh-card__header">
+                                    <Icon Name="film" />
+                                    <span class="kh-card__title">Video</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Video encoder" Applies="takes effect from the next song">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Hardware encoding uses the graphics chip and frees the processor. Auto
+                                                uses it when this machine has one that works.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <ChoiceSelect TValue="VideoEncoderPreference" Id="video-encoder" Choices="VideoEncoderChoices"
+                                                          Value="_model.VideoEncoder" ValueChanged="v => _model.VideoEncoder = v"
+                                                          Label="VideoEncoderLabel" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="CD+G scaling" Applies="takes effect from the next song">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Sharpens CD+G graphics by scaling them up before they're sent to the
+                                                display. Higher sizes cost more processing.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <ChoiceSelect TValue="int" Id="graphics-scale" Choices="GraphicsScaleChoices"
+                                                          Value="_model.GraphicsScaleHeight" ValueChanged="v => _model.GraphicsScaleHeight = v"
+                                                          Label="GraphicsScaleLabel" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="HLS segment length" Applies="takes effect on save">
+                                        <ChoiceSelect TValue="int" Id="segment-seconds" Choices="SegmentSecondsChoices"
+                                                      Value="_model.SegmentSeconds" ValueChanged="v => _model.SegmentSeconds = v"
+                                                      Label="SecondsLabel" />
+                                    </SettingRow>
+                                </div>
+                            </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="folder-fill" />
-                            <span class="kh-card__title">Media</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Media directory" Applies="takes effect on save, for the next download">
-                                <Note>
-                                    <span class="kh-note">
-                                        Where downloaded and added media is kept. Left blank, it is @_defaultMediaDirectory.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputText id="media-directory" class="kh-form-control kh-app-settings__path"
-                                               @bind-Value="_model.MediaDirectory" placeholder="@_defaultMediaDirectory" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-break-music">
+                                <div class="kh-card__header">
+                                    <Icon Name="music-note-list" />
+                                    <span class="kh-card__title">Break music</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Plays from" Applies="takes effect on save">
+                                        <Note>
+                                            <span class="kh-note">
+                                                What fills the room between singers, at every venue. With this
+                                                host's playlists, each venue picks its playlist in its own settings.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <ChoiceSelect TValue="string" Id="break-music-provider" Choices="BreakMusicChoices"
+                                                          Value="_model.BreakMusicProvider!" ValueChanged="v => _model.BreakMusicProvider = v"
+                                                          Label="BreakMusicLabel" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                </div>
+                            </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="cpu-fill" />
-                            <span class="kh-card__title">FFmpeg</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <div class="kh-app-settings__ffmpeg">
-                                <FFmpegStatusView Status="_ffmpegStatus" />
-                                <div class="kh-app-settings__ffmpeg-actions">
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-ads">
+                                <div class="kh-card__header">
+                                    <Icon Name="megaphone-fill" />
+                                    <span class="kh-card__title">Ads</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Default ad duration" Applies="takes effect on save">
+                                        <ChoiceSelect TValue="double" Id="ad-default-duration" Choices="AdDurationChoices"
+                                                      Value="_model.AdDefaultDurationSeconds" ValueChanged="v => _model.AdDefaultDurationSeconds = v"
+                                                      Label="AdDurationLabel" />
+                                    </SettingRow>
+                                </div>
+                            </section>
+
+                            </div>
+
+                            <div class="kh-app-settings__area@(_area == "venues" ? " kh-app-settings__area--active" : "")" data-area="venues">
+                                <h2 class="kh-app-settings__area-title">New venues</h2>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-new-venues">
+                                <div class="kh-card__header">
+                                    <Icon Name="stars" />
+                                    <span class="kh-card__title">New venues</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Default Visualization" Applies="used for venues added after saving">
+                                        <Note>
+                                            <span class="kh-note">
+                                                The visualisation playlist under the words at a venue you add. Advanced
+                                                draws clouds, gas and nebulas and needs a screen that runs WebGL; without
+                                                it the screen shows black. Each venue can change its own in its settings.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <ChoiceSelect TValue="VenueBackgrounds" Id="new-venue-backgrounds" Choices="VenueBackgroundsChoices"
+                                                          Value="_model.NewVenueBackgrounds" ValueChanged="v => _model.NewVenueBackgrounds = v"
+                                                          Label="VenueBackgroundsLabel" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    @* Stacked, not a SettingRow: a preview and a picker need the panel's whole width. *@
+                                    <div class="kh-app-settings__stacked">
+                                        <span class="kh-app-settings__labelled">
+                                            Placeholder image
+                                            <span class="kh-app-settings__apply">used for venues added after saving</span>
+                                            <span class="kh-note">
+                                                Shown on a new venue's screen whenever nothing is playing. None leaves
+                                                it blank. Each venue can change its own in its settings.
+                                            </span>
+                                        </span>
+                                        <PlaceholderImageEditor IdPrefix="new-venue-placeholder" ShowPickerLabel="false"
+                                                                MediaId="_model.NewVenuePlaceholderImageId"
+                                                                MediaIdChanged="id => _model.NewVenuePlaceholderImageId = id"
+                                                                Scaling="_model.NewVenuePlaceholderImageScaling"
+                                                                ScalingChanged="s => _model.NewVenuePlaceholderImageScaling = s" />
+                                    </div>
+                                </div>
+                            </section>
+
+                            </div>
+
+                            <div class="kh-app-settings__area@(_area == "system" ? " kh-app-settings__area--active" : "")" data-area="system">
+                                <h2 class="kh-app-settings__area-title">Media &amp; system</h2>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-media">
+                                <div class="kh-card__header">
+                                    <Icon Name="folder-fill" />
+                                    <span class="kh-card__title">Media</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Media directory" Applies="takes effect on save, for the next download">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Where downloaded and added media is kept. Left blank, it is @_defaultMediaDirectory.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <InputText id="media-directory" class="kh-form-control kh-app-settings__path"
+                                                       @bind-Value="_model.MediaDirectory" placeholder="@_defaultMediaDirectory" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                </div>
+                            </section>
+
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-ffmpeg">
+                                <div class="kh-card__header">
+                                    <Icon Name="cpu-fill" />
+                                    <span class="kh-card__title">FFmpeg</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <div class="kh-app-settings__ffmpeg">
+                                        <FFmpegStatusView Status="_ffmpegStatus" />
+                                        <div class="kh-app-settings__ffmpeg-actions">
+                                            @if (FFmpeg.CanInstall)
+                                            {
+                                                <button type="button" class="kh-button kh-button--primary kh-app-settings__install"
+                                                        disabled="@_ffmpegStatus.Install.IsRunning" @onclick="InstallFFmpegAsync">
+                                                    @(_ffmpegStatus.IsReady ? "Reinstall FFmpeg" : "Install FFmpeg")
+                                                </button>
+                                            }
+                                            <button type="button" class="kh-button kh-app-settings__recheck"
+                                                    disabled="@(_ffmpegStatus.Install.IsRunning || _checkingFFmpeg)" @onclick="CheckFFmpegAsync">
+                                                @(_checkingFFmpeg ? "Checking…" : "Check again")
+                                            </button>
+                                        </div>
+                                        @* Said even when nothing changed, or a second check looks like it did nothing. *@
+                                        @if (_ffmpegCheckedAt is { } checkedAt)
+                                        {
+                                            <p class="kh-note kh-app-settings__ffmpeg-checked" role="status">@CheckSummary(checkedAt)</p>
+                                        }
+                                    </div>
                                     @if (FFmpeg.CanInstall)
                                     {
-                                        <button type="button" class="kh-button kh-button--primary kh-app-settings__install"
-                                                disabled="@_ffmpegStatus.Install.IsRunning" @onclick="InstallFFmpegAsync">
-                                            @(_ffmpegStatus.IsReady ? "Reinstall FFmpeg" : "Install FFmpeg")
-                                        </button>
+                                        <SettingRow Label="FFmpeg directory" Applies="takes effect on save">
+                                            <Note>
+                                                <span class="kh-note">Where to find FFmpeg and FFprobe. Left blank, KHost looks in its own bin folder, then on PATH.</span>
+                                            </Note>
+                                            <ChildContent>
+                                                <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="@FFmpegDirectoryExample(OperatingSystem.IsWindows())" />
+                                            </ChildContent>
+                                        </SettingRow>
                                     }
-                                    <button type="button" class="kh-button kh-app-settings__recheck"
-                                            disabled="@(_ffmpegStatus.Install.IsRunning || _checkingFFmpeg)" @onclick="CheckFFmpegAsync">
-                                        @(_checkingFFmpeg ? "Checking…" : "Check again")
-                                    </button>
+                                    else
+                                    {
+                                        <SettingRow Label="FFmpeg directory" Applies="takes effect on save">
+                                            <Note>
+                                                <span class="kh-note">
+                                                    KHost has no download for this computer: install FFmpeg yourself and set this to its folder.
+                                                    Left blank, KHost looks in its own bin folder, then on PATH.
+                                                </span>
+                                            </Note>
+                                            <ChildContent>
+                                                <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="@FFmpegDirectoryExample(OperatingSystem.IsWindows())" />
+                                            </ChildContent>
+                                        </SettingRow>
+                                    }
                                 </div>
-                                @* Said even when nothing changed, or a second check looks like it did nothing. *@
-                                @if (_ffmpegCheckedAt is { } checkedAt)
-                                {
-                                    <p class="kh-note kh-app-settings__ffmpeg-checked" role="status">@CheckSummary(checkedAt)</p>
-                                }
+                            </section>
+
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-updates">
+                                <div class="kh-card__header">
+                                    <Icon Name="arrow-clockwise" />
+                                    <span class="kh-card__title">Updates</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <SettingRow Label="Update automatically" Applies="takes effect when KHost next starts" IsCheckbox="true">
+                                        <Note>
+                                            <span class="kh-note">
+                                                KHost looks for a new version only as it starts. On, it downloads it in the
+                                                background and installs it the next time KHost starts, never mid-show. Off, it
+                                                tells you one is available and downloads nothing.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            @* Before the box, so the box stays in the same column as every other checkbox. *@
+                                            @if (Updates is not null)
+                                            {
+                                                <button id="check-for-updates" type="button"
+                                                        class="kh-button kh-button--secondary kh-app-settings__check-updates"
+                                                        disabled="@UpdateBusy" @onclick="CheckForUpdatesAsync"
+                                                        title="Look for a new version now and download it, showing how far along it is">
+                                                    Check for updates
+                                                </button>
+                                            }
+                                            <InputCheckbox id="automatic-updates" class="kh-form-check-input"
+                                                           @bind-Value="_model.AutomaticUpdates" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="Update channel" Applies="takes effect at the next update check">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Stable gets the releases everyone gets. Test also gets test builds (versions like
+                                                2.4.0-beta.1) before they are released, to try new features early. Switching
+                                                back to Stable returns to the latest stable version, even an older one: KHost
+                                                backs up its database and settings first and installs it as KHost closes.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <ChoiceSelect TValue="UpdateChannel" Id="update-channel" Choices="UpdateChannels"
+                                                          Value="_model.UpdateChannel" ValueChanged="v => _model.UpdateChannel = v"
+                                                          Label="v => v.ToString()" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    @if (UpdateStatusText is { } updateStatus)
+                                    {
+                                        <p id="update-status" class="kh-note kh-app-settings__update-status" role="status">@updateStatus</p>
+                                    }
+                                </div>
+                            </section>
+
                             </div>
-                            @if (FFmpeg.CanInstall)
-                            {
-                                <SettingRow Label="FFmpeg directory" Applies="takes effect on save">
-                                    <Note>
-                                        <span class="kh-note">Where to find FFmpeg and FFprobe. Left blank, KHost looks in its own bin folder, then on PATH.</span>
-                                    </Note>
-                                    <ChildContent>
-                                        <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="@FFmpegDirectoryExample(OperatingSystem.IsWindows())" />
-                                    </ChildContent>
-                                </SettingRow>
-                            }
-                            else
-                            {
-                                <SettingRow Label="FFmpeg directory" Applies="takes effect on save">
-                                    <Note>
-                                        <span class="kh-note">
-                                            KHost has no download for this computer: install FFmpeg yourself and set this to its folder.
-                                            Left blank, KHost looks in its own bin folder, then on PATH.
-                                        </span>
-                                    </Note>
-                                    <ChildContent>
-                                        <InputText id="ffmpeg-directory" class="kh-form-control kh-app-settings__path" @bind-Value="_model.FFmpegPath" placeholder="@FFmpegDirectoryExample(OperatingSystem.IsWindows())" />
-                                    </ChildContent>
-                                </SettingRow>
-                            }
-                        </div>
-                    </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="film" />
-                            <span class="kh-card__title">Video</span>
-                        </div>
-                        <div class="kh-card__body">
-                            <SettingRow Label="Video encoder" Applies="takes effect from the next song">
-                                <Note>
-                                    <span class="kh-note">
-                                        Hardware encoding uses the graphics chip and frees the processor. Auto
-                                        uses it when this machine has one that works.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="VideoEncoderPreference" Id="video-encoder" Choices="VideoEncoderChoices"
-                                                  Value="_model.VideoEncoder" ValueChanged="v => _model.VideoEncoder = v"
-                                                  Label="VideoEncoderLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="CD+G scaling" Applies="takes effect from the next song">
-                                <Note>
-                                    <span class="kh-note">
-                                        Sharpens CD+G graphics by scaling them up before they're sent to the
-                                        display. Higher sizes cost more processing.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <ChoiceSelect TValue="int" Id="graphics-scale" Choices="GraphicsScaleChoices"
-                                                  Value="_model.GraphicsScaleHeight" ValueChanged="v => _model.GraphicsScaleHeight = v"
-                                                  Label="GraphicsScaleLabel" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="HLS segment length" Applies="takes effect on save">
-                                <ChoiceSelect TValue="int" Id="segment-seconds" Choices="SegmentSecondsChoices"
-                                              Value="_model.SegmentSeconds" ValueChanged="v => _model.SegmentSeconds = v"
-                                              Label="SecondsLabel" />
-                            </SettingRow>
-                        </div>
-                    </section>
+                            <div class="kh-app-settings__area@(_area == "beta" ? " kh-app-settings__area--active" : "")" data-area="beta">
+                                <h2 class="kh-app-settings__area-title">Beta</h2>
+                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-beta">
+                                <div class="kh-card__header">
+                                    <Icon Name="cone-striped" />
+                                    <span class="kh-card__title">Beta</span>
+                                </div>
+                                <div class="kh-card__body">
+                                    <p class="kh-note kh-app-settings__intro">Features still being tried out. They may change or go away.</p>
+                                    <SettingRow Label="Mixer help" Applies="takes effect on save" IsCheckbox="true">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Adds a button to Now Playing that suggests gain, low, mid and high moves on
+                                                the mixer's music channel, so each song sits at the same level and balance.
+                                                Each song is measured once, the first time it plays.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <InputCheckbox id="beta-mixer-help" class="kh-form-check-input"
+                                                           @bind-Value="_model.MixerHelp" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                    <SettingRow Label="Short mode" Applies="takes effect on save" IsCheckbox="true">
+                                        <Note>
+                                            <span class="kh-note">
+                                                Lets you mark a queued KaraFun song to play a short version: the long
+                                                stretches where nobody sings are skipped, and the intro starts closer to the
+                                                first word. On KHost's own screen only.
+                                            </span>
+                                        </Note>
+                                        <ChildContent>
+                                            <InputCheckbox id="beta-short-mode" class="kh-form-check-input"
+                                                           @bind-Value="_model.ShortMode" />
+                                        </ChildContent>
+                                    </SettingRow>
+                                </div>
+                            </section>
 
-                    <section class="kh-app-settings__panel kh-card">
-                        <div class="kh-card__header">
-                            <Icon Name="cone-striped" />
-                            <span class="kh-card__title">Beta</span>
+                            </div>
+
                         </div>
-                        <div class="kh-card__body">
-                            <p class="kh-note kh-app-settings__intro">Features still being tried out. They may change or go away.</p>
-                            <SettingRow Label="Mixer help" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        Adds a button to Now Playing that suggests gain, low, mid and high moves on
-                                        the mixer's music channel, so each song sits at the same level and balance.
-                                        Each song is measured once, the first time it plays.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="beta-mixer-help" class="kh-form-check-input"
-                                                   @bind-Value="_model.MixerHelp" />
-                                </ChildContent>
-                            </SettingRow>
-                            <SettingRow Label="Short mode" Applies="takes effect on save" IsCheckbox="true">
-                                <Note>
-                                    <span class="kh-note">
-                                        Lets you mark a queued KaraFun song to play a short version: the long
-                                        stretches where nobody sings are skipped, and the intro starts closer to the
-                                        first word. On KHost's own screen only.
-                                    </span>
-                                </Note>
-                                <ChildContent>
-                                    <InputCheckbox id="beta-short-mode" class="kh-form-check-input"
-                                                   @bind-Value="_model.ShortMode" />
-                                </ChildContent>
-                            </SettingRow>
-                        </div>
-                    </section>
+                    </div>
                 </div>
 
                 <div class="kh-app-settings__actions">

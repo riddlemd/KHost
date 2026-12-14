@@ -231,15 +231,15 @@ internal sealed class LocalScreenVisualiser
             PresetUrl = url,
             BuiltIn = builtIn,
             BarCount = entry.BarCount,
-            ColourScheme = entry.ColourScheme,
-            Colour = entry.Colour,
+            ColorScheme = entry.ColorScheme,
+            Color = entry.Color,
             Brightness = entry.Brightness,
             Saturation = entry.Saturation,
             Sensitivity = entry.Sensitivity,
             LevelsUrl = levelsUrl(),
 
-            // A preset's colours are its own; only the host's drawings take the venue's.
-            VenuePalette = builtIn is not null && entry.RespectsVenueTheme ? venue?.ResolveScreenColours().VisualisationPalette : null,
+            // A preset's colors are its own; only the host's drawings take the venue's.
+            VenuePalette = builtIn is not null && entry.RespectsVenueTheme ? venue?.ResolveScreenColors().VisualisationPalette : null,
         };
     }
 

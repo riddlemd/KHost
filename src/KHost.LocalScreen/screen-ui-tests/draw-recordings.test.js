@@ -36,8 +36,8 @@ for (const style of EQ_STYLES.filter((s) => !SPRITE_STYLES.includes(s))) {
 
 const RGBA = /^rgba\((\d+),(\d+),(\d+),([\d.e-]+)\)$/;
 
-/// A gradient's colour and each stop's alpha as it lands, faded by `alpha`.
-function colourOf(stops, alpha) {
+/// A gradient's color and each stop's alpha as it lands, faded by `alpha`.
+function colorOf(stops, alpha) {
     const parsed = stops.map(([at, css]) => [at, RGBA.exec(css).slice(1).map(Number)]);
     return { rgb: parsed[0][1].slice(0, 3), stops: parsed.map(([at, c]) => [at, c[3] * alpha]) };
 }
@@ -50,7 +50,7 @@ function glowsOf(ops, made) {
         const [a, b, c] = [ops[i], ops[i + 1], ops[i + 2]];
         const fill = c && c.state && c.state.fillStyle;
         if (a.op === 'beginPath' && b && b.op === 'arc' && c.op === 'fill' && fill && fill.g === 'radial') {
-            glows.push({ x: b.args[0], y: b.args[1], r: b.args[2], ...colourOf(fill.stops, 1) });
+            glows.push({ x: b.args[0], y: b.args[1], r: b.args[2], ...colorOf(fill.stops, 1) });
             i += 2;
             continue;
         }
@@ -58,7 +58,7 @@ function glowsOf(ops, made) {
         if (source) {
             const sprite = source.log.ops.find((o) => o.state && o.state.fillStyle && o.state.fillStyle.g === 'radial').state.fillStyle;
             const [, dx, dy, dw] = a.args;
-            glows.push({ x: dx + dw / 2, y: dy + dw / 2, r: dw / 2, ...colourOf(sprite.stops, a.state.globalAlpha) });
+            glows.push({ x: dx + dw / 2, y: dy + dw / 2, r: dw / 2, ...colorOf(sprite.stops, a.state.globalAlpha) });
             continue;
         }
         rest.push(a);
@@ -79,7 +79,7 @@ for (const style of SPRITE_STYLES) test(`createEqVisualiser_${style}_DrawsEachGl
             const a = now.glows[i];
             const where = `frame ${k}, glow ${i}`;
             for (const key of ['x', 'y', 'r']) assert.ok(Math.abs(a[key] - e[key]) < 1e-9, `${where}: ${key} ${a[key]} vs ${e[key]}`);
-            assert.deepEqual(a.rgb, e.rgb, `${where}: colour`);
+            assert.deepEqual(a.rgb, e.rgb, `${where}: color`);
             assert.deepEqual(a.stops.map((s) => s[0]), e.stops.map((s) => s[0]), `${where}: stop positions`);
             // The golden wrote each alpha into a CSS string to three places.
             a.stops.forEach(([, alpha], s) => assert.ok(Math.abs(alpha - e.stops[s][1]) <= 0.0005 + 1e-12, `${where}, stop ${s}: alpha ${alpha} vs ${e.stops[s][1]}`));
@@ -100,7 +100,7 @@ test('createEqVisualiser_SwitchedFromARetroSceneToAnAmbientOne_DrawsAsAFreshOneW
         const screen = loadScreen();
         const log = newLog();
         const eq = screen.createEqVisualiser(recordingCanvas(log, 'eq', { width: 1280, height: 720 }), { seed: 1234, createCanvas: () => null });
-        eq.setOptions({ colourScheme: 'classic' });
+        eq.setOptions({ colorScheme: 'classic' });
         if (before) { eq.setStyle(before); for (let k = 0; k < 3; k++) eq.draw(eqFeed(screen, k)); }
         eq.setStyle('ambient-gradient');
         log.ops = [];

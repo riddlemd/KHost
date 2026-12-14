@@ -8,7 +8,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.Domain.Services;
 
-/// <summary>"Tonight" counts from the selected venue's own cut-off (Edit Venue → General → Night
+/// <summary>"Tonight" counts from the selected venue's own cut-off (Edit Venue → Venue → Night
 /// ends at), 4:00 am where the venue names none.</summary>
 public class ShowNightClockTests
 {

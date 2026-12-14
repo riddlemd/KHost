@@ -181,7 +181,7 @@ public class ThemeCssTests
     }
 
     [Fact]
-    public void DeriveShades_RebasesOnTheSourceColourAndKeepsTheThemesOwnAlpha()
+    public void DeriveShades_RebasesOnTheSourceColorAndKeepsTheThemesOwnAlpha()
     {
         var values = new Dictionary<string, string>(ThemeVariableCatalog.Defaults())
         {
@@ -217,10 +217,10 @@ public class ThemeCssTests
     [InlineData("--kh-primary", "var(--kh-accent)", false)]
     [InlineData("--kh-radius", "8px", true)]
     [InlineData("--kh-primary-glow", "rgba(93, 43, 144, 0.45)", true)]
-    public void IsValidFor_RequiresAHexLiteralOnlyForAColourField(string key, string value, bool expected)
+    public void IsValidFor_RequiresAHexLiteralOnlyForAColorField(string key, string value, bool expected)
         => Assert.Equal(expected, ThemeCss.IsValidFor(ThemeVariableCatalog.Find(key)!, value));
 
-    /// <summary>A colour stored as anything but hex (a hand-edited store) is emitted as its fallback, so shades
+    /// <summary>A color stored as anything but hex (a hand-edited store) is emitted as its fallback, so shades
     /// can always be re-derived from what the stylesheet holds.</summary>
     [Theory]
     [InlineData("#0A141E")]
@@ -228,7 +228,7 @@ public class ThemeCssTests
     [InlineData("rebeccapurple")]
     [InlineData("rgb(1, 2, 3)")]
     [InlineData("")]
-    public void Build_EmitsTheColourFieldAsHex_WhateverWasStored(string primary)
+    public void Build_EmitsTheColorFieldAsHex_WhateverWasStored(string primary)
     {
         var theme = new ThemeDefinition
         {
@@ -243,7 +243,7 @@ public class ThemeCssTests
         var css = Declarations(ThemeCss.Build(theme));
 
         Assert.True(ThemeCss.TryParseHex(css["--kh-primary"], out _, out _, out _),
-            $"--kh-primary was emitted as {css["--kh-primary"]}, which is not a hex colour.");
+            $"--kh-primary was emitted as {css["--kh-primary"]}, which is not a hex color.");
     }
 
     [Theory]

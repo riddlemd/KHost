@@ -43,7 +43,7 @@
     </div>
 
     <div class="kh-venue-settings__row">
-        <label for="visualisation-saturation" class="kh-form-label">Colour</label>
+        <label for="visualisation-saturation" class="kh-form-label">Color</label>
         <span class="kh-visualisation-look__slider">
             <input id="visualisation-saturation" type="range" class="kh-visualisation-look__range"
                    min="@VisualisationEntry.MinSaturation" max="@VisualisationEntry.MaxSaturation" step="5"
@@ -92,7 +92,7 @@
             <span class="kh-form-check-label">
                 Respects venue theme
                 <span class="kh-note">
-                    Draws in the venue's theme colours at a venue that has a theme. The palette below
+                    Draws in the venue's theme colors at a venue that has a theme. The palette below
                     is kept for a venue that has none.
                 </span>
             </span>
@@ -103,18 +103,18 @@
         <div class="kh-venue-settings__row">
             <label for="visualisation-palette" class="kh-form-label">Palette</label>
             <select id="visualisation-palette" class="kh-form-select kh-visualisation-look__choice"
-                    value="@Look.ColourScheme" @onchange="SetColourSchemeAsync">
-                <option value="@VisualiserColourScheme.Classic">@ClassicWording(Look)</option>
-                <option value="@VisualiserColourScheme.Theme">The screen's accent</option>
-                <option value="@VisualiserColourScheme.Single">One colour</option>
+                    value="@Look.ColorScheme" @onchange="SetColorSchemeAsync">
+                <option value="@VisualiserColorScheme.Classic">@ClassicWording(Look)</option>
+                <option value="@VisualiserColorScheme.Theme">The screen's accent</option>
+                <option value="@VisualiserColorScheme.Single">One color</option>
             </select>
         </div>
 
-        @if (Look.ColourScheme == VisualiserColourScheme.Single)
+        @if (Look.ColorScheme == VisualiserColorScheme.Single)
         {
             <div class="kh-venue-settings__row">
-                <label for="visualisation-colour" class="kh-form-label">Palette colour</label>
-                <ColourPicker Id="visualisation-colour" Value="@Look.Colour" ValueChanged="SetColourAsync" />
+                <label for="visualisation-color" class="kh-form-label">Palette color</label>
+                <ColorPicker Id="visualisation-color" Value="@Look.Color" ValueChanged="SetColorAsync" />
             </div>
         }
     }

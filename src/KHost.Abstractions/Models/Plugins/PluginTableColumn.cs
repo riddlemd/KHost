@@ -11,7 +11,7 @@ public enum PluginTableColumnKind
 }
 
 /// <summary>One column of a plugin's table, left to right.</summary>
-/// <remarks>The plugin names a column and fills it by key; it never says how wide, what colour or
+/// <remarks>The plugin names a column and fills it by key; it never says how wide, what color or
 /// what font, for the same reason a manifest names an icon instead of supplying one.</remarks>
 public sealed record PluginTableColumn
 {

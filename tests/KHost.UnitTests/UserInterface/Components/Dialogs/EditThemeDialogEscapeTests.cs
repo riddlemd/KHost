@@ -43,11 +43,11 @@ public class EditThemeDialogEscapeTests : BunitContext
     }
 
     [Fact]
-    public void Escape_AfterAColourPick_Asks()
+    public void Escape_AfterAColorPick_Asks()
     {
         var field = ThemeVariableCatalog.Fields.First(f => f.Kind == ThemeVariableKind.Color);
         var cut = Render();
-        cut.Find($"input[aria-label='{field.Label} colour picker']").Change("#ff0000");
+        cut.Find($"input[aria-label='{field.Label} color picker']").Change("#ff0000");
 
         cut.Find("[data-kh-escape]").Click();
 

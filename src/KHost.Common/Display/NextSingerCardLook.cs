@@ -2,7 +2,7 @@ using KHost.Abstractions.Models;
 
 namespace KHost.Common.Display;
 
-/// <summary>How a venue asks a display to draw the "Up next" card, beyond its colours: each choice
+/// <summary>How a venue asks a display to draw the "Up next" card, beyond its colors: each choice
 /// as the lowercase word a screen page reads.</summary>
 public sealed record NextSingerCardLook
 {

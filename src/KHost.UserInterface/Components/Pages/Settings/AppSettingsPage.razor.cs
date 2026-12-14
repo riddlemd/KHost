@@ -8,6 +8,7 @@ using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.JSInterop;
 
 
 namespace KHost.UserInterface.Components.Pages.Settings;
@@ -25,6 +26,38 @@ public partial class AppSettingsPage : IDisposable
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IBreakMusicService BreakMusic { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    /// <summary>One area down the left: its key, title, icon and its panels, top to bottom (the jumps
+    /// under it while it is shown).</summary>
+    internal sealed record Area(string Key, string Title, string Icon, IReadOnlyList<string> Panels);
+
+    internal static readonly IReadOnlyList<Area> Areas =
+    [
+        new("console", "Console", "sliders", ["Interface", "Lyrics", "Pagination"]),
+        new("playback", "Screen & playback", "tv-fill", ["Screens", "Video", "Break music", "Ads"]),
+        new("venues", "New venues", "geo-alt-fill", ["New venues"]),
+        new("system", "Media & system", "hdd-fill", ["Media", "FFmpeg", "Updates"]),
+        new("beta", "Beta", "cone-striped", ["Beta"]),
+    ];
+
+    // The area shown.
+    private string _area = "console";
+
+    private async Task ShowAreaAsync(string key)
+    {
+        _area = key;
+        // The page scrolls as a whole, in the shell around settings pages.
+        await JS.InvokeVoidAsync("scrollToTop", ".kh-shell");
+    }
+
+    private Task JumpToAsync(string panel)
+        => JS.InvokeVoidAsync("scrollToStart", "#" + PanelId(panel)).AsTask();
+
+    /// <summary>A panel's element id, from its title.</summary>
+    internal static string PanelId(string title)
+        => "app-settings-panel-" + string.Join('-', System.Text.RegularExpressions.Regex.Split(title.ToLowerInvariant(), "[^a-z0-9]+").Where(w => w.Length > 0));
+
 
     // Optional: only the windowed host registers it.
     private AppUpdateService? Updates { get; set; }
@@ -179,19 +212,6 @@ public partial class AppSettingsPage : IDisposable
     private static IReadOnlyList<int> LeadInGraceChoices => KHost.UserInterface.Services.AppSettings.LeadInGraceChoices;
 
     private static string LeadInGraceLabel(int seconds) => seconds == 0 ? "Off" : $"{seconds} seconds";
-
-    private static IReadOnlyList<int> OutroStopChoices => KHost.UserInterface.Services.AppSettings.OutroStopChoices;
-
-    private static string OutroStopLabel(int seconds) => seconds == 0 ? "Off" : SecondsLabel(seconds) + " after";
-
-    private static IReadOnlyList<double> BreakMusicFadeChoices => KHost.UserInterface.Services.AppSettings.BreakMusicFadeChoices;
-
-    private static string BreakMusicFadeLabel(double seconds) => seconds switch
-    {
-        0 => "No fade",
-        1 => "1 second",
-        _ => $"{seconds:0.#} seconds",
-    };
 
     private static IReadOnlyList<double> AdDurationChoices => KHost.UserInterface.Services.AppSettings.AdDurationChoices;
 

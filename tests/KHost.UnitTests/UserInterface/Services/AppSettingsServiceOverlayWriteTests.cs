@@ -42,13 +42,13 @@ public sealed class AppSettingsServiceOverlayWriteTests : IDisposable
             {
                 await Task.WhenAll(
                     Task.Run(() => service.SaveNewVenueBackgroundsAsync(VenueBackgrounds.Advanced)),
-                    Task.Run(() => service.SaveOutroStopAsync(true)));
+                    Task.Run(() => service.SaveRemovalPromptsAsync(false, false)));
 
                 using var overlay = JsonDocument.Parse(
                     await File.ReadAllTextAsync(Path.Combine(directory, AppSettingsService.OverlayFileName)));
                 var root = overlay.RootElement;
                 if (!root.TryGetProperty("Venues", out var venues) || !venues.TryGetProperty("NewVenueBackgrounds", out _)
-                    || !root.TryGetProperty("Playback", out var playback) || !playback.TryGetProperty("OutroStopSeconds", out _))
+                    || !root.TryGetProperty("Interface", out var ui) || !ui.TryGetProperty("PromptBeforeRemovingSinger", out _))
                     failures.Add($"round {round}: a key was lost");
             }
             catch (Exception ex)

@@ -138,8 +138,8 @@ test('createLyricProgress_Bars_DrawsEveryLaneAndNoOutroBox', () => {
 
     assert.equal(canvas.hidden, false);
     assert.equal(box.dataset.on, 'false');
-    assert.ok(fills().includes('#0080ff'), 'the first singer in their colour');
-    assert.ok(fills().includes('#8558fa'), "a singer with no colour takes the screen's own");
+    assert.ok(fills().includes('#0080ff'), 'the first singer in their color');
+    assert.ok(fills().includes('#8558fa'), "a singer with no color takes the screen's own");
 });
 
 /// The words can arrive while the bar's row is still put away with no width (a song the page mixes
@@ -178,16 +178,16 @@ test('createLyricProgress_Bars_DrawTheLanesOnceAndOnlyThePlayheadEachTick', () =
     assert.equal(lanesDrawn(), once, 'the lanes stand still while the song plays');
     assert.equal(fills().filter((f) => f === '#ffffff').length, 3, 'the playhead moves every tick');
 
-    progress.setColours({ sung: '#ff00aa' });
+    progress.setColors({ sung: '#ff00aa' });
     progress.tick();
-    assert.ok(fills().includes('#ff00aa'), 'a new sung colour draws the lanes again');
+    assert.ok(fills().includes('#ff00aa'), 'a new sung color draws the lanes again');
 });
 
-test('createLyricProgress_Bars_ALaneWithNoColourTakesTheVenuesSungColour', () => {
+test('createLyricProgress_Bars_ALaneWithNoColorTakesTheVenuesSungColor', () => {
     const screen = loadScreen();
     const { progress, fills } = progressOn(screen, 65);
 
-    progress.setColours({ sung: '#ff00aa' });
+    progress.setColors({ sung: '#ff00aa' });
     progress.set(duet);
 
     assert.ok(fills().includes('#ff00aa'));

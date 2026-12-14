@@ -54,7 +54,7 @@ public sealed class VisualiserPresetService : IVisualiserPresetService
         ("mirrored-bars", "Mirrored bars"),
         ("oscilloscope", "Oscilloscope"),
         ("vu-meters", "Twin VU meters"),
-        ("ambient-gradient", "Drifting colour"),
+        ("ambient-gradient", "Drifting color"),
         ("ambient-bokeh", "Floating lights"),
         ("ambient-embers", "Rising embers"),
         ("ambient-rings", "Pulse rings"),
@@ -72,7 +72,7 @@ public sealed class VisualiserPresetService : IVisualiserPresetService
         ("retro-vhs", "VHS tracking"),
         ("retro-crt", "CRT glow"),
         ("retro-glitch", "Glitch blocks"),
-        ("retro-bars", "Rolling colour bars"),
+        ("retro-bars", "Rolling color bars"),
     ];
 
     /// <summary>Whether a built-in is one of the calm scenes.</summary>

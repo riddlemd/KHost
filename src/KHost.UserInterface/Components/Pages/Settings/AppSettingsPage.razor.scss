@@ -1,3 +1,5 @@
+@use 'shared/truncate';
+
 .kh-app-settings {
     width: 100%;
 
@@ -13,31 +15,163 @@
     }
 
     // The page's own card holds the section panels; its body carries no form, so it pads itself.
+    // Visible, not the card body's usual auto: a scrolling box there would be what the list and
+    // the Save bar stick to, and it never scrolls, so neither would stick to the window.
     &__body {
         padding: 1em;
+        overflow: visible;
     }
 
     .kh-alert--warning {
         margin-bottom: 1em;
     }
 
-    // One panel per settings section, flowing into as many columns as the page is wide enough
-    // for. A grid row is as tall as its tallest card, which left short panels (Ads) stranded
-    // beside gaps under a tall neighbour (Playback); multicol instead packs each column top to
-    // bottom on its own, and column-width (an optimum, not a fixed track) collapses to one column
-    // once nothing fits beside it, same as the grid's auto-fill did.
-    &__grid {
-        column-width: 30rem;
-        column-gap: 1em;
+    // The areas down the left, the area shown on the right, as in Edit Venue. The page scrolls as a
+    // whole (the shell around settings pages does), so the list stays in view by sticking, not by
+    // scrolling on its own.
+    &__shell {
+        display: grid;
+        grid-template-columns: 13rem minmax(0, 1fr);
+        align-items: start;
+        gap: 1.25rem;
     }
 
-    // break-inside keeps a panel from being split across the column break; multicol's gap only
-    // ever spaces columns apart, never the cards stacked within one, so that spacing is a margin.
-    // Bottom only: a column break drops a top margin everywhere but the first column, so the card
-    // style's top margin left the first panel lower than every other column's.
+    &__rail {
+        position: sticky;
+        top: 0.5rem;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0.5rem;
+        background: var(--kh-bg-elevated);
+        border: 1px solid var(--kh-border);
+        border-radius: var(--kh-radius);
+    }
+
+    &__area-btn {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        width: 100%;
+        padding: 0.45rem 0.6rem;
+        font: inherit;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-align: left;
+        color: var(--kh-text-secondary);
+        background: transparent;
+        border: 0;
+        border-radius: var(--kh-radius);
+        cursor: pointer;
+
+        &:hover {
+            color: var(--kh-text);
+        }
+
+        &[aria-current="true"] {
+            color: var(--kh-text);
+            background: var(--kh-primary-subtle);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kh-success);
+            outline-offset: -2px;
+        }
+    }
+
+    &__area-name {
+        @include truncate.one-line;
+    }
+
+    &__jumps {
+        display: flex;
+        flex-direction: column;
+        margin: 2px 0 0.5rem;
+    }
+
+    &__jump {
+        padding: 0.2rem 0.6rem 0.2rem 2.1rem;
+        font: inherit;
+        font-size: 0.8rem;
+        text-align: left;
+        color: var(--kh-text-muted);
+        background: transparent;
+        border: 0;
+        border-radius: 4px;
+        cursor: pointer;
+
+        &:hover {
+            color: var(--kh-text);
+            background: var(--kh-bg-card);
+        }
+
+        &:focus-visible {
+            outline: 2px solid var(--kh-success);
+            outline-offset: -2px;
+        }
+    }
+
+    &__pane {
+        min-width: 0;
+    }
+
+    // One area shown at a time; a search shows every area with a match, under its title
+    // (settings-search.js marks the grid while it filters).
+    &__area {
+        display: none;
+
+        &--active {
+            display: block;
+        }
+    }
+
+    &__area-title {
+        display: none;
+        margin: 0 0 0.75rem;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: var(--kh-text);
+    }
+
+    &__grid[data-kh-searching] {
+        .kh-app-settings__area {
+            display: block;
+        }
+
+        .kh-app-settings__area + .kh-app-settings__area {
+            margin-top: 1rem;
+        }
+
+        .kh-app-settings__area-title {
+            display: block;
+        }
+    }
+
+    // The area's panels stacked in one column, as Edit Venue's sections are.
     &__panel {
-        break-inside: avoid-column;
         margin: 0 0 1em;
+        scroll-margin-top: 0.5rem;
+    }
+
+    // A narrow window: the areas become a row of buttons above the panels, without the jumps.
+    @media (max-width: 760px) {
+        &__shell {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        &__rail {
+            position: static;
+            flex-direction: row;
+            flex-wrap: wrap;
+        }
+
+        &__area-btn {
+            width: auto;
+        }
+
+        &__jumps {
+            display: none;
+        }
     }
 
     // SettingRow and ChoiceSelect carry no scoped CSS of their own, so everything they render
@@ -163,10 +297,15 @@
         justify-content: flex-end;
     }
 
-    // The one Save button for the whole grid, kept under it rather than inside any one panel
-    // so it stays reachable regardless of which column runs longest.
+    // The one Save button for every area, kept under them and stuck to the window's bottom edge so
+    // it stays reachable however long the area shown runs.
     &__actions {
-        margin-top: 24px;
+        position: sticky;
+        bottom: 0;
+        margin: 8px -1em -1em;
+        padding: 0.75em 1em;
+        background: var(--kh-bg-card);
+        border-top: 1px solid var(--kh-border);
         display: flex;
         align-items: center;
         justify-content: flex-end;

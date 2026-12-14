@@ -8,7 +8,7 @@ using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components;
 
-/// <summary>Edits what one visualisation draws and how: its preset or video, brightness, colour,
+/// <summary>Edits what one visualisation draws and how: its preset or video, brightness, color,
 /// sensitivity, bars and palette, with a preview beside it.</summary>
 /// <remarks>Saves nothing. Changes <see cref="Look"/> in place and raises <see cref="LookChanged"/>
 /// once a change is made; a slider being dragged moves <see cref="Look"/> and the preview only, and
@@ -65,7 +65,7 @@ public partial class VisualisationLookEditor
     {
         // Looked up rather than injected: a page with no venue to preview against still edits a look.
         if (Services.GetService<IVenuesService>() is { } venues)
-            _venuePalette = (await venues.ReadSelectedVenueAsync())?.Settings.ResolveScreenColours().VisualisationPalette;
+            _venuePalette = (await venues.ReadSelectedVenueAsync())?.Settings.ResolveScreenColors().VisualisationPalette;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -86,8 +86,8 @@ public partial class VisualisationLookEditor
             presetUrl = Look.PresetSource == VisualiserPresetSource.Imported ? ImportedUrl(Look.PresetName) : null,
             builtIn = Look.PresetSource == VisualiserPresetSource.BuiltIn ? Look.PresetName : null,
             barCount = Look.BarCount,
-            colourScheme = Look.ColourScheme.ToString().ToLowerInvariant(),
-            colour = Look.Colour,
+            colorScheme = Look.ColorScheme.ToString().ToLowerInvariant(),
+            color = Look.Color,
             brightness = Look.Brightness,
             saturation = Look.Saturation,
             sensitivity = Look.Sensitivity,
@@ -143,11 +143,11 @@ public partial class VisualisationLookEditor
         await LookChanged.InvokeAsync(Look);
     }
 
-    private async Task SetColourSchemeAsync(ChangeEventArgs e)
+    private async Task SetColorSchemeAsync(ChangeEventArgs e)
     {
-        if (!Enum.TryParse<VisualiserColourScheme>(e.Value?.ToString(), out var scheme) || !Enum.IsDefined(scheme)) return;
+        if (!Enum.TryParse<VisualiserColorScheme>(e.Value?.ToString(), out var scheme) || !Enum.IsDefined(scheme)) return;
 
-        Look.ColourScheme = scheme;
+        Look.ColorScheme = scheme;
         await LookChanged.InvokeAsync(Look);
     }
 
@@ -157,11 +157,11 @@ public partial class VisualisationLookEditor
         await LookChanged.InvokeAsync(Look);
     }
 
-    private async Task SetColourAsync(string? colour)
+    private async Task SetColorAsync(string? color)
     {
-        if (colour is null) return;
+        if (color is null) return;
 
-        Look.Colour = colour;
+        Look.Color = color;
         await LookChanged.InvokeAsync(Look);
     }
 
@@ -197,11 +197,11 @@ public partial class VisualisationLookEditor
         return ((VisualiserPresetSource)source, key[(colon + 1)..]);
     }
 
-    /// <summary>What the classic palette is for this look: a calm scene's mix of colours, a retro
+    /// <summary>What the classic palette is for this look: a calm scene's mix of colors, a retro
     /// effect's own look, or a meter's green to red.</summary>
     private static string ClassicWording(IVisualisationLook look)
-        => VisualiserPresetService.IsAmbient(look.PresetSource, look.PresetName) ? "Classic, a soft mix of colours"
-           : VisualiserPresetService.IsRetro(look.PresetSource, look.PresetName) ? "Classic, the effect's own colours"
+        => VisualiserPresetService.IsAmbient(look.PresetSource, look.PresetName) ? "Classic, a soft mix of colors"
+           : VisualiserPresetService.IsRetro(look.PresetSource, look.PresetName) ? "Classic, the effect's own colors"
            : "Classic, green to red";
 
     /// <summary>The imported preset for the preview, versioned so a re-import reloads it.</summary>

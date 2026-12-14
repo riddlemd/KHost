@@ -3,14 +3,14 @@ using KHost.Abstractions.Models;
 
 namespace KHost.Domain.Services;
 
-/// <summary>Gives the words a song's timing leaves uncoloured the venue's colours.</summary>
+/// <summary>Gives the words a song's timing leaves uncolored the venue's colors.</summary>
 /// <remarks>Applied to the timing itself, ahead of every other adjustment, so the screen, the
-/// burn-in and the colour-blind adjustment all see the venue's colour rather than each falling
-/// back to its own. A colour the timing names is kept.</remarks>
-public static class VenueLyricColours
+/// burn-in and the color-blind adjustment all see the venue's color rather than each falling
+/// back to its own. A color the timing names is kept.</remarks>
+public static class VenueLyricColors
 {
-    /// <summary>The lyrics with every unset sung, unsung and count-in edge colour filled in, or
-    /// <paramref name="lyrics"/> itself when nothing was unset that the venue colours.</summary>
+    /// <summary>The lyrics with every unset sung, unsung and count-in edge color filled in, or
+    /// <paramref name="lyrics"/> itself when nothing was unset that the venue colors.</summary>
     public static TimedLyrics FillUnset(TimedLyrics lyrics, LyricColor? sung, LyricColor? unsung, LyricColor? outline)
     {
         var changed = false;
@@ -33,7 +33,7 @@ public static class VenueLyricColours
         return changed ? lyrics with { Pages = pages, CountIns = countIns } : lyrics;
     }
 
-    /// <summary><c>#rrggbb</c> as a lyric colour; null for null or anything else.</summary>
+    /// <summary><c>#rrggbb</c> as a lyric color; null for null or anything else.</summary>
     public static LyricColor? FromHex(string? hex)
     {
         if (hex is not { Length: 7 } || hex[0] != '#'

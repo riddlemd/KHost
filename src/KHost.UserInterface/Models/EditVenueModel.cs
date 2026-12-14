@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Common.Chronography;
 using KHost.Common.Display;
+using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Playback;
 
 namespace KHost.UserInterface.Models;
@@ -14,8 +15,8 @@ public class EditVenueModel
     /// <summary>The idle-singer waits a host picks from, in minutes; 0 is Off.</summary>
     public static readonly int[] IdleSingerMinutesOptions = [0, 1, 5, 10, 15, 20, 25, 30];
 
-    // The screen's own default look: today's opacity, and the singer/song colour with nothing
-    // chosen, which is the same one colour as the band's own text.
+    // The screen's own default look: today's opacity, and the singer/song color with nothing
+    // chosen, which is the same one color as the band's own text.
     private const int DefaultMarqueeBackgroundOpacity = 82;
 
     /// <summary>What a venue turning the marquee on for the first time is offered.</summary>
@@ -110,7 +111,7 @@ public class EditVenueModel
 
     // Unlike font size/scroll speed, zero is a real opacity (fully transparent), so this cannot
     // reuse "zero means the screen decides" — the dialog shows the screen's own default resolved,
-    // the same way it already does for the two colours below.
+    // the same way it already does for the two colors below.
     [Range(0, 100, ErrorMessage = "Opacity must be between 0 and 100 percent.")]
     public int MarqueeBackgroundOpacity { get; set; } = 82;
 
@@ -118,7 +119,7 @@ public class EditVenueModel
     public string? MarqueeSongColor { get; set; }
     public string? MarqueeDividerColor { get; set; }
 
-    // Every colour below is #rrggbb, or null for "from the theme", which is itself null for "the
+    // Every color below is #rrggbb, or null for "from the theme", which is itself null for "the
     // screen's own".
     public string? ThemePrimaryColor { get; set; }
     public string? ThemeHighlightColor { get; set; }
@@ -172,6 +173,14 @@ public class EditVenueModel
     /// <summary>How long a stop fades the song out, in seconds: one of <see cref="StopFade.Choices"/>,
     /// five for a venue that never chose.</summary>
     public double StopFadeSeconds { get; set; } = StopFade.DefaultSeconds;
+
+    /// <summary>"Stop after the last lyric": seconds after the last sung word, one of
+    /// <see cref="OutroStop.Choices"/>; zero is off.</summary>
+    public int OutroStopSeconds { get; set; }
+
+    /// <summary>How long break music fades down and up, in seconds: one of
+    /// <see cref="BreakMusicFade.Choices"/>, one and a half for a venue that never chose.</summary>
+    public double BreakMusicFadeSeconds { get; set; } = BreakMusicFade.DefaultSeconds;
 
     /// <summary>Where the backing voices start on a song nobody has mixed, 0–100; full for a venue
     /// that never chose.</summary>
@@ -258,8 +267,8 @@ public class EditVenueModel
                 : DefaultMarqueeSingerCount,
             MarqueeMessage = settings.MarqueeMessage,
             MarqueeEntryFormat = settings.MarqueeEntryFormat,
-            MarqueeBackgroundColor = OwnUnlessOldDefault(settings.MarqueeBackgroundColor, ScreenColourDefaults.MarqueeBackground),
-            MarqueeTextColor = OwnUnlessOldDefault(settings.MarqueeTextColor, ScreenColourDefaults.MarqueeText),
+            MarqueeBackgroundColor = OwnUnlessOldDefault(settings.MarqueeBackgroundColor, ScreenColorDefaults.MarqueeBackground),
+            MarqueeTextColor = OwnUnlessOldDefault(settings.MarqueeTextColor, ScreenColorDefaults.MarqueeText),
             // Zero is "the screen decides", which a number input cannot say. It shows the size the
             // screen would pick instead, and saving it back changes nothing.
             // A size saved before the three were offered shows as the nearest of them.
@@ -272,28 +281,28 @@ public class EditVenueModel
             MarqueePinLabel = settings.MarqueePinLabel,
             // Null is "the screen decides", which a number input cannot say either.
             MarqueeBackgroundOpacity = settings.MarqueeBackgroundOpacity ?? DefaultMarqueeBackgroundOpacity,
-            MarqueeSingerColor = OwnUnlessOldDefault(settings.MarqueeSingerColor, ScreenColourDefaults.MarqueeText),
-            MarqueeSongColor = OwnUnlessOldDefault(settings.MarqueeSongColor, ScreenColourDefaults.MarqueeText),
-            MarqueeDividerColor = OwnUnlessOldDefault(settings.MarqueeDividerColor, ScreenColourDefaults.MarqueeText),
-            ThemePrimaryColor = ScreenColours.HexOrNull(settings.ThemePrimaryColor),
-            ThemeHighlightColor = ScreenColours.HexOrNull(settings.ThemeHighlightColor),
-            ThemeTextColor = ScreenColours.HexOrNull(settings.ThemeTextColor),
-            ThemeShadowColor = ScreenColours.HexOrNull(settings.ThemeShadowColor),
-            ScreenBackgroundColor = ScreenColours.HexOrNull(settings.ScreenBackgroundColor),
-            LyricsSungColor = ScreenColours.HexOrNull(settings.LyricsSungColor),
-            LyricsUnsungColor = ScreenColours.HexOrNull(settings.LyricsUnsungColor),
-            LyricsOutlineColor = ScreenColours.HexOrNull(settings.LyricsOutlineColor),
-            IntroTextColor = ScreenColours.HexOrNull(settings.IntroTextColor),
-            IntroOutlineColor = ScreenColours.HexOrNull(settings.IntroOutlineColor),
-            NextSingerTextColor = ScreenColours.HexOrNull(settings.NextSingerTextColor),
-            NextSingerNameColor = ScreenColours.HexOrNull(settings.NextSingerNameColor),
-            NextSingerPanelColor = ScreenColours.HexOrNull(settings.NextSingerPanelColor),
-            NextSingerPanelEdgeColor = ScreenColours.HexOrNull(settings.NextSingerPanelEdgeColor),
-            NextSingerWordEdgeColor = ScreenColours.HexOrNull(settings.NextSingerWordEdgeColor),
-            BreakMusicCardTextColor = ScreenColours.HexOrNull(settings.BreakMusicCardTextColor),
-            BreakMusicCardBackgroundColor = ScreenColours.HexOrNull(settings.BreakMusicCardBackgroundColor),
-            QrCodeFrameColor = ScreenColours.HexOrNull(settings.QrCodeFrameColor),
-            QrCodeCaptionColor = ScreenColours.HexOrNull(settings.QrCodeCaptionColor),
+            MarqueeSingerColor = OwnUnlessOldDefault(settings.MarqueeSingerColor, ScreenColorDefaults.MarqueeText),
+            MarqueeSongColor = OwnUnlessOldDefault(settings.MarqueeSongColor, ScreenColorDefaults.MarqueeText),
+            MarqueeDividerColor = OwnUnlessOldDefault(settings.MarqueeDividerColor, ScreenColorDefaults.MarqueeText),
+            ThemePrimaryColor = ScreenColors.HexOrNull(settings.ThemePrimaryColor),
+            ThemeHighlightColor = ScreenColors.HexOrNull(settings.ThemeHighlightColor),
+            ThemeTextColor = ScreenColors.HexOrNull(settings.ThemeTextColor),
+            ThemeShadowColor = ScreenColors.HexOrNull(settings.ThemeShadowColor),
+            ScreenBackgroundColor = ScreenColors.HexOrNull(settings.ScreenBackgroundColor),
+            LyricsSungColor = ScreenColors.HexOrNull(settings.LyricsSungColor),
+            LyricsUnsungColor = ScreenColors.HexOrNull(settings.LyricsUnsungColor),
+            LyricsOutlineColor = ScreenColors.HexOrNull(settings.LyricsOutlineColor),
+            IntroTextColor = ScreenColors.HexOrNull(settings.IntroTextColor),
+            IntroOutlineColor = ScreenColors.HexOrNull(settings.IntroOutlineColor),
+            NextSingerTextColor = ScreenColors.HexOrNull(settings.NextSingerTextColor),
+            NextSingerNameColor = ScreenColors.HexOrNull(settings.NextSingerNameColor),
+            NextSingerPanelColor = ScreenColors.HexOrNull(settings.NextSingerPanelColor),
+            NextSingerPanelEdgeColor = ScreenColors.HexOrNull(settings.NextSingerPanelEdgeColor),
+            NextSingerWordEdgeColor = ScreenColors.HexOrNull(settings.NextSingerWordEdgeColor),
+            BreakMusicCardTextColor = ScreenColors.HexOrNull(settings.BreakMusicCardTextColor),
+            BreakMusicCardBackgroundColor = ScreenColors.HexOrNull(settings.BreakMusicCardBackgroundColor),
+            QrCodeFrameColor = ScreenColors.HexOrNull(settings.QrCodeFrameColor),
+            QrCodeCaptionColor = ScreenColors.HexOrNull(settings.QrCodeCaptionColor),
             MarqueeDividerShape = settings.MarqueeDividerShape,
 
             // Null is "no preference", which a select cannot show. It offers what a code would take
@@ -304,6 +313,9 @@ public class EditVenueModel
             LyricsOffsetMilliseconds = Math.Clamp(settings.LyricsOffsetMilliseconds, -2000, 2000),
             // The nearest the select offers, so a fade carried from a hand-edited App Setting still shows.
             StopFadeSeconds = StopFade.NearestChoice(settings.StopFadeSeconds ?? StopFade.DefaultSeconds),
+            OutroStopSeconds = OutroStop.Of(settings),
+            // The nearest the select offers, so a fade carried from a hand-edited App Setting still shows.
+            BreakMusicFadeSeconds = BreakMusicFade.NearestChoice(settings.BreakMusicFadeSeconds ?? BreakMusicFade.DefaultSeconds),
             DefaultBackingVolume = DefaultBacking.Of(settings),
             ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
             SongControlStyle = settings.SongControlStyle,
@@ -357,34 +369,34 @@ public class EditVenueModel
         venue.Settings.MarqueeSingerCount = Math.Clamp(MarqueeSingerCount, 0, 20);
         venue.Settings.MarqueeMessage = MarqueeMessage;
         venue.Settings.MarqueeEntryFormat = MarqueeEntryFormat;
-        venue.Settings.MarqueeBackgroundColor = ScreenColours.HexOrNull(MarqueeBackgroundColor);
-        venue.Settings.MarqueeTextColor = ScreenColours.HexOrNull(MarqueeTextColor);
+        venue.Settings.MarqueeBackgroundColor = ScreenColors.HexOrNull(MarqueeBackgroundColor);
+        venue.Settings.MarqueeTextColor = ScreenColors.HexOrNull(MarqueeTextColor);
         venue.Settings.MarqueeFontSizePixels = Math.Clamp(MarqueeFontSizePixels, 12, 96);
         venue.Settings.MarqueeScrollSpeed = Math.Clamp(MarqueeScrollSpeed, 15, 400);
         venue.Settings.MarqueePinLabel = MarqueePinLabel;
         venue.Settings.MarqueeBackgroundOpacity = Math.Clamp(MarqueeBackgroundOpacity, 0, 100);
-        venue.Settings.MarqueeSingerColor = ScreenColours.HexOrNull(MarqueeSingerColor);
-        venue.Settings.MarqueeSongColor = ScreenColours.HexOrNull(MarqueeSongColor);
-        venue.Settings.MarqueeDividerColor = ScreenColours.HexOrNull(MarqueeDividerColor);
-        venue.Settings.ThemePrimaryColor = ScreenColours.HexOrNull(ThemePrimaryColor);
-        venue.Settings.ThemeHighlightColor = ScreenColours.HexOrNull(ThemeHighlightColor);
-        venue.Settings.ThemeTextColor = ScreenColours.HexOrNull(ThemeTextColor);
-        venue.Settings.ThemeShadowColor = ScreenColours.HexOrNull(ThemeShadowColor);
-        venue.Settings.ScreenBackgroundColor = ScreenColours.HexOrNull(ScreenBackgroundColor);
-        venue.Settings.LyricsSungColor = ScreenColours.HexOrNull(LyricsSungColor);
-        venue.Settings.LyricsUnsungColor = ScreenColours.HexOrNull(LyricsUnsungColor);
-        venue.Settings.LyricsOutlineColor = ScreenColours.HexOrNull(LyricsOutlineColor);
-        venue.Settings.IntroTextColor = ScreenColours.HexOrNull(IntroTextColor);
-        venue.Settings.IntroOutlineColor = ScreenColours.HexOrNull(IntroOutlineColor);
-        venue.Settings.NextSingerTextColor = ScreenColours.HexOrNull(NextSingerTextColor);
-        venue.Settings.NextSingerNameColor = ScreenColours.HexOrNull(NextSingerNameColor);
-        venue.Settings.NextSingerPanelColor = ScreenColours.HexOrNull(NextSingerPanelColor);
-        venue.Settings.NextSingerPanelEdgeColor = ScreenColours.HexOrNull(NextSingerPanelEdgeColor);
-        venue.Settings.NextSingerWordEdgeColor = ScreenColours.HexOrNull(NextSingerWordEdgeColor);
-        venue.Settings.BreakMusicCardTextColor = ScreenColours.HexOrNull(BreakMusicCardTextColor);
-        venue.Settings.BreakMusicCardBackgroundColor = ScreenColours.HexOrNull(BreakMusicCardBackgroundColor);
-        venue.Settings.QrCodeFrameColor = ScreenColours.HexOrNull(QrCodeFrameColor);
-        venue.Settings.QrCodeCaptionColor = ScreenColours.HexOrNull(QrCodeCaptionColor);
+        venue.Settings.MarqueeSingerColor = ScreenColors.HexOrNull(MarqueeSingerColor);
+        venue.Settings.MarqueeSongColor = ScreenColors.HexOrNull(MarqueeSongColor);
+        venue.Settings.MarqueeDividerColor = ScreenColors.HexOrNull(MarqueeDividerColor);
+        venue.Settings.ThemePrimaryColor = ScreenColors.HexOrNull(ThemePrimaryColor);
+        venue.Settings.ThemeHighlightColor = ScreenColors.HexOrNull(ThemeHighlightColor);
+        venue.Settings.ThemeTextColor = ScreenColors.HexOrNull(ThemeTextColor);
+        venue.Settings.ThemeShadowColor = ScreenColors.HexOrNull(ThemeShadowColor);
+        venue.Settings.ScreenBackgroundColor = ScreenColors.HexOrNull(ScreenBackgroundColor);
+        venue.Settings.LyricsSungColor = ScreenColors.HexOrNull(LyricsSungColor);
+        venue.Settings.LyricsUnsungColor = ScreenColors.HexOrNull(LyricsUnsungColor);
+        venue.Settings.LyricsOutlineColor = ScreenColors.HexOrNull(LyricsOutlineColor);
+        venue.Settings.IntroTextColor = ScreenColors.HexOrNull(IntroTextColor);
+        venue.Settings.IntroOutlineColor = ScreenColors.HexOrNull(IntroOutlineColor);
+        venue.Settings.NextSingerTextColor = ScreenColors.HexOrNull(NextSingerTextColor);
+        venue.Settings.NextSingerNameColor = ScreenColors.HexOrNull(NextSingerNameColor);
+        venue.Settings.NextSingerPanelColor = ScreenColors.HexOrNull(NextSingerPanelColor);
+        venue.Settings.NextSingerPanelEdgeColor = ScreenColors.HexOrNull(NextSingerPanelEdgeColor);
+        venue.Settings.NextSingerWordEdgeColor = ScreenColors.HexOrNull(NextSingerWordEdgeColor);
+        venue.Settings.BreakMusicCardTextColor = ScreenColors.HexOrNull(BreakMusicCardTextColor);
+        venue.Settings.BreakMusicCardBackgroundColor = ScreenColors.HexOrNull(BreakMusicCardBackgroundColor);
+        venue.Settings.QrCodeFrameColor = ScreenColors.HexOrNull(QrCodeFrameColor);
+        venue.Settings.QrCodeCaptionColor = ScreenColors.HexOrNull(QrCodeCaptionColor);
         venue.Settings.MarqueeDividerShape = MarqueeDividerShape;
         venue.Settings.QrCodeSource = QrCodeSource;
         venue.Settings.BrandingImageScaling = BrandingImageScaling;
@@ -392,6 +404,10 @@ public class EditVenueModel
         venue.Settings.LyricsOffsetMilliseconds = LyricsOffsetMilliseconds;
         // Left unset at the default, so a venue nobody touched keeps following it.
         venue.Settings.StopFadeSeconds = StopFadeSeconds == StopFade.DefaultSeconds ? null : StopFadeSeconds;
+        // Seconds in use are also what the dashboard toggle turns back on after an Off.
+        if (OutroStopSeconds != OutroStop.Of(venue.Settings))
+            OutroStop.Set(venue.Settings, OutroStopSeconds);
+        venue.Settings.BreakMusicFadeSeconds = BreakMusicFadeSeconds == BreakMusicFade.DefaultSeconds ? null : BreakMusicFadeSeconds;
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
         venue.Settings.SongControlStyle = SongControlStyle;
@@ -426,8 +442,8 @@ public class EditVenueModel
     /// <summary>Whether the layout puts <paramref name="item"/> anywhere on the screen.</summary>
     public bool Places(ScreenItem item) => Layout.Find(item).Slot != ScreenSlot.Off;
 
-    // The dialog used to save the screen's own marquee colours whenever a venue was saved, a picker
+    // The dialog used to save the screen's own marquee colors whenever a venue was saved, a picker
     // having no empty state; read back, they would pin the band against the theme for good.
     private static string? OwnUnlessOldDefault(string? stored, string oldDefault)
-        => ScreenColours.HexOrNull(stored) is { } own && own != oldDefault ? own : null;
+        => ScreenColors.HexOrNull(stored) is { } own && own != oldDefault ? own : null;
 }

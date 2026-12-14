@@ -126,6 +126,24 @@ public class EditVenueDialogBreakMusicTests : BunitContext
         Assert.Equal(choice, saved?.Settings.BreakMusicDuringSong);
     }
 
+    private const string FadeSelector = "select#venue-break-music-fade";
+
+    [Fact]
+    public void Fade_AVenuesOwnIsWhatItSeesAgain()
+        => Assert.Equal("3", Render(new Venue.VenueSettings { BreakMusicFadeSeconds = 3 }).Find(FadeSelector).GetAttribute("value"));
+
+    [Fact]
+    public async Task Fade_WhatTheHostPicksReachesTheSavedVenue()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
+
+        cut.Find(FadeSelector).Change("0.5");
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(0.5, saved?.Settings.BreakMusicFadeSeconds);
+    }
+
     private const string CrossfadeSelector = "input#venue-break-music-crossfade";
 
     [Fact]
