@@ -346,9 +346,9 @@ public sealed class SetVisualiserCommand : ScreenCommandBase
     public int BarCount { get; init; } = VisualisationEntry.DefaultBarCount;
 
     /// <summary>How a built-in drawing is colored.</summary>
-    public VisualiserColourScheme ColorScheme { get; init; }
+    public VisualiserColorScheme ColorScheme { get; init; }
 
-    /// <summary>The color for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>.</summary>
+    /// <summary>The color for <see cref="VisualiserColorScheme.Single"/>, as <c>#rrggbb</c>.</summary>
     public string? Color { get; init; }
 
     /// <summary>Where an imported preset's file is fetched from.</summary>

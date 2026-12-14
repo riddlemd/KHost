@@ -33,12 +33,12 @@ public interface IVisualisationLook
     int BarCount { get; set; }
 
     /// <summary>How a built-in visualisation is colored.</summary>
-    VisualiserColourScheme ColourScheme { get; set; }
+    VisualiserColorScheme ColorScheme { get; set; }
 
-    /// <summary>The color for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>.</summary>
-    string Colour { get; set; }
+    /// <summary>The color for <see cref="VisualiserColorScheme.Single"/>, as <c>#rrggbb</c>.</summary>
+    string Color { get; set; }
 
     /// <summary>Whether a built-in draws in the venue's theme colors, in place of
-    /// <see cref="ColourScheme"/>, at a venue that has a theme. A preset or a video draws as it is.</summary>
+    /// <see cref="ColorScheme"/>, at a venue that has a theme. A preset or a video draws as it is.</summary>
     bool RespectsVenueTheme { get; set; }
 }

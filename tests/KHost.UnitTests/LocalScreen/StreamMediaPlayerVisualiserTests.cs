@@ -46,7 +46,7 @@ public class StreamMediaPlayerVisualiserTests
     {
         _player.SetVisualiser(new SetVisualiserCommand
         {
-            Enabled = true, BuiltIn = "spectrum-bars", BarCount = 16, ColorScheme = VisualiserColourScheme.Theme, Color = "#abcdef",
+            Enabled = true, BuiltIn = "spectrum-bars", BarCount = 16, ColorScheme = VisualiserColorScheme.Theme, Color = "#abcdef",
         });
 
         var message = JsonDocument.Parse(Assert.Single(_sentToPage)).RootElement;

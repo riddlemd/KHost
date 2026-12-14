@@ -87,20 +87,20 @@ public class VisualisationLooksTests
 
     [Theory, MemberData(nameof(Shapes))]
     public void CopyWithinRangesTo_AnUnknownPalette_IsClassic(string shape)
-        => Assert.Equal(VisualiserColourScheme.Classic, Held(shape, l => l.ColourScheme = (VisualiserColourScheme)42).ColourScheme);
+        => Assert.Equal(VisualiserColorScheme.Classic, Held(shape, l => l.ColorScheme = (VisualiserColorScheme)42).ColorScheme);
 
     [Theory, MemberData(nameof(Shapes))]
     public void CopyWithinRangesTo_AKnownPalette_IsKept(string shape)
-        => Assert.Equal(VisualiserColourScheme.Single, Held(shape, l => l.ColourScheme = VisualiserColourScheme.Single).ColourScheme);
+        => Assert.Equal(VisualiserColorScheme.Single, Held(shape, l => l.ColorScheme = VisualiserColorScheme.Single).ColorScheme);
 
     [Theory, MemberData(nameof(Shapes))]
     public void CopyWithinRangesTo_AColor_IsLowercased(string shape)
-        => Assert.Equal("#ab12cd", Held(shape, l => l.Colour = "#AB12CD").Colour);
+        => Assert.Equal("#ab12cd", Held(shape, l => l.Color = "#AB12CD").Color);
 
     /// <summary>The same reading of a color as the venue's own colors, which keep a padded one.</summary>
     [Theory, MemberData(nameof(Shapes))]
     public void CopyWithinRangesTo_AColorWithSpacesAround_IsKeptTrimmed(string shape)
-        => Assert.Equal("#ab12cd", Held(shape, l => l.Colour = " #AB12CD ").Colour);
+        => Assert.Equal("#ab12cd", Held(shape, l => l.Color = " #AB12CD ").Color);
 
     [Theory]
     [InlineData("entry", "#12345")]
@@ -110,7 +110,7 @@ public class VisualisationLooksTests
     [InlineData("entry", "#gg0000")]
     [InlineData("background", "#gg0000")]
     public void CopyWithinRangesTo_AColorNotHex_IsTheDefault(string shape, string color)
-        => Assert.Equal(VisualisationEntry.DefaultColour, Held(shape, l => l.Colour = color).Colour);
+        => Assert.Equal(VisualisationEntry.DefaultColor, Held(shape, l => l.Color = color).Color);
 
     [Fact]
     public void BackgroundWithinRanges_Null_IsNull()
@@ -130,13 +130,13 @@ public class VisualisationLooksTests
             PresetSource = VisualiserPresetSource.Imported,
             PresetName = "My Swirl",
             Brightness = 150,
-            Colour = "#ff0000",
+            Color = "#ff0000",
         })!;
 
         var defaults = new PerformanceBackground();
         Assert.Equal(PerformanceBackgroundType.Black, held.Type);
-        Assert.Equal((defaults.PresetSource, defaults.PresetName, defaults.Brightness, defaults.Colour),
-            (held.PresetSource, held.PresetName, held.Brightness, held.Colour));
+        Assert.Equal((defaults.PresetSource, defaults.PresetName, defaults.Brightness, defaults.Color),
+            (held.PresetSource, held.PresetName, held.Brightness, held.Color));
     }
 
     [Fact]

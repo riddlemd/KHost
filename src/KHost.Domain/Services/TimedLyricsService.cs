@@ -142,7 +142,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
 
         try
         {
-            var colors = settings.ResolveScreenColours();
+            var colors = settings.ResolveScreenColors();
             return VenueLyricColors.FillUnset(lyrics,
                 VenueLyricColors.FromHex(colors.LyricsSung),
                 VenueLyricColors.FromHex(colors.LyricsUnsung),

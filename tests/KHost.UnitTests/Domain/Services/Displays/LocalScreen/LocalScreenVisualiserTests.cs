@@ -210,8 +210,8 @@ public class LocalScreenVisualiserTests
         entry.PresetSource = VisualiserPresetSource.BuiltIn;
         entry.PresetName = "mirrored-bars";
         entry.BarCount = 64;
-        entry.ColourScheme = VisualiserColourScheme.Single;
-        entry.Colour = "#ff0000";
+        entry.ColorScheme = VisualiserColorScheme.Single;
+        entry.Color = "#ff0000";
         Playing("/songs/africa.song");
         using var provider = Provider();
 
@@ -220,7 +220,7 @@ public class LocalScreenVisualiserTests
         var sent = Last();
         Assert.True(sent.Enabled);
         Assert.Equal(("mirrored-bars", null, null), (sent.BuiltIn, sent.PresetName, sent.PresetUrl));
-        Assert.Equal((64, VisualiserColourScheme.Single, "#ff0000"), (sent.BarCount, sent.ColorScheme, sent.Color));
+        Assert.Equal((64, VisualiserColorScheme.Single, "#ff0000"), (sent.BarCount, sent.ColorScheme, sent.Color));
         Assert.Equal((80, 150, 200), (sent.Brightness, sent.Saturation, sent.Sensitivity));
         Assert.NotNull(sent.LevelsUrl);
     }
@@ -231,7 +231,7 @@ public class LocalScreenVisualiserTests
         var entry = _playlist.Entries[0];
         entry.PresetSource = VisualiserPresetSource.BuiltIn;
         entry.PresetName = "ambient-embers";
-        entry.ColourScheme = VisualiserColourScheme.Theme;
+        entry.ColorScheme = VisualiserColorScheme.Theme;
         Playing("/songs/africa.song");
         using var provider = Provider();
 
@@ -239,7 +239,7 @@ public class LocalScreenVisualiserTests
 
         var sent = Last();
         Assert.True(sent.Enabled);
-        Assert.Equal(("ambient-embers", null, null, VisualiserColourScheme.Theme), (sent.BuiltIn, sent.PresetName, sent.PresetUrl, sent.ColorScheme));
+        Assert.Equal(("ambient-embers", null, null, VisualiserColorScheme.Theme), (sent.BuiltIn, sent.PresetName, sent.PresetUrl, sent.ColorScheme));
     }
 
     private void Themed()
@@ -364,8 +364,8 @@ public class LocalScreenVisualiserTests
         var entry = _playlist.Entries[0];
         entry.PresetSource = VisualiserPresetSource.BuiltIn;
         entry.PresetName = "retro-vhs";
-        entry.ColourScheme = VisualiserColourScheme.Single;
-        entry.Colour = "#00ff00";
+        entry.ColorScheme = VisualiserColorScheme.Single;
+        entry.Color = "#00ff00";
         Playing("/songs/africa.song");
         using var provider = Provider();
 
@@ -373,7 +373,7 @@ public class LocalScreenVisualiserTests
 
         var sent = Last();
         Assert.True(sent.Enabled);
-        Assert.Equal(("retro-vhs", null, null, VisualiserColourScheme.Single, "#00ff00"),
+        Assert.Equal(("retro-vhs", null, null, VisualiserColorScheme.Single, "#00ff00"),
             (sent.BuiltIn, sent.PresetName, sent.PresetUrl, sent.ColorScheme, sent.Color));
     }
 

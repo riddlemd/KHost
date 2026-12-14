@@ -178,7 +178,7 @@ internal class DefaultContext : DbContext
                 .IsRequired()
                 .HasMaxLength(255);
 
-            entity.Property(e => e.Colour)
+            entity.Property(e => e.Color)
                 .IsRequired()
                 .HasMaxLength(7);
 

@@ -51,7 +51,7 @@ internal sealed class MarqueeSource : IScreenComponentSource
             ? await CountSongsAsync(context.Services, queued)
             : 0;
         var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
-        var colors = settings.ResolveScreenColours();
+        var colors = settings.ResolveScreenColors();
 
         var segments = new List<MarqueeSegment>();
         foreach (var (entry, index) in upcoming.Select((entry, index) => (entry, index)))

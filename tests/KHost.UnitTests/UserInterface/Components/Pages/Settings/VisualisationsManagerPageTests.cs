@@ -187,11 +187,11 @@ public class VisualisationsManagerPageTests : BunitContext
         var cut = await WithBuiltInAsync("retro-vhs");
 
         Assert.Empty(cut.FindAll("#visualisation-bars"));
-        Assert.Contains("effect's own colors", cut.Find($"#visualisation-palette option[value={VisualiserColourScheme.Classic}]").TextContent);
+        Assert.Contains("effect's own colors", cut.Find($"#visualisation-palette option[value={VisualiserColorScheme.Classic}]").TextContent);
 
         cut.Find("#visualisation-palette").Change("Single");
         cut.Find("#visualisation-save").Click();
-        Assert.Equal(VisualiserColourScheme.Single, Assert.Single((await StoredAsync()).Entries).ColourScheme);
+        Assert.Equal(VisualiserColorScheme.Single, Assert.Single((await StoredAsync()).Entries).ColorScheme);
     }
 
     [Fact]
@@ -210,12 +210,12 @@ public class VisualisationsManagerPageTests : BunitContext
         var cut = await WithBuiltInAsync("ambient-embers");
 
         Assert.Empty(cut.FindAll("#visualisation-bars"));
-        var classic = cut.Find($"#visualisation-palette option[value={VisualiserColourScheme.Classic}]").TextContent;
+        var classic = cut.Find($"#visualisation-palette option[value={VisualiserColorScheme.Classic}]").TextContent;
         Assert.Contains("mix of colors", classic);
 
         cut.Find("#visualisation-palette").Change("Theme");
         cut.Find("#visualisation-save").Click();
-        Assert.Equal(VisualiserColourScheme.Theme, Assert.Single((await StoredAsync()).Entries).ColourScheme);
+        Assert.Equal(VisualiserColorScheme.Theme, Assert.Single((await StoredAsync()).Entries).ColorScheme);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class VisualisationsManagerPageTests : BunitContext
     {
         var cut = await WithBuiltInAsync("spectrum-bars");
 
-        Assert.Contains("green to red", cut.Find($"#visualisation-palette option[value={VisualiserColourScheme.Classic}]").TextContent);
+        Assert.Contains("green to red", cut.Find($"#visualisation-palette option[value={VisualiserColorScheme.Classic}]").TextContent);
     }
 
     [Fact]
@@ -344,7 +344,7 @@ public class VisualisationsManagerPageTests : BunitContext
         cut.Find("#visualisation-palette").Change("Theme");
         cut.Find("#visualisation-save").Click();
 
-        Assert.Equal(VisualiserColourScheme.Theme, Assert.Single((await StoredAsync()).Entries).ColourScheme);
+        Assert.Equal(VisualiserColorScheme.Theme, Assert.Single((await StoredAsync()).Entries).ColorScheme);
     }
 
     [Fact]
@@ -358,7 +358,7 @@ public class VisualisationsManagerPageTests : BunitContext
         cut.Find("#visualisation-save").Click();
 
         var entry = Assert.Single((await StoredAsync()).Entries);
-        Assert.Equal((VisualiserColourScheme.Single, "#ff0000"), (entry.ColourScheme, entry.Colour));
+        Assert.Equal((VisualiserColorScheme.Single, "#ff0000"), (entry.ColorScheme, entry.Color));
     }
 
     /// <summary>A bar count means nothing to a line or to a preset, so neither offers one.</summary>

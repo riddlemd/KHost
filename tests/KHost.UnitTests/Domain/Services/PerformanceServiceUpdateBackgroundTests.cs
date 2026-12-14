@@ -62,12 +62,12 @@ public class PerformanceServiceUpdateBackgroundTests : IDisposable
             PresetSource = VisualiserPresetSource.BuiltIn,
             PresetName = "spectrum-bars",
             Brightness = 999,
-            Colour = "nonsense",
+            Color = "nonsense",
         });
 
         var read = (await _repository.ReadAsync(queued.Id))!.Background!;
-        Assert.Equal((PerformanceBackgroundType.Look, "spectrum-bars", VisualisationEntry.MaxBrightness, VisualisationEntry.DefaultColour),
-            (read.Type, read.PresetName, read.Brightness, read.Colour));
+        Assert.Equal((PerformanceBackgroundType.Look, "spectrum-bars", VisualisationEntry.MaxBrightness, VisualisationEntry.DefaultColor),
+            (read.Type, read.PresetName, read.Brightness, read.Color));
     }
 
     [Fact]

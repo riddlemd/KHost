@@ -34,10 +34,10 @@ public sealed class PerformanceBackground : IVisualisationLook
     public int BarCount { get; set; } = VisualisationEntry.DefaultBarCount;
 
     /// <inheritdoc/>
-    public VisualiserColourScheme ColourScheme { get; set; }
+    public VisualiserColorScheme ColorScheme { get; set; }
 
     /// <inheritdoc/>
-    public string Colour { get; set; } = VisualisationEntry.DefaultColour;
+    public string Color { get; set; } = VisualisationEntry.DefaultColor;
 
     /// <inheritdoc/>
     /// <remarks>On for a new background.</remarks>

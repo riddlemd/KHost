@@ -17,7 +17,7 @@ public static class ScreenOverlayBuilders
     {
         if (settings is null) return new SetScreenThemeCommand();
 
-        var colors = settings.ResolveScreenColours();
+        var colors = settings.ResolveScreenColors();
         var card = NextSingerCardLook.Resolve(settings);
         return new SetScreenThemeCommand
         {

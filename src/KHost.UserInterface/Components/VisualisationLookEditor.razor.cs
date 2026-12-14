@@ -65,7 +65,7 @@ public partial class VisualisationLookEditor
     {
         // Looked up rather than injected: a page with no venue to preview against still edits a look.
         if (Services.GetService<IVenuesService>() is { } venues)
-            _venuePalette = (await venues.ReadSelectedVenueAsync())?.Settings.ResolveScreenColours().VisualisationPalette;
+            _venuePalette = (await venues.ReadSelectedVenueAsync())?.Settings.ResolveScreenColors().VisualisationPalette;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -86,8 +86,8 @@ public partial class VisualisationLookEditor
             presetUrl = Look.PresetSource == VisualiserPresetSource.Imported ? ImportedUrl(Look.PresetName) : null,
             builtIn = Look.PresetSource == VisualiserPresetSource.BuiltIn ? Look.PresetName : null,
             barCount = Look.BarCount,
-            colorScheme = Look.ColourScheme.ToString().ToLowerInvariant(),
-            color = Look.Colour,
+            colorScheme = Look.ColorScheme.ToString().ToLowerInvariant(),
+            color = Look.Color,
             brightness = Look.Brightness,
             saturation = Look.Saturation,
             sensitivity = Look.Sensitivity,
@@ -145,9 +145,9 @@ public partial class VisualisationLookEditor
 
     private async Task SetColorSchemeAsync(ChangeEventArgs e)
     {
-        if (!Enum.TryParse<VisualiserColourScheme>(e.Value?.ToString(), out var scheme) || !Enum.IsDefined(scheme)) return;
+        if (!Enum.TryParse<VisualiserColorScheme>(e.Value?.ToString(), out var scheme) || !Enum.IsDefined(scheme)) return;
 
-        Look.ColourScheme = scheme;
+        Look.ColorScheme = scheme;
         await LookChanged.InvokeAsync(Look);
     }
 
@@ -161,7 +161,7 @@ public partial class VisualisationLookEditor
     {
         if (color is null) return;
 
-        Look.Colour = color;
+        Look.Color = color;
         await LookChanged.InvokeAsync(Look);
     }
 

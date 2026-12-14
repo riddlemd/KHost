@@ -198,7 +198,7 @@ public static class ScreenPreviewMessages
 
     private static MarqueeContent Marquee(Venue.VenueSettings settings, string? hostName)
     {
-        var colors = settings.ResolveScreenColours();
+        var colors = settings.ResolveScreenColors();
         var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
 
         var entries = new List<MarqueeSegment>();

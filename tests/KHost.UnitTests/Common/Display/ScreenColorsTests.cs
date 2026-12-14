@@ -19,7 +19,7 @@ public class ScreenColorsTests
     [Fact]
     public void ResolveScreenColors_NothingOwn_TakesEachRolesThemeColor()
     {
-        var colors = Themed().ResolveScreenColours();
+        var colors = Themed().ResolveScreenColors();
 
         Assert.Equal<IEnumerable<string?>>(
             [Shadow, Highlight, Text, Shadow, Text, Shadow, Text, Highlight, Shadow, Text, Shadow, Text, Shadow, Shadow, Text, Primary, Highlight, Primary],
@@ -53,7 +53,7 @@ public class ScreenColorsTests
         settings.MarqueeSongColor = "#a00011";
         settings.MarqueeDividerColor = "#a00012";
 
-        var colors = settings.ResolveScreenColours();
+        var colors = settings.ResolveScreenColors();
 
         Assert.Equal(
             Enumerable.Range(1, 18).Select(n => $"#a{n:x5}"),
@@ -67,9 +67,9 @@ public class ScreenColorsTests
     [Fact]
     public void ResolveScreenColors_NoThemeAndNothingOwn_IsAllTheScreensOwn()
     {
-        var colors = new Venue.VenueSettings().ResolveScreenColours();
+        var colors = new Venue.VenueSettings().ResolveScreenColors();
 
-        Assert.Equal(new ScreenColourSet(), colors);
+        Assert.Equal(new ScreenColorSet(), colors);
     }
 
     /// <summary>Only <c>#rrggbb</c> counts: anything else is as if unset, and falls back.</summary>
@@ -83,7 +83,7 @@ public class ScreenColorsTests
         var settings = Themed();
         settings.LyricsSungColor = notHex;
 
-        Assert.Equal(Highlight, settings.ResolveScreenColours().LyricsSung);
+        Assert.Equal(Highlight, settings.ResolveScreenColors().LyricsSung);
     }
 
     [Fact]
@@ -91,25 +91,25 @@ public class ScreenColorsTests
     {
         var settings = new Venue.VenueSettings { ThemeShadowColor = " #ABCDEF " };
 
-        Assert.Equal("#abcdef", settings.ResolveScreenColours().Background);
+        Assert.Equal("#abcdef", settings.ResolveScreenColors().Background);
     }
 
     [Fact]
     public void VisualisationPalette_IsPrimaryHighlightAndShadow()
-        => Assert.Equal([Primary, Highlight, Shadow], Themed().ResolveScreenColours().VisualisationPalette);
+        => Assert.Equal([Primary, Highlight, Shadow], Themed().ResolveScreenColors().VisualisationPalette);
 
     /// <summary>A partial theme still gives three colors, the missing ones taken from the main one.</summary>
     [Fact]
     public void VisualisationPalette_OnlyAPrimary_RepeatsIt()
-        => Assert.Equal([Primary, Primary, Primary], new Venue.VenueSettings { ThemePrimaryColor = Primary }.ResolveScreenColours().VisualisationPalette);
+        => Assert.Equal([Primary, Primary, Primary], new Venue.VenueSettings { ThemePrimaryColor = Primary }.ResolveScreenColors().VisualisationPalette);
 
     [Fact]
     public void VisualisationPalette_NoPrimary_TakesTheHighlightAsItsMain()
         => Assert.Equal([Highlight, Highlight, Shadow],
-            new Venue.VenueSettings { ThemeHighlightColor = Highlight, ThemeShadowColor = Shadow }.ResolveScreenColours().VisualisationPalette);
+            new Venue.VenueSettings { ThemeHighlightColor = Highlight, ThemeShadowColor = Shadow }.ResolveScreenColors().VisualisationPalette);
 
     /// <summary>Text alone is no palette: a visualisation at such a venue keeps its own colors.</summary>
     [Fact]
     public void VisualisationPalette_NoPrimaryHighlightOrShadow_IsNone()
-        => Assert.Null(new Venue.VenueSettings { ThemeTextColor = Text }.ResolveScreenColours().VisualisationPalette);
+        => Assert.Null(new Venue.VenueSettings { ThemeTextColor = Text }.ResolveScreenColors().VisualisationPalette);
 }

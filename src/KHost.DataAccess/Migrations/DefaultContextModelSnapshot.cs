@@ -499,12 +499,12 @@ namespace KHost.DataAccess.Migrations
                     b.Property<int>("Brightness")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Colour")
+                    b.Property<string>("Color")
                         .IsRequired()
                         .HasMaxLength(7)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("ColourScheme")
+                    b.Property<int>("ColorScheme")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Position")

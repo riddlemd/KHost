@@ -58,12 +58,12 @@ public class NextSingerCardLookTests
     public void EdgeColors_FollowTheTheme_UntilSet()
     {
         var settings = new Venue.VenueSettings { ThemeTextColor = "#eeeeee", ThemeShadowColor = "#111111" };
-        var themed = settings.ResolveScreenColours();
+        var themed = settings.ResolveScreenColors();
         Assert.Equal(("#eeeeee", "#111111"), (themed.NextSingerPanelEdge, themed.NextSingerWordEdge));
 
         settings.NextSingerPanelEdgeColor = "#FF0000";
         settings.NextSingerWordEdgeColor = "#00ff00";
-        var own = settings.ResolveScreenColours();
+        var own = settings.ResolveScreenColors();
         Assert.Equal(("#ff0000", "#00ff00"), (own.NextSingerPanelEdge, own.NextSingerWordEdge));
     }
 }

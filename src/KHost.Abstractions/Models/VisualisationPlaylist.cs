@@ -45,7 +45,7 @@ public enum VisualiserPresetSource
 }
 
 /// <summary>How a built-in visualisation is colored.</summary>
-public enum VisualiserColourScheme
+public enum VisualiserColorScheme
 {
     /// <summary>Green through yellow to red as a level rises, as a hi-fi's meters are.</summary>
     Classic = 0,
@@ -53,7 +53,7 @@ public enum VisualiserColourScheme
     /// <summary>The screen's own accent, the color sung words take when a timing sets none.</summary>
     Theme = 1,
 
-    /// <summary><see cref="VisualisationEntry.Colour"/> throughout.</summary>
+    /// <summary><see cref="VisualisationEntry.Color"/> throughout.</summary>
     Single = 2,
 }
 
@@ -74,8 +74,8 @@ public class VisualisationEntry : RepositoryModel, IVisualisationLook
     /// <summary>The <see cref="BarCount"/> an entry starts with.</summary>
     public const int DefaultBarCount = 32;
 
-    /// <summary>The <see cref="Colour"/> an entry starts with.</summary>
-    public const string DefaultColour = "#33ccff";
+    /// <summary>The <see cref="Color"/> an entry starts with.</summary>
+    public const string DefaultColor = "#33ccff";
 
     /// <summary>The bar counts on offer; any other is taken as the nearest on save.</summary>
     public static readonly IReadOnlyList<int> BarCounts = [16, 32, 64];
@@ -113,11 +113,11 @@ public class VisualisationEntry : RepositoryModel, IVisualisationLook
     public int BarCount { get; set; } = DefaultBarCount;
 
     /// <summary>How a built-in visualisation is colored.</summary>
-    public VisualiserColourScheme ColourScheme { get; set; }
+    public VisualiserColorScheme ColorScheme { get; set; }
 
-    /// <summary>The color for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>;
-    /// anything else is taken as <see cref="DefaultColour"/> on save.</summary>
-    public string Colour { get; set; } = DefaultColour;
+    /// <summary>The color for <see cref="VisualiserColorScheme.Single"/>, as <c>#rrggbb</c>;
+    /// anything else is taken as <see cref="DefaultColor"/> on save.</summary>
+    public string Color { get; set; } = DefaultColor;
 
     /// <inheritdoc/>
     /// <remarks>On for a new entry.</remarks>

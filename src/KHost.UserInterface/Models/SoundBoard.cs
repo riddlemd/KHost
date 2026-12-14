@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 
 namespace KHost.UserInterface.Models;
 
@@ -101,9 +100,6 @@ public sealed class SoundBoardPad
     /// itself can no longer be asked.</summary>
     public string? PluginName { get; set; }
 
-    /// <summary>Kept in <c>sound-board.json</c> as <c>colour</c>, the key boards were saved with
-    /// before the code said "color".</summary>
-    [JsonPropertyName("colour")]
     public string Color { get; set; } = SoundBoard.Colors[0];
 
     /// <summary>0 to 1: how loud this pad plays.</summary>
