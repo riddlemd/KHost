@@ -5,6 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
+    <!-- A run with blame-hang-timeout dumps a hung test host as a mini dump (~60 MB), not the
+         default full one (~8 GB each, 270 GB of TestResults in a week: issue #23). -->
+    <VSTestBlameHangDumpType Condition="'$(VSTestBlameHangDumpType)' == ''">mini</VSTestBlameHangDumpType>
     <!-- Riftway's runtime arrives through the UI and the screen; a test host is never a Chromium app. -->
     <RiftwayMacBundle>false</RiftwayMacBundle>
   </PropertyGroup>
