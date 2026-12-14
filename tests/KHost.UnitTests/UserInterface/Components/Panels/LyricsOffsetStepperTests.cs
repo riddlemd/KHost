@@ -1,3 +1,4 @@
+using System.Reflection;
 using Bunit;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
@@ -208,5 +209,24 @@ public class LyricsOffsetStepperTests : BunitContext
         _venue = null;
 
         Assert.Empty(RenderStepper().FindAll(Stepper));
+    }
+
+    /// <summary>The dashboard closed while a click's save was still running. Invoked by reflection:
+    /// bUnit's dispatch swallows the exception the click handler would throw.</summary>
+    [Fact]
+    public async Task ASaveFinishingAfterTheStepperIsDisposed_DoesNotThrow()
+    {
+        var held = new TaskCompletionSource();
+        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(_ => held.Task);
+        var cut = RenderStepper();
+        var move = typeof(LyricsOffsetStepper).GetMethod("MoveAsync", BindingFlags.NonPublic | BindingFlags.Instance)!;
+
+        Task save = Task.CompletedTask;
+        await cut.InvokeAsync(() => { save = (Task)move.Invoke(cut.Instance, [LyricsOffsetStepper.Step])!; });
+        Assert.False(save.IsCompleted);
+        cut.Instance.Dispose();
+        held.SetResult();
+
+        await save.WaitAsync(TimeSpan.FromSeconds(5));
     }
 }
