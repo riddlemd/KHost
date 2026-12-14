@@ -200,15 +200,15 @@
         }
     }
 
+    // The singer queue's row-button size: a 26px box, a 12px glyph.
     &__quick-menu {
         display: flex;
-        font-size: 1.5em;
         align-items: center;
-        gap: 0.5em;
+        gap: 2px;
         // The totals normally carry the auto margin pushing this row right, but a venue can hide
         // them, so own it here, and hand it back when they're present, to stay one right-aligned cluster.
         margin-left: auto;
-        --kh-quick-menu-size: 32px;
+        --kh-quick-menu-size: 26px;
 
         > i {
             margin: 0 0.33em;
@@ -231,12 +231,6 @@
         // control on the quick menu that did not match its neighbours.
         height: var(--kh-quick-menu-size);
         width: var(--kh-quick-menu-size);
-
-        // `.kh-button--icon-minimal i` pins its icon at 12px, well under the quick menu's 1.5em
-        // neighbours; the full 1.5em in turn crowds the flags pill, so sit between the two.
-        ::deep i {
-            font-size: 0.7em;
-        }
     }
 
     // Handed to <Icon>, so it renders on that component's element, not ours. The leading `&` is
