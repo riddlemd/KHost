@@ -1,6 +1,5 @@
 using Bunit;
 using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
@@ -95,16 +94,9 @@ internal static class KHostTestDefaults
         hosts.ReadOverridesAsync(Arg.Any<Guid>()).Returns(_ => Task.FromResult(new System.Text.Json.Nodes.JsonObject()));
         context.Services.AddSingleton(hosts);
 
-        // No venue selected, and none saved, as a new install has: venue settings read as their
-        // defaults, and any venue name is free. A fixture testing venues registers its own.
-        var venues = Substitute.For<IVenuesService>();
-        venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(new PaginatedResult<Venue>());
-        context.Services.AddSingleton(venues);
-
-        // No groups of the host's own: any group name is free. A fixture testing groups registers its own.
-        var groups = Substitute.For<IUserGroupsService>();
-        groups.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(new PaginatedResult<KHostUserGroup>());
-        context.Services.AddSingleton(groups);
+        // No venue selected, as a new install has: venue settings read as their defaults. A fixture
+        // testing venues registers its own.
+        context.Services.AddSingleton(Substitute.For<IVenuesService>());
 
         // No media provider loaded: Edit Venue's Default search mode lists only "Remember". A fixture
         // testing search registers its own.

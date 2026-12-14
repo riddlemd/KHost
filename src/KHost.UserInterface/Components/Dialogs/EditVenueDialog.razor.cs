@@ -33,7 +33,6 @@ public partial class EditVenueDialog : IAsyncDisposable
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IHostsService Hosts { get; set; } = default!;
-    [Inject] private IVenuesService Venues { get; set; } = default!;
 
     private bool _isNew;
 
@@ -43,10 +42,6 @@ public partial class EditVenueDialog : IAsyncDisposable
     // The venue's own model as the dialog opened, with a host picked: what "Save to" the venue
     // starts from, so rows nobody changed keep the venue's values rather than the host's.
     private NewVenueDefaults _defaults = default!;
-    private NameTakenMessage _nameTaken = default!;
-
-    // pageSize 0 falls back to the repository's 50 and would miss venues past it.
-    private const int AllVenues = 1000;
     private HostSelection? _host;
     private HostOverrideContext? _overrides;
 
@@ -130,8 +125,6 @@ public partial class EditVenueDialog : IAsyncDisposable
                 () => Tidied(EditVenueModel.From(venue, defaults)), StateHasChanged);
         }
 
-        _nameTaken = new NameTakenMessage(EditContext, () => _model.Name);
-
         // Read when the dialog opens, not held, since a new playlist would be missing.
         _visualisationPlaylists = await VisualisationPlaylists.ReadAllWithoutEntriesAsync();
     }
@@ -194,13 +187,6 @@ public partial class EditVenueDialog : IAsyncDisposable
 
         model.ApplyTo(venue);
 
-        // Every save path comes through here, so each asks before anything is stored.
-        if (_nameTaken.Show(await NameTakenAsync(venue)))
-        {
-            OnInvalidSubmit();
-            return false;
-        }
-
         // DialogHost closes after awaiting this itself; closing again here would also fire
         // OnClose's onCancel, marking a successful save as a cancel.
         try
@@ -257,16 +243,6 @@ public partial class EditVenueDialog : IAsyncDisposable
         // Null: nothing for the caller to store. DialogHost closes after it.
         if (!venueChanged)
             await OnSave.InvokeAsync(null!);
-    }
-
-    /// <summary>Another venue's name, exactly as typed (the store's rule: names differing only in case
-    /// are different venues); null when free.</summary>
-    private async Task<string?> NameTakenAsync(Venue venue)
-    {
-        var venues = await Venues.ReadAllAsync(1, AllVenues);
-        return venues.Items.Any(v => v.Id != venue.Id && v.Name == venue.Name)
-            ? $"There is already a venue called “{venue.Name}”."
-            : null;
     }
 
     /// <summary>A new copy of the venue as the dialog opened on it, for one save to fill in.</summary>

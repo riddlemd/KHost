@@ -24,7 +24,6 @@ public partial class EditUserDialog
     [Parameter] public EventCallback<KHostUser> OnSave { get; set; }
 
     private EditUserModel _model = new();
-    private NameTakenMessage _nameTaken = default!;
     private List<KHostUserGroup> _availableGroups = [];
     private bool _isExistingUser;
     private int _totalTips;
@@ -49,7 +48,6 @@ public partial class EditUserDialog
                 };
 
         EditContext = new EditContext(_model);
-        _nameTaken = new NameTakenMessage(EditContext, () => _model.Name);
 
         await LoadGroupsAsync();
         await LoadStatsAsync();
@@ -122,9 +120,6 @@ public partial class EditUserDialog
 
     protected override async Task SaveAsync()
     {
-        if (_nameTaken.Show(await NameTakenAsync()))
-            return;
-
         var user = User ?? new KHostUser { Id = _model.Id, Name = _model.Name };
         user.Name = _model.Name;
         user.Notes = _model.Notes;
@@ -143,13 +138,6 @@ public partial class EditUserDialog
             Flash.Show(refused.WhatHappened, FlashType.Warning);
         }
     }
-
-    /// <summary>Another singer's name, matched as the store matches it (ignoring case and accents);
-    /// null when free or theirs.</summary>
-    private async Task<string?> NameTakenAsync()
-        => await UsersService.FindByNameAsync(_model.Name) is { } found && found.Id != _model.Id
-            ? $"There is already a singer called “{_model.Name}”."
-            : null;
 
     public record DialogRequest : EditDialogRequest<KHostUser>
     {
