@@ -13,7 +13,8 @@ namespace KHost.Domain.Services.BreakMusic;
 /// <remarks>It rides the second audio channel, which carries no timeline of its own.</remarks>
 public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisposable
 {
-    /// <summary>How many picks in a row may be passed over as not Ready before the bed gives up.</summary>
+    /// <summary>How many picks in a row may be passed over, as not Ready or as not opening, before the
+    /// bed gives up.</summary>
     private const int MaxPicks = 10;
 
     private readonly SemaphoreSlim _lock = new(1, 1);
@@ -220,6 +221,9 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
             // the console must not go on naming it, and its encode has nobody to serve.
             if (ranOut)
             {
+                // Already cleared, and said, by a pick that closed the stream and then found nothing
+                // that would open.
+                ranOut = _currentTrack is not null;
                 _currentTrack = null;
                 await CloseStreamAsync();
             }
@@ -242,16 +246,58 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
             return false;
         }
 
-        if (await PickReadyAsync(poolId, venue.Id) is not { } media)
-            return false;
+        // Set once the playing track's stream is closed for the next one: from then on, nothing
+        // opening means the bed has stopped.
+        var closedPlaying = false;
 
-        // Closed before the next one opens, not after: an orphaned encode keeps burning CPU
-        // for a track nobody is listening to.
-        await CloseStreamAsync();
+        // The pool picks by entry, not status, so one Broken or NotDownloaded row, or one file that
+        // will not open, would otherwise end the bed the first time the rotation reached it. One
+        // budget for both, so a pool of nothing but such tracks gives up rather than spinning.
+        for (var pick = 0; pick < MaxPicks; pick++)
+        {
+            var entry = await _pools.SelectNextAsync(poolId, venue.Id);
 
-        _stream = await _streams.OpenAsync(media.FilePath, cancellationToken: cancellationToken);
+            // A bed track is the entry's own media; the ad composition's extra parts mean nothing here.
+            if (entry?.MediaId is not { } mediaId)
+            {
+                Logger.LogInformation("Break music not started: pool {PoolId} holds nothing playable", poolId);
+                return closedPlaying ? await StoppedForNothingOpeningAsync() : false;
+            }
 
-        var track = new BackgroundLoad { StreamUrl = _stream.PlaylistUrl!, AutoPlay = true };
+            var media = await _media.ReadAsync(mediaId);
+
+            if (media is null || media.Status != MediaStatus.Ready)
+            {
+                Logger.LogWarning("Break music skipped media {MediaId}: missing or not Ready", mediaId);
+                continue;
+            }
+
+            // Closed before the next one opens, not after: an orphaned encode keeps burning CPU
+            // for a track nobody is listening to.
+            closedPlaying |= _stream is not null;
+            await CloseStreamAsync();
+
+            try
+            {
+                _stream = await _streams.OpenAsync(media.FilePath, cancellationToken: cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Logger.LogWarning(ex, "Break music skipped '{Title}': its file would not open", media.Title);
+                continue;
+            }
+
+            return await PlayOpenedAsync(media, fadeIn);
+        }
+
+        Logger.LogWarning("Break music not started: pool {PoolId} gave {Count} picks in a row that are not Ready or would not open", poolId, MaxPicks);
+        return closedPlaying ? await StoppedForNothingOpeningAsync() : false;
+    }
+
+    /// <summary>Caller holds the lock and has just opened <see cref="_stream"/> for <paramref name="media"/>.</summary>
+    private async Task<bool> PlayOpenedAsync(Media media, TimeSpan fadeIn)
+    {
+        var track = new BackgroundLoad { StreamUrl = _stream!.PlaylistUrl!, AutoPlay = true };
         var sent = await SendToDisplaysAsync(display => fadeIn > TimeSpan.Zero && display is IFadesInBackground fades
             ? fades.LoadBackgroundAsync(track, fadeIn)
             : display.LoadBackgroundAsync(track));
@@ -277,33 +323,18 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisp
         return true;
     }
 
-    /// <summary>The pool's next Ready track, passing over a file gone missing or not fetched.</summary>
-    /// <remarks>The pool picks by entry, not status, so one Broken or NotDownloaded row would otherwise
-    /// end the bed the first time the rotation reached it. Bounded: a pool of nothing but such rows
-    /// gives up rather than spinning.</remarks>
-    private async Task<Media?> PickReadyAsync(Guid poolId, Guid venueId)
+    /// <summary>Caller holds the lock. The playing track's stream was closed for the next one and
+    /// nothing replaced it, so the bed has stopped: the room, the card and the console say so.</summary>
+    /// <returns>False, for the caller to return.</returns>
+    private async Task<bool> StoppedForNothingOpeningAsync()
     {
-        for (var pick = 0; pick < MaxPicks; pick++)
-        {
-            var entry = await _pools.SelectNextAsync(poolId, venueId);
+        await SendToDisplaysAsync(display => display.StopBackgroundAsync());
 
-            // A bed track is the entry's own media; the ad composition's extra parts mean nothing here.
-            if (entry?.MediaId is not { } mediaId)
-            {
-                Logger.LogInformation("Break music not started: pool {PoolId} holds nothing playable", poolId);
-                return null;
-            }
+        _currentTrack = null;
 
-            var media = await _media.ReadAsync(mediaId);
+        await PublishTrackChangedAsync();
 
-            if (media is not null && media.Status == MediaStatus.Ready)
-                return media;
-
-            Logger.LogWarning("Break music skipped media {MediaId}: missing or not Ready", mediaId);
-        }
-
-        Logger.LogWarning("Break music not started: pool {PoolId} gave {Count} picks in a row that are not Ready", poolId, MaxPicks);
-        return null;
+        return false;
     }
 
     private async Task CloseStreamAsync()
