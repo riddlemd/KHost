@@ -187,7 +187,7 @@ public class VisualisationsManagerPageTests : BunitContext
         var cut = await WithBuiltInAsync("retro-vhs");
 
         Assert.Empty(cut.FindAll("#visualisation-bars"));
-        Assert.Contains("effect's own colours", cut.Find($"#visualisation-palette option[value={VisualiserColourScheme.Classic}]").TextContent);
+        Assert.Contains("effect's own colors", cut.Find($"#visualisation-palette option[value={VisualiserColourScheme.Classic}]").TextContent);
 
         cut.Find("#visualisation-palette").Change("Single");
         cut.Find("#visualisation-save").Click();
@@ -203,7 +203,7 @@ public class VisualisationsManagerPageTests : BunitContext
             call.Identifier == "khVisualiserPreview.show" && call.Arguments[1]!.ToString()!.Contains("builtIn = retro-vhs"));
     }
 
-    /// <summary>A scene has no bars, and its classic palette is a mix of colours, not a meter's.</summary>
+    /// <summary>A scene has no bars, and its classic palette is a mix of colors, not a meter's.</summary>
     [Fact]
     public async Task AnAmbientScene_OffersAPaletteButNoBarCount()
     {
@@ -211,7 +211,7 @@ public class VisualisationsManagerPageTests : BunitContext
 
         Assert.Empty(cut.FindAll("#visualisation-bars"));
         var classic = cut.Find($"#visualisation-palette option[value={VisualiserColourScheme.Classic}]").TextContent;
-        Assert.Contains("mix of colours", classic);
+        Assert.Contains("mix of colors", classic);
 
         cut.Find("#visualisation-palette").Change("Theme");
         cut.Find("#visualisation-save").Click();
@@ -250,7 +250,7 @@ public class VisualisationsManagerPageTests : BunitContext
 
     /// <summary>The preview draws a respecting built-in in the selected venue's theme, as the screen will.</summary>
     [Fact]
-    public async Task ThePreview_ABuiltInRespectingAThemedVenue_DrawsInItsColours()
+    public async Task ThePreview_ABuiltInRespectingAThemedVenue_DrawsInItsColors()
     {
         _venues.ReadSelectedVenueAsync().Returns(new Venue
         {
@@ -264,7 +264,7 @@ public class VisualisationsManagerPageTests : BunitContext
     }
 
     [Fact]
-    public async Task ThePreview_ABuiltInNotRespectingTheTheme_DrawsInItsOwnColours()
+    public async Task ThePreview_ABuiltInNotRespectingTheTheme_DrawsInItsOwnColors()
     {
         _venues.ReadSelectedVenueAsync().Returns(new Venue
         {
@@ -348,13 +348,13 @@ public class VisualisationsManagerPageTests : BunitContext
     }
 
     [Fact]
-    public async Task OneColour_OffersAPickerAndSavesWhatIsPicked()
+    public async Task OneColor_OffersAPickerAndSavesWhatIsPicked()
     {
         var cut = await WithBuiltInAsync("spectrum-bars");
-        Assert.Empty(cut.FindAll("#visualisation-colour"));
+        Assert.Empty(cut.FindAll("#visualisation-color"));
 
         cut.Find("#visualisation-palette").Change("Single");
-        cut.Find("#visualisation-colour").Change("#ff0000");
+        cut.Find("#visualisation-color").Change("#ff0000");
         cut.Find("#visualisation-save").Click();
 
         var entry = Assert.Single((await StoredAsync()).Entries);
@@ -564,7 +564,7 @@ public class VisualisationsManagerPageTests : BunitContext
 
     /// <summary>A video plays as it is: nothing about bars, palette or the music applies.</summary>
     [Fact]
-    public async Task AVideoEntry_OffersBrightnessAndColourOnly()
+    public async Task AVideoEntry_OffersBrightnessAndColorOnly()
     {
         var cut = await WithBuiltInAsync("spectrum-bars");
 

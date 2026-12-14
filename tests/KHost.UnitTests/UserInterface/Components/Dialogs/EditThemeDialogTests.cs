@@ -21,7 +21,7 @@ public class EditThemeDialogTests : BunitContext
         var field = ThemeVariableCatalog.Fields.First(f => f.Kind == ThemeVariableKind.Color);
         var cut = Render<EditThemeDialog>(ps => ps.Add(p => p.IsOpen, true));
 
-        cut.Find($"input[aria-label='{field.Label} colour picker']").Change("#ff0000");
+        cut.Find($"input[aria-label='{field.Label} color picker']").Change("#ff0000");
 
         Assert.Equal("#ff0000", cut.Find($"#theme-field-{field.Key.TrimStart('-')}").GetAttribute("value"));
     }

@@ -4,7 +4,7 @@ using KHost.Common.Display;
 namespace KHost.UserInterface.Models;
 
 /// <summary>Ready-made looks for the "Up next" card, each setting every style choice at once.</summary>
-/// <remarks>Colours are left alone: a preset changes how the card is drawn, never which colours the
+/// <remarks>Colors are left alone: a preset changes how the card is drawn, never which colors the
 /// venue's theme gave it.</remarks>
 public sealed record NextSingerCardPreset(
     string Name,

@@ -90,7 +90,7 @@ function chromePage({ stillSrc = null, visualiser = {} } = {}) {
         createElement: (tag) => fakeElement(tag),
     };
 
-    const colours = [];
+    const colors = [];
     const shown = [];
     const calls = [];
     const cards = [];
@@ -106,7 +106,7 @@ function chromePage({ stillSrc = null, visualiser = {} } = {}) {
 
     const chrome = screen.createScreenChrome({
         doc,
-        overlay: { setColours: (c) => colours.push(plain(c)) },
+        overlay: { setColors: (c) => colors.push(plain(c)) },
         visualiser: fakeVisualiser,
         background: fakeElement('audio'),
         loadVisualiserLevels: () => {},
@@ -115,11 +115,11 @@ function chromePage({ stillSrc = null, visualiser = {} } = {}) {
         onNextSingerCard: (up) => cards.push(up),
     });
 
-    return { chrome, elements, root, colours, shown, calls, cards };
+    return { chrome, elements, root, colors, shown, calls, cards };
 }
 
-test('setScreenTheme_Colours_AreSetOnTheRootAndRemovedWhenNull', () => {
-    const { chrome, root, colours } = chromePage();
+test('setScreenTheme_Colors_AreSetOnTheRootAndRemovedWhenNull', () => {
+    const { chrome, root, colors } = chromePage();
 
     chrome.setScreenTheme({ background: '#101010', qrCodeCaption: '#202020', lyricsSung: '#ff0000', lyricsOutline: '#000000' });
     assert.equal(root.style.getPropertyValue('--screen-bg'), '#101010');
@@ -127,10 +127,10 @@ test('setScreenTheme_Colours_AreSetOnTheRootAndRemovedWhenNull', () => {
     assert.equal(root.style.getPropertyValue('--next-panel'), '');
 
     chrome.setScreenTheme({ background: null, nextSingerPanel: '#303030' });
-    assert.equal(root.style.getPropertyValue('--screen-bg'), '', 'null puts the page colour back');
+    assert.equal(root.style.getPropertyValue('--screen-bg'), '', 'null puts the page color back');
     assert.equal(root.style.getPropertyValue('--qr-caption'), '');
     assert.equal(root.style.getPropertyValue('--next-panel'), '#303030');
-    assert.deepEqual(colours[0], { sung: '#ff0000', outline: '#000000' });
+    assert.deepEqual(colors[0], { sung: '#ff0000', outline: '#000000' });
 });
 
 /// The card's look rides on the theme: each choice becomes the property its rule reads, and the card's
@@ -143,9 +143,9 @@ test('setScreenTheme_NextSingerLook_SetsTheCardsPropertiesAndClearsThemBack', ()
         nextSingerPanelOpacity: 92,
         nextSingerPanelBlur: 'strong',
         nextSingerPanelEdge: 'thick',
-        nextSingerPanelEdgeColour: '#ffff00',
+        nextSingerPanelEdgeColor: '#ffff00',
         nextSingerWordEdge: 'outline',
-        nextSingerWordEdgeColour: '#000000',
+        nextSingerWordEdgeColor: '#000000',
         nextSingerFullStrengthLines: true,
         nextSingerNameSize: 'large',
     });

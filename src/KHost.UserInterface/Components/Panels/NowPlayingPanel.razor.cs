@@ -113,7 +113,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<KHost.Domain.Services.ShortMode.ShortPlaybackChanged>(_ =>
             InvokeAsync(() => RefreshLanesAsync(reread: true)).LogFailures(Logger)));
 
-        // The lanes take the words' own colours, which the adjustments can move mid-song.
+        // The lanes take the words' own colors, which the adjustments can move mid-song.
         _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(() => RefreshLanesAsync(reread: true)).LogFailures(Logger)));
 
         // Any of these can change who is up next or what their top song looks like.

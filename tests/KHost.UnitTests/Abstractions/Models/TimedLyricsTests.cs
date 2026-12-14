@@ -14,7 +14,7 @@ public class TimedLyricsTests
         => Assert.Null(new LyricLine().LeadIn);
 
     [Fact]
-    public void CountIn_WhenOnlyItsWindowAndPlaceAreGiven_HasNoCountdownNoColoursAndNoOutline()
+    public void CountIn_WhenOnlyItsWindowAndPlaceAreGiven_HasNoCountdownNoColorsAndNoOutline()
     {
         var countIn = new LyricCountIn { StartSeconds = 1, EndSeconds = 20, Position = new LyricBox(60, 282.5, 520, 35) };
 

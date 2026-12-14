@@ -19,7 +19,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     public static TheoryData<string, string[]> AreaSections() => new()
     {
         { "Venue", [] },
-        { "Screen", ["Theme", "Colours", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"] },
+        { "Screen", ["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"] },
         { "Songs & music", ["Playback", "Lyrics", "Break music", "Ads"] },
         { "Queue & singers", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"] },
         { "Hosting dashboard", [] },
@@ -103,7 +103,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         cut.Find($"{AreaButton}[data-area='screen']").Click();
 
         var jumps = cut.FindAll(".kh-venue-edit-dialog__jump");
-        Assert.Equal(["Theme", "Colours", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"],
+        Assert.Equal(["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"],
             jumps.Select(j => j.TextContent.Trim()));
 
         jumps.Single(j => j.TextContent.Trim() == "Marquee").Click();
@@ -159,7 +159,7 @@ public class EditVenueDialogSectionsTests : BunitContext
             ]
         },
         { "Playback", ["Stop fade", "Stop after the last lyric", "Default backing vocals volume"] },
-        { "Lyrics", ["Lyrics offset", "Colour-blind friendly lyrics"] },
+        { "Lyrics", ["Lyrics offset", "Color-blind friendly lyrics"] },
         { "“Up next” card", ["Preview over", "Put who is up on the screens by itself", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
         { "Break music", ["Break music playlist", "During a singer's song", "Fade", "Singer break crossfade"] },
         { "Ads", ["Ad playlist"] },

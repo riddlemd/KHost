@@ -29,7 +29,7 @@ function chrome() {
     nextSinger.appendChild(Object.assign(dom.element('span'), { className: 'kh-next__song' }));
     const c = screen.createScreenChrome({
         doc: dom.doc,
-        overlay: { setColours() {} },
+        overlay: { setColors() {} },
         visualiser: { active: false, setLook() {}, freeze() {}, setAudio() {}, show: () => Promise.resolve(true), hide() {} },
         background: dom.element('audio'),
         loadVisualiserLevels() {},

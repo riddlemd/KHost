@@ -16,7 +16,7 @@ const EQ_VISUALISER_STYLES = [
     { name: 'mirrored-bars', title: 'Mirrored bars' },
     { name: 'oscilloscope', title: 'Oscilloscope' },
     { name: 'vu-meters', title: 'Twin VU meters' },
-    { name: 'ambient-gradient', title: 'Drifting colour' },
+    { name: 'ambient-gradient', title: 'Drifting color' },
     { name: 'ambient-bokeh', title: 'Floating lights' },
     { name: 'ambient-embers', title: 'Rising embers' },
     { name: 'ambient-rings', title: 'Pulse rings' },
@@ -34,7 +34,7 @@ const EQ_VISUALISER_STYLES = [
     { name: 'retro-vhs', title: 'VHS tracking' },
     { name: 'retro-crt', title: 'CRT glow' },
     { name: 'retro-glitch', title: 'Glitch blocks' },
-    { name: 'retro-bars', title: 'Rolling colour bars' },
+    { name: 'retro-bars', title: 'Rolling color bars' },
 ];
 
 /// Retro scenes: the grain is drawn at this size and scaled up, never generated per screen pixel,
@@ -59,7 +59,7 @@ const RETRO_CLASSIC = {
 };
 
 /// The most any one ambient shape is painted at. Shapes lay over black, so no pixel is ever brighter
-/// than this share of its colour from one shape, which keeps the loudest moment a glow.
+/// than this share of its color from one shape, which keeps the loudest moment a glow.
 const AMBIENT_MAX_ALPHA = 0.4;
 
 /// How far the smoothed loudness may move in one frame: a hit swells over several frames and dies
@@ -78,7 +78,7 @@ const AMBIENT_RING_IDLE = 75;
 /// The seed a scene's layout starts from unless the caller names one, so a still is repeatable.
 const AMBIENT_SEED = 0x4b486f73;
 
-/// Classic, for a scene: a soft spread of colours rather than a meter's green to red.
+/// Classic, for a scene: a soft spread of colors rather than a meter's green to red.
 const AMBIENT_CLASSIC = ['#2ec4b6', '#6c63ff', '#d6589b', '#f0a04b', '#3a86ff'];
 
 /// Field scenes (clouds, gas, nebulas) are a fragment shader per pixel, which a 2D context cannot
@@ -97,8 +97,8 @@ const AMBIENT_FLASH_CHANCE = 0.6;
 const AMBIENT_FLASH_RISE = 6;
 const AMBIENT_FLASH_FALL = 40;
 
-/// Classic, for a field scene: its own three colours, in the slots a one-colour palette fills with
-/// the colour, a lighter shade and a darker one.
+/// Classic, for a field scene: its own three colors, in the slots a one-color palette fills with
+/// the color, a lighter shade and a darker one.
 const AMBIENT_FIELD_CLASSIC = {
     'ambient-clouds': ['#d96b5c', '#fff0e6', '#1f2459'],
     'ambient-nebula': ['#d92990', '#ff9a4d', '#148ccc'],
@@ -142,9 +142,9 @@ const EQ_VU_SEGMENTS = 40;
 /// The side of the square a glow sprite is drawn in; a spark's glow is at most about 50px across.
 const GLOW_SPRITE_SIZE = 64;
 
-/// The screen's own accent: the colour the words are sung in when a timing sets none.
-const EQ_THEME_COLOUR = '#8558fa';
-const EQ_SINGLE_COLOUR = '#33ccff';
+/// The screen's own accent: the color the words are sung in when a timing sets none.
+const EQ_THEME_COLOR = '#8558fa';
+const EQ_SINGLE_COLOR = '#33ccff';
 
 /// Whether a style of that name exists.
 function isEqVisualiserStyle(name) {
@@ -319,22 +319,22 @@ function eqStepVu(state, left, right) {
 }
 
 /// '#rrggbb' as [r, g, b], or null for anything else.
-function eqParseColour(value) {
+function eqParseColor(value) {
     const m = typeof value === 'string' ? /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value.trim()) : null;
     return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : null;
 }
 
-/// The colour stops along a meter, from its floor (0) to full (1): Winamp's green, yellow, red;
-/// the accent from dark to light; one colour throughout; or the venue's main to its light. For
-/// 'venue', `colour` is the venue's palette as three [r, g, b]: main, light, dark.
-function eqColourStops(scheme, colour) {
+/// The color stops along a meter, from its floor (0) to full (1): Winamp's green, yellow, red;
+/// the accent from dark to light; one color throughout; or the venue's main to its light. For
+/// 'venue', `color` is the venue's palette as three [r, g, b]: main, light, dark.
+function eqColorStops(scheme, color) {
     if (scheme === 'venue') {
-        const [main, light] = colour;
+        const [main, light] = color;
         return [[0, `rgb(${main.join(',')})`], [1, `rgb(${light.join(',')})`]];
     }
 
     if (scheme === 'theme' || scheme === 'single') {
-        const rgb = eqParseColour(scheme === 'theme' ? EQ_THEME_COLOUR : colour) || eqParseColour(scheme === 'theme' ? EQ_THEME_COLOUR : EQ_SINGLE_COLOUR);
+        const rgb = eqParseColor(scheme === 'theme' ? EQ_THEME_COLOR : color) || eqParseColor(scheme === 'theme' ? EQ_THEME_COLOR : EQ_SINGLE_COLOR);
         const css = (f) => `rgb(${Math.round(rgb[0] * f)},${Math.round(rgb[1] * f)},${Math.round(rgb[2] * f)})`;
         return scheme === 'theme'
             ? [[0, css(0.45)], [1, `rgb(${rgb.map((c) => Math.round(c + (255 - c) * 0.35)).join(',')})`]]
@@ -349,24 +349,24 @@ function isAmbientStyle(name) {
     return typeof name === 'string' && name.startsWith('ambient-') && isEqVisualiserStyle(name);
 }
 
-/// The colours a scene draws with, as [r, g, b]: the classic spread, the venue's own three, or the
-/// accent or the single colour with a lighter and a darker shade of it, so a one-colour scene still
+/// The colors a scene draws with, as [r, g, b]: the classic spread, the venue's own three, or the
+/// accent or the single color with a lighter and a darker shade of it, so a one-color scene still
 /// has depth.
-function ambientPalette(scheme, colour) {
-    if (scheme === 'venue') return colour;
+function ambientPalette(scheme, color) {
+    if (scheme === 'venue') return color;
 
     if (scheme === 'theme' || scheme === 'single') {
-        const rgb = eqParseColour(scheme === 'theme' ? EQ_THEME_COLOUR : colour) || eqParseColour(EQ_SINGLE_COLOUR);
+        const rgb = eqParseColor(scheme === 'theme' ? EQ_THEME_COLOR : color) || eqParseColor(EQ_SINGLE_COLOR);
         const shade = (f) => rgb.map((c) => Math.round(f >= 0 ? c + (255 - c) * f : c * (1 + f)));
         return [rgb, shade(0.3), shade(-0.35)];
     }
 
-    return AMBIENT_CLASSIC.map(eqParseColour);
+    return AMBIENT_CLASSIC.map(eqParseColor);
 }
 
-/// A colour `at` of the way round the palette (wrapping), blended between neighbours so a scene's
-/// colours drift rather than jump.
-function ambientColourAt(palette, at) {
+/// A color `at` of the way round the palette (wrapping), blended between neighbours so a scene's
+/// colors drift rather than jump.
+function ambientColorAt(palette, at) {
     const n = palette.length;
     const x = ((at % n) + n) % n;
     const i = Math.floor(x), t = x - i;
@@ -380,22 +380,22 @@ function isRetroStyle(name) {
     return typeof name === 'string' && name.startsWith('retro-') && isEqVisualiserStyle(name);
 }
 
-/// A retro scene's colours as [r, g, b]: `main` (its picture), `grain` (the snow), and `red` and
-/// `cyan` (a chroma fringe). Classic is the effect's own look; the accent or a single colour turns
-/// every one of them into a shade of that colour, the fringes included.
-function retroColours(style, scheme, colour) {
+/// A retro scene's colors as [r, g, b]: `main` (its picture), `grain` (the snow), and `red` and
+/// `cyan` (a chroma fringe). Classic is the effect's own look; the accent or a single color turns
+/// every one of them into a shade of that color, the fringes included.
+function retroColors(style, scheme, color) {
     if (scheme === 'theme' || scheme === 'single' || scheme === 'venue') {
-        const [base, light, dark] = ambientPalette(scheme, colour);
+        const [base, light, dark] = ambientPalette(scheme, color);
         return { main: [base, light, dark], grain: light, red: light, cyan: dark };
     }
 
     const look = RETRO_CLASSIC[style] || RETRO_CLASSIC['retro-static'];
-    const grain = eqParseColour(look.grain);
+    const grain = eqParseColor(look.grain);
     return {
-        main: look.main.map(eqParseColour),
+        main: look.main.map(eqParseColor),
         grain,
-        red: eqParseColour(look.red || look.grain),
-        cyan: eqParseColour(look.cyan || look.grain),
+        red: eqParseColor(look.red || look.grain),
+        cyan: eqParseColor(look.cyan || look.grain),
     };
 }
 
@@ -569,7 +569,7 @@ const AMBIENT_FIELDS = {
   c=mix(c,min(C0*1.4,vec3(1.)),exp(-r*r*40.)*.7);
   return c*(.5+.25*L*band);}`,
 
-    // Coloured spots drifting through rolling fog; they flare with the bass.
+    // Colored spots drifting through rolling fog; they flare with the bass.
     'ambient-haze': `vec3 scene(vec2 uv,vec2 p,float t){
   float fog=fbm(p*2.+vec2(t*.04,t*.015))*.7+fbm(p*5.-vec2(t*.06,0.))*.3;
   vec3 l=vec3(0.);
@@ -608,12 +608,12 @@ function isFieldStyle(name) {
     return Object.prototype.hasOwnProperty.call(AMBIENT_FIELDS, name);
 }
 
-/// A field scene's palette as three [r, g, b] in 0–1: its own classic colours, or the accent or the
-/// single colour with its lighter and darker shade.
-function ambientFieldColours(style, scheme, colour) {
+/// A field scene's palette as three [r, g, b] in 0–1: its own classic colors, or the accent or the
+/// single color with its lighter and darker shade.
+function ambientFieldColors(style, scheme, color) {
     const rgb = scheme === 'theme' || scheme === 'single' || scheme === 'venue'
-        ? ambientPalette(scheme, colour)
-        : AMBIENT_FIELD_CLASSIC[style].map(eqParseColour);
+        ? ambientPalette(scheme, color)
+        : AMBIENT_FIELD_CLASSIC[style].map(eqParseColor);
     return rgb.map((c) => c.map((v) => v / 255));
 }
 
@@ -668,9 +668,9 @@ function createAmbientFieldRenderer(createCanvas) {
         get lost() { return gl.isContextLost(); },
 
         /// One frame of `style` at width × height, as the canvas to copy from, or null when it
-        /// cannot be drawn. `t` in seconds, `level` and `bass` 0–1, `colours` three [r, g, b] in
+        /// cannot be drawn. `t` in seconds, `level` and `bass` 0–1, `colors` three [r, g, b] in
         /// 0–1, `flash` [x, y, strength].
-        draw(style, width, height, { t, level, bass, colours, flash }) {
+        draw(style, width, height, { t, level, bass, colors, flash }) {
             if (gl.isContextLost()) return null;
             const built = program(style);
             if (!built) return null;
@@ -686,9 +686,9 @@ function createAmbientFieldRenderer(createCanvas) {
             gl.uniform1f(u.T, t);
             gl.uniform1f(u.L, level);
             gl.uniform1f(u.Bs, bass);
-            gl.uniform3fv(u.C0, colours[0]);
-            gl.uniform3fv(u.C1, colours[1]);
-            gl.uniform3fv(u.C2, colours[2]);
+            gl.uniform3fv(u.C0, colors[0]);
+            gl.uniform3fv(u.C1, colors[1]);
+            gl.uniform3fv(u.C2, colors[2]);
             gl.uniform3fv(u.F, flash);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             return canvas;
@@ -703,7 +703,7 @@ function createAmbientFieldRenderer(createCanvas) {
 function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroCanvas } = {}) {
     const ctx = canvas.getContext('2d');
     // Outlives a style switch: making the grain is the one costly step, and it depends only on the
-    // seed and the colour.
+    // seed and the color.
     let grain = null;
     // Undefined until a field scene first needs it, null where WebGL cannot be had: outlives a style
     // switch for the same reason, compiled shaders being the costly part.
@@ -711,7 +711,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
     let style = null;
     let barCount = EQ_DEFAULT_BAR_COUNT;
     let scheme = 'classic';
-    let colour = EQ_SINGLE_COLOUR;
+    let color = EQ_SINGLE_COLOR;
     let bars = {};
     let meters = {};
     let scene = {};
@@ -719,10 +719,10 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
     let senseHeights = new Float32Array(16);
     // A plain array, not a Float32Array: the band average must keep double precision.
     const bandHeights = [];
-    // Each dropped when the palette changes: parsed colours, palette-coloured gradients keyed by
+    // Each dropped when the palette changes: parsed colors, palette-colored gradients keyed by
     // where they run (so a new canvas size makes new ones), and the embers' and bokeh's glow sprites.
     let palette = null;
-    let fieldColours = null;
+    let fieldColors = null;
     const gradients = new Map();
     const sprites = new Map();
 
@@ -734,7 +734,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
 
     function paletteChanged() {
         palette = null;
-        fieldColours = null;
+        fieldColors = null;
         gradients.clear();
         sprites.clear();
     }
@@ -748,7 +748,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
     function gradient(x0, y0, x1, y1) {
         return cachedGradient(`${x0},${y0},${x1},${y1}`, () => {
             const g = ctx.createLinearGradient(x0, y0, x1, y1);
-            for (const [at, css] of eqColourStops(scheme, colour)) g.addColorStop(at, css);
+            for (const [at, css] of eqColorStops(scheme, color)) g.addColorStop(at, css);
             return g;
         });
     }
@@ -836,10 +836,10 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         }
         ctx.lineTo(w, y(points - 1));
 
-        // Coloured by how far the line strays from the middle, the way Winamp's scope was.
+        // Colored by how far the line strays from the middle, the way Winamp's scope was.
         const g = cachedGradient(`scope ${middle},${reach}`, () => {
             const made = ctx.createLinearGradient(0, middle - reach, 0, middle + reach);
-            for (const [at, css] of eqColourStops(scheme, colour)) { made.addColorStop(0.5 - at / 2, css); made.addColorStop(0.5 + at / 2, css); }
+            for (const [at, css] of eqColorStops(scheme, color)) { made.addColorStop(0.5 - at / 2, css); made.addColorStop(0.5 + at / 2, css); }
             return made;
         });
 
@@ -900,7 +900,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         ctx.fill();
     }
 
-    /// The disc glow() paints, at full strength, drawn once per colour and core on an off-page
+    /// The disc glow() paints, at full strength, drawn once per color and core on an off-page
     /// canvas; null where none can be made.
     function glowSprite(rgb, core) {
         const key = `${rgb},${core}`;
@@ -962,7 +962,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         scene.lastTile = 0;
     }
 
-    /// RETRO_GRAIN_TILES frames of snow in `rgb`, made once per colour from the seed; null where no
+    /// RETRO_GRAIN_TILES frames of snow in `rgb`, made once per color from the seed; null where no
     /// canvas can be made, and the scene then draws without its grain.
     function grainTiles(rgb) {
         const key = rgb.join(',');
@@ -1032,29 +1032,29 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
 
     /// Snow on a dead channel: a fresh frame of grain each frame, a hum bar drifting down. Loudness
     /// thickens the snow, a second layer fading in over the first.
-    function drawStatic(e, t, colours) {
+    function drawStatic(e, t, colors) {
         const w = canvas.width, h = canvas.height;
-        const tiles = grainTiles(colours.grain);
+        const tiles = grainTiles(colors.grain);
         if (tiles) {
             drawGrain(nextTile(tiles), 0.16 + 0.1 * e.level, 0, RETRO_GRAIN_HEIGHT, 0, 0, w, h);
             const thicker = tiles[(scene.lastTile + (tiles.length >> 1)) % tiles.length];
             drawGrain(thicker, 0.12 * e.level, 0, RETRO_GRAIN_HEIGHT, 0, 0, w, h);
         }
-        humBar(h * (((t * 0.06) % 1.4) - 0.2), h * 0.22, colours.main[0], 0.04 + 0.04 * e.bass);
+        humBar(h * (((t * 0.06) % 1.4) - 0.2), h * 0.22, colors.main[0], 0.04 + 0.04 * e.bass);
         scanlines(0.3);
     }
 
     /// A worn tape: a dim blue wash, and tracking bands of snow rolling slowly up the screen, each
     /// torn sideways with a red and a cyan fringe. Head-switching noise along the bottom edge.
-    function drawVhs(e, t, colours) {
+    function drawVhs(e, t, colors) {
         const w = canvas.width, h = canvas.height;
         const wash = ctx.createLinearGradient(0, 0, 0, h);
-        wash.addColorStop(0, rgba(colours.main[0], ambientAlpha(0.1 + 0.06 * e.level)));
-        wash.addColorStop(1, rgba(colours.main[1] || colours.main[0], ambientAlpha(0.16 + 0.08 * e.level)));
+        wash.addColorStop(0, rgba(colors.main[0], ambientAlpha(0.1 + 0.06 * e.level)));
+        wash.addColorStop(1, rgba(colors.main[1] || colors.main[0], ambientAlpha(0.16 + 0.08 * e.level)));
         ctx.fillStyle = wash;
         ctx.fillRect(0, 0, w, h);
 
-        const tiles = grainTiles(colours.grain);
+        const tiles = grainTiles(colors.grain);
         const tile = tiles && nextTile(tiles);
         drawGrain(tile, 0.05, 0, RETRO_GRAIN_HEIGHT, 0, 0, w, h);
 
@@ -1069,9 +1069,9 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
             drawGrain(tile, 0.24 + 0.1 * e.level, (Math.floor(scene.random() * (RETRO_GRAIN_HEIGHT - sh))), sh, tear, y, w, tall);
 
             const fringe = Math.max(1, h * 0.005);
-            ctx.fillStyle = rgba(colours.red, ambientAlpha(0.18 + 0.08 * e.level));
+            ctx.fillStyle = rgba(colors.red, ambientAlpha(0.18 + 0.08 * e.level));
             ctx.fillRect(tear + w * 0.004, y - fringe, w, fringe);
-            ctx.fillStyle = rgba(colours.cyan, ambientAlpha(0.18 + 0.08 * e.level));
+            ctx.fillStyle = rgba(colors.cyan, ambientAlpha(0.18 + 0.08 * e.level));
             ctx.fillRect(tear - w * 0.004, y + tall, w, fringe);
         }
 
@@ -1079,31 +1079,31 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         scanlines(0.25);
     }
 
-    /// A calm tube left on: colour rolling slowly down the glass, a warm glow in the middle, a hum
+    /// A calm tube left on: color rolling slowly down the glass, a warm glow in the middle, a hum
     /// bar drifting through, scanlines and dark corners.
-    function drawCrt(e, t, colours) {
+    function drawCrt(e, t, colors) {
         const w = canvas.width, h = canvas.height;
         const hue = scene.hue + t / 14;
         const wash = ctx.createLinearGradient(0, 0, 0, h);
-        wash.addColorStop(0, rgba(ambientColourAt(colours.main, hue), ambientAlpha(0.1 + 0.08 * e.level)));
-        wash.addColorStop(1, rgba(ambientColourAt(colours.main, hue + 1), ambientAlpha(0.1 + 0.08 * e.level)));
+        wash.addColorStop(0, rgba(ambientColorAt(colors.main, hue), ambientAlpha(0.1 + 0.08 * e.level)));
+        wash.addColorStop(1, rgba(ambientColorAt(colors.main, hue + 1), ambientAlpha(0.1 + 0.08 * e.level)));
         ctx.fillStyle = wash;
         ctx.fillRect(0, 0, w, h);
 
-        glow(w / 2, h / 2, h * 0.75, ambientColourAt(colours.main, hue + 0.5), ambientAlpha(0.06 + 0.1 * e.bass), 0.35);
-        humBar(h * (((t * 0.05) % 1.4) - 0.2), h * 0.3, ambientColourAt(colours.main, hue + 2), 0.05 + 0.04 * e.level);
+        glow(w / 2, h / 2, h * 0.75, ambientColorAt(colors.main, hue + 0.5), ambientAlpha(0.06 + 0.1 * e.bass), 0.35);
+        humBar(h * (((t * 0.05) % 1.4) - 0.2), h * 0.3, ambientColorAt(colors.main, hue + 2), 0.05 + 0.04 * e.level);
         scanlines(0.35);
         vignette(0.85);
     }
 
-    /// Dim blocks of colour; now and then a few rows of the picture jump sideways for a moment with
+    /// Dim blocks of color; now and then a few rows of the picture jump sideways for a moment with
     /// a red and a cyan fringe. A beat may start one, but never sooner than RETRO_GLITCH_GAP after
     /// the last, and each holds still for RETRO_GLITCH_HOLD frames rather than flickering.
-    function drawGlitch(e, t, colours) {
+    function drawGlitch(e, t, colors) {
         const w = canvas.width, h = canvas.height;
         for (const block of scene.items) {
             const twinkle = 0.5 + 0.5 * Math.sin(t * 0.5 + block.twinkle);
-            ctx.fillStyle = rgba(ambientColourAt(colours.main, block.hue + t / 25), ambientAlpha(0.06 + 0.06 * twinkle + 0.1 * e.level));
+            ctx.fillStyle = rgba(ambientColorAt(colors.main, block.hue + t / 25), ambientAlpha(0.06 + 0.06 * twinkle + 0.1 * e.level));
             ctx.fillRect(block.x * w, block.y * h, block.w * w, block.h * h);
         }
 
@@ -1129,9 +1129,9 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
                 const y = slice.y * h, tall = slice.tall * h, shift = slice.shift * w;
                 ctx.drawImage(canvas, 0, y, w, tall, shift, y, w, tall);
                 const fringe = Math.max(1, tall * 0.15);
-                ctx.fillStyle = rgba(colours.red, ambientAlpha(0.3 * fade));
+                ctx.fillStyle = rgba(colors.red, ambientAlpha(0.3 * fade));
                 ctx.fillRect(shift - w * 0.006, y, w, fringe);
-                ctx.fillStyle = rgba(colours.cyan, ambientAlpha(0.3 * fade));
+                ctx.fillStyle = rgba(colors.cyan, ambientAlpha(0.3 * fade));
                 ctx.fillRect(shift + w * 0.006, y + tall - fringe, w, fringe);
             }
         } else scene.glitch = null;
@@ -1139,11 +1139,11 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         scanlines(0.2);
     }
 
-    /// A test card's colour bars, dim, drifting sideways and rolling slowly up as a set that has
+    /// A test card's color bars, dim, drifting sideways and rolling slowly up as a set that has
     /// lost its vertical hold, a dark sync bar riding the seam.
-    function drawColourBars(e, t, colours) {
+    function drawColorBars(e, t, colors) {
         const w = canvas.width, h = canvas.height;
-        const bars = colours.main.length >= 7 ? colours.main : Array.from({ length: 7 }, (_, k) => ambientColourAt(colours.main, (k * colours.main.length) / 7));
+        const bars = colors.main.length >= 7 ? colors.main : Array.from({ length: 7 }, (_, k) => ambientColorAt(colors.main, (k * colors.main.length) / 7));
         const count = bars.length;
         const roll = (scene.hue / 5 + t * 0.03) % 1;
         const drift = (scene.hue / 7 + t * 0.008) % 1;
@@ -1184,24 +1184,24 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         return ambientStepEnergy(scene.energy, all / senseHeights.length, low / 4);
     }
 
-    /// Three wide pools of colour wandering slowly, their hues turning round the palette.
+    /// Three wide pools of color wandering slowly, their hues turning round the palette.
     function drawDrift(e, t, palette) {
         const w = canvas.width, h = canvas.height;
         const reach = Math.hypot(w, h) * (0.42 + 0.04 * e.bass);
         scene.items.forEach((pool, i) => {
             const x = w * (0.5 + 0.4 * Math.sin(t * (0.05 + i * 0.017) + pool.phase));
             const y = h * (0.5 + 0.32 * Math.cos(t * (0.043 + i * 0.011) + pool.phase * 1.7));
-            glow(x, y, reach, ambientColourAt(palette, (i * palette.length) / 3 + t / 25), ambientAlpha(0.16 + 0.12 * e.level), 0.4);
+            glow(x, y, reach, ambientColorAt(palette, (i * palette.length) / 3 + t / 25), ambientAlpha(0.16 + 0.12 * e.level), 0.4);
         });
     }
 
     /// Out-of-focus lights rising slowly and twinkling; the music lifts them a little faster and
-    /// brighter, and a bass note swells them slightly. Each orb keeps its colour, so it is stamped
+    /// brighter, and a bass note swells them slightly. Each orb keeps its color, so it is stamped
     /// from a sprite like the embers rather than given a new gradient every frame.
     function drawBokeh(e, t, palette) {
         const w = canvas.width, h = canvas.height;
         if (scene.orbPalette !== palette) {
-            for (const orb of scene.items) orb.rgb = ambientColourAt(palette, orb.hue);
+            for (const orb of scene.items) orb.rgb = ambientColorAt(palette, orb.hue);
             scene.orbPalette = palette;
         }
 
@@ -1220,14 +1220,14 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
     function drawEmbers(e, t, palette) {
         const w = canvas.width, h = canvas.height;
         const warm = ctx.createLinearGradient(0, h * 0.7, 0, h);
-        const base = ambientColourAt(palette, t / 30);
+        const base = ambientColorAt(palette, t / 30);
         warm.addColorStop(0, rgba(base, 0));
         warm.addColorStop(1, rgba(base, ambientAlpha(0.08 + 0.12 * e.bass)));
         ctx.fillStyle = warm;
         ctx.fillRect(0, h * 0.7, w, h * 0.3);
 
         if (scene.sparkPalette !== palette) {
-            for (const spark of scene.items) spark.rgb = ambientColourAt(palette, spark.hue);
+            for (const spark of scene.items) spark.rgb = ambientColorAt(palette, spark.hue);
             scene.sparkPalette = palette;
         }
 
@@ -1250,13 +1250,13 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         const cx = w / 2, cy = h / 2;
 
         if (e.beat || scene.frame - scene.lastRing >= AMBIENT_RING_IDLE) {
-            scene.rings.push({ born: scene.frame, strength: e.beat ? 1 : 0.8, rgb: ambientColourAt(palette, scene.hue + scene.ringCount * 1.3) });
+            scene.rings.push({ born: scene.frame, strength: e.beat ? 1 : 0.8, rgb: ambientColorAt(palette, scene.hue + scene.ringCount * 1.3) });
             scene.lastRing = scene.frame;
             scene.ringCount++;
         }
         scene.rings = scene.rings.filter((ring) => scene.frame - ring.born < AMBIENT_RING_LIFE);
 
-        glow(cx, cy, h * (0.18 + 0.06 * e.bass), ambientColourAt(palette, scene.hue + t / 20), ambientAlpha(0.06 + 0.12 * e.bass), 0.3);
+        glow(cx, cy, h * (0.18 + 0.06 * e.bass), ambientColorAt(palette, scene.hue + t / 20), ambientAlpha(0.06 + 0.12 * e.bass), 0.3);
 
         for (const ring of scene.rings) {
             const age = (scene.frame - ring.born) / AMBIENT_RING_LIFE;
@@ -1289,7 +1289,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
             const dx = Math.sin(angle), dy = -Math.cos(angle);
             const tipX = ox + dx * length, tipY = oy + dy * length;
             const spread = length * 0.1, foot = h * 0.01;
-            const rgb = ambientColourAt(palette, i + t / 30);
+            const rgb = ambientColorAt(palette, i + t / 30);
 
             const g = ctx.createLinearGradient(ox, oy, tipX, tipY);
             g.addColorStop(0, rgba(rgb, alpha));
@@ -1339,7 +1339,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
 
         const width = Math.min(w, AMBIENT_FIELD_WIDTH), height = Math.max(1, Math.round((width * h) / w));
         const drawn = field.draw(style, width, height, {
-            t: scene.clock + t, level: e.level, bass: e.bass, colours: fieldColours || (fieldColours = ambientFieldColours(style, scheme, colour)), flash,
+            t: scene.clock + t, level: e.level, bass: e.bass, colors: fieldColors || (fieldColors = ambientFieldColors(style, scheme, color)), flash,
         });
         if (drawn) ctx.drawImage(drawn, 0, 0, width, height, 0, 0, w, h);
     }
@@ -1350,7 +1350,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         if (!scene.items) buildScene();
         const e = sense(feed);
         const t = scene.frame / VISUALISER_FPS;
-        if (!palette) palette = isRetroStyle(style) ? retroColours(style, scheme, colour) : ambientPalette(scheme, colour);
+        if (!palette) palette = isRetroStyle(style) ? retroColors(style, scheme, color) : ambientPalette(scheme, color);
 
         if (style === 'ambient-gradient') drawDrift(e, t, palette);
         else if (style === 'ambient-bokeh') drawBokeh(e, t, palette);
@@ -1362,7 +1362,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
         else if (style === 'retro-vhs') drawVhs(e, t, palette);
         else if (style === 'retro-crt') drawCrt(e, t, palette);
         else if (style === 'retro-glitch') drawGlitch(e, t, palette);
-        else if (style === 'retro-bars') drawColourBars(e, t, palette);
+        else if (style === 'retro-bars') drawColorBars(e, t, palette);
 
         scene.frame++;
     }
@@ -1376,21 +1376,21 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
             return true;
         },
 
-        /// Bar count (snapped to EQ_BAR_COUNTS), colour scheme ('classic', 'theme' or 'single')
-        /// and the single colour ('#rrggbb'). A `palette` of the venue's main, light and dark
+        /// Bar count (snapped to EQ_BAR_COUNTS), color scheme ('classic', 'theme' or 'single')
+        /// and the single color ('#rrggbb'). A `palette` of the venue's main, light and dark
         /// ('#rrggbb' each) draws in those in place of the scheme.
-        setOptions({ barCount: count, colourScheme, colour: single, palette: venuePalette } = {}) {
+        setOptions({ barCount: count, colorScheme, color: single, palette: venuePalette } = {}) {
             barCount = eqBarCount(count);
             paletteChanged();
-            const venue = Array.isArray(venuePalette) && venuePalette.length === 3 ? venuePalette.map(eqParseColour) : null;
+            const venue = Array.isArray(venuePalette) && venuePalette.length === 3 ? venuePalette.map(eqParseColor) : null;
             if (venue && venue.every(Boolean)) {
                 scheme = 'venue';
-                colour = venue;
+                color = venue;
                 return;
             }
 
-            scheme = colourScheme === 'theme' || colourScheme === 'single' ? colourScheme : 'classic';
-            colour = eqParseColour(single) ? single : EQ_SINGLE_COLOUR;
+            scheme = colorScheme === 'theme' || colorScheme === 'single' ? colorScheme : 'classic';
+            color = eqParseColor(single) ? single : EQ_SINGLE_COLOR;
         },
 
         /// One frame. `feed` carries `timeDomain`, `left` and `right` (byte samples, 128 silent),
@@ -1412,7 +1412,7 @@ function createEqVisualiser(canvas, { seed = AMBIENT_SEED, createCanvas = retroC
 
         get style() { return style; },
         get barCount() { return barCount; },
-        get colourScheme() { return scheme; },
+        get colorScheme() { return scheme; },
         get state() { return { bars, meters, scene }; },
     };
 }

@@ -185,7 +185,7 @@ public class AppIconAssetsTests
     {
         Assert.Equal(40, BinaryPrimitives.ReadInt32LittleEndian(dib));
         Assert.Equal(size, BinaryPrimitives.ReadInt32LittleEndian(dib[4..]));
-        // Twice the height: the colour rows and then the AND mask.
+        // Twice the height: the color rows and then the AND mask.
         Assert.Equal(size * 2, BinaryPrimitives.ReadInt32LittleEndian(dib[8..]));
         Assert.Equal(32, BinaryPrimitives.ReadUInt16LittleEndian(dib[14..]));
 

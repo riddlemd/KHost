@@ -65,7 +65,7 @@ public abstract class EditDialogBase : DialogBase
     }
 
     /// <summary>The form heard a change, or the draft differs from what opened: a control that writes
-    /// the model directly (a colour picker, a preset button, a plain checkbox) never tells the form.</summary>
+    /// the model directly (a color picker, a preset button, a plain checkbox) never tells the form.</summary>
     private bool HasChanges()
         => EditContext?.IsModified() == true
             || (_opened is not null && DraftSnapshot.Of(Draft) != _opened);

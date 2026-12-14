@@ -43,21 +43,21 @@ function createLyricsOverlay(canvas, clock) {
         return color ? `rgb(${color.r},${color.g},${color.b})` : fallback;
     }
 
-    // The venue's colours for what a timing leaves unset and for the edge round every word; the
+    // The venue's colors for what a timing leaves unset and for the edge round every word; the
     // page's own where the venue gives none.
-    const OWN_COLOURS = { sung: '#8558fa', unsung: '#ffffff', outline: '#000000' };
-    let colours = { ...OWN_COLOURS };
+    const OWN_COLORS = { sung: '#8558fa', unsung: '#ffffff', outline: '#000000' };
+    let colors = { ...OWN_COLORS };
 
     function rgba(hex, alpha) {
         const n = parseInt(hex.slice(1), 16);
         return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
     }
 
-    // The venue's colours as drawn, made once per change rather than once per syllable; a page's
-    // own colours are kept against coloursVersion, since a page falls back to these.
-    let outlineInk = rgba(colours.outline, 0.85);
-    let unsungFaint = rgba(colours.unsung, 0.12);
-    let coloursVersion = 0;
+    // The venue's colors as drawn, made once per change rather than once per syllable; a page's
+    // own colors are kept against colorsVersion, since a page falls back to these.
+    let outlineInk = rgba(colors.outline, 0.85);
+    let unsungFaint = rgba(colors.unsung, 0.12);
+    let colorsVersion = 0;
 
     // Fonts and widths per page, measured once per scale: measureText is the dearest call a frame
     // would make, and the lead-in dots would make it for every syllable before their target.
@@ -68,13 +68,13 @@ function createLyricsOverlay(canvas, clock) {
         if (!layout || layout.scale !== scale) {
             const lines = page.lines || [];
             const boxes = lineBoxes(lines);
-            layout = { scale, boxes, lines: lines.map((line, i) => lineLayout(line, boxes[i])), coloursVersion: -1 };
+            layout = { scale, boxes, lines: lines.map((line, i) => lineLayout(line, boxes[i])), colorsVersion: -1 };
             layouts.set(page, layout);
         }
-        if (layout.coloursVersion !== coloursVersion) {
-            layout.sung = css(page.active, colours.sung);
-            layout.unsung = css(page.inactive, colours.unsung);
-            layout.coloursVersion = coloursVersion;
+        if (layout.colorsVersion !== colorsVersion) {
+            layout.sung = css(page.active, colors.sung);
+            layout.unsung = css(page.inactive, colors.unsung);
+            layout.colorsVersion = colorsVersion;
         }
         return layout;
     }
@@ -176,18 +176,18 @@ function createLyricsOverlay(canvas, clock) {
         ctx2d.save();
         ctx2d.globalAlpha = alpha;
         roundedRect(x, y, w, h, 4 * scale);
-        ctx2d.fillStyle = css(countIn.inactive, colours.unsung);
+        ctx2d.fillStyle = css(countIn.inactive, colors.unsung);
         ctx2d.fill();
 
         ctx2d.save();
         ctx2d.clip();
-        ctx2d.fillStyle = css(countIn.active, colours.sung);
+        ctx2d.fillStyle = css(countIn.active, colors.sung);
         ctx2d.fillRect(x, y, w * fill, h);
         ctx2d.restore();
 
         if (countIn.borderWidth > 0) {
             ctx2d.lineWidth = countIn.borderWidth * scale;
-            ctx2d.strokeStyle = css(countIn.border, colours.outline);
+            ctx2d.strokeStyle = css(countIn.border, colors.outline);
             ctx2d.stroke();
         }
         ctx2d.restore();
@@ -208,7 +208,7 @@ function createLyricsOverlay(canvas, clock) {
         ctx2d.lineJoin = 'round';
         ctx2d.strokeStyle = outlineInk;
         ctx2d.strokeText(String(n), x + w / 2, y + h * 1.25);
-        ctx2d.fillStyle = colours.unsung;
+        ctx2d.fillStyle = colors.unsung;
         ctx2d.fillText(String(n), x + w / 2, y + h * 1.25);
         ctx2d.restore();
     }
@@ -257,7 +257,7 @@ function createLyricsOverlay(canvas, clock) {
     }
 
     /// At the line's start, a small block travels in to arrive as the first syllable lights. Part
-    /// way along, the run would cross words already sung in the same colour, so a count of dots sits
+    /// way along, the run would cross words already sung in the same color, so a count of dots sits
     /// over the target syllable instead — see drawLeadInDots. The host's painter draws either by the
     /// same rule.
     function drawLeadIn(pageLayout, line, layout, t, baseline, fontSize) {
@@ -339,7 +339,7 @@ function createLyricsOverlay(canvas, clock) {
             if (frac > 0) {
                 ctx2d.save();
                 ctx2d.beginPath();
-                // Clipped reveal over text already drawn, rather than a per-glyph colour swap:
+                // Clipped reveal over text already drawn, rather than a per-glyph color swap:
                 // the wipe has to be able to stop part way through a letter.
                 ctx2d.rect(lyrics.isRightToLeft ? penX + w * (1 - frac) : penX, baseline - h,
                     w * frac, h * 2);
@@ -418,13 +418,13 @@ function createLyricsOverlay(canvas, clock) {
         /// Wipes what is drawn and keeps the timing: the next frame draws again if a song is held.
         clear() { wipe(); },
 
-        /// The venue's `sung`, `unsung` and `outline` colours, each '#rrggbb' or null for the page's own.
-        setColours({ sung, unsung, outline } = {}) {
+        /// The venue's `sung`, `unsung` and `outline` colors, each '#rrggbb' or null for the page's own.
+        setColors({ sung, unsung, outline } = {}) {
             const hex = (value, own) => (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : own);
-            colours = { sung: hex(sung, OWN_COLOURS.sung), unsung: hex(unsung, OWN_COLOURS.unsung), outline: hex(outline, OWN_COLOURS.outline) };
-            outlineInk = rgba(colours.outline, 0.85);
-            unsungFaint = rgba(colours.unsung, 0.12);
-            coloursVersion++;
+            colors = { sung: hex(sung, OWN_COLORS.sung), unsung: hex(unsung, OWN_COLORS.unsung), outline: hex(outline, OWN_COLORS.outline) };
+            outlineInk = rgba(colors.outline, 0.85);
+            unsungFaint = rgba(colors.unsung, 0.12);
+            colorsVersion++;
         },
 
         /// `value` is the host's TimedLyrics, or null for a song with no words to draw.

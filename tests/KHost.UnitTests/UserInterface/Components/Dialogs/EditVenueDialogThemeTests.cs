@@ -8,10 +8,10 @@ using KHost.Domain.Services.QrCodes;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>The venue's theme, and every screen colour that falls back to it until the venue picks its own.</summary>
+/// <summary>The venue's theme, and every screen color that falls back to it until the venue picks its own.</summary>
 public class EditVenueDialogThemeTests : BunitContext
 {
-    private const string SungWords = "#venue-colour-lyrics-sung";
+    private const string SungWords = "#venue-color-lyrics-sung";
 
     public EditVenueDialogThemeTests()
     {
@@ -52,7 +52,7 @@ public class EditVenueDialogThemeTests : BunitContext
     public void NoTheme_ThePresetReadsNone()
         => Assert.Equal("none", Render(new Venue.VenueSettings()).Find(Preset).GetAttribute("value"));
 
-    /// <summary>Picking a preset fills the four theme colours, and every row that follows them moves too.</summary>
+    /// <summary>Picking a preset fills the four theme colors, and every row that follows them moves too.</summary>
     [Fact]
     public async Task PickingAPreset_FillsTheThemeAndSavesIt()
     {
@@ -70,9 +70,9 @@ public class EditVenueDialogThemeTests : BunitContext
             (saved!.Settings.ThemePrimaryColor, saved.Settings.ThemeHighlightColor, saved.Settings.ThemeTextColor, saved.Settings.ThemeShadowColor));
     }
 
-    /// <summary>Nothing records the pick: a venue whose four colours are a preset's reads as that preset.</summary>
+    /// <summary>Nothing records the pick: a venue whose four colors are a preset's reads as that preset.</summary>
     [Fact]
-    public void ThemeColoursMatchingAPreset_ReadAsThatPreset()
+    public void ThemeColorsMatchingAPreset_ReadAsThatPreset()
     {
         var cut = Render(new Venue.VenueSettings
         {
@@ -83,7 +83,7 @@ public class EditVenueDialogThemeTests : BunitContext
     }
 
     [Fact]
-    public void ChangingAColourAfterAPreset_ReadsAsCustom()
+    public void ChangingAColorAfterAPreset_ReadsAsCustom()
     {
         var cut = Render(new Venue.VenueSettings());
         cut.Find(Preset).Change("pub");
@@ -99,7 +99,7 @@ public class EditVenueDialogThemeTests : BunitContext
     [InlineData("#6c63ff", "#c8b6fe", "#ecebff", "#0b0a1a")]
     [InlineData("#6c63ff", "#c8b6ff", "#ecebfe", "#0b0a1a")]
     [InlineData("#6c63ff", "#c8b6ff", "#ecebff", "#0b0a1b")]
-    public void ThemeColoursOneAwayFromAPreset_ReadAsCustom(string primary, string highlight, string text, string shadow)
+    public void ThemeColorsOneAwayFromAPreset_ReadAsCustom(string primary, string highlight, string text, string shadow)
     {
         var cut = Render(new Venue.VenueSettings
         {
@@ -109,9 +109,9 @@ public class EditVenueDialogThemeTests : BunitContext
         Assert.Equal("custom", cut.Find(Preset).GetAttribute("value"));
     }
 
-    /// <summary>"Custom" only names the colours as they stand; choosing it again changes none of them.</summary>
+    /// <summary>"Custom" only names the colors as they stand; choosing it again changes none of them.</summary>
     [Fact]
-    public void ChoosingCustomAgain_KeepsTheColours()
+    public void ChoosingCustomAgain_KeepsTheColors()
     {
         var cut = Render(new Venue.VenueSettings { ThemePrimaryColor = "#123456" });
 
@@ -134,19 +134,19 @@ public class EditVenueDialogThemeTests : BunitContext
     }
 
     /// <summary>No theme and nothing of its own: the row says so, and its picker shows, without
-    /// taking, the colour the screen draws.</summary>
+    /// taking, the color the screen draws.</summary>
     [Fact]
-    public void NoTheme_ARowLeftUnset_ShowsTheScreensOwnColourAndTakesNothing()
+    public void NoTheme_ARowLeftUnset_ShowsTheScreensOwnColorAndTakesNothing()
     {
         var cut = Render(new Venue.VenueSettings());
 
         var picker = cut.Find(SungWords);
         Assert.Equal("#8558fa", picker.GetAttribute("value"));
         Assert.Empty(cut.FindAll(SungWords + "-clear"));
-        Assert.Contains("the screen's own colour", Row(cut, SungWords).TextContent);
+        Assert.Contains("the screen's own color", Row(cut, SungWords).TextContent);
     }
 
-    /// <summary>A theme colour shows on every row that falls back to it, named as the source.</summary>
+    /// <summary>A theme color shows on every row that falls back to it, named as the source.</summary>
     [Fact]
     public void ThemeSet_ARowLeftUnset_FollowsTheTheme()
     {
@@ -158,7 +158,7 @@ public class EditVenueDialogThemeTests : BunitContext
 
     /// <summary>Changing the theme in the dialog moves the rows that follow it at once.</summary>
     [Fact]
-    public void SettingAThemeColour_MovesTheRowsThatFollowIt()
+    public void SettingAThemeColor_MovesTheRowsThatFollowIt()
     {
         var cut = Render(new Venue.VenueSettings());
 
@@ -170,21 +170,21 @@ public class EditVenueDialogThemeTests : BunitContext
     }
 
     [Fact]
-    public async Task ThemeAndOwnColours_ReachTheSavedVenue()
+    public async Task ThemeAndOwnColors_ReachTheSavedVenue()
     {
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
 
         cut.Find("#venue-theme-primary").Change("#123456");
-        cut.Find("#venue-colour-qr-frame").Change("#fefefe");
+        cut.Find("#venue-color-qr-frame").Change("#fefefe");
         await cut.Find("form").SubmitAsync();
 
         Assert.Equal(("#123456", "#fefefe"), (saved!.Settings.ThemePrimaryColor, saved.Settings.QrCodeFrameColor));
     }
 
-    /// <summary>Clearing a colour hands it back to the theme: nothing is stored for it.</summary>
+    /// <summary>Clearing a color hands it back to the theme: nothing is stored for it.</summary>
     [Fact]
-    public async Task ClearingAnOwnColour_SavesNothingForIt()
+    public async Task ClearingAnOwnColor_SavesNothingForIt()
     {
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings { LyricsSungColor = "#abcdef" }, venue => saved = venue);
@@ -198,9 +198,9 @@ public class EditVenueDialogThemeTests : BunitContext
         Assert.Null(saved!.Settings.LyricsSungColor);
     }
 
-    /// <summary>A colour left to the theme stays left to it through a save, so a later theme still reaches it.</summary>
+    /// <summary>A color left to the theme stays left to it through a save, so a later theme still reaches it.</summary>
     [Fact]
-    public async Task SavingWithoutTouchingAColour_KeepsItFollowingTheTheme()
+    public async Task SavingWithoutTouchingAColor_KeepsItFollowingTheTheme()
     {
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings { ThemeTextColor = "#eeeeee" }, venue => saved = venue);
@@ -210,7 +210,7 @@ public class EditVenueDialogThemeTests : BunitContext
         Assert.Equal(("#eeeeee", (string?)null), (saved!.Settings.ThemeTextColor, saved.Settings.LyricsUnsungColor));
     }
 
-    /// <summary>The marquee's colours follow the theme the same way.</summary>
+    /// <summary>The marquee's colors follow the theme the same way.</summary>
     [Fact]
     public void TheMarquee_LeftUnset_FollowsTheTheme()
     {
@@ -231,7 +231,7 @@ public class EditVenueDialogThemeTests : BunitContext
             (cut.Find("#marquee-singer-color").GetAttribute("value"), cut.Find("#marquee-song-color").GetAttribute("value")));
     }
 
-    /// <summary>With no theme, singers and songs show the screen's own colours, not the band's text, so
+    /// <summary>With no theme, singers and songs show the screen's own colors, not the band's text, so
     /// changing the text moves neither.</summary>
     [Fact]
     public void NoTheme_TheMarqueesSingersAndSongs_KeepTheScreensOwnWhenTheTextChanges()
@@ -244,12 +244,12 @@ public class EditVenueDialogThemeTests : BunitContext
             (cut.Find("#marquee-singer-color").GetAttribute("value"), cut.Find("#marquee-song-color").GetAttribute("value")));
     }
 
-    /// <summary>The dialog once stored the screen's own marquee colours on every save; read back
+    /// <summary>The dialog once stored the screen's own marquee colors on every save; read back
     /// they are taken as unset, so that venue follows its theme.</summary>
     [Theory]
     [InlineData("#000000", "#f2f2f5")]
     [InlineData("#000000", "#F2F2F5")]
-    public async Task AnOldDefaultMarqueeColour_ReadsAsUnset(string background, string text)
+    public async Task AnOldDefaultMarqueeColor_ReadsAsUnset(string background, string text)
     {
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings
@@ -278,9 +278,9 @@ public class EditVenueDialogThemeTests : BunitContext
         Assert.Equal("#123123", cut.Find("#marquee-divider-color").GetAttribute("value"));
     }
 
-    /// <summary>Each run of screen colours sits under its own heading, which says when it applies.</summary>
+    /// <summary>Each run of screen colors sits under its own heading, which says when it applies.</summary>
     [Fact]
-    public void TheLyricColours_SitUnderTheirOwnHeadingSayingWhenTheyApply()
+    public void TheLyricColors_SitUnderTheirOwnHeadingSayingWhenTheyApply()
     {
         var cut = Render(new Venue.VenueSettings());
 

@@ -18,7 +18,7 @@ public abstract class SongControlBase : ComponentBase
     /// <summary>Hover text for the whole control, when it has more to say than its name.</summary>
     [Parameter] public string? Hint { get; set; }
 
-    /// <summary>Where the control rests, which its colour is painted from: zero for most.</summary>
+    /// <summary>Where the control rests, which its color is painted from: zero for most.</summary>
     [Parameter] public int Rest { get; set; }
     [Parameter] public Func<int, string> Format { get; set; } = v => v.ToString(CultureInfo.InvariantCulture);
 

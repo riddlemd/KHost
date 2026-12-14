@@ -2,14 +2,14 @@ using KHost.Abstractions.Models;
 
 namespace KHost.Domain.Services;
 
-/// <summary>How two colours look side by side to viewers with and without colour-vision
-/// deficiencies, and how to move a colour's lightness while keeping its hue.</summary>
+/// <summary>How two colors look side by side to viewers with and without color-vision
+/// deficiencies, and how to move a color's lightness while keeping its hue.</summary>
 /// <remarks>Simulation is Machado, Oliveira and Fernandes (2009) applied in linear RGB; difference
 /// is CIEDE2000 over CIELAB (D65); contrast is WCAG 2's ratio; lightness moves in OKLab. Every
-/// operation is pure, so the same colours give the same answer on every machine.</remarks>
+/// operation is pure, so the same colors give the same answer on every machine.</remarks>
 internal static class ColorVision
 {
-    /// <summary>The ways a colour is seen, normal vision first.</summary>
+    /// <summary>The ways a color is seen, normal vision first.</summary>
     internal enum Sight { Normal, Protanopia, Deuteranopia, Tritanopia, Protanomaly, Deuteranomaly }
 
     internal static readonly Sight[] EverySight = Enum.GetValues<Sight>();
@@ -60,7 +60,7 @@ internal static class ColorVision
         return (116 * F(y) - 16, 500 * (F(x) - F(y)), 200 * (F(y) - F(z)));
     }
 
-    /// <summary>CIEDE2000 colour difference; about 2 is the least a viewer notices between patches
+    /// <summary>CIEDE2000 color difference; about 2 is the least a viewer notices between patches
     /// that touch.</summary>
     internal static double DeltaE2000(LyricColor first, LyricColor second) => DeltaE2000(Lab(first), Lab(second));
 

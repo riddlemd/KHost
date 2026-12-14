@@ -10,7 +10,7 @@ using KHost.UserInterface.Services;
 namespace KHost.UserInterface.Startup;
 
 /// <summary>Gives every venue the App Settings that moved to the venue (stop fade, stop after the last
-/// lyric, the break music fade, default backing vocals volume, colour-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
+/// lyric, the break music fade, default backing vocals volume, color-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
 /// estimate rounding, the singer changeover modifier and the default search mode), as App Settings
 /// held them, so an install from before the move sounds, looks and works as it always did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings

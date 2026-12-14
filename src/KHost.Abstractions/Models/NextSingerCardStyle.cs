@@ -1,6 +1,6 @@
 namespace KHost.Abstractions.Models;
 
-// How the "Up next" card is drawn, beyond its colours. Each zero value is the card as it was drawn
+// How the "Up next" card is drawn, beyond its colors. Each zero value is the card as it was drawn
 // before these existed, so a venue that never sets one looks as it always has.
 
 /// <summary>How much the picture behind the card's panel is blurred.</summary>
@@ -10,7 +10,7 @@ public enum NextSingerPanelBlur
     Off = 0,
     /// <summary>A slight blur.</summary>
     Light = 1,
-    /// <summary>A heavy blur: only shapes and colours show through.</summary>
+    /// <summary>A heavy blur: only shapes and colors show through.</summary>
     Strong = 2,
 }
 

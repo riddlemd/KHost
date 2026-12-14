@@ -17,7 +17,7 @@ public class TimedLyricsPainterTests
     private static readonly LyricColor White = new(255, 255, 255);
 
     [Fact]
-    public void Paint_BeforeTheSyllableIsSung_PaintsItOnlyInTheInactiveColour()
+    public void Paint_BeforeTheSyllableIsSung_PaintsItOnlyInTheInactiveColor()
     {
         var ink = Read(PaintAt(OneSyllable(), 0.75), IsRed, IsWhite);
 
@@ -26,15 +26,15 @@ public class TimedLyricsPainterTests
     }
 
     [Fact]
-    public void Paint_OnceTheSyllableIsSung_PaintsItInTheActiveColour()
+    public void Paint_OnceTheSyllableIsSung_PaintsItInTheActiveColor()
     {
         var ink = Read(PaintAt(OneSyllable(), 2.25), IsRed, IsWhite);
 
         Assert.True(ink[0].Count > ink[1].Count * 10, $"{ink[1].Count} white pixels against {ink[0].Count} red once sung");
     }
 
-    /// <summary>Linear with the song: half way through, the sung colour stops short of where the
-    /// word ends and the waiting colour carries on past it.</summary>
+    /// <summary>Linear with the song: half way through, the sung color stops short of where the
+    /// word ends and the waiting color carries on past it.</summary>
     [Fact]
     public void Paint_HalfWayThroughTheSyllable_WipesOnlyItsLeftPart()
     {
@@ -42,7 +42,7 @@ public class TimedLyricsPainterTests
         var (red, white) = (ink[0], ink[1]);
 
         Assert.True(red.Count > 0 && white.Count > 0, $"red {red.Count}, white {white.Count}: expected both half way");
-        Assert.True(red.MaxX < white.MaxX, $"the sung colour reached x={red.MaxX}, past the waiting colour at x={white.MaxX}");
+        Assert.True(red.MaxX < white.MaxX, $"the sung color reached x={red.MaxX}, past the waiting color at x={white.MaxX}");
 
         // Half the word, give or take the letter edges: the wipe is a clip across the glyphs.
         var midpoint = (red.MinX + white.MaxX) / 2.0;
@@ -55,15 +55,15 @@ public class TimedLyricsPainterTests
     public void Paint_OutsideThePagesWindow_PaintsNothing(double t)
         => Assert.Equal(0, Covered(PaintAt(OneSyllable(), t)));
 
-    /// <summary>A timing that leaves the colours to the screen gets the screen's theme.</summary>
+    /// <summary>A timing that leaves the colors to the screen gets the screen's theme.</summary>
     [Fact]
-    public void Paint_APageWithNoActiveColour_WipesInTheThemeColour()
+    public void Paint_APageWithNoActiveColor_WipesInTheThemeColor()
     {
         var lyrics = OneSyllable(active: null);
 
         var ink = Read(PaintAt(lyrics, 2.25), IsThemeActive, IsRed);
 
-        Assert.True(ink[0].Count > 100, "a sung syllable with no colour of its own was not in the theme colour");
+        Assert.True(ink[0].Count > 100, "a sung syllable with no color of its own was not in the theme color");
         Assert.Equal(0, ink[1].Count);
     }
 
@@ -405,7 +405,7 @@ public class TimedLyricsPainterTests
     ], rightToLeft);
 
     /// <summary>A lead-in from 1s into the second syllable, lit at 3s, with a 40-unit run. The first
-    /// syllable is sung last, so until then the only thing in the active colour is the block.</summary>
+    /// syllable is sung last, so until then the only thing in the active color is the block.</summary>
     private static TimedLyrics MidLineLeadIn(bool rightToLeft, int arriveAt = 1) => Song(
     [
         new LyricPage

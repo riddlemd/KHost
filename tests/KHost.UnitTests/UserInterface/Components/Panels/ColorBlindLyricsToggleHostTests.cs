@@ -12,12 +12,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>The header's colour-blind toggle changes whatever is in effect: tonight's host's own
+/// <summary>The header's color-blind toggle changes whatever is in effect: tonight's host's own
 /// setting when they keep one, else the venue's. The real venues and hosts services, over stores in
 /// memory.</summary>
 public class ColorBlindLyricsToggleHostTests : BunitContext
 {
-    private const string Toggle = "button[aria-label='Colour-blind friendly lyrics']";
+    private const string Toggle = "button[aria-label='Color-blind friendly lyrics']";
 
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Venue _stored = new() { Name = "Bar 21" };

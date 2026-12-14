@@ -79,7 +79,7 @@ test("a section's own name keeps the whole section", () => {
 });
 
 /// The screen area as Edit Venue has it: a section named Marquee, a group named Marquee inside
-/// Colours, and settings elsewhere that only mention the marquee in passing.
+/// Colors, and settings elsewhere that only mention the marquee in passing.
 const screen = [
     {
         title: 'Theme',
@@ -89,7 +89,7 @@ const screen = [
         ],
     },
     {
-        title: 'Colours',
+        title: 'Colors',
         units: [
             { group: 'Lyrics', names: 'Sung words', notes: '' },
             { group: 'Marquee', names: 'Background opacity', notes: '' },

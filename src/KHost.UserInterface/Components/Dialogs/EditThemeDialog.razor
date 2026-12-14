@@ -32,9 +32,9 @@
                         @if (group == ThemeVariableCatalog.ShadesGroup)
                         {
                             <button type="button" class="kh-button kh-button--secondary"
-                                    title="Rebuild every shade from the colour it is made from, keeping its opacity"
+                                    title="Rebuild every shade from the color it is made from, keeping its opacity"
                                     @onclick="DeriveShades">
-                                <Icon Name="magic" /> Derive from base colours
+                                <Icon Name="magic" /> Derive from base colors
                             </button>
                         }
                     </div>
@@ -46,7 +46,7 @@
                                 <div class="@(_rootClassName)__inputs">
                                     @if (field.Kind == ThemeVariableKind.Color)
                                     {
-                                        <ColourPicker AriaLabel="@($"{field.Label} colour picker")" Value="@Swatch(field)"
+                                        <ColorPicker AriaLabel="@($"{field.Label} color picker")" Value="@Swatch(field)"
                                                   ValueChanged="v => Set(field.Key, v)" />
                                     }
                                     <input type="text" id="@FieldId(field)" class="kh-form-control"

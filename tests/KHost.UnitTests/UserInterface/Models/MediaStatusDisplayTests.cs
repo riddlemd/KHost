@@ -8,7 +8,7 @@ public class MediaStatusDisplayTests
     [Fact]
     public void BadgeClass_Processing_MatchesDownloading()
     {
-        // Two phases of one acquisition: a colour of its own would read as a different kind of
+        // Two phases of one acquisition: a color of its own would read as a different kind of
         // state, and the word in the badge is already what says which phase.
         Assert.Equal(MediaStatusDisplay.BadgeClass(MediaStatus.Downloading), MediaStatusDisplay.BadgeClass(MediaStatus.Processing));
     }

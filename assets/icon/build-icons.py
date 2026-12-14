@@ -50,9 +50,9 @@ def decode_png_rgba(data):
         length, kind = struct.unpack(">I4s", data[pos:pos + 8])
         body = data[pos + 8:pos + 8 + length]
         if kind == b"IHDR":
-            width, height, depth, colour, _, _, interlace = struct.unpack(">IIBBBBB", body)
-            if (depth, colour, interlace) != (8, 6, 0):
-                raise ValueError(f"unsupported PNG layout {depth}/{colour}/{interlace}")
+            width, height, depth, color, _, _, interlace = struct.unpack(">IIBBBBB", body)
+            if (depth, color, interlace) != (8, 6, 0):
+                raise ValueError(f"unsupported PNG layout {depth}/{color}/{interlace}")
         elif kind == b"IDAT":
             idat += body
         pos += 12 + length

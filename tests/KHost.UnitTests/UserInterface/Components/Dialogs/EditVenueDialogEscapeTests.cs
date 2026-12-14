@@ -106,7 +106,7 @@ public class EditVenueDialogEscapeTests : BunitContext
     // --- controls that write the model without the form hearing ---
 
     [Fact]
-    public void Escape_AfterAThemeColour_Asks()
+    public void Escape_AfterAThemeColor_Asks()
     {
         var cut = Render();
         cut.Find("#venue-theme-primary").Change("#ff0000");
@@ -128,10 +128,10 @@ public class EditVenueDialogEscapeTests : BunitContext
     }
 
     [Fact]
-    public void Escape_AfterAScreenColour_Asks()
+    public void Escape_AfterAScreenColor_Asks()
     {
         var cut = Render();
-        cut.Find("#venue-colour-next-panel").Change("#123456");
+        cut.Find("#venue-color-next-panel").Change("#123456");
 
         PressEscape(cut);
 
@@ -139,7 +139,7 @@ public class EditVenueDialogEscapeTests : BunitContext
     }
 
     [Fact]
-    public void Escape_AfterAMarqueeColour_Asks()
+    public void Escape_AfterAMarqueeColor_Asks()
     {
         var cut = Render();
         cut.Find("#marquee-background").Change("#123456");

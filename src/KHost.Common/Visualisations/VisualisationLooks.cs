@@ -10,7 +10,7 @@ public static class VisualisationLooks
     /// <summary>Copies every look setting from <paramref name="source"/> onto <paramref name="target"/>,
     /// each inside its range: a preset name only for a preset, a video only for a video, the
     /// percentages clamped, the bar count the nearest on offer, an unknown palette as classic and a
-    /// colour that is not <c>#rrggbb</c> as <see cref="VisualisationEntry.DefaultColour"/>.</summary>
+    /// color that is not <c>#rrggbb</c> as <see cref="VisualisationEntry.DefaultColour"/>.</summary>
     public static void CopyWithinRangesTo(this IVisualisationLook source, IVisualisationLook target)
     {
         var video = source.PresetSource == VisualiserPresetSource.Video;

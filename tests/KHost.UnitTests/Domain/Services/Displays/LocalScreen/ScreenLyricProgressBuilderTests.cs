@@ -120,7 +120,7 @@ public class ScreenLyricProgressBuilderTests
     }
 
     [Fact]
-    public void Build_Bars_SendsALanePerSingerInTheirColour()
+    public void Build_Bars_SendsALanePerSingerInTheirColor()
     {
         var progress = ScreenLyricProgressBuilder.Build(Settings(LyricProgress.Bars), Duet(), ASong);
 
@@ -131,9 +131,9 @@ public class ScreenLyricProgressBuilderTests
         Assert.Equal([new ScreenSungSpan(60, 70)], progress.Lanes[1].Spans);
     }
 
-    /// <summary>A singer the timing gave no colour takes the screen's own.</summary>
+    /// <summary>A singer the timing gave no color takes the screen's own.</summary>
     [Fact]
-    public void Build_Bars_ALaneWithNoColour_SendsNone()
+    public void Build_Bars_ALaneWithNoColor_SendsNone()
     {
         var progress = ScreenLyricProgressBuilder.Build(
             Settings(LyricProgress.Bars), Lyrics(Page(null, null, Line(10, 20))), ASong);

@@ -62,7 +62,7 @@ public partial class EditVenueDialog : IAsyncDisposable
     internal static readonly IReadOnlyList<Area> Areas =
     [
         new("venue", "Venue", "geo-alt-fill", []),
-        new("screen", "Screen", "display", ["Theme", "Colours", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"]),
+        new("screen", "Screen", "display", ["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"]),
         new("songs", "Songs & music", "music-note-beamed", ["Playback", "Lyrics", "Break music", "Ads"]),
         new("queue", "Queue & singers", "people-fill", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"]),
         new("dashboard", "Hosting dashboard", "sliders", []),

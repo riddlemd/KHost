@@ -1,6 +1,6 @@
-// A one-click toggle in a panel's header (colour-blind lyrics on Now Playing, remote sign-ups on
+// A one-click toggle in a panel's header (color-blind lyrics on Now Playing, remote sign-ups on
 // the singer queue), sized as the singer queue's row buttons (a 26px box, a 12px glyph) and
-// coloured as the key-and-tempo trigger. On is carried by the glyph and
+// colored as the key-and-tempo trigger. On is carried by the glyph and
 // a drawn border and fill, never by hue alone: a theme may make any accent a neutral.
 .kh-header-toggle {
     display: flex;
@@ -37,7 +37,7 @@
         font-size: 12px;
     }
 
-    // A second toggle (the sound board after colour-blind) sits beside the first; its own auto
+    // A second toggle (the sound board after color-blind) sits beside the first; its own auto
     // margin would split the free space and strand the first mid-header.
     & + & {
         margin-left: 2px;

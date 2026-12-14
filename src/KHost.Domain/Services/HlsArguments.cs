@@ -455,7 +455,7 @@ internal static class HlsArguments
     /// <para>The order is load-bearing. The hold precedes <c>fps</c>, which drops the last frames
     /// at the end of its input. <c>fps</c> precedes the scale: a .cdg decodes up to 300 frames a
     /// second while it draws, and scaling each doubles the CPU. The overlay is RGB, since YUV
-    /// halves the colour before the scale.</para>
+    /// halves the color before the scale.</para>
     /// </remarks>
     private static string GraphicsOnCanvas(int tempo, int fps, string fit, string label)
         => string.Format(
@@ -471,7 +471,7 @@ internal static class HlsArguments
     /// bands; zero leaves it native.</summary>
     /// <remarks>Whole pixels on nearest neighbour as far as they go, then one short bicubic step to the
     /// exact height where the height is not a multiple of the native one. Bicubic over lanczos: at
-    /// ~1.1x it is as sharp, and rings less around hard colour edges.</remarks>
+    /// ~1.1x it is as sharp, and rings less around hard color edges.</remarks>
     internal static string GraphicsFill(int height)
     {
         if (height <= 0) return "setsar=1";

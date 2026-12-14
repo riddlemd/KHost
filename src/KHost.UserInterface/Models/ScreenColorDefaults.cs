@@ -1,9 +1,9 @@
 namespace KHost.UserInterface.Models;
 
-/// <summary>The local screen's own colours, which a venue with no colour and no theme colour for a
-/// part sees. The dialog shows them so a colour picker never opens on a colour nobody chose.</summary>
+/// <summary>The local screen's own colors, which a venue with no color and no theme color for a
+/// part sees. The dialog shows them so a color picker never opens on a color nobody chose.</summary>
 /// <remarks>The screen's page holds the same values as its CSS and lyric fallbacks.</remarks>
-public static class ScreenColourDefaults
+public static class ScreenColorDefaults
 {
     public const string Background = "#000000";
     public const string LyricsSung = "#8558fa";
@@ -25,7 +25,7 @@ public static class ScreenColourDefaults
     public const string MarqueeSinger = ThemePrimary;
     public const string MarqueeSong = ThemeHighlight;
 
-    /// <summary>What a theme colour starts on when a host first sets it.</summary>
+    /// <summary>What a theme color starts on when a host first sets it.</summary>
     public const string ThemePrimary = "#8558fa";
     public const string ThemeHighlight = "#33ccff";
     public const string ThemeText = "#ffffff";

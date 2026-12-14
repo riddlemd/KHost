@@ -348,18 +348,18 @@ public class EditVenueModelTests
     public void NextSingerPanelOpacity_AnOddNumber_OpensOnTheNearestChoice()
         => Assert.Equal(75, EditVenueModel.From(new Venue { Name = "Room", Settings = new Venue.VenueSettings { NextSingerPanelOpacity = 73 } }, Defaults).NextSingerPanelOpacity);
 
-    /// <summary>A preset sets every style choice and leaves the colours as they were.</summary>
+    /// <summary>A preset sets every style choice and leaves the colors as they were.</summary>
     [Fact]
-    public void NextSingerCardPreset_SetsTheStyle_NotTheColours()
+    public void NextSingerCardPreset_SetsTheStyle_NotTheColors()
     {
         var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() }, Defaults);
-        var colours = (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor);
+        var colors = (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor);
 
         NextSingerCardPresets.All.Single(p => p.Name == "High contrast").ApplyTo(model);
 
         Assert.Equal((100, NextSingerPanelBlur.Off, NextSingerPanelEdge.Thick, NextSingerWordEdge.Outline, true, NextSingerNameSize.Large),
             (model.NextSingerPanelOpacity, model.NextSingerPanelBlur, model.NextSingerPanelEdge, model.NextSingerWordEdge, model.NextSingerFullStrengthLines, model.NextSingerNameSize));
-        Assert.Equal(colours, (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor));
+        Assert.Equal(colors, (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor));
     }
 
     /// <summary>The Default preset is the card exactly as a venue that never set any of it.</summary>

@@ -8,8 +8,8 @@ public static class MediaStatusDisplay
     public static string BadgeClass(MediaStatus status) => status switch
     {
         MediaStatus.Ready       => "kh-badge--success",
-        // Processing shares Downloading's colour on purpose: it's the second phase of that
-        // download, and the badge word says which; a colour of its own would misread as a state.
+        // Processing shares Downloading's color on purpose: it's the second phase of that
+        // download, and the badge word says which; a color of its own would misread as a state.
         MediaStatus.Downloading => "kh-badge--info",
         MediaStatus.Processing  => "kh-badge--info",
         MediaStatus.Broken      => "kh-badge--danger",

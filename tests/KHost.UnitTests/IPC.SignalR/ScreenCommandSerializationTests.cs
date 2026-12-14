@@ -84,8 +84,8 @@ public class ScreenCommandSerializationTests
             BreakMusicCardBackground = "#0b0b0b",
             QrCodeFrame = "#0c0c0c",
             QrCodeCaption = "#0d0d0d",
-            NextSingerPanelEdgeColour = "#0e0e0e",
-            NextSingerWordEdgeColour = "#0f0f0f",
+            NextSingerPanelEdgeColor = "#0e0e0e",
+            NextSingerWordEdgeColor = "#0f0f0f",
             NextSingerPanelOpacity = 85,
             NextSingerPanelBlur = "strong",
             NextSingerPanelEdge = "thin",
@@ -215,9 +215,9 @@ public class ScreenCommandSerializationTests
         Assert.IsType(original.GetType(), back);
     }
 
-    /// <summary>Every colour and the palette arrive as sent: a dropped one would draw in the screen's own.</summary>
+    /// <summary>Every color and the palette arrive as sent: a dropped one would draw in the screen's own.</summary>
     [Fact]
-    public void RoundTrip_KeepsEveryScreenThemeColourAndTheVenuePalette()
+    public void RoundTrip_KeepsEveryScreenThemeColorAndTheVenuePalette()
     {
         foreach (var name in new[] { nameof(SetScreenThemeCommand), nameof(SetVisualiserCommand) })
         {
@@ -456,10 +456,10 @@ public class ScreenCommandSerializationTests
         Assert.Equal(100, RoundTrip(new LoadMediaCommand()).SongVolume);
     }
 
-    /// <summary>The colours, opacity, glyph and segment kinds all have to survive the wire, or a
+    /// <summary>The colors, opacity, glyph and segment kinds all have to survive the wire, or a
     /// venue's chosen look reaches the screen as its own default instead.</summary>
     [Fact]
-    public void RoundTrip_KeepsTheMarqueesColoursOpacityAndSegments()
+    public void RoundTrip_KeepsTheMarqueesColorsOpacityAndSegments()
     {
         var command = (MarqueeContent)((SetScreenComponentCommand)Samples[$"{nameof(SetScreenComponentCommand)}:{nameof(MarqueeContent)}"]).Content!;
 

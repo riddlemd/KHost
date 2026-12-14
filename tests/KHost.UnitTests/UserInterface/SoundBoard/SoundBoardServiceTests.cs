@@ -60,7 +60,7 @@ public class SoundBoardServiceTests
         Assert.All(BuiltInSounds.All, sound =>
         {
             Assert.InRange(sound.Slot, 0, KHost.UserInterface.Models.SoundBoard.Slots - 1);
-            Assert.InRange(sound.Colour, 0, KHost.UserInterface.Models.SoundBoard.Colours.Count - 1);
+            Assert.InRange(sound.Color, 0, KHost.UserInterface.Models.SoundBoard.Colors.Count - 1);
             Assert.True(File.Exists(Path.Combine(RepoRoot(), "src", "KHost.UserInterface", "wwwroot", "sounds", "board", sound.File)), sound.File);
         });
     }
@@ -177,17 +177,17 @@ public class SoundBoardServiceTests
         Assert.Equal("Airhorn", _saved.At(23)!.Name);
     }
 
-    /// <summary>A pad keeps everything but its place: name, sound, colour and volume move with it.</summary>
+    /// <summary>A pad keeps everything but its place: name, sound, color and volume move with it.</summary>
     [Fact]
     public async Task Move_KeepsThePadAsItWas()
     {
-        var mine = new SoundBoardPad { Slot = 23, Name = "Mine", MediaId = Guid.NewGuid(), Colour = "#d64b9a", Volume = 0.3 };
+        var mine = new SoundBoardPad { Slot = 23, Name = "Mine", MediaId = Guid.NewGuid(), Color = "#d64b9a", Volume = 0.3 };
         await Service().SaveButtonAsync(mine);
 
         await Service().MoveAsync(23, 4);
 
         var moved = _saved!.At(4)!;
-        Assert.Equal((mine.Name, mine.MediaId, mine.Colour, mine.Volume), (moved.Name, moved.MediaId, moved.Colour, moved.Volume));
+        Assert.Equal((mine.Name, mine.MediaId, mine.Color, mine.Volume), (moved.Name, moved.MediaId, moved.Color, moved.Volume));
     }
 
     [Fact]
@@ -268,14 +268,14 @@ public class SoundBoardServiceTests
     {
         _saved = new KHost.UserInterface.Models.SoundBoard
         {
-            Pads = [new SoundBoardPad { Slot = 9, Name = "Scratch", Clip = "record-scratch.mp3", Colour = "#1d9bc4", Volume = 0.3 }],
+            Pads = [new SoundBoardPad { Slot = 9, Name = "Scratch", Clip = "record-scratch.mp3", Color = "#1d9bc4", Volume = 0.3 }],
         };
 
         await Service().CopyToSongAsync(9, WarPigs, 4);
 
         var board = await Service().LoadAsync();
         var copy = Assert.Single(board.PadsFor(WarPigs));
-        Assert.Equal((4, "Scratch", "record-scratch.mp3", "#1d9bc4", 0.3), (copy.Slot, copy.Name, copy.Clip, copy.Colour, copy.Volume));
+        Assert.Equal((4, "Scratch", "record-scratch.mp3", "#1d9bc4", 0.3), (copy.Slot, copy.Name, copy.Clip, copy.Color, copy.Volume));
         Assert.Equal(9, Assert.Single(board.Pads).Slot);
     }
 
@@ -345,7 +345,7 @@ public class SoundBoardServiceTests
     public void ABoardSavedBeforeSoundPacks_ReadsAsItWas()
     {
         var board = System.Text.Json.JsonSerializer.Deserialize<KHost.UserInterface.Models.SoundBoard>(
-            """{ "pads": [{ "slot": 0, "name": "Airhorn", "clip": "airhorn.mp3", "colour": "#22a06b", "volume": 0.5 }] }""",
+            """{ "pads": [{ "slot": 0, "name": "Airhorn", "clip": "airhorn.mp3", "color": "#22a06b", "volume": 0.5 }] }""",
             System.Text.Json.JsonSerializerOptions.Web)!;
 
         var pad = Assert.Single(board.Pads);

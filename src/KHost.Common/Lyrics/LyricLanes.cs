@@ -18,7 +18,7 @@ public static class LyricLanes
     /// <returns>A lane for every <see cref="LyricPage.Voice"/> that sings anything, pages with no
     /// voice forming one lane of their own. A stretch runs from a line's first syllable to its
     /// last; stretches within a lane are in time order, each starting at least the gap after the
-    /// one before it ends. A lane's colour is the <see cref="LyricPage.Active"/> most of its pages
+    /// one before it ends. A lane's color is the <see cref="LyricPage.Active"/> most of its pages
     /// carry, or null when none carries one. Empty when nothing is sung.</returns>
     public static IReadOnlyList<LyricLane> SungSpansByVoice(TimedLyrics lyrics, TimeSpan? mergeGap = null)
     {
@@ -50,7 +50,7 @@ public static class LyricLanes
     /// tell singers apart.</summary>
     /// <param name="lyrics">The timing to read.</param>
     /// <param name="mergeGap">As for <see cref="SungSpansByVoice"/>.</param>
-    /// <returns>A lane with no voice and no colour, since it speaks for every singer; null when
+    /// <returns>A lane with no voice and no color, since it speaks for every singer; null when
     /// nothing is sung.</returns>
     public static LyricLane? SungSpansAsOneLane(TimedLyrics lyrics, TimeSpan? mergeGap = null)
     {
@@ -83,7 +83,7 @@ public static class LyricLanes
         return merged;
     }
 
-    // Ties go to the colour seen first, so a lane's colour does not depend on dictionary order.
+    // Ties go to the color seen first, so a lane's color does not depend on dictionary order.
     private static LyricColor? MostCommon(List<LyricColor> colors)
         => colors
             .Select((color, index) => (color, index))
@@ -104,7 +104,7 @@ public static class LyricLanes
 /// <summary>One singer's stretches of a song, as <see cref="LyricLanes"/> reads them.</summary>
 /// <param name="Voice">The singer, as <see cref="LyricPage.Voice"/> names them; null for the pages
 /// that name nobody.</param>
-/// <param name="Color">The colour the singer's words are lit in, or null to leave it to the theme.</param>
+/// <param name="Color">The color the singer's words are lit in, or null to leave it to the theme.</param>
 /// <param name="Spans">The stretches sung, in time order and never overlapping.</param>
 public sealed record LyricLane(string? Voice, LyricColor? Color, IReadOnlyList<SungSpan> Spans);
 

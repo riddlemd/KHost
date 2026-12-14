@@ -604,9 +604,9 @@ public class LocalScreenDisplayProviderTests
         Assert.True(await WaitForMarqueeAsync(marquee => marquee.BackgroundOpacityPercent == 40));
     }
 
-    /// <summary>Same dedupe, for the divider's own colour and shape.</summary>
+    /// <summary>Same dedupe, for the divider's own color and shape.</summary>
     [Fact]
-    public async Task SelectedVenueChanged_DividerColourOrShapeOnlyEdit_StillResendsTheMarquee()
+    public async Task SelectedVenueChanged_DividerColorOrShapeOnlyEdit_StillResendsTheMarquee()
     {
         using var provider = DrawingProvider();
         RaiseConnected(Connection("Screen 1", "conn-a"));

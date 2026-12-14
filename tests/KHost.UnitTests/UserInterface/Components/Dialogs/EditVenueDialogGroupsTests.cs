@@ -49,17 +49,17 @@ public class EditVenueDialogGroupsTests : BunitContext
     public void TheMarquee_EachRow_SitsInItsGroup(string row, string group)
         => Assert.Equal(group, GroupOf(Render(new Venue.VenueSettings { MarqueeEnabled = true }), row));
 
-    public static TheoryData<string> MarqueeColourRows =>
+    public static TheoryData<string> MarqueeColorRows =>
         ["#marquee-background", "#marquee-background-opacity", "#marquee-text", "#marquee-singer-color", "#marquee-song-color", "#marquee-divider-color"];
 
-    /// <summary>Every colour lives with the screen's others, the marquee's included, and can be set
+    /// <summary>Every color lives with the screen's others, the marquee's included, and can be set
     /// before the marquee is turned on.</summary>
-    [Theory, MemberData(nameof(MarqueeColourRows))]
-    public void TheMarqueesColours_SitInColoursEvenWithTheMarqueeOff(string row)
+    [Theory, MemberData(nameof(MarqueeColorRows))]
+    public void TheMarqueesColors_SitInColorsEvenWithTheMarqueeOff(string row)
     {
         var cut = Render(new Venue.VenueSettings { MarqueeEnabled = false });
 
-        Assert.Equal(("Marquee", "Colours"), (GroupOf(cut, row), SectionOf(cut, row)));
+        Assert.Equal(("Marquee", "Colors"), (GroupOf(cut, row), SectionOf(cut, row)));
     }
 
     [Fact]

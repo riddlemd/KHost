@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>Opens the sound board from the Now Playing header, beside the colour-blind toggle.</summary>
+/// <summary>Opens the sound board from the Now Playing header, beside the color-blind toggle.</summary>
 public partial class SoundBoardToggle
 {
     private const string IconName = "grid-3x3-gap";

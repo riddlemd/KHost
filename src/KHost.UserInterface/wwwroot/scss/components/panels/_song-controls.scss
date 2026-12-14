@@ -7,7 +7,7 @@
     display: flex;
     align-items: center;
 
-    // The last of the header's end controls; the colour-blind toggle before it holds the right edge.
+    // The last of the header's end controls; the color-blind toggle before it holds the right edge.
     margin-left: 6px;
 
     // The header toggles' size, which is the singer queue's row buttons'.
@@ -164,7 +164,7 @@
     background: transparent;
     cursor: pointer;
 
-    // Hard stops rather than a gradient: each colour is declared at both ends of its span.
+    // Hard stops rather than a gradient: each color is declared at both ends of its span.
     &::-webkit-slider-runnable-track {
         height: 4px;
         border-radius: 2px;

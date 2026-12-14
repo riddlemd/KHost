@@ -15,8 +15,8 @@ public class EditVenueModel
     /// <summary>The idle-singer waits a host picks from, in minutes; 0 is Off.</summary>
     public static readonly int[] IdleSingerMinutesOptions = [0, 1, 5, 10, 15, 20, 25, 30];
 
-    // The screen's own default look: today's opacity, and the singer/song colour with nothing
-    // chosen, which is the same one colour as the band's own text.
+    // The screen's own default look: today's opacity, and the singer/song color with nothing
+    // chosen, which is the same one color as the band's own text.
     private const int DefaultMarqueeBackgroundOpacity = 82;
 
     /// <summary>What a venue turning the marquee on for the first time is offered.</summary>
@@ -111,7 +111,7 @@ public class EditVenueModel
 
     // Unlike font size/scroll speed, zero is a real opacity (fully transparent), so this cannot
     // reuse "zero means the screen decides" — the dialog shows the screen's own default resolved,
-    // the same way it already does for the two colours below.
+    // the same way it already does for the two colors below.
     [Range(0, 100, ErrorMessage = "Opacity must be between 0 and 100 percent.")]
     public int MarqueeBackgroundOpacity { get; set; } = 82;
 
@@ -119,7 +119,7 @@ public class EditVenueModel
     public string? MarqueeSongColor { get; set; }
     public string? MarqueeDividerColor { get; set; }
 
-    // Every colour below is #rrggbb, or null for "from the theme", which is itself null for "the
+    // Every color below is #rrggbb, or null for "from the theme", which is itself null for "the
     // screen's own".
     public string? ThemePrimaryColor { get; set; }
     public string? ThemeHighlightColor { get; set; }
@@ -267,8 +267,8 @@ public class EditVenueModel
                 : DefaultMarqueeSingerCount,
             MarqueeMessage = settings.MarqueeMessage,
             MarqueeEntryFormat = settings.MarqueeEntryFormat,
-            MarqueeBackgroundColor = OwnUnlessOldDefault(settings.MarqueeBackgroundColor, ScreenColourDefaults.MarqueeBackground),
-            MarqueeTextColor = OwnUnlessOldDefault(settings.MarqueeTextColor, ScreenColourDefaults.MarqueeText),
+            MarqueeBackgroundColor = OwnUnlessOldDefault(settings.MarqueeBackgroundColor, ScreenColorDefaults.MarqueeBackground),
+            MarqueeTextColor = OwnUnlessOldDefault(settings.MarqueeTextColor, ScreenColorDefaults.MarqueeText),
             // Zero is "the screen decides", which a number input cannot say. It shows the size the
             // screen would pick instead, and saving it back changes nothing.
             // A size saved before the three were offered shows as the nearest of them.
@@ -281,9 +281,9 @@ public class EditVenueModel
             MarqueePinLabel = settings.MarqueePinLabel,
             // Null is "the screen decides", which a number input cannot say either.
             MarqueeBackgroundOpacity = settings.MarqueeBackgroundOpacity ?? DefaultMarqueeBackgroundOpacity,
-            MarqueeSingerColor = OwnUnlessOldDefault(settings.MarqueeSingerColor, ScreenColourDefaults.MarqueeText),
-            MarqueeSongColor = OwnUnlessOldDefault(settings.MarqueeSongColor, ScreenColourDefaults.MarqueeText),
-            MarqueeDividerColor = OwnUnlessOldDefault(settings.MarqueeDividerColor, ScreenColourDefaults.MarqueeText),
+            MarqueeSingerColor = OwnUnlessOldDefault(settings.MarqueeSingerColor, ScreenColorDefaults.MarqueeText),
+            MarqueeSongColor = OwnUnlessOldDefault(settings.MarqueeSongColor, ScreenColorDefaults.MarqueeText),
+            MarqueeDividerColor = OwnUnlessOldDefault(settings.MarqueeDividerColor, ScreenColorDefaults.MarqueeText),
             ThemePrimaryColor = ScreenColours.HexOrNull(settings.ThemePrimaryColor),
             ThemeHighlightColor = ScreenColours.HexOrNull(settings.ThemeHighlightColor),
             ThemeTextColor = ScreenColours.HexOrNull(settings.ThemeTextColor),
@@ -442,7 +442,7 @@ public class EditVenueModel
     /// <summary>Whether the layout puts <paramref name="item"/> anywhere on the screen.</summary>
     public bool Places(ScreenItem item) => Layout.Find(item).Slot != ScreenSlot.Off;
 
-    // The dialog used to save the screen's own marquee colours whenever a venue was saved, a picker
+    // The dialog used to save the screen's own marquee colors whenever a venue was saved, a picker
     // having no empty state; read back, they would pin the band against the theme for good.
     private static string? OwnUnlessOldDefault(string? stored, string oldDefault)
         => ScreenColours.HexOrNull(stored) is { } own && own != oldDefault ? own : null;

@@ -23,7 +23,7 @@ const MARQUEE_LAP_MIN_SECONDS = 4;
 // A drag reports every frame, and re-tiling replaces the track's children, which restarts the scroll.
 const MARQUEE_RETILE_SETTLE_MS = 150;
 
-// Kind -> the class that colours it; 'other' and 'separator' are handled separately below.
+// Kind -> the class that colors it; 'other' and 'separator' are handled separately below.
 const MARQUEE_SEGMENT_CLASSES = { singer: 'marquee-singer', song: 'marquee-song' };
 
 /// Each band's parts and what it last drew, kept off the element so nothing else can reach them.
@@ -199,8 +199,8 @@ registerComponent('marquee', {
         optional('--marquee-singer-fg', content.singerColor);
         optional('--marquee-song-fg', content.songColor);
 
-        // A chosen divider colour draws at full strength; the default currentColor is what carries the
-        // dimming instead (see the stylesheet), so an explicit colour is not washed out by it too.
+        // A chosen divider color draws at full strength; the default currentColor is what carries the
+        // dimming instead (see the stylesheet), so an explicit color is not washed out by it too.
         optional('--marquee-sep-fg', content.dividerColor);
         optional('--marquee-sep-opacity', content.dividerColor ? '1' : null);
 

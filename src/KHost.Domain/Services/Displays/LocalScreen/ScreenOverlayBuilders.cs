@@ -6,42 +6,42 @@ using KHost.IPC.SignalR.Contracts;
 namespace KHost.Domain.Services.Displays.LocalScreen;
 
 /// <summary>What the local screen is told about the whole picture, rather than any one component:
-/// the venue's colours, where every component goes, and the moment of the night. Decides the look;
+/// the venue's colors, where every component goes, and the moment of the night. Decides the look;
 /// sends nothing. Each component's own content is its source's (<c>Components/</c>).</summary>
 public static class ScreenOverlayBuilders
 {
-    /// <summary>The venue's colours for everything drawn besides the marquee; every one null, the
+    /// <summary>The venue's colors for everything drawn besides the marquee; every one null, the
     /// screen's own, with no venue selected.</summary>
     /// <remarks>Public for the venue editor's preview, which draws the same theme.</remarks>
     public static SetScreenThemeCommand BuildScreenTheme(Venue.VenueSettings? settings)
     {
         if (settings is null) return new SetScreenThemeCommand();
 
-        var colours = settings.ResolveScreenColours();
+        var colors = settings.ResolveScreenColours();
         var card = NextSingerCardLook.Resolve(settings);
         return new SetScreenThemeCommand
         {
-            Background = colours.Background,
-            LyricsSung = colours.LyricsSung,
-            LyricsUnsung = colours.LyricsUnsung,
-            LyricsOutline = colours.LyricsOutline,
-            IntroText = colours.IntroText,
-            IntroOutline = colours.IntroOutline,
-            NextSingerText = colours.NextSingerText,
-            NextSingerName = colours.NextSingerName,
-            NextSingerPanel = colours.NextSingerPanel,
-            NextSingerPanelEdgeColour = colours.NextSingerPanelEdge,
-            NextSingerWordEdgeColour = colours.NextSingerWordEdge,
+            Background = colors.Background,
+            LyricsSung = colors.LyricsSung,
+            LyricsUnsung = colors.LyricsUnsung,
+            LyricsOutline = colors.LyricsOutline,
+            IntroText = colors.IntroText,
+            IntroOutline = colors.IntroOutline,
+            NextSingerText = colors.NextSingerText,
+            NextSingerName = colors.NextSingerName,
+            NextSingerPanel = colors.NextSingerPanel,
+            NextSingerPanelEdgeColor = colors.NextSingerPanelEdge,
+            NextSingerWordEdgeColor = colors.NextSingerWordEdge,
             NextSingerPanelOpacity = card.PanelOpacity,
             NextSingerPanelBlur = card.PanelBlur,
             NextSingerPanelEdge = card.PanelEdge,
             NextSingerWordEdge = card.WordEdge,
             NextSingerFullStrengthLines = card.FullStrengthLines,
             NextSingerNameSize = card.NameSize,
-            BreakMusicCardText = colours.BreakMusicCardText,
-            BreakMusicCardBackground = colours.BreakMusicCardBackground,
-            QrCodeFrame = colours.QrCodeFrame,
-            QrCodeCaption = colours.QrCodeCaption,
+            BreakMusicCardText = colors.BreakMusicCardText,
+            BreakMusicCardBackground = colors.BreakMusicCardBackground,
+            QrCodeFrame = colors.QrCodeFrame,
+            QrCodeCaption = colors.QrCodeCaption,
         };
     }
 

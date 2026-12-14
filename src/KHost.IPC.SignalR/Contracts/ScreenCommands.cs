@@ -233,10 +233,10 @@ public sealed class ShowNextSingerCommand : ScreenCommandBase
     public SetVisualiserCommand? Visualiser { get; init; }
 }
 
-/// <summary>What one run of marquee text is, so the screen can colour it without knowing karaoke.</summary>
+/// <summary>What one run of marquee text is, so the screen can color it without knowing karaoke.</summary>
 public enum MarqueeSegmentKind
 {
-    /// <summary>Template punctuation and literal text; drawn in the band's own text colour.</summary>
+    /// <summary>Template punctuation and literal text; drawn in the band's own text color.</summary>
     Other,
 
     /// <summary>A singer's name.</summary>
@@ -316,7 +316,7 @@ public sealed class ScreenLyricProgress
 }
 
 /// <summary>One singer's stretches of the song, as the console's lanes draw them.</summary>
-/// <param name="Color">The singer's colour as <c>#rrggbb</c>, or null for the screen's own.</param>
+/// <param name="Color">The singer's color as <c>#rrggbb</c>, or null for the screen's own.</param>
 /// <param name="Spans">The stretches sung, in time order and never overlapping.</param>
 public sealed record ScreenLyricLane(string? Color, IReadOnlyList<ScreenSungSpan> Spans);
 
@@ -330,7 +330,7 @@ public sealed record ScreenSungSpan(double StartSeconds, double EndSeconds);
 /// exactly one of <see cref="PresetName"/>, <see cref="PresetUrl"/>, <see cref="BuiltIn"/> and
 /// <see cref="VideoUrl"/> says what to draw; a preset the screen cannot resolve leaves black.
 /// <see cref="Brightness"/> and <see cref="Saturation"/> apply to a video too; <see cref="BarCount"/>,
-/// <see cref="Colour"/>, <see cref="Sensitivity"/> and <see cref="LevelsUrl"/> do not.</remarks>
+/// <see cref="Color"/>, <see cref="Sensitivity"/> and <see cref="LevelsUrl"/> do not.</remarks>
 public sealed class SetVisualiserCommand : ScreenCommandBase
 {
     /// <summary>False takes it down and leaves black behind the words.</summary>
@@ -345,11 +345,11 @@ public sealed class SetVisualiserCommand : ScreenCommandBase
     /// <summary>How many bars a built-in bar style draws.</summary>
     public int BarCount { get; init; } = VisualisationEntry.DefaultBarCount;
 
-    /// <summary>How a built-in drawing is coloured.</summary>
-    public VisualiserColourScheme ColourScheme { get; init; }
+    /// <summary>How a built-in drawing is colored.</summary>
+    public VisualiserColourScheme ColorScheme { get; init; }
 
-    /// <summary>The colour for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>.</summary>
-    public string? Colour { get; init; }
+    /// <summary>The color for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>.</summary>
+    public string? Color { get; init; }
 
     /// <summary>Where an imported preset's file is fetched from.</summary>
     /// <remarks>Changes when the file is re-imported, so the same URL again keeps the picture
@@ -359,7 +359,7 @@ public sealed class SetVisualiserCommand : ScreenCommandBase
     /// <summary>Percent of the preset's own brightness.</summary>
     public int Brightness { get; init; } = 100;
 
-    /// <summary>Percent of the preset's own colour.</summary>
+    /// <summary>Percent of the preset's own color.</summary>
     public int Saturation { get; init; } = 100;
 
     /// <summary>How hard the picture reacts to the music, in percent, whatever it is listening to.</summary>
@@ -374,15 +374,15 @@ public sealed class SetVisualiserCommand : ScreenCommandBase
     /// <summary>A video the screen plays muted and looping in place of a preset, from its start each song.</summary>
     public string? VideoUrl { get; init; }
 
-    /// <summary>The venue's main, light and dark colours, each <c>#rrggbb</c>, for a built-in that
-    /// respects the venue's theme; it draws in these in place of <see cref="ColourScheme"/>. Null
-    /// draws in <see cref="ColourScheme"/>.</summary>
+    /// <summary>The venue's main, light and dark colors, each <c>#rrggbb</c>, for a built-in that
+    /// respects the venue's theme; it draws in these in place of <see cref="ColorScheme"/>. Null
+    /// draws in <see cref="ColorScheme"/>.</summary>
     public IReadOnlyList<string>? VenuePalette { get; init; }
 }
 
-/// <summary>The colours the venue gives everything the screen draws besides the marquee, sent
+/// <summary>The colors the venue gives everything the screen draws besides the marquee, sent
 /// whole on connect and whenever the venue moves.</summary>
-/// <remarks>Each is <c>#rrggbb</c>, or null for the screen's own. Lyric colours apply only where a
+/// <remarks>Each is <c>#rrggbb</c>, or null for the screen's own. Lyric colors apply only where a
 /// song's timing names none.</remarks>
 public sealed class SetScreenThemeCommand : ScreenCommandBase
 {
@@ -414,10 +414,10 @@ public sealed class SetScreenThemeCommand : ScreenCommandBase
     public string? NextSingerPanel { get; init; }
 
     /// <summary>The line round the "Up next" card's panel.</summary>
-    public string? NextSingerPanelEdgeColour { get; init; }
+    public string? NextSingerPanelEdgeColor { get; init; }
 
     /// <summary>The edge round each of the "Up next" card's words.</summary>
-    public string? NextSingerWordEdgeColour { get; init; }
+    public string? NextSingerWordEdgeColor { get; init; }
 
     /// <summary>How solid the "Up next" card's panel is, 0–100.</summary>
     public int NextSingerPanelOpacity { get; init; } = 62;
@@ -600,19 +600,19 @@ public sealed class MarqueeContent : ScreenComponentContent
     /// <summary>The venue's own line, e.g. a drink special. Null shows only singers.</summary>
     public string? Message { get; init; }
 
-    /// <summary>Null leaves the screen's own default; sent as CSS colours for the screen to draw with.</summary>
+    /// <summary>Null leaves the screen's own default; sent as CSS colors for the screen to draw with.</summary>
     public string? BackgroundColor { get; init; }
 
-    /// <summary>Null leaves the screen's own default; sent as CSS colours for the screen to draw with.</summary>
+    /// <summary>Null leaves the screen's own default; sent as CSS colors for the screen to draw with.</summary>
     public string? TextColor { get; init; }
 
-    /// <summary>Colours a <see cref="MarqueeSegmentKind.Singer"/> run; null takes <see cref="TextColor"/>.</summary>
+    /// <summary>Colors a <see cref="MarqueeSegmentKind.Singer"/> run; null takes <see cref="TextColor"/>.</summary>
     public string? SingerColor { get; init; }
 
-    /// <summary>Colours a <see cref="MarqueeSegmentKind.Song"/> run; null takes <see cref="TextColor"/>.</summary>
+    /// <summary>Colors a <see cref="MarqueeSegmentKind.Song"/> run; null takes <see cref="TextColor"/>.</summary>
     public string? SongColor { get; init; }
 
-    /// <summary>Colours the divider glyph; null leaves the screen's own dimmed default.</summary>
+    /// <summary>Colors the divider glyph; null leaves the screen's own dimmed default.</summary>
     public string? DividerColor { get; init; }
 
     /// <summary>The divider glyph resolved host-side from the venue's chosen shape; null or empty
@@ -620,7 +620,7 @@ public sealed class MarqueeContent : ScreenComponentContent
     /// for the divider the screen draws of its own accord before <see cref="Message"/>.</summary>
     public string? DividerGlyph { get; init; }
 
-    /// <summary>Percent of the band that is colour rather than picture; null leaves the screen's
+    /// <summary>Percent of the band that is color rather than picture; null leaves the screen's
     /// own default.</summary>
     public int? BackgroundOpacityPercent { get; init; }
 

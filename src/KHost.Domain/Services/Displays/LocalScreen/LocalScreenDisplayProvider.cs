@@ -174,7 +174,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         // The words go again for the lyric bar, which rides them and follows the layout. Only the bar
         // can have moved, so the words already read are sent, not read again on every editor step.
         _subscriptions.Add(broker.Subscribe<ScreenLayoutDraftChanged>((_, _) => ReplaceTimedLyricsAsync(readAgain: false)));
-        // The venue's colours fill in what a song's timing leaves unset, so the words on screen are read again.
+        // The venue's colors fill in what a song's timing leaves unset, so the words on screen are read again.
         _subscriptions.Add(broker.Subscribe<SelectedVenueChanged>((_, _) => ReplaceTimedLyricsAsync()));
 
         // Each component hears what moves it; this only redraws the one that asked.
@@ -776,14 +776,14 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         else if (overlays.HasFlag(Overlay.IdleCard))
             await DrawPictureAsync(PictureCause.VenueChanged, venue);
 
-        // Ahead of what it colours, so a screen that has just joined draws them in the venue's colours.
+        // Ahead of what it colors, so a screen that has just joined draws them in the venue's colors.
         if (overlays.HasFlag(Overlay.Theme))
         {
             try { await SendOverlayAsync(ScreenOverlayBuilders.BuildScreenTheme(await venue.SettingsAsync())); }
-            catch (Exception ex) { _logger.LogWarning(ex, "Could not send the venue's colours to the screen"); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Could not send the venue's colors to the screen"); }
         }
 
-        // After the picture and the colours it sits on and is drawn in. Sent as it was, so a card's
+        // After the picture and the colors it sits on and is drawn in. Sent as it was, so a card's
         // visualisation does not take another turn in the rotation.
         if (overlays.HasFlag(Overlay.Connected) && _card is { } card)
             await SendAsync(card);
@@ -1068,7 +1068,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         /// <summary>Whether the playing song gets a visualiser; its own load decides it first.</summary>
         Visualiser = 16,
 
-        /// <summary>The venue's colours for everything drawn besides the marquee.</summary>
+        /// <summary>The venue's colors for everything drawn besides the marquee.</summary>
         Theme = 32,
 
         /// <summary>Where every component goes on the screen.</summary>

@@ -46,15 +46,15 @@ public class StreamMediaPlayerVisualiserTests
     {
         _player.SetVisualiser(new SetVisualiserCommand
         {
-            Enabled = true, BuiltIn = "spectrum-bars", BarCount = 16, ColourScheme = VisualiserColourScheme.Theme, Colour = "#abcdef",
+            Enabled = true, BuiltIn = "spectrum-bars", BarCount = 16, ColorScheme = VisualiserColourScheme.Theme, Color = "#abcdef",
         });
 
         var message = JsonDocument.Parse(Assert.Single(_sentToPage)).RootElement;
 
         Assert.Equal("spectrum-bars", message.GetProperty("builtIn").GetString());
         Assert.Equal(16, message.GetProperty("barCount").GetInt32());
-        Assert.Equal("theme", message.GetProperty("colourScheme").GetString());
-        Assert.Equal("#abcdef", message.GetProperty("colour").GetString());
+        Assert.Equal("theme", message.GetProperty("colorScheme").GetString());
+        Assert.Equal("#abcdef", message.GetProperty("color").GetString());
     }
 
     [Theory]

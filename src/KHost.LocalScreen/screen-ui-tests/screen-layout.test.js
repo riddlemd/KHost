@@ -457,7 +457,7 @@ test('screenPage_NoEdgeMargin_IsFlushWithTheEdge', () => {
     assert.deepEqual([...new Set(fallbacks)], ['0'], 'every edge falls back to flush');
 });
 
-test('createScreenLayout_Theme_RedrawsTheLyricBarInTheVenuesSungColour', () => {
+test('createScreenLayout_Theme_RedrawsTheLyricBarInTheVenuesSungColor', () => {
     const screen = loadScreen();
     const { layout, setClock } = layoutOn(screen);
     const bar = layout.element('lyric-progress');
@@ -471,7 +471,7 @@ test('createScreenLayout_Theme_RedrawsTheLyricBarInTheVenuesSungColour', () => {
     layout.setContent('lyric-progress', { ...bars, lanes });
 
     const [canvas] = bar.children;
-    assert.ok(canvas.fills.includes('#ff8800'), 'a lane with no colour of its own takes the venue\'s');
+    assert.ok(canvas.fills.includes('#ff8800'), 'a lane with no color of its own takes the venue\'s');
 });
 
 test('createScreenLayout_PlacedListener_HearsEveryPass', () => {

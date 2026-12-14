@@ -303,10 +303,10 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Null(_configuration["Playback:DefaultBackingVolume"]);
     }
 
-    // --- Colour-blind friendly lyrics ---
+    // --- Color-blind friendly lyrics ---
 
     [Fact]
-    public async Task RunAsync_ColourBlindFriendlyOn_TurnsItOnAtEveryVenue_ThenForgetsIt()
+    public async Task RunAsync_ColorBlindFriendlyOn_TurnsItOnAtEveryVenue_ThenForgetsIt()
     {
         await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "ColorBlindFriendlyLyrics": true, "LeadInGraceSeconds": 5 } }""");
 
@@ -337,7 +337,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Theory]
     [InlineData("false")]
     [InlineData("sometimes")]
-    public async Task RunAsync_OffOrAnUnreadableColourBlindSetting_IsForgottenWithoutTouchingAVenue(string saved)
+    public async Task RunAsync_OffOrAnUnreadableColorBlindSetting_IsForgottenWithoutTouchingAVenue(string saved)
     {
         await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "ColorBlindFriendlyLyrics": "{{saved}}" } }""");
 
@@ -350,7 +350,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
 
     /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
     [Fact]
-    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheColourBlindSettingForTheNextStart()
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheColorBlindSettingForTheNextStart()
     {
         await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "ColorBlindFriendlyLyrics": true } }""");
         _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));

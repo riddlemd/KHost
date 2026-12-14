@@ -140,7 +140,7 @@ public static class ScreenPreviewMessages
 
     private static Venue.VenueSettings SettingsOf(EditVenueModel model)
     {
-        // What Save would write, so the preview resolves colours the one way every display does.
+        // What Save would write, so the preview resolves colors the one way every display does.
         var venue = new Venue { Name = model.Name };
         model.ApplyTo(venue);
         return venue.Settings;
@@ -198,7 +198,7 @@ public static class ScreenPreviewMessages
 
     private static MarqueeContent Marquee(Venue.VenueSettings settings, string? hostName)
     {
-        var colours = settings.ResolveScreenColours();
+        var colors = settings.ResolveScreenColours();
         var glyph = MarqueeEntrySegmenter.ResolveGlyph(settings.MarqueeDividerShape);
 
         var entries = new List<MarqueeSegment>();
@@ -216,11 +216,11 @@ public static class ScreenPreviewMessages
             Entries = entries,
             // The made-up queue has one song per singer.
             Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count, SampleQueue.Count, hostName),
-            BackgroundColor = colours.MarqueeBackground,
-            TextColor = colours.MarqueeText,
-            SingerColor = colours.MarqueeSinger,
-            SongColor = colours.MarqueeSong,
-            DividerColor = colours.MarqueeDivider,
+            BackgroundColor = colors.MarqueeBackground,
+            TextColor = colors.MarqueeText,
+            SingerColor = colors.MarqueeSinger,
+            SongColor = colors.MarqueeSong,
+            DividerColor = colors.MarqueeDivider,
             DividerGlyph = glyph,
             BackgroundOpacityPercent = settings.MarqueeBackgroundOpacity,
             FontSizePixels = settings.MarqueeFontSizePixels,

@@ -141,12 +141,12 @@ function runEq(style, { perFrame, keep = EQ_KEPT_FRAMES, made = [] } = {}) {
     const canvas = recordingCanvas(log, 'eq', { width: 1280, height: 720 });
     const eq = screen.createEqVisualiser(canvas, { seed: 1234, createCanvas });
     eq.setStyle(style);
-    eq.setOptions({ barCount: 32, colourScheme: 'classic' });
+    eq.setOptions({ barCount: 32, colorScheme: 'classic' });
 
     const frames = {};
     for (let k = 0; k < EQ_FRAMES; k++) {
-        if (k === 20) eq.setOptions({ barCount: 64, colourScheme: 'single', colour: '#ff8800' });
-        if (k === 30) eq.setOptions({ barCount: 64, colourScheme: 'theme' });
+        if (k === 20) eq.setOptions({ barCount: 64, colorScheme: 'single', color: '#ff8800' });
+        if (k === 30) eq.setOptions({ barCount: 64, colorScheme: 'theme' });
         if (k === 40) { canvas.width = 640; canvas.height = 360; }
         if (k === 50) eq.setOptions({ barCount: 16, palette: ['#112233', '#a0c0e0', '#301020'] });
 
@@ -231,8 +231,8 @@ const LYRICS = {
 const LYRIC_TIMES = [null, 0, 0.5, 1.2, 2.5, 3.2, 3.6, 3.9, 4.2, 4.7, 5.5, 6.1, 6.5, 6.9, 7.3, 8, 8.8, 9.5, 10.2, 11.2, 12.2,
     12.8, 14.2, 15, 15.6, 16.1, 16.4, 17, 17.6, 18.3, 18.9, 19.7, 20.5, 21.5, 23];
 
-/// Runs the overlay over LYRIC_TIMES, one frame each, with the venue's colours changing and the
-/// window resizing part way, so a layout or colour cache has to notice each.
+/// Runs the overlay over LYRIC_TIMES, one frame each, with the venue's colors changing and the
+/// window resizing part way, so a layout or color cache has to notice each.
 function runLyrics({ rightToLeft = false, perFrame } = {}) {
     const screen = loadScreen();
     const pending = [];
@@ -246,9 +246,9 @@ function runLyrics({ rightToLeft = false, perFrame } = {}) {
 
     const frames = [];
     LYRIC_TIMES.forEach((t, k) => {
-        if (k === 12) overlay.setColours({ sung: '#00ff88', unsung: '#eeeeaa', outline: '#202040' });
+        if (k === 12) overlay.setColors({ sung: '#00ff88', unsung: '#eeeeaa', outline: '#202040' });
         if (k === 24) { canvas.clientWidth = 960; canvas.clientHeight = 720; }
-        if (k === 30) overlay.setColours({});
+        if (k === 30) overlay.setColors({});
         now = t;
         log.ops = [];
         log.counts = {};

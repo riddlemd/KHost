@@ -5,7 +5,7 @@ using KHost.IPC.SignalR.Contracts;
 
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 
-/// <summary>One upcoming turn split into coloured runs that read exactly as the plain marquee text.</summary>
+/// <summary>One upcoming turn split into colored runs that read exactly as the plain marquee text.</summary>
 public class MarqueeEntrySegmenterTests
 {
     private static readonly UpNextEntry Turn = new() { Position = 2, Singer = "Ann", Title = "Jolene", Artist = "Dolly Parton" };
@@ -67,7 +67,7 @@ public class MarqueeEntrySegmenterTests
         Assert.Equal([(name, MarqueeSegmentKind.Singer)], runs);
     }
 
-    /// <summary>The coloured runs and the plain wording can only ever differ in colour.</summary>
+    /// <summary>The colored runs and the plain wording can only ever differ in color.</summary>
     [Theory]
     [InlineData(null)]
     [InlineData("{position}. {singer}: {song} - {artist}")]

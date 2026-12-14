@@ -55,7 +55,7 @@ public class NextSingerCardLookTests
     /// <summary>The panel's edge follows the theme's text and the words' edge its shadow, until the
     /// venue sets its own.</summary>
     [Fact]
-    public void EdgeColours_FollowTheTheme_UntilSet()
+    public void EdgeColors_FollowTheTheme_UntilSet()
     {
         var settings = new Venue.VenueSettings { ThemeTextColor = "#eeeeee", ThemeShadowColor = "#111111" };
         var themed = settings.ResolveScreenColours();

@@ -94,12 +94,12 @@ public class VisualisationLooksTests
         => Assert.Equal(VisualiserColourScheme.Single, Held(shape, l => l.ColourScheme = VisualiserColourScheme.Single).ColourScheme);
 
     [Theory, MemberData(nameof(Shapes))]
-    public void CopyWithinRangesTo_AColour_IsLowercased(string shape)
+    public void CopyWithinRangesTo_AColor_IsLowercased(string shape)
         => Assert.Equal("#ab12cd", Held(shape, l => l.Colour = "#AB12CD").Colour);
 
-    /// <summary>The same reading of a colour as the venue's own colours, which keep a padded one.</summary>
+    /// <summary>The same reading of a color as the venue's own colors, which keep a padded one.</summary>
     [Theory, MemberData(nameof(Shapes))]
-    public void CopyWithinRangesTo_AColourWithSpacesAround_IsKeptTrimmed(string shape)
+    public void CopyWithinRangesTo_AColorWithSpacesAround_IsKeptTrimmed(string shape)
         => Assert.Equal("#ab12cd", Held(shape, l => l.Colour = " #AB12CD ").Colour);
 
     [Theory]
@@ -109,8 +109,8 @@ public class VisualisationLooksTests
     [InlineData("background", "1234567")]
     [InlineData("entry", "#gg0000")]
     [InlineData("background", "#gg0000")]
-    public void CopyWithinRangesTo_AColourNotHex_IsTheDefault(string shape, string colour)
-        => Assert.Equal(VisualisationEntry.DefaultColour, Held(shape, l => l.Colour = colour).Colour);
+    public void CopyWithinRangesTo_AColorNotHex_IsTheDefault(string shape, string color)
+        => Assert.Equal(VisualisationEntry.DefaultColour, Held(shape, l => l.Colour = color).Colour);
 
     [Fact]
     public void BackgroundWithinRanges_Null_IsNull()

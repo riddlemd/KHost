@@ -148,7 +148,7 @@
                 const names = nameEls.length ? nameEls.map(textOf).join(' ') : els.map(textOf).join(' ');
                 const notes = els.map((e) => [...e.querySelectorAll(NOTES)].map((n) => n.textContent).join(' ')
                     + (e.classList.contains('kh-app-settings__description') ? ' ' + e.textContent : '')).join(' ');
-                // The group a row sits in (Colours › Marquee) names it as its section does.
+                // The group a row sits in (Colors › Marquee) names it as its section does.
                 const groupTitle = els[0].closest('.kh-venue-settings-group')?.querySelector('.kh-venue-settings-group__title');
                 return { els, nameEls: nameEls.length ? nameEls : els, group: groupTitle ? groupTitle.textContent : '', names, notes };
             });

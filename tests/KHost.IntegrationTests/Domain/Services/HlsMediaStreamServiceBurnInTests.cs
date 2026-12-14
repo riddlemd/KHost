@@ -50,7 +50,7 @@ public class HlsMediaStreamServiceBurnInTests : IDisposable
 
         // The line's box is 40..600 x 120..240 in the lyrics' 640x360, so 80..1200 x 240..480 at 720p.
         var region = new SKRectI(80, 240, 1200, 480);
-        Assert.True(Count(sung, region, IsSung) > 2000, "no sung colour where the line is, once it was sung");
+        Assert.True(Count(sung, region, IsSung) > 2000, "no sung color where the line is, once it was sung");
         Assert.Equal(0, Count(sung, Outside(region), IsSung));
         Assert.Equal(0, Count(waiting, region, IsSung));
         Assert.True(Count(waiting, region, IsWaiting) > 2000, "the line was not on screen ahead of being sung");

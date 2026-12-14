@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace KHost.UserInterface.Models;
 
 /// <summary>The host's sound board: one for the whole machine, played only on this computer.</summary>
@@ -33,8 +35,8 @@ public sealed class SoundBoard
         ? code["Digit".Length..]
         : KeyCodes[slot]["Key".Length..];
 
-    /// <summary>The colours a pad can take; the first is a new pad's.</summary>
-    public static readonly IReadOnlyList<string> Colours =
+    /// <summary>The colors a pad can take; the first is a new pad's.</summary>
+    public static readonly IReadOnlyList<string> Colors =
         ["#e0483c", "#c78a1c", "#22a06b", "#3f8f8f", "#1d9bc4", "#5267c9", "#7b5cd6", "#d64b9a"];
 
     public List<SoundBoardPad> Pads { get; set; } = [];
@@ -48,7 +50,7 @@ public sealed class SoundBoard
             Slot = sound.Slot,
             Name = sound.Name,
             Clip = sound.File,
-            Colour = Colours[sound.Colour],
+            Color = Colors[sound.Color],
             Volume = sound.Volume,
         })],
     };
@@ -74,7 +76,7 @@ public sealed class SongPads
     public List<SoundBoardPad> Pads { get; set; } = [];
 }
 
-/// <summary>One pad: a name, a colour and an audio row of the library.</summary>
+/// <summary>One pad: a name, a color and an audio row of the library.</summary>
 public sealed class SoundBoardPad
 {
     public int Slot { get; set; }
@@ -99,7 +101,10 @@ public sealed class SoundBoardPad
     /// itself can no longer be asked.</summary>
     public string? PluginName { get; set; }
 
-    public string Colour { get; set; } = SoundBoard.Colours[0];
+    /// <summary>Kept in <c>sound-board.json</c> as <c>colour</c>, the key boards were saved with
+    /// before the code said "color".</summary>
+    [JsonPropertyName("colour")]
+    public string Color { get; set; } = SoundBoard.Colors[0];
 
     /// <summary>0 to 1: how loud this pad plays.</summary>
     public double Volume { get; set; } = DefaultVolume;
@@ -114,7 +119,7 @@ public sealed class SoundBoardPad
 
     public SoundBoardPad Copy() => new()
     {
-        Slot = Slot, Name = Name, MediaId = MediaId, Clip = Clip, Colour = Colour, Volume = Volume,
+        Slot = Slot, Name = Name, MediaId = MediaId, Clip = Clip, Color = Color, Volume = Volume,
         PluginId = PluginId, PluginSound = PluginSound, PluginName = PluginName,
     };
 }
@@ -124,7 +129,7 @@ public sealed class SoundBoardPad
 /// <remarks>The files are level-matched (their loudest moments, EBU R128 momentary, at about
 /// -8.4 LUFS) and loud: half volume is what a room with music playing needs, so every built-in
 /// starts at <see cref="BuiltInSounds.LevelledVolume"/> with the top half left for the host.</remarks>
-public sealed record BuiltInSound(string File, string Name, int Slot, int Colour, double Volume = BuiltInSounds.LevelledVolume);
+public sealed record BuiltInSound(string File, string Name, int Slot, int Color, double Volume = BuiltInSounds.LevelledVolume);
 
 public static class BuiltInSounds
 {

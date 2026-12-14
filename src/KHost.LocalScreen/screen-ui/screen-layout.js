@@ -140,7 +140,7 @@ function createScreenLayout({
     }
     let placedListener = null;
 
-    // What a component's own say needs: the theme's colours, the song clock, and a way to ask for
+    // What a component's own say needs: the theme's colors, the song clock, and a way to ask for
     // another pass when it finds out by itself that it has nothing to show (a logo that will not load).
     const ctx = {
         doc,
@@ -393,7 +393,7 @@ function createScreenLayout({
             apply();
         },
 
-        /// The venue's colours (the `screen-theme` message): every component is redrawn with them.
+        /// The venue's colors (the `screen-theme` message): every component is redrawn with them.
         setTheme(message) {
             ctx.theme = message || {};
             for (const slot of slots.values()) {

@@ -228,8 +228,8 @@
             text-align: right;
         }
 
-        // A native colour input paints its swatch inside the control's own padding, so the text-input
-        // sizing above leaves a sliver of colour in a wide box; sized to the swatch, padding taken back.
+        // A native color input paints its swatch inside the control's own padding, so the text-input
+        // sizing above leaves a sliver of color in a wide box; sized to the swatch, padding taken back.
         .kh-form-check-input {
             margin: 0;
             flex-shrink: 0;
@@ -251,7 +251,7 @@
             > .kh-form-select,
             > .kh-venue-settings__picker,
             > .kh-venue-qr-codes__source,
-            > .kh-themed-colour,
+            > .kh-themed-color,
             > .kh-input-affix,
             > .kh-media-picker {
                 flex: 0 0 var(--kh-venue-control-width);

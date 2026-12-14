@@ -219,7 +219,7 @@ public class VisualisationPlaylistRepositoryTests : IDisposable
         Assert.All(entries, e => Assert.True(e.RespectsVenueTheme, e.PresetName));
     }
 
-    /// <summary>On upgrade a host's own entries keep the colours they were given; the shipped ones,
+    /// <summary>On upgrade a host's own entries keep the colors they were given; the shipped ones,
     /// having none of their own to keep, take the venue's.</summary>
     [Fact]
     public async Task Migrate_ADatabaseFromBeforeVenueThemes_TurnsItOnForTheShippedPlaylistsOnly()

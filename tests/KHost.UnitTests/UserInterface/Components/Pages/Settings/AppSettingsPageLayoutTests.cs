@@ -110,7 +110,7 @@ public class AppSettingsPageLayoutTests : BunitContext
     [Theory]
     [InlineData("stop-fade")]
     [InlineData("backing-vocal-volume")]
-    [InlineData("colour-blind-lyrics")]
+    [InlineData("color-blind-lyrics")]
     [InlineData("estimated-wait-rounding")]
     [InlineData("estimated-wait-gap")]
     [InlineData("default-search-mode")]

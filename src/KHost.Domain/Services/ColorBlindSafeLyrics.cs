@@ -2,17 +2,17 @@ using KHost.Abstractions.Models;
 
 namespace KHost.Domain.Services;
 
-/// <summary>Moves apart the colours of timed lyrics that a colour-blind viewer would take for one
+/// <summary>Moves apart the colors of timed lyrics that a color-blind viewer would take for one
 /// another: a singer's sung and unsung words, and two singers' words on screen together.</summary>
-/// <remarks>Applied to the timing itself, so the screen and the burn-in draw the same colours from
-/// the same data. A song with nothing at risk comes back as the same instance, and a colour that is
+/// <remarks>Applied to the timing itself, so the screen and the burn-in draw the same colors from
+/// the same data. A song with nothing at risk comes back as the same instance, and a color that is
 /// fine keeps its hue: only lightness moves, so a duet still looks like the one its media chose.</remarks>
 public static class ColorBlindSafeLyrics
 {
-    /// <summary>Below this CIEDE2000 difference, under some sight, two colours may be taken for one.</summary>
+    /// <summary>Below this CIEDE2000 difference, under some sight, two colors may be taken for one.</summary>
     public const double RiskDeltaE = 10;
 
-    /// <summary>Below this WCAG contrast, lightness alone does not tell two colours apart.</summary>
+    /// <summary>Below this WCAG contrast, lightness alone does not tell two colors apart.</summary>
     public const double RiskContrast = 1.5;
 
     /// <summary>A fix aims past the risk line, so a moved pair is not left on its edge.</summary>
@@ -21,7 +21,7 @@ public static class ColorBlindSafeLyrics
     /// <inheritdoc cref="FixedDeltaE"/>
     public const double FixedContrast = 1.6;
 
-    /// <summary>No colour is darkened below this luminance: 4.5:1 against the black outline.</summary>
+    /// <summary>No color is darkened below this luminance: 4.5:1 against the black outline.</summary>
     public const double LuminanceFloor = 0.175;
 
     private const int MaxPasses = 4;
@@ -29,7 +29,7 @@ public static class ColorBlindSafeLyrics
     private const double Step = 0.01;
     private const double FallbackTintLightness = 0.93;
 
-    // The drawers' own fallbacks: a page naming no colour is seen in these.
+    // The drawers' own fallbacks: a page naming no color is seen in these.
     internal static readonly LyricColor ThemeActive = new(0x85, 0x58, 0xFA);
     internal static readonly LyricColor ThemeInactive = new(0xFF, 0xFF, 0xFF);
 
@@ -44,11 +44,11 @@ public static class ColorBlindSafeLyrics
 
     private readonly record struct Constraint(Job Job, string X, int XIndex, string Y, int YIndex);
 
-    /// <summary>The lyrics with any colours at risk moved apart, or <paramref name="lyrics"/>
+    /// <summary>The lyrics with any colors at risk moved apart, or <paramref name="lyrics"/>
     /// itself when none are.</summary>
     public static TimedLyrics Separate(TimedLyrics lyrics)
     {
-        // A voice is known by the colours of its first page; the media gives each singer one pair.
+        // A voice is known by the colors of its first page; the media gives each singer one pair.
         var voices = new List<string>();
         var original = new Dictionary<string, (LyricColor Active, LyricColor Inactive)>(StringComparer.Ordinal);
         foreach (var page in lyrics.Pages)
@@ -104,7 +104,7 @@ public static class ColorBlindSafeLyrics
         return changed ? lyrics with { Pages = pages, CountIns = countIns } : lyrics;
     }
 
-    /// <summary>Whether a viewer with any of the simulated sights may take one colour for the other.</summary>
+    /// <summary>Whether a viewer with any of the simulated sights may take one color for the other.</summary>
     internal static bool IsAtRisk(LyricColor a, LyricColor b) => AnySightBelow(a, b, RiskDeltaE, RiskContrast);
 
     /// <summary>Lightens <paramref name="up"/> to white first, then darkens <paramref name="down"/>
@@ -151,7 +151,7 @@ public static class ColorBlindSafeLyrics
         Constraint[] constraints =
         [
             .. voices.Select(v => new Constraint(Job.Wipe, v, 0, v, 1)),
-            // Two voices the media gave the same colour are meant to read as one singer, so they are
+            // Two voices the media gave the same color are meant to read as one singer, so they are
             // never pushed apart.
             .. together.SelectMany(p => new[] { new Constraint(Job.Sung, p.Item1, 0, p.Item2, 0), new Constraint(Job.Unsung, p.Item1, 1, p.Item2, 1) })
                 .Where(c => palette[c.X][c.XIndex] != palette[c.Y][c.YIndex]),
@@ -169,9 +169,9 @@ public static class ColorBlindSafeLyrics
 
                 var ((upVoice, upIndex), (downVoice, downIndex)) = c.Job switch
                 {
-                    // Unsung words brighten; the sung colour gives way, as the saturated one of the two.
+                    // Unsung words brighten; the sung color gives way, as the saturated one of the two.
                     Job.Wipe => ((c.Y, 1), (c.X, 0)),
-                    // The tint that darkens is the voice whose own sung colour is darker: most room above its wipe.
+                    // The tint that darkens is the voice whose own sung color is darker: most room above its wipe.
                     Job.Unsung => Order(ColorVision.Luminance(palette[c.X][0]), c.X, ColorVision.Luminance(palette[c.Y][0]), c.Y) > 0
                         ? ((c.X, 1), (c.Y, 1))
                         : ((c.Y, 1), (c.X, 1)),
@@ -191,7 +191,7 @@ public static class ColorBlindSafeLyrics
         return Fallback(voices);
     }
 
-    /// <summary>Luminance first, then the voice's name, so equal colours still pick the same one every time.</summary>
+    /// <summary>Luminance first, then the voice's name, so equal colors still pick the same one every time.</summary>
     private static int Order(double luminanceA, string voiceA, double luminanceB, string voiceB) =>
         luminanceA != luminanceB ? luminanceA.CompareTo(luminanceB) : string.CompareOrdinal(voiceA, voiceB);
 
@@ -205,8 +205,8 @@ public static class ColorBlindSafeLyrics
     private static (LyricColor Active, LyricColor Inactive) Resolve(LyricColor? active, LyricColor? inactive) =>
         (active ?? ThemeActive, inactive ?? ThemeInactive);
 
-    /// <summary>The new pair for colours that repeat a voice's own, or null for colours that do not.</summary>
-    /// <remarks>An unset colour that did not move stays unset, so the theme still owns it.</remarks>
+    /// <summary>The new pair for colors that repeat a voice's own, or null for colors that do not.</summary>
+    /// <remarks>An unset color that did not move stays unset, so the theme still owns it.</remarks>
     private static (LyricColor? Active, LyricColor? Inactive)? Rewrite(
         LyricColor? active, LyricColor? inactive, (LyricColor Active, LyricColor Inactive) original, LyricColor[] chosen)
     {

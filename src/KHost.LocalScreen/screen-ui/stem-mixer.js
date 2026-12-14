@@ -134,7 +134,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
     edge.connect(song);
 
     // Opened only for a boost, and in the path only while there is one: at or under 100 nothing
-    // can clip, and a compressor left in would still colour the loudest peaks.
+    // can clip, and a compressor left in would still color the loudest peaks.
     let limiter = null;
     let limited = null;
 

@@ -11,11 +11,11 @@ using NSubstitute.ExceptionExtensions;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>The header's shortcut to the venue's colour-blind friendly lyrics: it shows what is in
+/// <summary>The header's shortcut to the venue's color-blind friendly lyrics: it shows what is in
 /// effect and saves what it shows, through the selected venue.</summary>
 public class ColorBlindLyricsToggleTests : BunitContext
 {
-    private const string Toggle = "button[aria-label='Colour-blind friendly lyrics']";
+    private const string Toggle = "button[aria-label='Color-blind friendly lyrics']";
 
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
@@ -87,7 +87,7 @@ public class ColorBlindLyricsToggleTests : BunitContext
         await cut.Find(Toggle).ClickAsync(new());
 
         Assert.Equal("false", cut.Find(Toggle).GetAttribute("aria-pressed"));
-        _flash.Received(1).Show("Colour-blind friendly lyrics could not be saved.", FlashType.Warning);
+        _flash.Received(1).Show("Color-blind friendly lyrics could not be saved.", FlashType.Warning);
     }
 
     /// <summary>With no venue there is nowhere to keep it: the button stays, greyed out, saying why.</summary>

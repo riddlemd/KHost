@@ -36,21 +36,21 @@ public enum VisualiserPresetSource
     Imported = 1,
 
     /// <summary>One of the host's own drawings (a spectrum analyser, meters), drawn without a
-    /// preset; <see cref="VisualisationEntry.BarCount"/> and the colour settings apply to these only.</summary>
+    /// preset; <see cref="VisualisationEntry.BarCount"/> and the color settings apply to these only.</summary>
     BuiltIn = 2,
 
     /// <summary>A video from the library, named by <see cref="VisualisationEntry.VideoMediaId"/>, drawn
-    /// muted and looping; the bar count, colour and sensitivity settings do not apply.</summary>
+    /// muted and looping; the bar count, color and sensitivity settings do not apply.</summary>
     Video = 3,
 }
 
-/// <summary>How a built-in visualisation is coloured.</summary>
+/// <summary>How a built-in visualisation is colored.</summary>
 public enum VisualiserColourScheme
 {
     /// <summary>Green through yellow to red as a level rises, as a hi-fi's meters are.</summary>
     Classic = 0,
 
-    /// <summary>The screen's own accent, the colour sung words take when a timing sets none.</summary>
+    /// <summary>The screen's own accent, the color sung words take when a timing sets none.</summary>
     Theme = 1,
 
     /// <summary><see cref="VisualisationEntry.Colour"/> throughout.</summary>
@@ -102,7 +102,7 @@ public class VisualisationEntry : RepositoryModel, IVisualisationLook
     /// <summary>Percent of the preset's own brightness; 100 draws it as made.</summary>
     public int Brightness { get; set; } = 100;
 
-    /// <summary>Percent of the preset's own colour; 0 is greyscale, 100 as made.</summary>
+    /// <summary>Percent of the preset's own color; 0 is greyscale, 100 as made.</summary>
     public int Saturation { get; set; } = 100;
 
     /// <summary>How hard the picture reacts to the music, in percent; 100 reacts as the preset was
@@ -112,10 +112,10 @@ public class VisualisationEntry : RepositoryModel, IVisualisationLook
     /// <summary>How many bars a built-in bar style draws, one of <see cref="BarCounts"/>.</summary>
     public int BarCount { get; set; } = DefaultBarCount;
 
-    /// <summary>How a built-in visualisation is coloured.</summary>
+    /// <summary>How a built-in visualisation is colored.</summary>
     public VisualiserColourScheme ColourScheme { get; set; }
 
-    /// <summary>The colour for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>;
+    /// <summary>The color for <see cref="VisualiserColourScheme.Single"/>, as <c>#rrggbb</c>;
     /// anything else is taken as <see cref="DefaultColour"/> on save.</summary>
     public string Colour { get; set; } = DefaultColour;
 

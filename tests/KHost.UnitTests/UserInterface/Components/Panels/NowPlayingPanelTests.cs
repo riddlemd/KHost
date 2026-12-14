@@ -152,7 +152,7 @@ public class NowPlayingPanelTests : BunitContext
     }
 
     [Fact]
-    public void Lanes_TimedLyrics_DrawOneRectPerSungStretchInItsSingersColour()
+    public void Lanes_TimedLyrics_DrawOneRectPerSungStretchInItsSingersColor()
     {
         var media = Song("duet.mp4");
         _lyrics.GetTimedLyricsAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns(Duet());
@@ -167,10 +167,10 @@ public class NowPlayingPanelTests : BunitContext
         Assert.Single(cut.FindAll(".kh-now-playing__played"));
     }
 
-    /// <summary>Colour-blind friendly lyrics move the singers' colours mid-song, and the lanes are
+    /// <summary>Color-blind friendly lyrics move the singers' colors mid-song, and the lanes are
     /// drawn in them.</summary>
     [Fact]
-    public void Lanes_TheLyricAdjustmentsChange_RedrawInTheNewColours()
+    public void Lanes_TheLyricAdjustmentsChange_RedrawInTheNewColors()
     {
         var media = Song("duet.mp4");
         var moved = Duet() with { Pages = [.. Duet().Pages.Select(page => page with { Active = new LyricColor(0xFF, 0x00, 0x00) })] };
@@ -188,13 +188,13 @@ public class NowPlayingPanelTests : BunitContext
     /// <summary>Just left of the key-and-tempo trigger, and there before any song is: it is a
     /// setting for the night, not for one song.</summary>
     [Fact]
-    public void Header_OffersTheColourBlindToggle_ThenTheSoundBoard_LeftOfTheSongControls_WithNoSongLoaded()
+    public void Header_OffersTheColorBlindToggle_ThenTheSoundBoard_LeftOfTheSongControls_WithNoSongLoaded()
     {
         // The toggle saves on the venue, so it needs one; a song it does not.
         _venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Bar" });
         var cut = Render<NowPlayingPanel>();
 
-        var soundBoard = cut.Find(".kh-card__header button[aria-label='Colour-blind friendly lyrics'] + button[aria-label='Sound Board']");
+        var soundBoard = cut.Find(".kh-card__header button[aria-label='Color-blind friendly lyrics'] + button[aria-label='Sound Board']");
         Assert.False(soundBoard.PreviousElementSibling!.HasAttribute("disabled"));
         Assert.Contains("kh-song-controls", soundBoard.NextElementSibling!.ClassName);
     }
@@ -209,10 +209,10 @@ public class NowPlayingPanelTests : BunitContext
         _dialogs.Received(1).ShowSoundBoardAsync();
     }
 
-    /// <summary>A lane the song gave no colour must not carry an empty fill attribute, which would
-    /// paint it black over the theme's colour.</summary>
+    /// <summary>A lane the song gave no color must not carry an empty fill attribute, which would
+    /// paint it black over the theme's color.</summary>
     [Fact]
-    public void Lanes_ALaneWithNoColour_TakesTheThemeClassAndNoFill()
+    public void Lanes_ALaneWithNoColor_TakesTheThemeClassAndNoFill()
     {
         var media = Song("plain.mp4");
         _lyrics.GetTimedLyricsAsync(media.FilePath, Arg.Any<CancellationToken>())

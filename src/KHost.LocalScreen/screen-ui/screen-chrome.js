@@ -1,5 +1,5 @@
 // What the screen draws over the whole picture rather than in a row: the next-singer card, the idle
-// picture and the venue's colours. None of it touches the transport, so the player hands it the few
+// picture and the venue's colors. None of it touches the transport, so the player hands it the few
 // things it shares and asks it to draw. The marquee, codes and cards are components of their own
 // (components/), placed by the screen layout.
 
@@ -207,8 +207,8 @@ function createScreenChrome({
         placeholder.hidden = !still.hidden;
     }
 
-    /// The venue's colours. Each is a CSS custom property the page's rules read with their own colour as
-    /// the fallback, so a null removes it and puts that part back in the page's own colour.
+    /// The venue's colors. Each is a CSS custom property the page's rules read with their own color as
+    /// the fallback, so a null removes it and puts that part back in the page's own color.
     function setScreenTheme(message) {
         const root = doc.documentElement.style;
         const properties = {
@@ -231,18 +231,18 @@ function createScreenChrome({
             else root.removeProperty(name);
         }
 
-        overlay.setColours({ sung: message.lyricsSung, unsung: message.lyricsUnsung, outline: message.lyricsOutline });
+        overlay.setColors({ sung: message.lyricsSung, unsung: message.lyricsUnsung, outline: message.lyricsOutline });
     }
 
-    /// The "Up next" card beyond its colours, as the properties its rules read. A choice the message
+    /// The "Up next" card beyond its colors, as the properties its rules read. A choice the message
     /// leaves out, or names no choice the page knows, removes the property and leaves the card's own.
     function nextSingerCardLook(message) {
-        const edge = message.nextSingerWordEdgeColour || null;
+        const edge = message.nextSingerWordEdgeColor || null;
         const opacity = Number.isFinite(message.nextSingerPanelOpacity)
             ? `${Math.min(100, Math.max(0, message.nextSingerPanelOpacity))}%`
             : null;
         return {
-            '--next-panel-edge': message.nextSingerPanelEdgeColour,
+            '--next-panel-edge': message.nextSingerPanelEdgeColor,
             '--next-word-edge': edge,
             '--next-panel-opacity': opacity,
             '--next-panel-blur': NEXT_BLUR[message.nextSingerPanelBlur] ?? null,

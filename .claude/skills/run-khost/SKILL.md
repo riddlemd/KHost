@@ -113,7 +113,7 @@ and compare two captures a second apart before trusting either.
 
 On Windows, `PrintWindow` with flag 2 (`PW_RENDERFULLCONTENT`) is the flag that matters: Chromium
 composites out of process, and the default flag returns the black rectangle this technique is
-notorious for. Sanity-check a capture by sampling distinct colours before trusting it — an all-black
+notorious for. Sanity-check a capture by sampling distinct colors before trusting it — an all-black
 image is a failed capture, not a broken theme.
 
 ### Synthetic input is the one thing you may not be able to do

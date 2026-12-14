@@ -100,7 +100,7 @@
         }
 
         // Its sound is out of reach (pack off or gone, file missing): the pad keeps its place, a dark tint
-        // of its colour and its name, and plays nothing until the sound is back.
+        // of its color and its name, and plays nothing until the sound is back.
         &--off {
             background: color-mix(in srgb, var(--kh-pad) 22%, var(--kh-bg-card));
             box-shadow: none;
@@ -141,7 +141,7 @@
         border-radius: 6px;
     }
 
-    // Brand-free text on any pad colour: white with a shadow reads on all eight.
+    // Brand-free text on any pad color: white with a shadow reads on all eight.
     &__name {
         font-weight: 600;
         font-size: 0.8rem;
