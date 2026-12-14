@@ -1352,7 +1352,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             // No dequeue and no rotation: an ad is nobody's turn, and there is no slot to unlock
             // because none was ever locked for it.
-            await _breakMusic.RestoreAsync();
+            await RestoreBedAsync();
             return;
         }
 
@@ -1363,15 +1363,23 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         Logger.LogInformation("Performance {PerformanceId} ended for user {UserId}", currentPerformance.Id, currentPerformance.SingerId);
 
+        // Each step below is guarded on its own: a transient database error on the dequeue would
+        // otherwise skip the rotation, the gap's ad and the bed, leaving the room silent.
+
         // Dequeue first so rotation's songs-sung-tonight count includes the finished song.
-        await _performanceService.DequeueAsync(currentPerformance.SingerId, currentPerformance.Id);
-        await _singerQueueService.RotateQueueAsync(currentPerformance.SingerId);
+        await CarryOnPastAsync(() => _performanceService.DequeueAsync(currentPerformance.SingerId, currentPerformance.Id),
+            "take the finished song off the queue");
+        await CarryOnPastAsync(() => _singerQueueService.RotateQueueAsync(currentPerformance.SingerId),
+            "rotate the singer queue");
 
         // Raised before the bed comes back, and awaited, so an ad taking this gap is never
         // started underneath break music that was restored a moment earlier.
-        var gap = new PerformanceEndedEventArgs();
-        PerformanceEnded?.Invoke(this, gap);
-        await gap.WhenFilledAsync();
+        await CarryOnPastAsync(() =>
+        {
+            var gap = new PerformanceEndedEventArgs();
+            PerformanceEnded?.Invoke(this, gap);
+            return gap.WhenFilledAsync();
+        }, "fill the gap after the song");
 
         // The host may have loaded the next song while this one was being wrapped up above. Its
         // suspend found the bed already down, so it stays down for that song, whose own end
@@ -1388,13 +1396,30 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             // A silent ad (a still with no voiceover) runs over the bed, not over nothing. Starting one
             // only suspends the bed when it has its own sound, so only the ended song put it down.
             if (!next.HasOwnAudio())
-                await _breakMusic.RestoreAsync();
+                await RestoreBedAsync();
 
             return;
         }
 
-        await _breakMusic.RestoreAsync();
+        await RestoreBedAsync();
     }
+
+    /// <summary>One step of a song's end; a failure is logged and the end carries on.</summary>
+    private async Task CarryOnPastAsync(Func<Task> step, string what)
+    {
+        try
+        {
+            await step();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to {What}; carrying on with the rest of the song's end", what);
+        }
+    }
+
+    /// <summary>The song is over whatever the bed does, so a bed that will not come back is logged
+    /// rather than failing the end that is announcing it.</summary>
+    private Task RestoreBedAsync() => CarryOnPastAsync(() => _breakMusic.RestoreAsync(), "bring break music back");
 
     private Task LoadOntoDisplayAsync(DisplayLoad load)
     {

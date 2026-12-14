@@ -3986,6 +3986,82 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(BreakMusicState.Stopped, breakMusic.State);
     }
 
+    // --- a step of a song's end that fails: the rest still runs ---
+
+    private static Task Fails() => Task.FromException(new InvalidOperationException("database is locked"));
+
+    /// <summary>A transient database error on the dequeue skipped the rotation, the gap and the bed,
+    /// leaving the room silent.</summary>
+    [Fact]
+    public async Task PlaybackEnding_TheDequeueFails_StillRotatesAndBringsTheBedBack()
+    {
+        _performanceService.DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>()).Returns(_ => Fails());
+
+        await EndAPerformanceAsync();
+
+        await _queueService.Received(1).RotateQueueAsync(Arg.Any<Guid>());
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+        Assert.Null(_service.CurrentPerformance);
+    }
+
+    [Fact]
+    public async Task PlaybackEnding_TheRotationFails_StillOffersTheGapAndBringsTheBedBack()
+    {
+        _queueService.RotateQueueAsync(Arg.Any<Guid>()).Returns(_ => Fails());
+        var ended = 0;
+        _service.PerformanceEnded += (_, _) => ended++;
+
+        await EndAPerformanceAsync();
+
+        Assert.Equal(1, ended);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PlaybackEnding_AGapHandlerThrows_StillBringsTheBedBack()
+    {
+        _service.PerformanceEnded += (_, _) => throw new InvalidOperationException("ad playlist unreadable");
+
+        await EndAPerformanceAsync();
+
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PlaybackEnding_TheGapsFillFails_StillBringsTheBedBack()
+    {
+        _service.PerformanceEnded += (_, gap) => gap.Fill(Fails());
+
+        await EndAPerformanceAsync();
+
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>The song is over whatever the bed does: the end still finishes and says so.</summary>
+    [Fact]
+    public async Task PlaybackEnding_TheBedWillNotComeBack_TheSongStillEnds()
+    {
+        _breakMusic.RestoreAsync(Arg.Any<CancellationToken>()).Returns(_ => Fails());
+
+        await EndAPerformanceAsync();
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+    }
+
+    [Fact]
+    public async Task AdEnding_TheBedWillNotComeBack_TheAdStillEnds()
+    {
+        _breakMusic.RestoreAsync(Arg.Any<CancellationToken>()).Returns(_ => Fails());
+        await _service.PlayAdAsync(CreateAd(TimeSpan.FromMilliseconds(1)));
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        await _service.TickAsync();
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+    }
+
     /// <summary>A silent still leaves the bed alone, but the ended song already put it down.</summary>
     [Fact]
     public async Task PlaybackEnding_ASilentAdTakesTheGap_BringsTheBedBackUnderIt()
