@@ -15,10 +15,7 @@ public interface IUserGroupsRepository : IRepository<KHostUserGroup>, ISearchabl
     /// <summary>Adds the membership; a no-op when the user is already in the group.</summary>
     Task AddUserToGroupAsync(Guid userId, Guid groupId);
 
-    /// <summary>Removes the membership.</summary>
-    /// <remarks>Unlike <see cref="AddUserToGroupAsync"/> this is not idempotent: removing a
-    /// membership that does not exist throws. Check <see cref="IsUserInGroupAsync"/> first when
-    /// unsure.</remarks>
+    /// <summary>Removes the membership; a no-op when the user is not in the group.</summary>
     Task RemoveUserFromGroupAsync(Guid userId, Guid groupId);
 
     /// <summary>Whether the user is a member of the group.</summary>

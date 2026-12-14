@@ -56,6 +56,10 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     // one meanwhile: a highlight on another row would name what Remove does not delete.
     private bool _removePending;
 
+    // A second click while the first is still reading or writing is the same press, not a second
+    // toggle: both would read the same membership and each change it.
+    private bool _togglingRegular;
+
     private int _performanceCount => _performances.Count;
 
     public SelectedSingerInfoPanel() => _refresh = new CoalescedRefresh<Stale>(RefreshAsync);
@@ -288,13 +292,21 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
 
     private async Task ToggleIsRegularAsync()
     {
-        if (SingerQueueService.SelectedUser is not { } user) return;
+        if (_togglingRegular || SingerQueueService.SelectedUser is not { } user) return;
 
-        var isRegular = await UserGroupsService.IsUserInGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
-        if (isRegular)
-            await UserGroupsService.RemoveUserFromGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
-        else
-            await UserGroupsService.AddUserToGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
+        _togglingRegular = true;
+        try
+        {
+            var isRegular = await UserGroupsService.IsUserInGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
+            if (isRegular)
+                await UserGroupsService.RemoveUserFromGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
+            else
+                await UserGroupsService.AddUserToGroupAsync(user.Id, KHostUserGroup.RegularGroupId);
+        }
+        finally
+        {
+            _togglingRegular = false;
+        }
     }
 
     private void SelectPerformance(Guid performanceId)
