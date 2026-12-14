@@ -249,7 +249,7 @@ public class NowPlayingPanelTests : BunitContext
 
         var cut = Render<NowPlayingPanel>();
 
-        Assert.Empty(cut.FindAll("svg"));
+        Assert.Empty(cut.FindAll("svg.kh-now-playing__lanes"));
         Assert.Equal(
             ["kh-now-playing__progress-track", "kh-now-playing__progress-track--seekable"],
             cut.Find(".kh-now-playing__progress-track").ClassList);
@@ -416,7 +416,7 @@ public class NowPlayingPanelTests : BunitContext
         // Lets the resumed read run to its end before looking.
         await cut.InvokeAsync(() => { });
 
-        Assert.Empty(cut.FindAll("svg"));
+        Assert.Empty(cut.FindAll("svg.kh-now-playing__lanes"));
     }
 
     private static Media Song(string path) => new()

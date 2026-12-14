@@ -80,6 +80,15 @@
         // The band is full width, so the buttons sit at its end rather than against the title.
         margin-left: auto;
     }
+
+    // Between the venue settings and the bed's own controls.
+    &__divider {
+        flex: none;
+        width: 1px;
+        height: 18px;
+        margin: 0 2px;
+        background: var(--kh-border);
+    }
 }
 
 // The band spans the card's full width, so text survives narrower than in the title row. Controls

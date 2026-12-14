@@ -1,0 +1,14 @@
+<button type="button"
+        class="kh-button--icon-minimal kh-singer-break-crossfade @(_on ? "kh-singer-break-crossfade--on" : "")"
+        title="@Title"
+        aria-label="Singer break crossfade"
+        aria-pressed="@(_on ? "true" : "false")"
+        disabled="@(_saving || !_hasVenue)"
+        @onclick="ToggleAsync">
+    @* Volume wedges: the singer's song ramping down (faint) while break music ramps up under it.
+       Bootstrap Icons has no crossfade glyph, so it is drawn in the icon font's own 16-unit box. *@
+    <svg class="kh-singer-break-crossfade__glyph" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path class="kh-singer-break-crossfade__out" d="M1 3 L11 13 L1 13 Z" />
+        <path d="M5 13 L15 3 L15 13 Z" />
+    </svg>
+</button>

@@ -1,0 +1,24 @@
+// Off looks like the bar's other buttons. On is carried by a drawn border and fill, never by hue
+// alone (a theme may make any accent a neutral), as the ♫↗ toggle beside it does.
+.kh-singer-break-crossfade {
+    border: 1px solid transparent;
+    border-radius: var(--kh-radius);
+
+    // Sized as the bar's 12px icon-font glyphs are, so it lines up with them.
+    &__glyph {
+        width: 12px;
+        height: 12px;
+        fill: currentColor;
+    }
+
+    // The singer's song, fading out: faint, so the rising wedge reads as what comes next.
+    &__out {
+        opacity: 0.35;
+    }
+
+    &--on {
+        color: var(--kh-text);
+        background: var(--kh-bg-elevated);
+        border-color: var(--kh-border-bright);
+    }
+}

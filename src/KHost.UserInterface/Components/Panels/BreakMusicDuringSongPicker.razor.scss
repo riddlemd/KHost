@@ -1,0 +1,28 @@
+// The drop-down's trigger worn as one of the bar's icon buttons: no field box, the bar's 26px
+// square, and the icon with a small caret saying a menu is behind it.
+.kh-break-music-during-song {
+    display: inline-flex;
+    flex: none;
+
+    ::deep .kh-dropdown__trigger {
+        gap: 1px;
+        height: 26px;
+        padding: 0 3px;
+        background: none;
+        border: 1px solid transparent;
+        color: #fff;
+        font-size: 12px;
+        transition: color var(--kh-transition);
+
+        &:hover:not(:disabled) {
+            color: var(--kh-primary-bright);
+            border-color: transparent;
+        }
+    }
+
+    ::deep .kh-dropdown__caret {
+        font-size: 0.6em;
+        color: inherit;
+        opacity: 0.7;
+    }
+}
