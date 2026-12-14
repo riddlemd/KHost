@@ -303,6 +303,62 @@ public class EditVenueDialogHostTests : BunitContext
         await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
     }
 
+    /// <summary>A refused save, then a save the other way: the second writes only its own. "Save to"
+    /// refused (a taken name) once left the changed rows in the dialog's copy of the venue, so a
+    /// "Save for Mike" after fixing the name put Mike's rows into the venue, for every host.</summary>
+    [Fact]
+    public async Task SaveToTheVenue_Refused_ThenSaveForTheHost_LeavesTheVenuesSettingsAlone()
+    {
+        PickMike();
+        _hosts.SaveOverridesAsync(_mike, Arg.Any<JsonObject>()).Returns(Task.CompletedTask);
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue v) =>
+            {
+                if (v?.Name == "The Loft") throw new KHostException("Name taken", "Pick another", "T-1");
+                _saves.Add(v);
+            }));
+
+        cut.Find(ShowQueue).Change(false);
+        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        await cut.Find(SaveToVenue).ClickAsync(new());
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
+        await cut.Find(SaveForHost).ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.Single(_saves));
+        var venue = Assert.IsType<Venue>(_saves[0]);
+        Assert.Equal("Bar 22", venue.Name);
+        Assert.True(venue.Settings.ShowQueueToGuests);
+    }
+
+    /// <summary>The same the other way round: "Save for Mike" with a taken name, then "Save to" the venue.</summary>
+    [Fact]
+    public async Task SaveForTheHost_Refused_ThenSaveToTheVenue_WritesOnlyTheChangedRows()
+    {
+        PickMike();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue v) =>
+            {
+                if (v?.Name == "The Loft") throw new KHostException("Name taken", "Pick another", "T-1");
+                _saves.Add(v);
+            }));
+
+        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        await cut.Find(SaveForHost).ClickAsync(new());
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(SaveToVenue).ClickAsync(new());
+
+        cut.WaitForAssertion(() => Assert.Single(_saves));
+        var venue = Assert.IsType<Venue>(_saves[0]);
+        Assert.Equal("Bar 22", venue.Name);
+        Assert.False(venue.Settings.ShowQueueToGuests);
+        Assert.Equal(40, venue.Settings.LyricsOffsetMilliseconds);
+    }
+
     [Fact]
     public void Dropping_FollowsTheVenueAgain()
     {

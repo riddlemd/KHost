@@ -41,7 +41,7 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     // The venue's own model as the dialog opened, with a host picked: what "Save to" the venue
     // starts from, so rows nobody changed keep the venue's values rather than the host's.
-    private EditVenueModel? _venueOwn;
+    private NewVenueDefaults _defaults = default!;
     private HostSelection? _host;
     private HostOverrideContext? _overrides;
 
@@ -111,14 +111,13 @@ public partial class EditVenueDialog : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         _isNew = Venue is null;
-        var defaults = NewVenueDefaults.From(AppSettings.Current);
+        var defaults = _defaults = NewVenueDefaults.From(AppSettings.Current);
         _model = EditVenueModel.From(Venue, defaults);
         EditContext = new EditContext(_model);
 
         if (Venue is { } venue && Hosts.Selected is { } host)
         {
             _host = host;
-            _venueOwn = EditVenueModel.From(venue, defaults);
             _model = Tidied(EditVenueModel.From(WithHostSettings(venue, host), defaults));
             EditContext = new EditContext(_model);
             _overrides = new HostOverrideContext(host.Name, host.Keys, () => _model,
@@ -147,7 +146,7 @@ public partial class EditVenueDialog : IAsyncDisposable
         var (host, overrides) = (_host!, _overrides!);
 
         // The venue as it was, with every changed row and the venue's own fields as now set.
-        var venueModel = _venueOwn!;
+        var venueModel = VenueAsOpened();
         foreach (var field in overrides.ChangedFields().Concat(VenueOwnFields))
             Copy(field, _model, venueModel);
 
@@ -215,10 +214,11 @@ public partial class EditVenueDialog : IAsyncDisposable
         var (host, overrides, venue) = (_host!, _overrides!, Venue!);
 
         // The caller is handed the venue to store only when its own fields changed; else null.
-        var venueChanged = VenueOwnFields.Any(field => !Same(field, _model, _venueOwn!));
+        var opened = VenueAsOpened();
+        var venueChanged = VenueOwnFields.Any(field => !Same(field, _model, opened));
         if (venueChanged)
         {
-            var venueModel = _venueOwn!;
+            var venueModel = VenueAsOpened();
             foreach (var field in VenueOwnFields)
                 Copy(field, _model, venueModel);
 
@@ -244,6 +244,11 @@ public partial class EditVenueDialog : IAsyncDisposable
         if (!venueChanged)
             await OnSave.InvokeAsync(null!);
     }
+
+    /// <summary>A new copy of the venue as the dialog opened on it, for one save to fill in.</summary>
+    /// <remarks>Never the held one: a save the store refuses (a taken name) would leave its rows in
+    /// it, and the next save, the other way, would carry them into the venue.</remarks>
+    private EditVenueModel VenueAsOpened() => EditVenueModel.From(Venue!, _defaults);
 
     /// <summary>The fields that are the venue's alone, never a host's: every field not a setting.</summary>
     private static readonly IReadOnlyList<string> VenueOwnFields = [.. typeof(EditVenueModel).GetProperties()
