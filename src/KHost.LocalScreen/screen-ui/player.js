@@ -697,7 +697,8 @@ function onLoad(message) {
     // could not mix would have played instead.
     if (message.stems && message.stems.length > 0) {
         teardown();
-        stemMixer = createStemMixer(message.stems, songOffsetSeconds, reportError, currentVolume, null, message.pieces || null);
+        stemMixer = createStemMixer(message.stems, songOffsetSeconds, reportError, currentVolume, null, message.pieces || null,
+            Number.isFinite(message.songVolume) ? message.songVolume : 100);
         retapVisualiser();
         return;
     }
@@ -732,6 +733,14 @@ function onStemVolume(message) {
 
     const moved = stemMixer.setStemVolume(message.role, message.voice ?? null, message.volume || 0);
     if (moved === 0) reportError(`stem-volume for ${message.role} ${message.voice ?? ''}, which this song has none of`);
+}
+
+/// The whole song's level on the page's own mix. A stream has it baked in, so there is nothing
+/// to move without stems; the host rebuilds the stream instead and never sends this for one.
+function onSongVolume(message) {
+    if (!stemMixer) { reportError('song-volume with no stems playing'); return; }
+
+    stemMixer.setSongVolume(Number.isFinite(message.volume) ? message.volume : 100);
 }
 
 /// A cut the host switched mid-song (Beta: short mode): the mix keeps what is sounding and
@@ -891,6 +900,7 @@ const commandHandlers = {
     'load': onLoad,
     'visualiser': onVisualiser,
     'stem-volume': onStemVolume,
+    'song-volume': onSongVolume,
     'short-pieces': onShortPieces,
     'timed-lyrics': onTimedLyrics,
     'play': onPlay,
@@ -969,7 +979,7 @@ background.addEventListener('error', () => {
 /// the visualiser's tap on it is rebuilt (rebuildElementTapAfterWake).
 async function rebuildStemsAfterWake() {
     const old = stemMixer;
-    const create = (stems, buffers, pieces) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume, buffers, pieces);
+    const create = (stems, buffers, pieces, songVolume) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume, buffers, pieces, songVolume);
 
     try {
         const rebuilt = await rebuildStemMixer(old, create, () => stemMixer === old);

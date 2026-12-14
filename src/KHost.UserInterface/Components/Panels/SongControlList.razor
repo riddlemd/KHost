@@ -3,11 +3,16 @@
 <div class="kh-song-control-list kh-song-control-list--@(Style.ToString().ToLowerInvariant())">
     @foreach (var control in Controls())
     {
+        @* Sets the file's own level apart from the turn's controls above it. *@
+        @if (control.SetApart)
+        {
+            <div class="kh-song-control-list__divider" aria-hidden="true"></div>
+        }
         @if (Style == SongControlStyle.Dials)
         {
             <SongControlDial Label="@control.Label" AriaLabel="@control.AriaLabel"
                              Value="@control.Value" Min="@control.Min" Max="@control.Max"
-                             Step="@control.Step" Format="@control.Format"
+                             Step="@control.Step" Rest="@control.Rest" Hint="@control.Hint" Format="@control.Format"
                              ValueInput="@control.OnInput" ValueCommitted="@control.OnCommit"
                              Disabled="@(Disabled || control.Locked)" />
         }
@@ -15,7 +20,7 @@
         {
             <SongControlSlider Label="@control.Label" AriaLabel="@control.AriaLabel"
                                Value="@control.Value" Min="@control.Min" Max="@control.Max"
-                               Step="@control.Step" Format="@control.Format"
+                               Step="@control.Step" Rest="@control.Rest" Hint="@control.Hint" Format="@control.Format"
                                ValueInput="@control.OnInput" ValueCommitted="@control.OnCommit"
                              Disabled="@(Disabled || control.Locked)" />
         }

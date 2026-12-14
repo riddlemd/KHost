@@ -92,7 +92,8 @@ internal sealed class StreamMediaPlayer
         IReadOnlyList<StemSource>? stems = null,
         bool pixelated = false,
         IReadOnlyList<ShortPiece>? pieces = null,
-        bool reload = false)
+        bool reload = false,
+        int songVolume = 100)
     {
         var rate = StreamRate.FromTempo(tempo);
 
@@ -121,6 +122,8 @@ internal sealed class StreamMediaPlayer
             pixelated,
             // The same song opened again, which leaves the "Up next" card up; a new one takes it down.
             reload,
+            // The whole song's level on the page's own mix; a stream carries it already.
+            songVolume,
             pieces = pieces?.Select(p => new { from = p.From, to = p.To }).ToArray(),
             stems = (stems ?? []).Select(s => new
             {
@@ -144,6 +147,13 @@ internal sealed class StreamMediaPlayer
     {
         _logger.LogInformation("Stem {Role} ({Voice}) to {Volume}", role, voice ?? "no voice", volume);
         Send(new { type = "stem-volume", role = role.ToString(), voice, volume });
+    }
+
+    /// <summary>Moves the whole song's level where the page is mixing; nothing is re-encoded.</summary>
+    public void SetSongVolume(int volume)
+    {
+        _logger.LogInformation("Song volume to {Volume}%", volume);
+        Send(new { type = "song-volume", volume });
     }
 
     /// <summary>Kept here, not in the page: it turns the page's own report stamps into host time.</summary>

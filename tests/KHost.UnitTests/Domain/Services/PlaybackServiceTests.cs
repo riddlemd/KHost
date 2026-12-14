@@ -1,3 +1,5 @@
+using KHost.DataAccess.Repositories;
+using KHost.Domain.Services.Playback;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -37,6 +39,10 @@ public class PlaybackServiceTests : IDisposable
     private readonly IShortModePlans _shortPlans = Substitute.For<IShortModePlans>();
     private readonly ShortPlayback _shortPlayback;
 
+    // Each file's remembered song volume, kept in memory: the real rules over a fake table.
+    private readonly Dictionary<Guid, int> _songVolumeRows = [];
+    private readonly SongVolumes _songVolumes;
+
     private readonly StubRenderer _renderer = new();
     // Every service the fixture builds reads this clock, so a test moves time by advancing it.
     private readonly FakeTimeProvider _clock = new();
@@ -52,6 +58,17 @@ public class PlaybackServiceTests : IDisposable
     public PlaybackServiceTests()
     {
         _shortPlayback = new ShortPlayback(_broker);
+
+        var songVolumeTable = Substitute.For<IMediaSongVolumeRepository>();
+        songVolumeTable.ReadAsync(Arg.Any<Guid>())
+            .Returns(call => _songVolumeRows.TryGetValue(call.Arg<Guid>(), out var v) ? v : (int?)null);
+        songVolumeTable.SaveAsync(Arg.Any<Guid>(), Arg.Any<int?>()).Returns(call =>
+        {
+            if (call.ArgAt<int?>(1) is { } v) _songVolumeRows[call.Arg<Guid>()] = v;
+            else _songVolumeRows.Remove(call.Arg<Guid>());
+            return Task.CompletedTask;
+        });
+        _songVolumes = new SongVolumes(songVolumeTable);
 
         // NSubstitute returns string.Empty for unstubbed strings, so "no receiver" must be said.
         _display.ConnectedDeviceId.Returns((string?)null);
@@ -174,6 +191,7 @@ public class PlaybackServiceTests : IDisposable
         services.GetService(typeof(IMediaStreamService)).Returns(_mediaStreams);
         services.GetService(typeof(ITimedLyricsService)).Returns(_timedLyrics);
         services.GetService(typeof(IShortPlayback)).Returns(_shortPlayback);
+        services.GetService(typeof(ISongVolumes)).Returns(_songVolumes);
 
         built = new(
         _logger,
@@ -209,7 +227,8 @@ public class PlaybackServiceTests : IDisposable
         time ?? _clock,
         _shortPlans,
         _shortPlayback,
-        _adForecast);
+        _adForecast,
+        _songVolumes);
 
         // Kept rather than detached, so a test awaits the conclusion instead of sleeping for it.
         built.DeferConclusion = work =>
@@ -1872,6 +1891,129 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.Equal(1, DisplayLoads());
         Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    // --- song volume: the file's level, remembered for the file ---
+
+    [Fact]
+    public async Task Load_TakesTheFilesRememberedSongVolume()
+    {
+        var (performance, media) = CreatePerformance();
+        _songVolumeRows[media.Id] = 140;
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Equal(140, _service.SongVolume);
+        Assert.Equal(140, _songVolumes.For(media.FilePath));
+    }
+
+    [Fact]
+    public async Task Load_AFileNeverMoved_PlaysAtItsOwnLevel()
+    {
+        var (performance, media) = CreatePerformance();
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Equal(100, _service.SongVolume);
+    }
+
+    /// <summary>The host's encode asks by the path it opens, so only the loaded file is touched.</summary>
+    [Fact]
+    public async Task Load_OnlyTheLoadedFile_PlaysAtItsLevel()
+    {
+        var (performance, media) = CreatePerformance();
+        _songVolumeRows[media.Id] = 60;
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Equal(100, _songVolumes.For("/music/another.mp4"));
+    }
+
+    [Fact]
+    public async Task SetSongVolume_RemembersItForTheFile_AndRebuildsTheStream()
+    {
+        var (performance, media) = CreatePerformance();
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+
+        await _service.SetSongVolumeAsync(150);
+
+        Assert.Equal(150, _service.SongVolume);
+        Assert.Equal(150, _songVolumeRows[media.Id]);
+        Assert.Equal(150, _songVolumes.For(media.FilePath));
+        Assert.True(await WaitForStreamsOpenedAsync(2));
+        Assert.Null(LastBroadcast<SetSongVolumeCommand>());
+    }
+
+    [Fact]
+    public async Task SetSongVolume_BackTo100_ForgetsTheFilesRow()
+    {
+        var (performance, media) = CreatePerformance();
+        _songVolumeRows[media.Id] = 140;
+        await _service.LoadAsync(performance, media);
+
+        await _service.SetSongVolumeAsync(100);
+
+        Assert.False(_songVolumeRows.ContainsKey(media.Id));
+    }
+
+    [Theory]
+    [InlineData(250, 200)]
+    [InlineData(-10, 0)]
+    public async Task SetSongVolume_IsHeldToItsRange(int asked, int expected)
+    {
+        var (performance, media) = CreatePerformance();
+        await _service.LoadAsync(performance, media);
+
+        await _service.SetSongVolumeAsync(asked);
+
+        Assert.Equal(expected, _service.SongVolume);
+    }
+
+    /// <summary>The screen mixing the stems moves a gain: no new encode, no hole in the song.</summary>
+    [Fact]
+    public async Task SetSongVolume_OnAScreenMixingTheStems_MovesItThereAndRebuildsNothing()
+    {
+        RendererOffersStems(AudioTrackRole.Music, AudioTrackRole.Lead);
+        var (performance, media) = CreatePerformance();
+        await _service.LoadAsync(performance, media);
+        await _service.PlayAsync();
+
+        await _service.SetSongVolumeAsync(130);
+
+        Assert.Equal(130, LastBroadcast<SetSongVolumeCommand>()?.Volume);
+        Assert.False(await WaitForStreamsOpenedAsync(1));
+        Assert.Equal(130, _songVolumeRows[media.Id]);
+    }
+
+    [Fact]
+    public async Task Load_StemsOnTheScreen_CarryTheFilesSongVolume()
+    {
+        RendererOffersStems(AudioTrackRole.Music, AudioTrackRole.Lead);
+        var (performance, media) = CreatePerformance();
+        _songVolumeRows[media.Id] = 70;
+
+        await _service.LoadAsync(performance, media);
+
+        Assert.Equal(70, LastBroadcast<LoadMediaCommand>()?.SongVolume);
+    }
+
+    /// <summary>An ad has no level of its own, and nothing is remembered for it.</summary>
+    [Fact]
+    public async Task AnAd_PlaysAtItsOwnLevel_AndTheSliderMovesNothing()
+    {
+        var (performance, media) = CreatePerformance();
+        _songVolumeRows[media.Id] = 150;
+        await _service.LoadAsync(performance, media);
+        await _service.StopAsync();
+
+        var ad = CreateAd();
+        Assert.True(await _service.PlayAdAsync(ad));
+        await _service.SetSongVolumeAsync(40);
+
+        Assert.Equal(100, _service.SongVolume);
+        Assert.Equal(100, _songVolumes.For(media.FilePath));
+        Assert.False(_songVolumeRows.ContainsKey(ad.Id));
     }
 
     // --- a rebuild onto a rendition of the whole song ---

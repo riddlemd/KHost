@@ -2,6 +2,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services.Playback;
 using KHost.Domain.Services.ShortMode;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -16,6 +17,7 @@ public partial class SongControls : IDisposable
     [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IShortPlayback ShortPlayback { get; set; } = default!;
+    [Inject] private ISongVolumeControl SongVolume { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -23,9 +25,10 @@ public partial class SongControls : IDisposable
     // drag emits dozens, and each one is a database write, an announcement and a settle restarted.
     private SongControlValues _values = new();
 
-    // The volumes are deliberately not part of this. Lead sits at zero and backing at the house
-    // setting on every song, so counting them would leave the trigger marked all night.
-    private bool IsChanged => _values.Pitch != 0 || _values.Tempo != 0;
+    // The voices are deliberately not part of this. Lead sits at zero and backing at the house
+    // setting on every song, so counting them would leave the trigger marked all night. The song
+    // volume is: it rests at 100 on every file, so one turned up or down is worth seeing.
+    private bool IsChanged => _values.Pitch != 0 || _values.Tempo != 0 || _values.SongVolume != SongVolumeLevels.Default;
 
     /// <summary>The selected venue's shape (tonight's host's, when they keep their own), kept here
     /// rather than read per render: read at start and again when the venue, a host or a save changes it.
@@ -38,7 +41,7 @@ public partial class SongControls : IDisposable
 
     /// <summary>Says so on the closed trigger, or a transposed song is invisible until it plays.</summary>
     private string TriggerTitle => IsChanged
-        ? $"Performance Settings: key {SongAdjustmentDisplay.FormatPitch(_values.Pitch)}, tempo {SongAdjustmentDisplay.FormatTempo(_values.Tempo)}"
+        ? $"Performance Settings: key {SongAdjustmentDisplay.FormatPitch(_values.Pitch)}, tempo {SongAdjustmentDisplay.FormatTempo(_values.Tempo)}, output volume {_values.SongVolume}%"
         : "Performance Settings";
 
     protected override async Task OnInitializedAsync()
@@ -75,6 +78,7 @@ public partial class SongControls : IDisposable
             Lead = PlaybackService.LeadVolume,
             Backing = PlaybackService.BackingVolume,
             Voices = new Dictionary<string, int>(PlaybackService.VoiceVolumes),
+            SongVolume = SongVolume.SongVolume,
         };
     }
 
@@ -106,6 +110,7 @@ public partial class SongControls : IDisposable
         SongControlSetting.Lead => PlaybackService.SetLeadVolumeAsync(change.Value),
         SongControlSetting.Backing => PlaybackService.SetBackingVolumeAsync(change.Value),
         SongControlSetting.Voice when change.Voice is not null => PlaybackService.SetVoiceVolumeAsync(change.Voice, change.Value),
+        SongControlSetting.SongVolume => SongVolume.SetSongVolumeAsync(change.Value),
         _ => Task.CompletedTask,
     };
 

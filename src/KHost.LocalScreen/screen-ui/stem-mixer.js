@@ -71,6 +71,14 @@ function clampLevel(value) {
     return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 1;
 }
 
+/// The whole song's level, percent of the file's own (0-200, the host's range) as a gain.
+function songLevel(percent) {
+    return Number.isFinite(percent) ? Math.max(0, Math.min(200, percent)) / 100 : 1;
+}
+
+/// Just under full scale, as the host's encode holds a boost (HlsArguments.SongVolumeLimit).
+const SONG_LIMIT_DB = 20 * Math.log10(0.977);
+
 /// Mixes stems into one voice the rest of the page can drive like a single media element.
 ///
 /// The returned object is deliberately shaped like one — `currentTime`, `play`, `pause`,
@@ -92,7 +100,10 @@ function clampLevel(value) {
 /// time — the position, the length, a seek — because the host sends the words already moved onto
 /// it. `retime` swaps the pieces mid-song when the host switches a cut not yet reached (or jumps
 /// to its seam when the song is already inside it).
-function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null, pieces = null) {
+///
+/// `songVolume` is the file's own level as the host remembers it, percent (0-200): a gain on the
+/// summed voices, through a limiter while above 100 so a boost is held rather than clipped.
+function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null, pieces = null, songVolume = 100) {
     const ctx = stemAudioContext();
 
     // The room's level and the stop fade. What the visualiser taps, so it hears what the room does.
@@ -104,7 +115,6 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
     // multiply, so neither a level change nor the stop fade can cancel an edge or be cancelled by one.
     const edge = ctx.createGain();
     edge.gain.setValueAtTime(0, ctx.currentTime);
-    edge.connect(master);
 
     const parts = stems.map((stem, index) => {
         const gain = ctx.createGain();
@@ -115,6 +125,44 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
         // A decoded buffer belongs to no context, so one carried over plays here as it is.
         return { stem, gain, buffer: (buffers && buffers[index]) || null, source: null, volume: stem.volume };
     });
+
+    // The song's level, after the voices are summed and before the room's level and the stop fade.
+    // Made after the stems, so every node before it keeps its place.
+    const song = ctx.createGain();
+    let songPercent = Number.isFinite(songVolume) ? Math.max(0, Math.min(200, songVolume)) : 100;
+    song.gain.setValueAtTime(songLevel(songPercent), ctx.currentTime);
+    edge.connect(song);
+
+    // Opened only for a boost, and in the path only while there is one: at or under 100 nothing
+    // can clip, and a compressor left in would still colour the loudest peaks.
+    let limiter = null;
+    let limited = null;
+
+    function routeSong() {
+        const wanted = songPercent > 100 && typeof ctx.createDynamicsCompressor === 'function';
+        if (wanted === limited) return;
+
+        try { song.disconnect(); } catch { /* not yet connected */ }
+
+        if (wanted) {
+            if (!limiter) {
+                limiter = ctx.createDynamicsCompressor();
+                limiter.threshold.value = SONG_LIMIT_DB;
+                limiter.knee.value = 0;
+                limiter.ratio.value = 20;
+                limiter.attack.value = 0.003;
+                limiter.release.value = 0.1;
+                limiter.connect(master);
+            }
+            song.connect(limiter);
+        } else {
+            song.connect(master);
+        }
+
+        limited = wanted;
+    }
+
+    routeSong();
 
     // Song seconds, absolute. Where the mix sits when it is not running, and what it was started
     // from when it is; `startedAt` is the context clock reading it began against.
@@ -393,6 +441,15 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
             startSources(to);
         },
 
+        /// The song's own level, percent of the file's; moved with a ramp, so it never clicks.
+        get songVolume() { return songPercent; },
+
+        setSongVolume(percent) {
+            songPercent = Number.isFinite(percent) ? Math.max(0, Math.min(200, percent)) : 100;
+            routeSong();
+            rampLevel(song.gain, songLevel(songPercent));
+        },
+
         get volume() { return master.gain.value; },
         set volume(value) {
             // A fade still scheduled would win over a bare `.value`, pulling a resumed song down.
@@ -533,6 +590,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
                 currentTime: songTime() - startOffsetSeconds,
                 playing: startedAt !== null,
                 pieces: pieces ? pieces.map((piece) => ({ ...piece })) : null,
+                songVolume: songPercent,
             };
         },
 
@@ -553,6 +611,8 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
                 setTimeout(() => {
                     for (const part of parts) { try { part.gain.disconnect(); } catch { /* already gone */ } }
                     try { edge.disconnect(); } catch { /* already gone */ }
+                    try { song.disconnect(); } catch { /* already gone */ }
+                    if (limiter) { try { limiter.disconnect(); } catch { /* already gone */ } }
                     try { master.disconnect(); } catch { /* already gone */ }
                     resolve();
                 }, EDGE_FADE_SECONDS * 1000 + 50);
@@ -581,7 +641,7 @@ async function rebuildStemMixer(mixer, create, stillWanted) {
 
     if (!stillWanted()) return null;
 
-    const next = create(state.stems, state.buffers, state.pieces);
+    const next = create(state.stems, state.buffers, state.pieces, state.songVolume);
     next.currentTime = state.currentTime;
 
     return { mixer: next, playing: state.playing, position: state.currentTime };

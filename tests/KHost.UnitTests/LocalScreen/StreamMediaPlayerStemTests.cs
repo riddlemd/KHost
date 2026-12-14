@@ -52,6 +52,22 @@ public class StreamMediaPlayerStemTests
         Assert.Equal(45, message.GetProperty("volume").GetInt32());
     }
 
+    [Fact]
+    public void LoadStream_TellsThePageTheSongVolume()
+    {
+        _player.LoadStream(null, TimeSpan.Zero, stems: [new StemSource(0, AudioTrackRole.Music, "http://host/m.ogg", 100)], songVolume: 130);
+
+        Assert.Equal(130, Last("load").GetProperty("songVolume").GetInt32());
+    }
+
+    [Fact]
+    public void SetSongVolume_TellsThePage()
+    {
+        _player.SetSongVolume(75);
+
+        Assert.Equal(75, Last("song-volume").GetProperty("volume").GetInt32());
+    }
+
     private JsonElement Last(string type) => _sentToPage
         .Select(json => JsonDocument.Parse(json).RootElement)
         .Last(message => message.GetProperty("type").GetString() == type);

@@ -1,11 +1,11 @@
 @inherits SongControlBase
 
 <div class="kh-song-control kh-song-control--slider">
-    <span class="kh-song-control__label" title="@Label">@Label</span>
+    <span class="kh-song-control__label" title="@(Hint ?? Label)">@Label</span>
     <input type="range" class="kh-song-control__track"
            style="@FillStyle"
            min="@Min" max="@Max" step="@Step" value="@Value"
            @oninput="OnInputAsync" @onchange="OnChangeAsync"
-           aria-label="@(AriaLabel ?? Label)" disabled="@Disabled" />
-    <span class="kh-song-control__value @Span.ValueClass">@Format(Value)</span>
+           aria-label="@(AriaLabel ?? Label)" disabled="@Disabled" title="@Hint" />
+    <span class="kh-song-control__value @Span.ValueClass" title="@Hint">@Format(Value)</span>
 </div>

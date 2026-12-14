@@ -1,6 +1,7 @@
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
+using KHost.Domain.Services.Playback;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
 using KHost.Common.Media;
@@ -32,7 +33,7 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// <para>Discovery here is not a sweep. There is nothing to find on a machine: starting discovery
 /// launches a screen and it registers back, which is why <see cref="IsDiscovering"/> reports the
 /// launch rather than a search.</para></remarks>
-public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackground, IMutesBackground, IStartsWithTheHost, IDisposable
+public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackground, IMutesBackground, IStartsWithTheHost, ISongVolumeDisplay, IDisposable
 {
     /// <summary>The id a launched screen is given. One at a time, so one name is enough.</summary>
     internal const string LocalScreenId = "Screen 1";
@@ -391,7 +392,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         var reload = program is not null && ReferenceEquals(program, _loadedProgram);
         _loadedProgram = program;
 
-        await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program), reload));
+        await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program), reload,
+            _services?.GetService<ISongVolumes>()?.Loaded ?? SongVolumeLevels.Default));
 
         // After the load and before play, which every caller sends after this returns: a screen
         // holds the words until the next load, and one given them mid-song would light every
@@ -416,6 +418,10 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     /// <summary>The page rides the level itself; false only when the send did not land.</summary>
     public Task<bool> SetStemVolumeAsync(StemLevel level, CancellationToken cancellationToken = default)
         => SendAsync(new SetStemVolumeCommand { Role = level.Role, Voice = level.Voice, Volume = level.Volume });
+
+    /// <summary>The page rides the song's level on its own mix; false only when the send did not land.</summary>
+    public Task<bool> SetSongVolumeAsync(int volume, CancellationToken cancellationToken = default)
+        => SendAsync(new SetSongVolumeCommand { Volume = SongVolumeLevels.Clamp(volume) });
 
     // --- the second audio channel ---
 
@@ -445,7 +451,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     // --- plumbing ---
 
     internal static LoadMediaCommand ToCommand(
-        DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null, bool reload = false) => new()
+        DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null, bool reload = false,
+        int songVolume = SongVolumeLevels.Default) => new()
     {
         StreamUrl = load.StreamUrl,
         StreamStartOffset = load.StartOffset,
@@ -455,6 +462,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         // Only with stems: the page jumps between pieces in its own mix, and has nothing to jump in a stream.
         ShortPieces = load.Stems.Count > 0 ? shortPieces : null,
         Reload = reload,
+        // Only with stems: a stream carries the song's level already, baked in by the host's encode.
+        SongVolume = load.Stems.Count > 0 ? SongVolumeLevels.Clamp(songVolume) : SongVolumeLevels.Default,
     };
 
     /// <summary>The loaded song's short timeline, when it plays one (Beta: short mode); never another song's.</summary>

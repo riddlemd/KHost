@@ -23,6 +23,7 @@ public class ScreenCommandSerializationTests
         [nameof(SeekCommand)] = new SeekCommand { Position = TimeSpan.FromSeconds(42) },
         [nameof(SetShortPiecesCommand)] = new SetShortPiecesCommand { Pieces = [new ShortPiece(0, 100)] },
         [nameof(SetVolumeCommand)] = new SetVolumeCommand { Volume = 0.75f },
+        [nameof(SetSongVolumeCommand)] = new SetSongVolumeCommand { Volume = 140 },
         [nameof(SetStemVolumeCommand)] = new SetStemVolumeCommand
         {
             Role = AudioTrackRole.Lead,
@@ -439,6 +440,20 @@ public class ScreenCommandSerializationTests
         var stem = RoundTrip(new SetStemVolumeCommand { Role = AudioTrackRole.Backing, Volume = 65 });
         Assert.Equal(AudioTrackRole.Backing, stem.Role);
         Assert.Equal(65, stem.Volume);
+    }
+
+    [Fact]
+    public void SongVolume_RoundTrips_OnItsOwnAndOnTheLoad()
+    {
+        static T RoundTrip<T>(T command) where T : ScreenCommandBase
+        {
+            var json = JsonSerializer.Serialize(command, typeof(ScreenCommandBase), Options);
+            return Assert.IsType<T>(JsonSerializer.Deserialize<ScreenCommandBase>(json, Options));
+        }
+
+        Assert.Equal(140, RoundTrip(new SetSongVolumeCommand { Volume = 140 }).Volume);
+        Assert.Equal(60, RoundTrip(new LoadMediaCommand { SongVolume = 60 }).SongVolume);
+        Assert.Equal(100, RoundTrip(new LoadMediaCommand()).SongVolume);
     }
 
     /// <summary>The colours, opacity, glyph and segment kinds all have to survive the wire, or a

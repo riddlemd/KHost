@@ -131,10 +131,13 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         switch (command)
         {
             case LoadMediaCommand cmd:
-                _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces, cmd.Reload);
+                _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces, cmd.Reload, cmd.SongVolume);
                 break;
             case SetStemVolumeCommand cmd:
                 _player.SetStemVolume(cmd.Role, cmd.Voice, cmd.Volume);
+                break;
+            case SetSongVolumeCommand cmd:
+                _player.SetSongVolume(cmd.Volume);
                 break;
             case SetShortPiecesCommand cmd:
                 _player.SetShortPieces(cmd.Pieces);
@@ -222,6 +225,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         or SeekCommand
         or SetVolumeCommand
         or SetStemVolumeCommand
+        or SetSongVolumeCommand
         or SetShortPiecesCommand;
 
     private void OnPlaybackEnded(object? sender, EventArgs e) => _ = SendCurrentStateAsync(hasEnded: true);

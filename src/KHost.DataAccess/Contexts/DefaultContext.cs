@@ -21,6 +21,7 @@ internal class DefaultContext : DbContext
     public DbSet<VisualisationPlaylist> VisualisationPlaylists { get; set; }
     public DbSet<VisualisationEntry> VisualisationEntries { get; set; }
     public DbSet<HostSettings> HostSettings { get; set; }
+    public DbSet<MediaSongVolume> MediaSongVolumes { get; set; }
 
     public DefaultContext(DbContextOptions<DefaultContext> options) : base(options)
     {
@@ -320,6 +321,17 @@ internal class DefaultContext : DbContext
             entity.HasOne<KHostUser>()
                 .WithOne()
                 .HasForeignKey<HostSettings>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MediaSongVolume>(entity =>
+        {
+            entity.HasKey(e => e.MediaId);
+
+            // A file removed from the library takes its level with it.
+            entity.HasOne<Media>()
+                .WithOne()
+                .HasForeignKey<MediaSongVolume>(e => e.MediaId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
