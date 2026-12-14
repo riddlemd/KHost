@@ -1,4 +1,3 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Models;
@@ -17,7 +16,6 @@ public partial class EditUserDialog
     [Inject] private IMediaService MediaService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
     [Inject] private ITipsService TipsService { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
 
     [Parameter] public KHostUser? User { get; set; }
 
@@ -125,18 +123,7 @@ public partial class EditUserDialog
         user.Notes = _model.Notes;
         user.Groups = [.. _availableGroups.Where(g => _model.SelectedGroupIds.Contains(g.Id))];
 
-        // DialogHost closes after awaiting this itself; closing again here would also fire
-        // OnClose's onCancel, marking a successful save as a cancel.
-        try
-        {
-            await OnSave.InvokeAsync(user);
-        }
-        catch (KHostException refused)
-        {
-            // A name another singer has: the host's to correct, here, with nothing else they typed
-            // lost. DialogHost closes only after a save returns, so the dialog stays open.
-            Flash.Show(refused.WhatHappened, FlashType.Warning);
-        }
+        await OnSave.InvokeAsync(user);
     }
 
     public record DialogRequest : EditDialogRequest<KHostUser>

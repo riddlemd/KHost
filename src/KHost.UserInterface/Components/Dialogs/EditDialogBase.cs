@@ -1,3 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
+using KHost.Abstractions.Services;
+using KHost.Abstractions.Models;
+using KHost.Abstractions.Exceptions;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
@@ -15,6 +19,9 @@ public abstract class EditDialogBase : DialogBase
 
     // A save is running; another press waits for nothing and does nothing.
     private bool _saving;
+
+    // Made on the first refusal naming a field, for the form it was made against.
+    private Refusals? _refusals;
 
     /// <summary>The form's state; set by the dialog before its first render.</summary>
     protected EditContext EditContext { get; set; } = default!;
@@ -49,21 +56,28 @@ public abstract class EditDialogBase : DialogBase
     }
 
     /// <summary>The Save button (and Enter, through the form): saves when the form is valid, else
-    /// <see cref="OnInvalidSubmit"/>. A second press while a save is running is ignored.</summary>
+    /// <see cref="OnInvalidSubmit"/>.</summary>
     protected async Task SubmitAsync()
     {
         if (EditContext.Validate())
-            await OneAtATimeAsync(SaveAsync);
+            await RunSaveAsync(SaveAsync);
         else
             OnInvalidSubmit();
     }
 
-    /// <summary>Runs <paramref name="save"/> unless a save is already running: a double click on Save
-    /// lands its second click while the first is still writing, and would store the edit twice.
-    /// A save that finished, or was refused, can be pressed again.</summary>
-    /// <remarks>For a save started from anything but Save (Edit Venue's "Save to"), so it waits its
-    /// turn with Save's.</remarks>
-    protected async Task OneAtATimeAsync(Func<Task> save)
+    /// <summary>Runs one save: one at a time, and a refusal shown rather than thrown.</summary>
+    /// <remarks>
+    /// <para>A double click on Save lands its second click while the first is still writing, and would
+    /// store the edit twice: a press while a save runs is ignored. A save that finished, or was
+    /// refused, can be pressed again.</para>
+    /// <para>A refusal (<see cref="KHostException"/>) naming one of the form's fields is said under it,
+    /// as the form's own checks are, and keeps Save refused until that field changes; any other is a
+    /// warning. Either way the dialog stays open on what was typed, so a dialog's own save only builds
+    /// what it stores and hands it on.</para>
+    /// <para>For a save started from anything but Save (Edit Venue's "Save to"), so it waits its turn
+    /// with Save's and is refused the same way.</para>
+    /// </remarks>
+    protected async Task RunSaveAsync(Func<Task> save)
     {
         if (_saving)
             return;
@@ -73,14 +87,60 @@ public abstract class EditDialogBase : DialogBase
         {
             await save();
         }
+        catch (KHostException refused)
+        {
+            ShowRefusal(refused);
+        }
         finally
         {
             _saving = false;
         }
     }
 
-    /// <summary>Hands the edit to the caller once; never closes (see <see cref="DialogBase"/>). A
-    /// save the store refuses is the dialog's to show, staying open on what was typed.</summary>
+    private void ShowRefusal(KHostException refused)
+    {
+        if (refused.Field is { } name && EditContext?.Model.GetType().GetProperty(name) is not null)
+        {
+            var field = EditContext.Field(name);
+            if (_refusals?.Context != EditContext)
+                _refusals = new Refusals(EditContext);
+
+            _refusals.Show(field, refused.WhatHappened);
+            OnInvalidSubmit();
+            return;
+        }
+
+        Services.GetRequiredService<IFlashService>().Show(refused.WhatHappened, FlashType.Warning);
+    }
+
+    /// <summary>The store's refusals, said under their fields and kept until the field changes.</summary>
+    private sealed class Refusals
+    {
+        private readonly ValidationMessageStore _messages;
+
+        public Refusals(EditContext context)
+        {
+            Context = context;
+            _messages = new ValidationMessageStore(context);
+            context.OnFieldChanged += (_, changed) =>
+            {
+                _messages.Clear(changed.FieldIdentifier);
+                context.NotifyValidationStateChanged();
+            };
+        }
+
+        public EditContext Context { get; }
+
+        public void Show(FieldIdentifier field, string message)
+        {
+            _messages.Clear(field);
+            _messages.Add(field, message);
+            Context.NotifyValidationStateChanged();
+        }
+    }
+
+    /// <summary>Builds what the edit stores and hands it to the caller once; never closes (see
+    /// <see cref="DialogBase"/>). A refusal is left to throw: <see cref="RunSaveAsync"/> shows it.</summary>
     protected abstract Task SaveAsync();
 
     /// <summary>After a Save the form did not pass; its messages are already on the fields.</summary>

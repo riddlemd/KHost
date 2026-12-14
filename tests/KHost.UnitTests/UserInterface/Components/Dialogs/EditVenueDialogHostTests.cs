@@ -359,6 +359,26 @@ public class EditVenueDialogHostTests : BunitContext
         Assert.Equal(40, venue.Settings.LyricsOffsetMilliseconds);
     }
 
+    /// <summary>The store refusing the name is said under the Name box, shown as any refused Save is
+    /// (the Venue area brought up, a search hiding it cleared), and nothing is saved for the host.</summary>
+    [Fact]
+    public async Task SaveForTheHost_TheStoreRefusingTheName_IsSaidUnderIt_AndNothingIsSavedForTheHost()
+    {
+        PickMike();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue _) => throw new KHostException("There is already a venue called “The Loft”.", "Pick another.", "KH-VENUE-NAME-TAKEN") { Field = "Name" }));
+
+        cut.Find(".kh-venue-settings__section--head input").Change("The Loft");
+        cut.Find(ShowQueue).Change(false);
+        await cut.Find(SaveForHost).ClickAsync(new());
+
+        Assert.Contains("There is already a venue called “The Loft”.", cut.Find(".kh-venue-settings__section--head .validation-message").TextContent);
+        Assert.Contains(JSInterop.Invocations, call => call.Identifier == "showVenueErrors");
+        await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+    }
+
     [Fact]
     public void Dropping_FollowsTheVenueAgain()
     {

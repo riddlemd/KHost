@@ -1,4 +1,3 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Models;
@@ -11,7 +10,6 @@ public partial class EditUserGroupDialog
 {
     private const string _rootClassName = "kh-user-group-edit-dialog";
 
-    [Inject] private IFlashService Flash { get; set; } = default!;
 
     [Parameter] public KHostUserGroup? Group { get; set; }
 
@@ -43,18 +41,7 @@ public partial class EditUserGroupDialog
         group.Description = _model.Description;
         group.ExcludeFromSingerQueue = _model.ExcludeFromSingerQueue;
 
-        // DialogHost closes after awaiting this itself; closing again here would also fire
-        // OnClose's onCancel, marking a successful save as a cancel.
-        try
-        {
-            await OnSave.InvokeAsync(group);
-        }
-        catch (KHostException refused)
-        {
-            // A name or entry the store refuses: the host's to correct, here, with nothing else
-            // they typed lost. DialogHost closes only after a save returns, so the dialog stays open.
-            Flash.Show(refused.WhatHappened, FlashType.Warning);
-        }
+        await OnSave.InvokeAsync(group);
     }
 
     public record DialogRequest : EditDialogRequest<KHostUserGroup>

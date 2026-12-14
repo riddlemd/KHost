@@ -1,7 +1,11 @@
 using Bunit;
+using KHost.Abstractions.Exceptions;
+using KHost.Abstractions.Services;
+using KHost.Abstractions.Models;
 using KHost.UserInterface.Components.Dialogs;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
@@ -10,6 +14,12 @@ namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 public class EditDialogBaseTests : BunitContext
 {
     private int _closes;
+    private readonly IFlashService _flash = Substitute.For<IFlashService>();
+
+    public EditDialogBaseTests()
+    {
+        Services.AddSingleton(_flash);
+    }
 
     [Fact]
     public async Task CloseAsync_ClosesAndReportsTheCloseOnce()
@@ -75,6 +85,70 @@ public class EditDialogBaseTests : BunitContext
         Assert.Equal(2, cut.Instance.Saves);
     }
 
+    /// <summary>The store refusing a field (a name already in use) is said under that field, as the
+    /// form's own checks are, and the dialog stays open on what was typed.</summary>
+    [Fact]
+    public async Task ARefusalNamingAField_IsSaidUnderIt_AndTheDialogStaysOpen()
+    {
+        var cut = RenderProbe(name: "Ada");
+        cut.Instance.Refuse = Taken("Name");
+
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+
+        Assert.Equal(["There is already a singer called “Ada”."], cut.Instance.MessagesFor("Name"));
+        Assert.Equal(1, cut.Instance.Invalids);
+        Assert.True(cut.Instance.IsOpen);
+        Assert.Equal(0, _closes);
+        _flash.DidNotReceiveWithAnyArgs().Show(default!, default);
+    }
+
+    /// <summary>Until the name changes, Save stays refused without asking the store again.</summary>
+    [Fact]
+    public async Task ARefusedField_SaveAgainUnchanged_DoesNotSave_ChangingItDoes()
+    {
+        var cut = RenderProbe(name: "Ada");
+        cut.Instance.Refuse = Taken("Name");
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+        Assert.Equal(1, cut.Instance.Saves);
+
+        cut.Instance.Refuse = null;
+        await cut.InvokeAsync(() => cut.Instance.Rename("Adah"));
+        Assert.Empty(cut.Instance.MessagesFor("Name"));
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+
+        Assert.Equal(2, cut.Instance.Saves);
+    }
+
+    [Fact]
+    public async Task ARefusalNamingNoField_IsAWarning_AndTheDialogStaysOpen()
+    {
+        var cut = RenderProbe(name: "Ada");
+        cut.Instance.Refuse = new KHostException("The file went away.", "Check the drive.", "KH-TEST");
+
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+
+        _flash.Received(1).Show("The file went away.", FlashType.Warning);
+        Assert.True(cut.Instance.IsOpen);
+        Assert.Empty(cut.Instance.MessagesFor("Name"));
+    }
+
+    /// <summary>A field this form does not have can't be pointed at: said as a warning instead.</summary>
+    [Fact]
+    public async Task ARefusalNamingAFieldTheFormHasNot_IsAWarning()
+    {
+        var cut = RenderProbe(name: "Ada");
+        cut.Instance.Refuse = Taken("FilePath");
+
+        await cut.InvokeAsync(cut.Instance.PressSaveAsync);
+
+        _flash.Received(1).Show("There is already a singer called “Ada”.", FlashType.Warning);
+    }
+
+    private static KHostException Taken(string field)
+        => new("There is already a singer called “Ada”.", "Pick another.", "KH-USER-NAME-TAKEN") { Field = field };
+
     private IRenderedComponent<Probe> RenderProbe(string name)
         => Render<Probe>(ps => ps
             .Add(p => p.IsOpen, true)
@@ -110,9 +184,21 @@ public class EditDialogBaseTests : BunitContext
             };
         }
 
+        /// <summary>What the store says to the next save, if anything.</summary>
+        public KHostException? Refuse { get; set; }
+
+        public IEnumerable<string> MessagesFor(string field) => EditContext.GetValidationMessages(EditContext.Field(field));
+
+        public void Rename(string name)
+        {
+            _model.Name = name;
+            EditContext.NotifyFieldChanged(EditContext.Field(nameof(NameModel.Name)));
+        }
+
         protected override Task SaveAsync()
         {
             Saves++;
+            if (Refuse is { } refused) throw refused;
             return Hold ?? Task.CompletedTask;
         }
 

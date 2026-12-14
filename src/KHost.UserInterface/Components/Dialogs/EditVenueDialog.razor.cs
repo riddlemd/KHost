@@ -1,4 +1,3 @@
-using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
@@ -31,7 +30,6 @@ public partial class EditVenueDialog : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IHostsService Hosts { get; set; } = default!;
 
     private bool _isNew;
@@ -150,8 +148,7 @@ public partial class EditVenueDialog : IAsyncDisposable
         foreach (var field in overrides.ChangedFields().Concat(VenueOwnFields))
             Copy(field, _model, venueModel);
 
-        if (!await SaveVenueAsync(venueModel))
-            return;
+        await SaveVenueAsync(venueModel);
 
         // The host loses each changed row (so tonight shows what was saved) and each dropped one.
         var kept = host.Keys.Where(key => !EditVenueModel.SettingsKeys.Values.Contains(key) || overrides.KeepsSaved(key))
@@ -166,8 +163,9 @@ public partial class EditVenueDialog : IAsyncDisposable
         await Hosts.SaveOverridesAsync(host.Id, own);
     }
 
-    /// <summary>Stores <paramref name="model"/> as the venue; false when the store refused it.</summary>
-    private async Task<bool> SaveVenueAsync(EditVenueModel model)
+    /// <summary>Stores <paramref name="model"/> as the venue. A refusal (a taken name) is left to throw,
+    /// which ends the save: <see cref="EditDialogBase.RunSaveAsync"/> says it under the field.</summary>
+    private async Task SaveVenueAsync(EditVenueModel model)
     {
         // Applied to a copy, never to Venue itself: a save the caller ends up refusing must leave
         // nothing half-edited on the instance the rest of the app is still showing.
@@ -187,23 +185,10 @@ public partial class EditVenueDialog : IAsyncDisposable
 
         model.ApplyTo(venue);
 
-        // DialogHost closes after awaiting this itself; closing again here would also fire
-        // OnClose's onCancel, marking a successful save as a cancel.
-        try
-        {
-            await OnSave.InvokeAsync(venue);
-        }
-        catch (KHostException refused)
-        {
-            // A name another venue has: the host's to correct, here, with every other section's
-            // edits and the screen's draft kept. DialogHost closes only after a save returns.
-            Flash.Show(refused.WhatHappened, FlashType.Warning);
-            return false;
-        }
+        await OnSave.InvokeAsync(venue);
 
         // After the save, so the screen goes from the draft straight to the same layout saved.
         await ClearDraftAsync();
-        return true;
     }
 
     /// <summary>Only the host's own settings: kept as saved, or as now set where changed or new. The
@@ -222,8 +207,8 @@ public partial class EditVenueDialog : IAsyncDisposable
             foreach (var field in VenueOwnFields)
                 Copy(field, _model, venueModel);
 
-            if (!await SaveVenueAsync(venueModel))
-                return;
+            // A refusal (a taken name) stops here: nothing is saved for the host either.
+            await SaveVenueAsync(venueModel);
         }
 
         var applied = WithHostSettings(venue, host);
