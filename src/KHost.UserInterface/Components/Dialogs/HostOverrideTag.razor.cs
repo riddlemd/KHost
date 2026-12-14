@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Components;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>A venue dialog row's mark that tonight's host overrides what the row edits: their name,
-/// and in host mode a "↩ Venue's" button that hands the setting back to the venue.</summary>
+/// and a "↩ Venue's" button that hands the setting back to the venue.</summary>
 /// <remarks>Draws nothing with no host picked. Names the dialog field the row edits, which maps to its
 /// venue setting by name, so the tag holds no rule about any one setting. Its section redraws it
 /// after each of its own draws, since a field's value can change while the tag's parameters do not.</remarks>
@@ -23,11 +23,7 @@ public partial class HostOverrideTag : IDisposable
 
     private IEnumerable<string> Fields => AlsoField is null ? [Field] : [Field, AlsoField];
 
-    private string HintText => Context is not { } context
-        ? ""
-        : context.HostMode
-            ? $"{context.HostName}'s own value"
-            : $"{context.HostName} overrides this: {context.HostName}'s value is used tonight, not this one";
+    private string HintText => Context is { } context ? $"{context.HostName}'s own value" : "";
 
     /// <summary>Whether the tag shows: the host overrides one of its fields.</summary>
     internal bool Shown => Context is { } context && Fields.Any(context.IsOverridden);
@@ -52,7 +48,7 @@ public partial class HostOverrideTag : IDisposable
 
     protected override void OnAfterRender(bool firstRender) => _drawn = Signature();
 
-    private string Signature() => $"{Context?.HostMode}:{Shown}";
+    private string Signature() => $"{Shown}";
 
     private void Drop()
     {

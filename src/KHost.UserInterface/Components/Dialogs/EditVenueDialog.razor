@@ -3,24 +3,13 @@
 @using KHost.UserInterface.Models
 
 @{
-    // Only with a host picked: with none, the strip holds the search alone.
-    RenderFragment? targetSwitch = _overrides is null ? null : @<div class="@(_rootClassName)__target" role="group" aria-label="Saving to">
-        <span class="kh-label">Saving to</span>
-        <span class="@(_rootClassName)__target-switch">
-            <button type="button" class="@(_rootClassName)__target-venue" title="Save to the venue, @Venue!.Name" aria-pressed="@(HostMode ? "false" : "true")"
-                    @onclick="() => ShowTarget(false)"><Icon Name="geo-alt-fill" /> Venue: @Venue!.Name</button>
-            <button type="button" class="@(_rootClassName)__target-host" title="Save as @(_host!.Name)'s own, at every venue" aria-pressed="@(HostMode ? "true" : "false")"
-                    @onclick="() => ShowTarget(true)"><Icon Name="person-badge" /> Host: @_host!.Name</button>
-        </span>
-    </div>;
-
-    // The strip under the header stays put while the body scrolls: the switch on the left, the search right.
-    RenderFragment subHeader = @<div class="@(_rootClassName)__strip">@targetSwitch<SettingsSearch Profile="SettingsSearchProfile.Venue" /></div>;
+    // The strip under the header stays put while the body scrolls: the search, on the right.
+    RenderFragment subHeader = @<div class="@(_rootClassName)__strip"><SettingsSearch Profile="SettingsSearchProfile.Venue" /></div>;
 }
 
-<Dialog IsOpen="IsOpen" Class="@RootClass" OnClose="CloseAsync" OnEscape="EscapeAsync" SubHeader="subHeader">
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync" OnEscape="EscapeAsync" SubHeader="subHeader">
     <Header>
-        <Icon Name="@(HostMode ? "person-badge" : "geo-alt-fill")" /> @Title
+        <Icon Name="geo-alt-fill" /> @Title
     </Header>
     <Body>
         <CascadingValue Value="_overrides">
@@ -29,13 +18,13 @@
             <div class="kh-venue-settings__section kh-venue-settings__section--head">
                 <div class="kh-venue-settings__field">
                     <label class="kh-form-label">Name</label>
-                    <InputText class="kh-form-control" @bind-Value="_model.Name" autofocus disabled="@HostMode" />
+                    <InputText class="kh-form-control" @bind-Value="_model.Name" autofocus />
                     <ValidationMessage For="() => _model.Name" />
                 </div>
 
                 <label class="kh-venue-settings__row kh-form-check">
                     <span class="kh-form-check-label">Enabled</span>
-                    <InputCheckbox class="kh-form-check-input" @bind-Value="_model.Enabled" disabled="@HostMode" />
+                    <InputCheckbox class="kh-form-check-input" @bind-Value="_model.Enabled" />
                 </label>
             </div>
 
@@ -106,7 +95,7 @@
             </VenueSettingsSection>
 
             <VenueSettingsSection Title="Notes">
-                <InputTextArea class="kh-form-control" @bind-Value="_model.Notes" rows="3" disabled="@HostMode"
+                <InputTextArea class="kh-form-control" @bind-Value="_model.Notes" rows="3"
                                placeholder="Anything worth remembering about this venue…" />
                 <ValidationMessage For="() => _model.Notes" />
             </VenueSettingsSection>
@@ -117,7 +106,20 @@
     </Body>
     <Footer>
         <button class="@(_rootClassName)__cancel-btn kh-button kh-button--secondary" @onclick="CloseAsync" type="button">Cancel</button>
-        <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SubmitAsync" type="button">@SaveText</button>
+        @if (_host is null)
+        {
+            <button class="@(_rootClassName)__save-btn kh-button kh-button--primary" @onclick="SubmitAsync" type="button">Save</button>
+        }
+        else
+        {
+            @* The host at the console runs their own show: the main half is theirs. *@
+            <SplitButton Class="@($"{_rootClassName}__save")" OnClick="SubmitAsync" Title="@($"Save for {_host.Name}")">
+                <Text><Icon Name="person-badge" /> Save for @_host.Name</Text>
+                <Buttons>
+                    <button type="button" @onclick="SaveToVenueAsync"><Icon Name="geo-alt-fill" /> Save to @Venue!.Name</button>
+                </Buttons>
+            </SplitButton>
+        }
     </Footer>
 </Dialog>
 
