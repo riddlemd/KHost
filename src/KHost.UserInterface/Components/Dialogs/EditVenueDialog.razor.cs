@@ -55,6 +55,46 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     private IReadOnlyList<VisualisationPlaylist> _visualisationPlaylists = [];
 
+    /// <summary>One area down the left: its key, title, icon and its titled sections, top to bottom
+    /// (the jumps under it while it is shown).</summary>
+    internal sealed record Area(string Key, string Title, string Icon, IReadOnlyList<string> Sections);
+
+    internal static readonly IReadOnlyList<Area> Areas =
+    [
+        new("venue", "Venue", "geo-alt-fill", []),
+        new("screen", "Screen", "display", ["Theme", "Colours", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"]),
+        new("songs", "Songs & music", "music-note-beamed", ["Playback", "Lyrics", "Break music", "Ads"]),
+        new("queue", "Queue & singers", "people-fill", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"]),
+        new("dashboard", "Hosting dashboard", "sliders", []),
+    ];
+
+    // The area shown; the name is what a host opens the dialog for, so it opens on the venue.
+    private string _area = "venue";
+
+    // With a host picked: how many of the host's own settings each area holds.
+    private readonly Dictionary<string, int> _areaCounts = [];
+
+    private async Task ShowAreaAsync(string key)
+    {
+        _area = key;
+        await JS.InvokeVoidAsync("scrollToTop", $".{_rootClassName}__pane");
+    }
+
+    private Task JumpToAsync(string section)
+        => JS.InvokeVoidAsync("scrollToStart", "#" + VenueSettingsSection.IdFor(section)).AsTask();
+
+    private void AreaCountChanged(string key, int count)
+    {
+        if (_areaCounts.GetValueOrDefault(key) == count)
+            return;
+
+        _areaCounts[key] = count;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string AreaCountText(int count)
+        => count == 1 ? $"1 setting here is {_host!.Name}'s own" : $"{count} settings here are {_host!.Name}'s own";
+
     // DialogHost keys every dialog by request id, so a fresh instance is created per open; this
     // runs exactly once with Venue already bound.
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -63,7 +103,7 @@ public partial class EditVenueDialog : IAsyncDisposable
             return;
 
         _revealErrors = false;
-        await JS.InvokeVoidAsync("openSectionsWithErrors", ".kh-venue-settings");
+        await JS.InvokeVoidAsync("showVenueErrors", $".{_rootClassName}");
     }
 
     private string Title => _isNew ? "Add Venue" : "Edit Venue";

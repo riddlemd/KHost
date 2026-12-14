@@ -1,6 +1,7 @@
 // Settings search for App Settings and Edit Venue (SettingsSearch.razor renders the box). Runs in the
 // page so typing never crosses the circuit: it hides the rows that don't match, hides sections left
-// with none, opens Edit Venue's collapsed sections that have a match, and highlights the words.
+// with none, shows every Edit Venue area that has a match (not just the one picked), and highlights
+// the words.
 //
 // A setting matches when every word typed is found in its section's name, its own name or its
 // description (a word by its stem, so "remove" finds "removing"). What isn't on the page isn't
@@ -13,6 +14,8 @@
     'use strict';
 
     const HIDDEN = 'data-kh-search-hidden';
+    // On the content while a search filters it: Edit Venue shows every area, not just the one picked.
+    const SEARCHING = 'data-kh-searching';
     const HIGHLIGHT = 'kh-settings-search';
 
     // What each page is made of. "scope" is found from the box outward, "content" inside it.
@@ -21,16 +24,20 @@
             scope: '.kh-app-settings',
             content: '.kh-app-settings__grid',
             section: '.kh-app-settings__panel',
-            title: '.kh-card__title',
+            // In the panel's card header.
+            title: ':scope > .kh-card__header .kh-card__title',
             rows: (section) => appRows(section),
             hideWhileSearching: [],
         },
         venue: {
             scope: '.kh-dialog',
             content: 'form.kh-venue-settings',
-            section: 'details.kh-venue-settings__section--collapsible',
-            title: 'summary',
+            section: '.kh-venue-settings__section',
+            // Its own title only, never a group's or a nested section's further in.
+            title: ':scope > .kh-venue-settings__section-title',
             rows: (section) => venueRows(section),
+            // While searching every area shows, under its title; one left with no match is hidden.
+            areas: '.kh-venue-area',
             // The venue's name and Enabled box are not settings anyone searches for.
             hideWhileSearching: ['.kh-venue-settings__section--head'],
         },
@@ -114,7 +121,7 @@
         const rows = [];
         const walk = (node) => {
             for (const child of node.children) {
-                if (child.tagName === 'SUMMARY' || child.classList.contains('kh-venue-settings-group__head')) continue;
+                if (child.matches('.kh-venue-settings__section-title, .kh-venue-settings-group__head')) continue;
                 if (child.matches(VENUE_ROW)) rows.push([child]);
                 else if (child.querySelector(VENUE_ROW)) walk(child);
                 else rows.push([child]);
@@ -183,8 +190,6 @@
         const scope = () => box.closest(profile.scope);
         const content = () => scope() && scope().querySelector(profile.content);
 
-        // Edit Venue's sections as the host left them, put back when the search is cleared.
-        const openBefore = new Map();
         const controller = { ranges: [] };
         controllers.add(controller);
 
@@ -192,11 +197,11 @@
             for (const s of sections) {
                 setHidden(s.el, false);
                 for (const u of s.units) for (const e of u.els) setHidden(e, false);
-                if (openBefore.has(s.el)) s.el.open = openBefore.get(s.el);
             }
-            openBefore.clear();
             const area = scope();
             if (area) for (const el of area.querySelectorAll(`[${HIDDEN}]`)) setHidden(el, false);
+            const shown = content();
+            if (shown) shown.removeAttribute(SEARCHING);
         }
 
         let running = false;
@@ -230,12 +235,16 @@
                         setHidden(group, kids.length > 0 && kids.every((k) => k.hasAttribute(HIDDEN)));
                     }
                     setHidden(s.el, !r.shown);
-                    if (s.el.tagName === 'DETAILS') {
-                        if (!openBefore.has(s.el)) openBefore.set(s.el, s.el.open);
-                        if (r.shown) s.el.open = true;
-                    }
                     if (r.shown && s.titleEl) controller.ranges.push(...rangesIn(s.titleEl, result.words));
                 });
+
+                if (profile.areas) {
+                    area.setAttribute(SEARCHING, '');
+                    for (const a of area.querySelectorAll(profile.areas)) {
+                        const inside = [...a.querySelectorAll(profile.section)];
+                        setHidden(a, inside.length > 0 && inside.every((el) => el.hasAttribute(HIDDEN)));
+                    }
+                }
 
                 for (const selector of profile.hideWhileSearching)
                     for (const el of scope().querySelectorAll(selector)) setHidden(el, true);

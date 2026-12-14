@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
-/// <summary>One titled section of the venue dialog, collapsed until the host opens it.</summary>
+/// <summary>One section of a venue dialog area, under its title.</summary>
 /// <remarks>With a host picked, its title counts the settings inside that are the host's own: the
 /// rows' <see cref="HostOverrideTag"/>s register here, and after each draw the section redraws any
 /// tag (and its own count) whose answer moved.</remarks>
@@ -12,7 +12,8 @@ public partial class VenueSettingsSection : IDisposable
     private int _count;
     private bool _disposed;
 
-    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    /// <summary>The section's heading; none for an area that is one run of rows.</summary>
+    [Parameter] public string? Title { get; set; }
 
     /// <summary>A field the whole section edits as one setting (the screen layout): the host's tag
     /// sits in the title.</summary>
@@ -22,9 +23,18 @@ public partial class VenueSettingsSection : IDisposable
 
     [CascadingParameter] public HostOverrideContext? Context { get; set; }
 
+    [CascadingParameter] public VenueSettingsArea? Area { get; set; }
+
+    /// <summary>What the area's jump links scroll to: the title's words, or the area's key.</summary>
+    internal string Id => IdFor(Title ?? Area?.Key ?? "rows");
+
+    internal static string IdFor(string title)
+        => "venue-section-" + string.Join('-', System.Text.RegularExpressions.Regex.Split(title.ToLowerInvariant(), "[^a-z0-9]+").Where(w => w.Length > 0));
+
     public void Dispose()
     {
         _disposed = true;
+        Area?.Report(this, 0);
         GC.SuppressFinalize(this);
     }
 
@@ -43,7 +53,11 @@ public partial class VenueSettingsSection : IDisposable
             _ = InvokeAsync(() => { if (!_disposed) Recount(); });
     }
 
-    protected override void OnParametersSet() => _count = Count();
+    protected override void OnParametersSet()
+    {
+        _count = Count();
+        Area?.Report(this, _count);
+    }
 
     protected override void OnAfterRender(bool firstRender)
     {
@@ -60,6 +74,7 @@ public partial class VenueSettingsSection : IDisposable
             return;
 
         _count = count;
+        Area?.Report(this, count);
         StateHasChanged();
     }
 

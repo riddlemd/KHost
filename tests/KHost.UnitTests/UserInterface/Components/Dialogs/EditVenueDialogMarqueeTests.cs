@@ -64,7 +64,7 @@ public class EditVenueDialogMarqueeTests : BunitContext
     {
         var cut = Render(new Venue.VenueSettings());
 
-        Assert.Contains("Screen layout", cut.Find(OffNoteSelector).TextContent);
+        Assert.Equal("Off. Place it under Layout.", cut.Find(OffNoteSelector).TextContent.Trim());
         Assert.Empty(cut.FindAll(SingerCountSelector));
     }
 

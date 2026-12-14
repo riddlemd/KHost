@@ -1,0 +1,23 @@
+@using KHost.UserInterface.Models
+
+@* The Venue area's rows, under the name: what is true of the place itself. *@
+<VenueSettingsSection>
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-night-ends-at" class="kh-form-label">Night ends at<HostOverrideTag Field="@nameof(EditVenueModel.NightEndsAt)" /></label>
+            <span class="kh-note">
+                "Tonight" counts from this time at this venue: tips, songs sung tonight and the
+                first-time boost. 4:00 am keeps a show that runs past midnight as one night.
+            </span>
+        </span>
+        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="int" Id="venue-night-ends-at" Class="kh-form-select"
+            Choices="NightEndsAtChoices" Value="NightEndsAtMinutes" ValueChanged="SetNightEndsAt" Label="NightEndsAtLabel" />
+    </div>
+
+    <div class="kh-venue-settings__field">
+        <label for="venue-notes" class="kh-form-label">Notes</label>
+        <InputTextArea id="venue-notes" class="kh-form-control" @bind-Value="Model.Notes" rows="3"
+                       placeholder="Anything worth remembering about this venue…" />
+        <ValidationMessage For="() => Model.Notes" />
+    </div>
+</VenueSettingsSection>

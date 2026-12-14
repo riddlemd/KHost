@@ -51,7 +51,7 @@ public sealed record AppSettings
     /// <summary>Whether Now Playing shows the selected venue's lyrics offset with buttons to tune it
     /// during a song.</summary>
     /// <remarks>Off by default: most rooms never need an offset, and the header has little room.
-    /// The offset itself is the venue's (Edit Venue → General).</remarks>
+    /// The offset itself is the venue's (Edit Venue → Songs &amp; music → Lyrics).</remarks>
     public bool ShowLyricsOffsetControl { get; set; }
 
     /// <summary>Whether a click on the dimmed area around a dialog closes it, as Esc does.</summary>

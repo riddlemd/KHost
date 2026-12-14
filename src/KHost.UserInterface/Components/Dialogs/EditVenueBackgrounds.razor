@@ -1,0 +1,31 @@
+@using KHost.Abstractions.Models
+@using KHost.UserInterface.Models
+
+@* What the screen shows when nothing else is up, and what goes behind a song's words. *@
+<VenueSettingsSection Title="Backgrounds">
+
+    @* Stacked, not a row: the preview and picker need the dialog's whole width. *@
+    <div class="kh-venue-settings__field">
+        <PlaceholderImageEditor IdPrefix="venue-branding"
+                                MediaId="Model.BrandingImageMediaId" MediaIdChanged="PickImage"
+                                Scaling="Model.BrandingImageScaling" ScalingChanged="PickScaling">
+            <PickerLabelExtra><HostOverrideTag Field="@nameof(EditVenueModel.BrandingImageMediaId)" AlsoField="@nameof(EditVenueModel.BrandingImageScaling)" /></PickerLabelExtra>
+        </PlaceholderImageEditor>
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label class="kh-form-label">Visualisation playlist<HostOverrideTag Field="@nameof(EditVenueModel.VisualisationPlaylistId)" /></label>
+            <span class="kh-note">
+                Drawn under a song with timed lyrics and no picture of its own, one
+                entry per song, on the local screen only. Set them up under
+                Settings &rsaquo; Visualisations Manager.
+            </span>
+        </span>
+        <VenuePlaylistPicker TItem="VisualisationPlaylist"
+                             Items="VisualisationPlaylists"
+                             Name="@(playlist => playlist.Name)"
+                             @bind-SelectedId="Model.VisualisationPlaylistId"
+                             Placeholder="None: black under the words" />
+    </div>
+</VenueSettingsSection>

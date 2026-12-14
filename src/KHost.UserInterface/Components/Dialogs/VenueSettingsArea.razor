@@ -1,0 +1,8 @@
+@* One area of the venue dialog: shown alone when its button down the left is picked, every area at
+   once while a search is filtering them (settings-search.js). The title shows only then. *@
+<section class="kh-venue-area@(Active ? " kh-venue-area--active" : "")" data-area="@Key" aria-labelledby="@($"venue-area-{Key}")">
+    <h2 id="@($"venue-area-{Key}")" class="kh-venue-area__title">@Title</h2>
+    <CascadingValue Value="this" IsFixed="true">
+        @ChildContent
+    </CascadingValue>
+</section>

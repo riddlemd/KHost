@@ -119,6 +119,52 @@
         margin-bottom: 0.75rem;
     }
 
+    // Edit Venue's sections sit open in their area, one after another under a ruled title.
+    @at-root .kh-venue-area {
+        display: none;
+
+        &--active {
+            display: block;
+        }
+
+        // Shown only while a search lays every area out at once, so the matches read by area.
+        &__title {
+            display: none;
+            margin: 0 0 0.75rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--kh-text);
+        }
+
+        .kh-venue-settings__section {
+            margin: 0 0 1.5rem;
+            padding: 0;
+            border-top: none;
+        }
+
+        // A flex row, as the old fold was, so a host's tag and count keep their distance.
+        .kh-venue-settings__section-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5em;
+            padding-bottom: 0.35rem;
+            border-bottom: 1px solid var(--kh-border);
+            scroll-margin-top: 0.5rem;
+        }
+    }
+
+    &[data-kh-searching] .kh-venue-area {
+        display: block;
+
+        & + .kh-venue-area {
+            margin-top: 1rem;
+        }
+
+        &__title {
+            display: block;
+        }
+    }
+
     .kh-form-label,
     .kh-form-check-label {
         white-space: nowrap;
@@ -250,5 +296,24 @@
         background: var(--kh-bg-elevated);
         border: 1px solid var(--kh-border-bright);
         border-radius: 999px;
+    }
+}
+
+// Edit Venue: wider than other dialogs, as its areas sit down the left of the settings, and one
+// height whichever area is shown, so the dialog doesn't jump as a host moves between them. The
+// area scrolls, not the body, so the list down the left stays put.
+.kh-dialog.kh-venue-edit-dialog {
+    width: min(94vw, max(860px, 66vw));
+
+    > .kh-dialog__body {
+        height: 70vh;
+        max-height: none;
+        padding: 0;
+        overflow: hidden;
+    }
+
+    // The form fills the body, so the areas and the list beside them can too.
+    form.kh-venue-settings {
+        height: 100%;
     }
 }

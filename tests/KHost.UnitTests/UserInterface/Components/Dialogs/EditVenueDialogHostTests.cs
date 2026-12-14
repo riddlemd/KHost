@@ -307,14 +307,14 @@ public class EditVenueDialogHostTests : BunitContext
 
     /// <summary>The screen layout is one setting: a host's layout marks the whole section.</summary>
     [Fact]
-    public void AHostsLayout_MarksTheScreenLayoutSection()
+    public void AHostsLayout_MarksTheLayoutSection()
     {
         PickMike(VenueSettingsOverrides.Pick(new Venue.VenueSettings { ScreenLayout = new ScreenLayout() }, ["ScreenLayout"]));
 
-        var summary = Section(Render(), "Screen layout").QuerySelector("summary")!;
+        var title = Section(Render(), "Layout").QuerySelector(".kh-venue-settings__section-title")!;
 
-        Assert.NotNull(summary.QuerySelector("[data-host-field='Layout']"));
-        Assert.Equal("1 Mike", summary.QuerySelector(".kh-venue-settings__host-count")!.TextContent.Trim());
+        Assert.NotNull(title.QuerySelector("[data-host-field='Layout']"));
+        Assert.Equal("1 Mike", title.QuerySelector(".kh-venue-settings__host-count")!.TextContent.Trim());
     }
 
     [Fact]
@@ -323,18 +323,35 @@ public class EditVenueDialogHostTests : BunitContext
         PickMike(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
         var cut = Render();
 
-        Assert.Equal("1 Mike", Count(cut, "General"));
-        Assert.Equal("1 Mike", Count(cut, "Tipping"));
-        Assert.Null(Count(cut, "Guests on their phones"));
+        Assert.Equal("1 Mike", Count(cut, "Lyrics"));
+        Assert.Equal("1 Mike", Count(cut, "Singers & guests"));
+        Assert.Null(Count(cut, "Playback"));
 
         cut.Find("[data-host-field='TippingEnabled'] .kh-host-tag__drop").Click();
-        Assert.Null(Count(cut, "Tipping"));
+        Assert.Null(Count(cut, "Singers & guests"));
+    }
+
+    /// <summary>An area not shown still says how many of its settings are the host's, so nobody has
+    /// to open every area to find them.</summary>
+    [Fact]
+    public void Areas_CountTheHostsSettings()
+    {
+        PickMike(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["StopFadeSeconds"] = 2, ["TippingEnabled"] = false });
+        var cut = Render();
+
+        cut.WaitForAssertion(() => Assert.Equal("2", AreaCount(cut, "songs")));
+        Assert.Equal("1", AreaCount(cut, "queue"));
+        Assert.Null(AreaCount(cut, "screen"));
+        Assert.Equal("2 settings here are Mike's own", cut.Find(".kh-venue-edit-dialog__area-btn[data-area='songs'] .kh-venue-edit-dialog__area-count").GetAttribute("title"));
+
+        cut.Find("[data-host-field='TippingEnabled'] .kh-host-tag__drop").Click();
+        cut.WaitForAssertion(() => Assert.Null(AreaCount(cut, "queue")));
     }
 
     /// <summary>The section titles the sections test pins stay as they were with a host picked.</summary>
     [Fact]
     public void Sections_KeepTheirTitlesBesideTheCount()
-        => Assert.StartsWith("General", Section(Render(), "General").QuerySelector("summary")!.TextContent.Trim());
+        => Assert.StartsWith("Lyrics", Section(Render(), "Lyrics").QuerySelector(".kh-venue-settings__section-title")!.TextContent.Trim());
 
     /// <summary>Opening on tonight's values is no edit: Esc closes without asking.</summary>
     [Fact]
@@ -381,14 +398,17 @@ public class EditVenueDialogHostTests : BunitContext
     }
 
     private static AngleSharp.Dom.IElement Section(IRenderedComponent<EditVenueDialog> cut, string title)
-        => cut.FindAll("details.kh-venue-settings__section")
-            .Single(d => d.QuerySelector("summary")!.ChildNodes
+        => cut.FindAll(".kh-venue-settings__section")
+            .Single(d => d.QuerySelector(".kh-venue-settings__section-title") is { } t && t.ChildNodes
                 .Where(n => n.NodeType == AngleSharp.Dom.NodeType.Text)
                 .Select(n => n.TextContent.Trim())
                 .FirstOrDefault(t => t.Length > 0) == title);
 
     private static string? Count(IRenderedComponent<EditVenueDialog> cut, string title)
         => Section(cut, title).QuerySelector(".kh-venue-settings__host-count")?.TextContent.Trim();
+
+    private static string? AreaCount(IRenderedComponent<EditVenueDialog> cut, string area)
+        => cut.Find($".kh-venue-edit-dialog__area-btn[data-area='{area}']").QuerySelector(".kh-venue-edit-dialog__area-count")?.TextContent.Trim();
 
     private IRenderedComponent<EditVenueDialog> Render()
         => Render<EditVenueDialog>(ps => ps

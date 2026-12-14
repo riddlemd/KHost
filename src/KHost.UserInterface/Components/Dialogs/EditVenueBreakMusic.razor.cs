@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "Break music" section: what plays between singers. The card naming
-/// it on screen is placed in the Screen layout section.</summary>
+/// it on screen is placed in the Screen area's Layout section.</summary>
 public partial class EditVenueBreakMusic
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;

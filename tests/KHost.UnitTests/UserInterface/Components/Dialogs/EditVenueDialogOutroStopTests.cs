@@ -8,7 +8,7 @@ using KHost.Domain.Services.QrCodes;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>"Stop after the last lyric" in Edit Venue → General: the venue's own seconds, shown and saved.</summary>
+/// <summary>"Stop after the last lyric" in Edit Venue → Songs &amp; music → Playback: the venue's own seconds, shown and saved.</summary>
 public class EditVenueDialogOutroStopTests : BunitContext
 {
     // The dialog carries three pickers; only the break music one answers to the mode above it.

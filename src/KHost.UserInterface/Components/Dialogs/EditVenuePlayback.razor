@@ -1,30 +1,7 @@
-@using KHost.Abstractions.Models
 @using KHost.Domain.Services.Playback
 @using KHost.UserInterface.Models
 
-<VenueSettingsSection Title="General">
-
-    @* Stacked, not a row: the preview and picker need the dialog's whole width. *@
-    <div class="kh-venue-settings__field">
-        <PlaceholderImageEditor IdPrefix="venue-branding"
-                                MediaId="Model.BrandingImageMediaId" MediaIdChanged="PickImage"
-                                Scaling="Model.BrandingImageScaling" ScalingChanged="PickScaling">
-            <PickerLabelExtra><HostOverrideTag Field="@nameof(EditVenueModel.BrandingImageMediaId)" AlsoField="@nameof(EditVenueModel.BrandingImageScaling)" /></PickerLabelExtra>
-        </PlaceholderImageEditor>
-    </div>
-
-    <div class="kh-venue-settings__row">
-        <span class="kh-venue-settings__labelled">
-            <label for="venue-night-ends-at" class="kh-form-label">Night ends at<HostOverrideTag Field="@nameof(EditVenueModel.NightEndsAt)" /></label>
-            <span class="kh-note">
-                "Tonight" counts from this time at this venue: tips, songs sung tonight and the
-                first-time boost. 4:00 am keeps a show that runs past midnight as one night.
-            </span>
-        </span>
-        <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="int" Id="venue-night-ends-at" Class="kh-form-select"
-            Choices="NightEndsAtChoices" Value="NightEndsAtMinutes" ValueChanged="SetNightEndsAt" Label="NightEndsAtLabel" />
-    </div>
-
+<VenueSettingsSection Title="Playback">
     <div class="kh-venue-settings__row">
         <label for="venue-stop-fade" class="kh-form-label">Stop fade<HostOverrideTag Field="@nameof(EditVenueModel.StopFadeSeconds)" /></label>
         <KHost.UserInterface.Components.Pages.Settings.ChoiceSelect TValue="double" Id="venue-stop-fade" Class="kh-form-select"
@@ -51,7 +28,9 @@
         </InputAffix>
     </div>
     <ValidationMessage For="() => Model.DefaultBackingVolume" />
+</VenueSettingsSection>
 
+<VenueSettingsSection Title="Lyrics">
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
             <label for="venue-lyrics-offset" class="kh-form-label">Lyrics offset<HostOverrideTag Field="@nameof(EditVenueModel.LyricsOffsetMilliseconds)" /></label>
