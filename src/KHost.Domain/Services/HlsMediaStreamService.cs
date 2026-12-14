@@ -12,6 +12,8 @@ using KHost.Common.Media;
 using KHost.Domain.Services.BurnIn;
 using KHost.Domain.Services.VideoEncoding;
 
+using KHost.Domain.Services.Playback;
+
 namespace KHost.Domain.Services;
 
 /// <summary>One ffmpeg run feeds any number of consumers, all of them plain HTTP clients.</summary>
@@ -52,6 +54,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
     private readonly TimeProvider _time;
     private readonly IVideoEncoderSelector _encoders;
     private readonly IDisplayCodecs? _displayCodecs;
+    private readonly Playback.ISongVolumes? _songVolumes;
     private readonly string _root;
     private int _disposed;
 
@@ -62,9 +65,11 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         TimeProvider time,
         IFFmpegService ffmpeg,
         IVideoEncoderSelector encoders,
-        IDisplayCodecs? displayCodecs = null)
+        IDisplayCodecs? displayCodecs = null,
+        Playback.ISongVolumes? songVolumes = null)
         : base(logger)
     {
+        _songVolumes = songVolumes;
         _options = options;
         _playableSources = playableSources;
         _time = time;
@@ -230,6 +235,8 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
             {
                 CompanionAudioPath = companionAudio,
                 Mix = mix,
+                // Asked by the path opened: only the file playback loaded plays at a level of its own.
+                SongVolume = _songVolumes?.For(filePath) ?? SongVolumeLevels.Default,
                 BurnIn = burnIn?.Overlay,
                 GraphicsHeight = graphicsHeight,
                 DisplayDrawsWords = displayDrawsWords,
@@ -289,11 +296,12 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
                 var burnIn = BurnInAt(startOffset);
                 var segmentSeconds = Options.SegmentSeconds;
                 var songTime = SongTimeAfter(startOffset, tempo);
+                var songVolume = _songVolumes?.For(sourcePath) ?? SongVolumeLevels.Default;
 
                 // A stem set has no picture of its own: only burned-in words bring one.
                 var recipe = new EncodeRecipe(
                     (encoder, part) => HlsArguments.BuildStemArguments(
-                        inputs, songTime(part.After), pitch, tempo, segmentSeconds, burnIn?.Overlay, encoder, part),
+                        inputs, songTime(part.After), pitch, tempo, segmentSeconds, burnIn?.Overlay, encoder, part, songVolume),
                     after => after == TimeSpan.Zero ? burnIn : BurnInAt(songTime(after)),
                     HasPicture: burnIn is not null);
 

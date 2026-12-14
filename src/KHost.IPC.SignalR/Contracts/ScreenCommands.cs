@@ -13,6 +13,7 @@ namespace KHost.IPC.SignalR.Contracts;
 [JsonDerivedType(typeof(SetShortPiecesCommand), "setShortPieces")]
 [JsonDerivedType(typeof(SetVolumeCommand), "setVolume")]
 [JsonDerivedType(typeof(SetStemVolumeCommand), "setStemVolume")]
+[JsonDerivedType(typeof(SetSongVolumeCommand), "setSongVolume")]
 [JsonDerivedType(typeof(LoadBackgroundCommand), "loadBackground")]
 [JsonDerivedType(typeof(PlayBackgroundCommand), "playBackground")]
 [JsonDerivedType(typeof(PauseBackgroundCommand), "pauseBackground")]
@@ -66,6 +67,19 @@ public sealed class LoadMediaCommand : ScreenCommandBase
     /// <summary>The song already loaded, opened again: a key or tempo change, a play during a stop's
     /// fade, or a screen that rejoined. Not a new song, so the "Up next" card stays up through it.</summary>
     public bool Reload { get; init; }
+
+    /// <summary>The whole song's level for the page's own mix, percent of the file's (0-200).</summary>
+    /// <remarks>Only with <see cref="Stems"/>: a stream already carries it, baked in by the host.</remarks>
+    public int SongVolume { get; init; } = 100;
+}
+
+/// <summary>Moves the whole song's level on a display mixing the stems; nothing is re-encoded.</summary>
+/// <remarks>Applied after the voices are summed, through a limiter while above 100, so a boost
+/// never clips. A display playing a stream ignores it: the host rebuilt that stream instead.</remarks>
+public sealed class SetSongVolumeCommand : ScreenCommandBase
+{
+    /// <summary>Percent of the file's own level, 0-200.</summary>
+    public required int Volume { get; init; }
 }
 
 /// <summary>Part of a song a short version keeps, in song seconds.</summary>

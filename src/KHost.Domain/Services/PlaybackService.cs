@@ -17,7 +17,7 @@ namespace KHost.Domain.Services;
 /// <remarks>The playhead is <see cref="PlaybackClock"/>'s, key/tempo/mix is
 /// <see cref="LiveSoundController"/>'s, an ad's extras are <see cref="AdChannels"/>', and the way
 /// out to the display is <see cref="DisplayLink"/>'s; this decides when each is used.</remarks>
-public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
+public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost, ISongVolumeControl
 {
     public sealed class ServiceOptions
     {
@@ -226,7 +226,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         TimeProvider time,
         IShortModePlans? shortPlans = null,
         IShortPlayback? shortPlayback = null,
-        AdGapForecast? adForecast = null)
+        AdGapForecast? adForecast = null,
+        ISongVolumes? songVolumes = null)
         : base(logger)
     {
         _adForecast = adForecast ?? new AdGapForecast();
@@ -255,7 +256,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             () => Options.RebuildSettleDelay,
             () => CurrentPerformance,
             () => _rendition,
-            () => ReopenStreamAsync());
+            () => ReopenStreamAsync(),
+            () => CurrentPerformance is null ? null : CurrentMedia,
+            songVolumes);
 
         foreach (var display in _link.All)
             display.PlaybackStatusChanged += OnDisplayStatusReceived;
@@ -456,6 +459,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
             // would otherwise keep whatever its tracks were called at import.
             _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
+
+            // Remembered for the file rather than the turn, and read before anything is rendered.
+            await _sound.TakeSongVolumeAsync(media);
 
             // Only when wanted: reading the words is a second parse of the song beside the screen's.
             _lastWordRead = Options.OutroStopSeconds > 0;
@@ -752,6 +758,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     public Task SetBackingVolumeAsync(int volume) => _sound.SetBackingVolumeAsync(volume);
 
     public Task SetVoiceVolumeAsync(string voice, int volume) => _sound.SetVoiceVolumeAsync(voice, volume);
+
+    public int SongVolume => _sound.SongVolume;
+
+    public Task SetSongVolumeAsync(int volume) => _sound.SetSongVolumeAsync(volume);
 
     /// <summary>Rebuilds the song at the playhead when the words burned into it would now read
     /// differently, the same way a key change does.</summary>

@@ -1,3 +1,4 @@
+using KHost.Domain.Services.Playback;
 using Bunit;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
@@ -20,6 +21,7 @@ public class SongControlsTests : BunitContext
 
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+    private readonly ISongVolumeControl _songVolume = Substitute.For<ISongVolumeControl>();
     private Venue? _venue = new() { Name = "Bar 21" };
     private readonly KHostTestServices _defaults;
 
@@ -31,6 +33,110 @@ public class SongControlsTests : BunitContext
 
         Services.AddSingleton(_playback);
         Services.AddSingleton(_venues);
+
+        _songVolume.SongVolume.Returns(100);
+        Services.AddSingleton(_songVolume);
+    }
+
+    // --- song volume ---
+
+    /// <summary>Last, under the voices, on every song: 0-200 in fives, resting at the file's own level.</summary>
+    [Fact]
+    public void SongVolume_IsTheLastRow_0To200_RestingAt100()
+    {
+        var cut = Open();
+
+        var song = cut.FindAll(Sliders)[^1];
+        Assert.Equal("Output Volume", Labels(cut)[^1]);
+        Assert.Equal("0", song.GetAttribute("min"));
+        Assert.Equal("200", song.GetAttribute("max"));
+        Assert.Equal("5", song.GetAttribute("step"));
+        Assert.Equal("100", song.GetAttribute("value"));
+        Assert.Equal("100%", cut.FindAll(Values)[^1].TextContent.Trim());
+        Assert.Contains("--fill:transparent", song.GetAttribute("style"));
+    }
+
+    /// <summary>A line sets it apart from the song's own controls, in either shape, and only it.</summary>
+    [Theory]
+    [InlineData(SongControlStyle.Sliders)]
+    [InlineData(SongControlStyle.Dials)]
+    public void OutputVolume_IsSetApartByADivider_RightBeforeIt(SongControlStyle style)
+    {
+        _venue!.Settings.SongControlStyle = style;
+        GiveVocalTracks();
+
+        var list = Open().Find(".kh-song-control-list");
+
+        var divider = Assert.Single(list.QuerySelectorAll(".kh-song-control-list__divider"));
+        Assert.Equal("Output Volume", divider.NextElementSibling!.QuerySelector(".kh-song-control__label")!.TextContent.Trim());
+        Assert.Equal("true", divider.GetAttribute("aria-hidden"));
+    }
+
+    /// <summary>Its hover says the level is the song's, kept for next time; the others keep their name.</summary>
+    [Fact]
+    public void OutputVolume_Hover_SaysItIsSavedPerSong()
+    {
+        var cut = Open();
+
+        const string hint = "Output volume: saved per song, so this song plays at this level every time";
+        Assert.Equal(hint, cut.FindAll(Sliders)[^1].GetAttribute("title"));
+        Assert.Equal(hint, cut.FindAll(".kh-song-control__label")[^1].GetAttribute("title"));
+        Assert.Equal("Key", cut.FindAll(".kh-song-control__label")[0].GetAttribute("title"));
+        Assert.Null(cut.FindAll(Sliders)[0].GetAttribute("title"));
+    }
+
+    [Fact]
+    public void OutputVolume_AsADial_HoverSaysItIsSavedPerSong()
+    {
+        _venue!.Settings.SongControlStyle = SongControlStyle.Dials;
+
+        var dial = Open().FindAll(".kh-song-control--dial")[^1];
+
+        Assert.Equal("Output volume: saved per song, so this song plays at this level every time", dial.GetAttribute("title"));
+    }
+
+    [Fact]
+    public void SongVolume_LetGo_SetsTheSongVolume()
+    {
+        var cut = Open();
+
+        cut.FindAll(Sliders)[^1].Change("140");
+
+        _songVolume.Received(1).SetSongVolumeAsync(140);
+    }
+
+    /// <summary>Painted from 100, the middle: green up to a boost, red down to a cut.</summary>
+    [Theory]
+    [InlineData(150, "--from-frac:0.5000;--to-frac:0.7500;--fill:var(--kh-success)")]
+    [InlineData(50, "--from-frac:0.2500;--to-frac:0.5000;--fill:var(--kh-danger)")]
+    public void SongVolume_IsPaintedFromItsRest(int volume, string style)
+    {
+        _songVolume.SongVolume.Returns(volume);
+
+        var cut = Open();
+
+        Assert.Equal(style, cut.FindAll(Sliders)[^1].GetAttribute("style"));
+    }
+
+    /// <summary>A file turned up or down marks the trigger, like a moved key, and says so.</summary>
+    [Fact]
+    public void Trigger_ASongVolumeMoved_IsMarked_AndSaysIt()
+    {
+        _songVolume.SongVolume.Returns(140);
+
+        var cut = Render<SongControls>();
+
+        Assert.NotEmpty(cut.FindAll(".kh-song-controls__icon--on"));
+        Assert.Equal("Performance Settings: key 0, tempo 0%, output volume 140%",
+            cut.Find(".kh-song-controls__trigger").GetAttribute("title"));
+    }
+
+    [Fact]
+    public void Trigger_EverythingAtRest_IsNotMarked()
+    {
+        var cut = Render<SongControls>();
+
+        Assert.Empty(cut.FindAll(".kh-song-controls__icon--on"));
     }
 
     [Fact]
@@ -140,7 +246,7 @@ public class SongControlsTests : BunitContext
     /// <summary>Named for everything the panel holds, not only key and tempo, and still says what moved.</summary>
     [Theory]
     [InlineData(0, 0, "Performance Settings")]
-    [InlineData(2, 0, "Performance Settings: key +2, tempo 0%")]
+    [InlineData(2, 0, "Performance Settings: key +2, tempo 0%, output volume 100%")]
     public void Trigger_IsTitledPerformanceSettings_WithWhatMoved(int pitch, int tempo, string title)
     {
         _playback.Pitch.Returns(pitch);
@@ -206,7 +312,7 @@ public class SongControlsTests : BunitContext
 
         // Most songs carry one audio stream; offering faders for voices that are not there
         // would be two controls that do nothing.
-        Assert.Equal(2, cut.FindAll(Sliders).Count);
+        Assert.Equal(3, cut.FindAll(Sliders).Count);
     }
 
     [Fact]
@@ -216,7 +322,7 @@ public class SongControlsTests : BunitContext
 
         var cut = Open();
 
-        Assert.Equal(4, cut.FindAll(Sliders).Count);
+        Assert.Equal(5, cut.FindAll(Sliders).Count);
     }
 
     [Fact]
@@ -231,7 +337,7 @@ public class SongControlsTests : BunitContext
         var cut = Open();
 
         // A file with no harmonies gets no backing fader.
-        Assert.Equal(3, cut.FindAll(Sliders).Count);
+        Assert.Equal(4, cut.FindAll(Sliders).Count);
         Assert.DoesNotContain("Backing", cut.Markup);
     }
 
@@ -272,7 +378,7 @@ public class SongControlsTests : BunitContext
 
         var cut = Open();
 
-        Assert.Equal(4, cut.FindAll(".kh-song-control--dial").Count);
+        Assert.Equal(5, cut.FindAll(".kh-song-control--dial").Count);
         Assert.Empty(cut.FindAll(".kh-song-control--slider"));
     }
 
@@ -287,7 +393,7 @@ public class SongControlsTests : BunitContext
         _venue = new Venue { Name = "Club", Settings = { SongControlStyle = SongControlStyle.Dials } };
         _defaults.Broker.Announce(new SelectedVenueChanged());
 
-        cut.WaitForAssertion(() => Assert.Equal(4, cut.FindAll(".kh-song-control--dial").Count));
+        cut.WaitForAssertion(() => Assert.Equal(5, cut.FindAll(".kh-song-control--dial").Count));
     }
 
     /// <summary>With no venue there is no choice to read: sliders, as before the move.</summary>
@@ -299,7 +405,7 @@ public class SongControlsTests : BunitContext
 
         var cut = Open();
 
-        Assert.Equal(4, cut.FindAll(".kh-song-control--slider").Count);
+        Assert.Equal(5, cut.FindAll(".kh-song-control--slider").Count);
     }
 
     [Fact]
@@ -309,7 +415,7 @@ public class SongControlsTests : BunitContext
 
         var cut = Open();
 
-        Assert.Equal(4, cut.FindAll(".kh-song-control--slider").Count);
+        Assert.Equal(5, cut.FindAll(".kh-song-control--slider").Count);
         Assert.Empty(cut.FindAll(".kh-song-control--dial"));
     }
 
@@ -374,7 +480,7 @@ public class SongControlsTests : BunitContext
         var cut = Open();
 
         // As a familiar karaoke product lays it out: no fader for the music, and no shared lead where each singer has one.
-        Assert.Equal(["Key", "Tempo", "Backing Vocals", "♂", "♀"], Labels(cut));
+        Assert.Equal(["Key", "Tempo", "Backing Vocals", "♂", "♀", "Output Volume"], Labels(cut));
     }
 
     [Fact]
@@ -386,7 +492,7 @@ public class SongControlsTests : BunitContext
 
         var cut = Open();
 
-        Assert.Equal(["Key", "Tempo", "Lead Vocal"], Labels(cut));
+        Assert.Equal(["Key", "Tempo", "Lead Vocal", "Output Volume"], Labels(cut));
     }
 
     [Fact]
@@ -396,7 +502,7 @@ public class SongControlsTests : BunitContext
 
         var cut = Open();
 
-        Assert.Equal(["Key", "Tempo", "Backing Vocals", "Lead Vocal"], Labels(cut));
+        Assert.Equal(["Key", "Tempo", "Backing Vocals", "Lead Vocal", "Output Volume"], Labels(cut));
     }
 
     [Fact]
@@ -409,7 +515,7 @@ public class SongControlsTests : BunitContext
 
         var cut = Open();
 
-        Assert.Equal(["Key", "Tempo", "♂"], Labels(cut));
+        Assert.Equal(["Key", "Tempo", "♂", "Output Volume"], Labels(cut));
     }
 
     [Fact]

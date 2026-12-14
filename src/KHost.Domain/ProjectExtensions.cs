@@ -223,6 +223,8 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IStartsWithTheHost>(
                 sp => (IStartsWithTheHost)sp.GetRequiredService<IUpNextService>());
             serviceCollection.AddSingleton<IPlaybackService, PlaybackService>();
+            serviceCollection.AddSingleton<Services.Playback.ISongVolumeControl>(sp => (PlaybackService)sp.GetRequiredService<IPlaybackService>());
+            serviceCollection.AddSingleton<Services.Playback.ISongVolumes, Services.Playback.SongVolumes>();
 
             // The same singletons again, under the marker the host builds on the way up: pointed at what is
             // already registered. A fresh registration would build twice, and the extra copy would listen.

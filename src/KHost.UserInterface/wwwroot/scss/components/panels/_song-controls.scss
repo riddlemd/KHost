@@ -81,6 +81,27 @@
     padding: 8px 9px 6px;
 }
 
+// Sets the output volume (the file's own, kept between songs) apart from the turn's controls.
+.kh-song-control-list__divider {
+    border-color: var(--kh-border-bright);
+    border-style: solid;
+    border-width: 0;
+}
+
+// Across all three columns, between the last voice and the output volume.
+.kh-song-control-list--sliders .kh-song-control-list__divider {
+    grid-column: 1 / -1;
+    border-top-width: 1px;
+    margin: 2px 0;
+}
+
+// Upright between the dials.
+.kh-song-control-list--dials .kh-song-control-list__divider {
+    align-self: stretch;
+    border-left-width: 1px;
+    margin: 2px 2px;
+}
+
 .kh-song-control {
     &__value {
         font-variant-numeric: tabular-nums;

@@ -28,6 +28,7 @@ public partial class EditPerformanceDialog
     [Inject] private IVisualiserPresetService VisualiserPresets { get; set; } = default!;
     [Inject] private ITimedLyricsService TimedLyrics { get; set; } = default!;
     [Inject] private ISourcePictureProbe SourcePictures { get; set; } = default!;
+    [Inject] private ISongVolumes SongVolumes { get; set; } = default!;
 
     private SongControlValues _values = new();
     private SongControlValues _opened = new();
@@ -118,6 +119,10 @@ public partial class EditPerformanceDialog
             Backing = AudioLevels.ClampVolume(performance.BackingVolume ?? DefaultBacking.Of(venue)),
         };
 
+        // The file's, not the turn's: every turn of this song plays at it.
+        if (Media is { } media)
+            _values.SongVolume = await SongVolumes.ReadAsync(media.Id);
+
         if (!string.IsNullOrWhiteSpace(Media?.FilePath))
         {
             // A file still downloading probes as nothing, which leaves key and tempo, as it should.
@@ -148,6 +153,10 @@ public partial class EditPerformanceDialog
             _loaded = true;
             return;
         }
+
+        // Remembered for the file straight away, apart from the turn's edit: it is no setting of the turn.
+        if (Media is { } media && _values.SongVolume != _opened.SongVolume)
+            await SongVolumes.SaveAsync(media.Id, _values.SongVolume);
 
         var edit = new PerformanceEdit { Settings = ChangedSettings(performance) };
 
@@ -262,6 +271,7 @@ public partial class EditPerformanceDialog
         Lead = values.Lead,
         Backing = values.Backing,
         Voices = new Dictionary<string, int>(values.Voices),
+        SongVolume = values.SongVolume,
     };
 
     private enum BackgroundChoice { Venue, Black, Look }

@@ -1,3 +1,4 @@
+using KHost.Domain.Services.Playback;
 using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -33,6 +34,7 @@ public class EditPerformanceDialogTests : BunitContext
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly ITimedLyricsService _timedLyrics = Substitute.For<ITimedLyricsService>();
     private readonly ISourcePictureProbe _pictures = Substitute.For<ISourcePictureProbe>();
+    private readonly ISongVolumes _songVolumes = Substitute.For<ISongVolumes>();
     private readonly AppSettings _settings = new();
     private readonly Venue _venue = new() { Name = "Bar", Settings = new() { AllowAliases = true, DefaultBackingVolume = 80 } };
 
@@ -74,6 +76,8 @@ public class EditPerformanceDialogTests : BunitContext
             Pages = [new LyricPage { ShowFromSeconds = 0, ShowUntilSeconds = 5 }],
         });
         Services.AddSingleton(_timedLyrics);
+        _songVolumes.ReadAsync(Arg.Any<Guid>()).Returns(100);
+        Services.AddSingleton(_songVolumes);
         Services.AddSingleton(_pictures);
 
         _presets.ReadAll().Returns(
@@ -136,7 +140,7 @@ public class EditPerformanceDialogTests : BunitContext
         var host = await OpenAsync();
 
         Assert.Empty(host.FindAll(Alias));
-        Assert.Equal(2, host.FindAll(Sliders).Count);
+        Assert.Equal(3, host.FindAll(Sliders).Count);
     }
 
     [Fact]
@@ -148,7 +152,7 @@ public class EditPerformanceDialogTests : BunitContext
 
         var host = await OpenAsync();
 
-        Assert.Equal(["Key", "Tempo", "Backing Vocals", "♂", "♀"],
+        Assert.Equal(["Key", "Tempo", "Backing Vocals", "♂", "♀", "Output Volume"],
             host.FindAll(Labels).Select(l => l.TextContent.Trim()));
         var values = host.FindAll(Values).Select(v => v.TextContent.Trim()).ToList();
         Assert.Equal("40%", values[2]);
@@ -259,6 +263,43 @@ public class EditPerformanceDialogTests : BunitContext
 
         Assert.Null(_saved);
         Assert.Contains("too long", host.Markup);
+    }
+
+    /// <summary>The file's level, whichever turn of it is open.</summary>
+    [Fact]
+    public async Task Opening_ShowsTheFilesSongVolume_Last()
+    {
+        _songVolumes.ReadAsync(_media.Id).Returns(130);
+
+        var host = await OpenAsync();
+
+        Assert.Equal("Output Volume", host.FindAll(Labels)[^1].TextContent.Trim());
+        Assert.Equal("130%", host.FindAll(Values)[^1].TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task Saving_AMovedSongVolume_RemembersItForTheFile_NotTheTurn()
+    {
+        var host = await OpenAsync();
+
+        host.FindAll(Sliders)[^1].Change("60");
+        host.Find(Save).Click();
+
+        host.WaitForAssertion(() => Assert.NotNull(_saved));
+        await _songVolumes.Received(1).SaveAsync(_media.Id, 60);
+        Assert.Null(_saved!.Settings);
+    }
+
+    [Fact]
+    public async Task Saving_WithTheSongVolumeUntouched_WritesNoLevel()
+    {
+        var host = await OpenAsync();
+
+        host.FindAll(Sliders)[0].Change("3");
+        host.Find(Save).Click();
+
+        host.WaitForAssertion(() => Assert.NotNull(_saved));
+        await _songVolumes.DidNotReceiveWithAnyArgs().SaveAsync(default, default);
     }
 
     [Fact]
@@ -433,7 +474,7 @@ public class EditPerformanceDialogTests : BunitContext
 
         var host = await OpenAsync();
 
-        Assert.Equal(2, host.FindAll(".kh-song-control--dial").Count);
+        Assert.Equal(3, host.FindAll(".kh-song-control--dial").Count);
         Assert.Empty(host.FindAll(Sliders));
         Assert.All(host.FindAll(Dials), dial => Assert.False(dial.HasAttribute("disabled")));
     }
@@ -446,7 +487,7 @@ public class EditPerformanceDialogTests : BunitContext
 
         var host = await OpenAsync();
 
-        Assert.Equal(2, host.FindAll(Sliders).Count);
+        Assert.Equal(3, host.FindAll(Sliders).Count);
         Assert.Empty(host.FindAll(".kh-song-control--dial"));
     }
 
@@ -458,7 +499,7 @@ public class EditPerformanceDialogTests : BunitContext
 
         var host = await OpenAsync();
 
-        Assert.Equal(2, host.FindAll(Dials).Count);
+        Assert.Equal(3, host.FindAll(Dials).Count);
         Assert.All(host.FindAll(Dials), dial => Assert.True(dial.HasAttribute("disabled")));
     }
 

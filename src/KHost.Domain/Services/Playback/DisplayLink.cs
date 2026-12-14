@@ -151,4 +151,22 @@ internal sealed class DisplayLink
             return false;
         }
     }
+
+    /// <summary>Asks the connected display to move the whole song's level itself.</summary>
+    /// <returns>False when nothing is connected, the display cannot, or it would not take it.</returns>
+    public async Task<bool> TrySetSongVolumeAsync(int volume)
+    {
+        if (ConnectedDisplay.Find(All) is not { Provider: ISongVolumeDisplay display }) return false;
+
+        // A throw counts as a refusal, as for a stem: a change that never lands is worse than a rebuild.
+        try
+        {
+            return await display.SetSongVolumeAsync(volume);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "The screen could not move the song volume; rebuilding the stream");
+            return false;
+        }
+    }
 }

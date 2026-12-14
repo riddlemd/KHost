@@ -4,21 +4,23 @@ namespace KHost.UserInterface.Models;
 /// <remarks>Shared by the slider and dial so the same value never reads two ways.</remarks>
 public readonly record struct SongControlSpan(double From, double To, bool IsPositive, bool IsAtRest)
 {
-    /// <summary>Zero is where all of them rest, so the same arithmetic works for every control.</summary>
-    /// <remarks>Middle of key/tempo travel; left edge of a volume that cannot go negative.</remarks>
-    public static SongControlSpan For(int value, int min, int max)
+    /// <summary>Painted from where the control rests: zero for most, so the same arithmetic works for
+    /// every control.</summary>
+    /// <remarks>Middle of key/tempo travel; left edge of a voice's level that cannot go negative; the
+    /// middle of the song volume, which rests at 100.</remarks>
+    public static SongControlSpan For(int value, int min, int max, int rest = 0)
     {
         var travel = max - min == 0 ? 1 : max - min;
 
         double Fraction(double at) => (at - min) / travel;
 
-        var rest = Fraction(0);
+        var restsAt = Fraction(rest);
 
-        return value.CompareTo(0) switch
+        return value.CompareTo(rest) switch
         {
-            0 => new SongControlSpan(rest, rest, false, true),
-            > 0 => new SongControlSpan(rest, Fraction(value), true, false),
-            _ => new SongControlSpan(Fraction(value), rest, false, false),
+            0 => new SongControlSpan(restsAt, restsAt, false, true),
+            > 0 => new SongControlSpan(restsAt, Fraction(value), true, false),
+            _ => new SongControlSpan(Fraction(value), restsAt, false, false),
         };
     }
 

@@ -1,12 +1,14 @@
 using System.Globalization;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>The song controls themselves: key, tempo and a fader per voice the file ships apart.</summary>
+/// <summary>The song controls themselves: key, tempo, a fader per voice the file ships apart, and
+/// the whole song's level.</summary>
 /// <remarks>Shared by the playing song's panel and the queued-turn editor, so the two cannot offer
 /// different ranges, steps or faders for the same song.</remarks>
 public partial class SongControlList
@@ -69,12 +71,19 @@ public partial class SongControlList
             yield return Control(voice, $"Lead vocal for {voice}, as a percentage",
                 Values.Voices.GetValueOrDefault(voice, Values.Lead), AudioMix.MinVolume, AudioMix.MaxVolume, VolumeStep,
                 FormatVolume, SongControlSetting.Voice, voice);
+
+        // Last, under the voices: every song has one, and it is the file's rather than the turn's.
+        yield return Control("Output Volume", "Output volume, as a percentage of the file's own level",
+            Values.SongVolume, SongVolumeLevels.Min, SongVolumeLevels.Max, VolumeStep,
+            FormatVolume, SongControlSetting.SongVolume, rest: SongVolumeLevels.Default,
+            hint: "Output volume: saved per song, so this song plays at this level every time", setApart: true);
     }
 
     private SongControl Control(
         string label, string ariaLabel, int value, int min, int max, int step,
-        Func<int, string> format, SongControlSetting setting, string? voice = null)
-        => new(this, label, ariaLabel, value, min, max, step, format,
+        Func<int, string> format, SongControlSetting setting, string? voice = null, int rest = 0,
+        string? hint = null, bool setApart = false)
+        => new(this, label, ariaLabel, value, min, max, step, rest, hint, setApart, format,
             LockKeyAndTempo && setting is SongControlSetting.Pitch or SongControlSetting.Tempo,
             v => MoveAsync(Input, new SongControlChange(setting, v, voice)),
             v => MoveAsync(Committed, new SongControlChange(setting, v, voice)));
@@ -96,6 +105,9 @@ public partial class SongControlList
         int Min,
         int Max,
         int Step,
+        int Rest,
+        string? Hint,
+        bool SetApart,
         Func<int, string> Format,
         bool Locked,
         Func<int, Task> Track,

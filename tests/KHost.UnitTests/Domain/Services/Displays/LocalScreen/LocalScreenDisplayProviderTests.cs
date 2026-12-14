@@ -197,6 +197,24 @@ public class LocalScreenDisplayProviderTests
         Assert.True(device.SupportsFade);
     }
 
+    [Fact]
+    public void ToCommand_AStream_CarriesNoSongVolume_TheEncodeHasItAlready()
+    {
+        var command = LocalScreenDisplayProvider.ToCommand(
+            new DisplayLoad { StreamUrl = "http://host/s.m3u8" }, songVolume: 150);
+
+        Assert.Equal(100, command.SongVolume);
+    }
+
+    [Fact]
+    public void ToCommand_Stems_CarryTheSongVolume_HeldToItsRange()
+    {
+        var load = new DisplayLoad { Stems = [new StemSource(0, AudioTrackRole.Music, "http://host/m.ogg", 100)] };
+
+        Assert.Equal(150, LocalScreenDisplayProvider.ToCommand(load, songVolume: 150).SongVolume);
+        Assert.Equal(200, LocalScreenDisplayProvider.ToCommand(load, songVolume: 900).SongVolume);
+    }
+
     /// <summary>A screen mixes its own stems and draws its own words, so it wants neither baked in.</summary>
     [Fact]
     public void DescribeTarget_TakesTheStemsAndAsksForNoBurnedInWords()

@@ -78,6 +78,15 @@ internal static class KHostTestDefaults
         // Moving a queued song to another singer: a fixture testing it registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.IQueuedSongMover>());
 
+        // Every file at its own level unless a test says otherwise.
+        var songVolume = Substitute.For<KHost.Domain.Services.Playback.ISongVolumeControl>();
+        songVolume.SongVolume.Returns(KHost.Domain.Services.Playback.SongVolumeLevels.Default);
+        context.Services.AddSingleton(songVolume);
+        var songVolumes = Substitute.For<KHost.Domain.Services.Playback.ISongVolumes>();
+        songVolumes.ReadAsync(Arg.Any<Guid>()).Returns(KHost.Domain.Services.Playback.SongVolumeLevels.Default);
+        songVolumes.Loaded.Returns(KHost.Domain.Services.Playback.SongVolumeLevels.Default);
+        context.Services.AddSingleton(songVolumes);
+
         // No host picked, nobody in the Hosts group: the venue's own settings, as a new install has.
         // A fixture testing hosts registers its own.
         var hosts = Substitute.For<KHost.Domain.Services.Hosts.IHostsService>();

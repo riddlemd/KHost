@@ -22,6 +22,8 @@ internal sealed class LiveSoundController
     private readonly Func<Performance?> _performance;
     private readonly Func<MediaRendition?> _rendition;
     private readonly Func<Task> _rebuild;
+    private readonly Func<Media?> _media;
+    private readonly ISongVolumes? _songVolumes;
 
     // Interlocked only: the pending rebuild, replaced by each change inside the settle.
     private CancellationTokenSource? _rebuildSettle;
@@ -33,6 +35,8 @@ internal sealed class LiveSoundController
     /// <param name="performance">The row a change is recorded on; null for an ad.</param>
     /// <param name="rendition">What the displays are playing, if anything.</param>
     /// <param name="rebuild">Reopens the stream at the playhead with the current sound.</param>
+    /// <param name="media">The file the song volume is remembered for; null for an ad.</param>
+    /// <param name="songVolumes">Where each file's level is kept; null keeps every file as it is.</param>
     public LiveSoundController(
         IPerformanceService performanceService,
         IMessageBroker broker,
@@ -41,8 +45,12 @@ internal sealed class LiveSoundController
         Func<TimeSpan> settleDelay,
         Func<Performance?> performance,
         Func<MediaRendition?> rendition,
-        Func<Task> rebuild)
+        Func<Task> rebuild,
+        Func<Media?>? media = null,
+        ISongVolumes? songVolumes = null)
     {
+        _media = media ?? (() => null);
+        _songVolumes = songVolumes;
         _performanceService = performanceService;
         _broker = broker;
         _link = link;
@@ -64,6 +72,9 @@ internal sealed class LiveSoundController
 
     /// <summary>The named voices in the loaded file, empty for the ordinary single-track song.</summary>
     public IReadOnlyList<AudioTrack> AudioTracks { get; private set; } = [];
+
+    /// <summary>The loaded file's level, percent of its own (<see cref="SongVolumeLevels"/>).</summary>
+    public int SongVolume { get; private set; } = SongVolumeLevels.Default;
 
     public int LeadVolume { get; private set; }
     public int BackingVolume { get; private set; } = AudioMix.DefaultBackingVolume;
@@ -98,11 +109,31 @@ internal sealed class LiveSoundController
                 performance.VoiceVolumes?.GetValueOrDefault(voice, AudioMix.DefaultLeadVolume) ?? AudioMix.DefaultLeadVolume));
     }
 
+    /// <summary>Takes the level remembered for <paramref name="media"/>, before anything is rendered
+    /// for it, so the first encode or screen load already plays at it.</summary>
+    public async Task TakeSongVolumeAsync(Media media)
+    {
+        try
+        {
+            SongVolume = _songVolumes is null ? SongVolumeLevels.Default : await _songVolumes.ReadAsync(media.Id);
+        }
+        catch (Exception ex)
+        {
+            // Never fatal: the song plays at its own level rather than not at all.
+            _logger.LogWarning(ex, "Could not read the song volume for media {MediaId}; playing it as it is", media.Id);
+            SongVolume = SongVolumeLevels.Default;
+        }
+
+        _songVolumes?.Load(media.FilePath, SongVolume);
+    }
+
     /// <summary>Cleared, not carried: the next thing loaded brings its own, and an ad has neither.</summary>
     public void Clear(int defaultBackingVolume)
     {
         Pitch = 0;
         Tempo = 0;
+        SongVolume = SongVolumeLevels.Default;
+        _songVolumes?.Load(null, SongVolume);
 
         AudioTracks = [];
         LeadVolume = AudioMix.DefaultLeadVolume;
@@ -178,6 +209,43 @@ internal sealed class LiveSoundController
         _logger.LogInformation("Lead vocal for {Voice} set to {Volume}%", voice, target);
 
         await AfterMixChangeAsync(AudioTrackRole.Lead, target, voice);
+    }
+
+    public async Task SetSongVolumeAsync(int volume)
+    {
+        var target = SongVolumeLevels.Clamp(volume);
+
+        if (target == SongVolume || _media() is not { } media) return;
+
+        SongVolume = target;
+        _songVolumes?.Load(media.FilePath, target);
+        _logger.LogInformation("Song volume set to {Volume}%", target);
+
+        // Remembered for the file before the room hears it: a song ending mid-rebuild keeps it.
+        await PersistSongVolumeAsync(media, target);
+
+        if (_rendition() is { Stems.Count: > 0 } && await _link.TrySetSongVolumeAsync(target))
+        {
+            _broker.Announce(new PlaybackChanged());
+            return;
+        }
+
+        await AfterSoundChangeAsync();
+    }
+
+    private async Task PersistSongVolumeAsync(Media media, int volume)
+    {
+        if (_songVolumes is null) return;
+
+        try
+        {
+            await _songVolumes.SaveAsync(media.Id, volume);
+        }
+        catch (Exception ex)
+        {
+            // Never fatal: the room has the new level; only next time's is lost.
+            _logger.LogWarning(ex, "Could not remember the song volume for media {MediaId}", media.Id);
+        }
     }
 
     /// <summary>Rebuilds the stream once the settle runs out, a later call restarting it.</summary>

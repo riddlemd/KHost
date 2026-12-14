@@ -14,6 +14,12 @@ public abstract class SongControlBase : ComponentBase
     [Parameter] public int Min { get; set; }
     [Parameter] public int Max { get; set; }
     [Parameter] public int Step { get; set; } = 1;
+
+    /// <summary>Hover text for the whole control, when it has more to say than its name.</summary>
+    [Parameter] public string? Hint { get; set; }
+
+    /// <summary>Where the control rests, which its colour is painted from: zero for most.</summary>
+    [Parameter] public int Rest { get; set; }
     [Parameter] public Func<int, string> Format { get; set; } = v => v.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>Every value the drag passes over, for the readout.</summary>
@@ -25,7 +31,7 @@ public abstract class SongControlBase : ComponentBase
     /// <summary>Shown but not movable, for values somebody else owns right now.</summary>
     [Parameter] public bool Disabled { get; set; }
 
-    protected SongControlSpan Span => SongControlSpan.For(Value, Min, Max);
+    protected SongControlSpan Span => SongControlSpan.For(Value, Min, Max, Rest);
 
     protected Task OnInputAsync(ChangeEventArgs e) => ValueInput.InvokeAsync(Parse(e));
 

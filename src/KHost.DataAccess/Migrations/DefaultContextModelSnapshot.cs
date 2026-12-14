@@ -578,6 +578,19 @@ namespace KHost.DataAccess.Migrations
                     b.ToTable("HostSettings");
                 });
 
+            modelBuilder.Entity("KHost.DataAccess.Models.MediaSongVolume", b =>
+                {
+                    b.Property<Guid>("MediaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Volume")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("MediaId");
+
+                    b.ToTable("MediaSongVolumes");
+                });
+
             modelBuilder.Entity("KHost.DataAccess.Models.UserGroupMembership", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -920,6 +933,15 @@ namespace KHost.DataAccess.Migrations
                     b.HasOne("KHost.Abstractions.Models.KHostUser", null)
                         .WithOne()
                         .HasForeignKey("KHost.DataAccess.Models.HostSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KHost.DataAccess.Models.MediaSongVolume", b =>
+                {
+                    b.HasOne("KHost.Abstractions.Models.Media", null)
+                        .WithOne()
+                        .HasForeignKey("KHost.DataAccess.Models.MediaSongVolume", "MediaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

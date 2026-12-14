@@ -4,6 +4,8 @@ using KHost.Common.Media;
 using KHost.Domain.Services.BurnIn;
 using KHost.Domain.Services.VideoEncoding;
 
+using KHost.Domain.Services.Playback;
+
 namespace KHost.Domain.Services;
 
 /// <summary>What one song's encode reads: the same for every run of it but where the run starts.</summary>
@@ -14,6 +16,9 @@ internal sealed record EncodeInputs(string FilePath, TimeSpan StartOffset, int P
     public string? CompanionAudioPath { get; init; }
 
     public AudioMix? Mix { get; init; }
+
+    /// <summary>The whole song's level, percent of the file's own (<see cref="SongVolumeLevels"/>).</summary>
+    public int SongVolume { get; init; } = SongVolumeLevels.Default;
 
     /// <summary>Painted words laid over the picture, fed down a pipe.</summary>
     public BurnInOverlay? BurnIn { get; init; }
@@ -120,7 +125,7 @@ internal static class HlsArguments
 
         // A graphics-only source's sound is its companion, read as the second input.
         var audioInput = companionAudioPath is null ? 0 : 1;
-        var audioFilter = BuildAudioFilter(pitch, tempo);
+        var audioFilter = BuildAudioFilter(pitch, tempo, inputs.SongVolume);
         var mixGraph = BuildMixGraph(inputs.Mix, audioInput, audioFilter);
 
         // Capital V matches no attached picture, so a video's own picture survives and a cover does not.
@@ -199,7 +204,8 @@ internal static class HlsArguments
         int segmentSeconds,
         BurnInOverlay? burnIn = null,
         VideoEncoderProfile? encoder = null,
-        PlaylistPart part = default)
+        PlaylistPart part = default,
+        int songVolume = SongVolumeLevels.Default)
     {
         var arguments = "-hide_banner -loglevel error";
 
@@ -213,7 +219,7 @@ internal static class HlsArguments
         if (burnIn is not null) arguments += BurnInInputs(burnIn);
 
         var segment = Math.Max(1, segmentSeconds);
-        var audioFilter = BuildAudioFilter(pitch, tempo);
+        var audioFilter = BuildAudioFilter(pitch, tempo, songVolume);
         var mixGraph = MixGraph(
             stems.Select((stem, index) => (Pad: $"{index}:a:0", stem.Role, Index: index, stem.Volume)), audioFilter);
 
@@ -328,11 +334,36 @@ internal static class HlsArguments
         return audioFilter.Length > 0 ? audio + $" -af \"{audioFilter}\"" : audio;
     }
 
-    private static string BuildAudioFilter(int pitch, int tempo)
+    /// <summary>Key and tempo, then the song volume; empty when the song plays as it is.</summary>
+    internal static string BuildAudioFilter(int pitch, int tempo, int songVolume = SongVolumeLevels.Default)
+    {
+        var stages = KeyAndTempoStages(pitch, tempo).ToList();
+        stages.AddRange(SongVolumeStages(songVolume));
+        return string.Join(',', stages);
+    }
+
+    /// <summary>The whole song turned up or down, after the voices are mixed. A boost goes through a
+    /// limiter, so a song already near full scale is held under it rather than clipped; its
+    /// automatic level is off, or it would turn every song up to the ceiling.</summary>
+    private static IEnumerable<string> SongVolumeStages(int songVolume)
+    {
+        var level = SongVolumeLevels.Clamp(songVolume);
+        if (level == SongVolumeLevels.Default) yield break;
+
+        yield return FormattableString.Invariant($"volume={level / 100.0:F3}");
+
+        if (level > SongVolumeLevels.Default)
+            yield return FormattableString.Invariant($"alimiter=limit={SongVolumeLimit:F3}:level=disabled");
+    }
+
+    /// <summary>Just under full scale: peaks a boost pushes past it are held there, not clipped.</summary>
+    internal const double SongVolumeLimit = 0.977;
+
+    private static IEnumerable<string> KeyAndTempoStages(int pitch, int tempo)
     {
         var rate = StreamRate.FromTempo(tempo);
 
-        if (pitch == 0 && rate == 1.0) return string.Empty;
+        if (pitch == 0 && rate == 1.0) return [];
 
         var ratio = Math.Pow(2.0, pitch / 12.0);
 
@@ -350,7 +381,7 @@ internal static class HlsArguments
         // that and applying the wanted tempo is a single atempo.
         stages.AddRange(TempoStages(rate / ratio));
 
-        return string.Join(',', stages);
+        return stages;
     }
 
     /// <summary>atempo rejects below 0.5, but pitch-up with tempo-down can reach 0.354 together.</summary>
