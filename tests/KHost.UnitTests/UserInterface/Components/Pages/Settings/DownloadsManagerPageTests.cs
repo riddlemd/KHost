@@ -54,6 +54,17 @@ public class DownloadsManagerPageTests : BunitContext
         Assert.Single(cut.FindAll(".kh-loader"));
     }
 
+    /// <summary>A plain danger icon, as the singer queue's remove button, not one boxed in a border.</summary>
+    [Fact]
+    public void CancelButton_IsAPlainDangerIcon()
+    {
+        _downloadsService.Snapshot().Returns([Downloading(Guid.NewGuid(), progress: 0.5)]);
+
+        var cut = Render<DownloadsManagerPage>();
+
+        Assert.Equal(["kh-button--icon-danger"], cut.Find(CancelButtonSelector).ClassList);
+    }
+
     [Fact]
     public async Task CancelButton_Clicked_CallsCancelAsync()
     {
