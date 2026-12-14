@@ -5,7 +5,11 @@ internal interface IHubCallback
     void OnScreenDisconnected(string connectionId);
 
     /// <summary>Reserves a connection slot before the hub accepts it; false once the cap is hit.</summary>
-    bool TryAcquireConnectionSlot(string connectionId);
+    /// <param name="connectionId">The connection asking.</param>
+    /// <param name="isLoopback">It comes from this machine, where the screen runs: always admitted,
+    /// so devices on the venue network filling the cap can never lock the real screen out.</param>
+    /// <param name="abort">Drops the connection; called when it has not registered in time.</param>
+    bool TryAcquireConnectionSlot(string connectionId, bool isLoopback, Action abort);
 
     /// <summary>Idempotent: safe for a connection whose slot was never acquired, e.g. one rejected.</summary>
     void ReleaseConnectionSlot(string connectionId);

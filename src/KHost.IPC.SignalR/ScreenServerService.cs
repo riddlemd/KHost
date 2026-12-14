@@ -13,6 +13,8 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
         public const string SectionName = "ScreenServer";
 
         /// <summary>Caps live hub connections before a screen registers, to bound a LAN flood.</summary>
+        /// <remarks>A connection from this machine is admitted past it, and any connection that has
+        /// not registered within <see cref="RegistrationDeadline"/> is dropped.</remarks>
         public int MaxConcurrentConnections { get; set; } = 20;
     }
 
@@ -21,13 +23,21 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     /// otherwise simply join and be sent a song it was never chosen for.</remarks>
     private const int MaxRegisteredScreens = 1;
 
+    /// <summary>How long a connection may hold a slot without registering.</summary>
+    /// <remarks>The screen registers moments after it connects. The host listens on every address, so
+    /// without a deadline anything on the venue network could open connections that never register
+    /// and keep them, filling the cap for the night.</remarks>
+    internal static readonly TimeSpan RegistrationDeadline = TimeSpan.FromSeconds(10);
+
     private readonly IHubContext<ScreenHub> _hubContext;
     private readonly IScreenKeyStore _keyStore;
     private readonly ServiceOptions _options;
     private readonly ILogger<ScreenServerService>? _logger;
+    private readonly TimeProvider _time;
     private readonly Dictionary<string, ScreenConnection> _connections = [];
     private readonly HashSet<string> _liveConnectionIds = [];
     private readonly Dictionary<string, SessionAuth> _sessions = [];
+    private readonly Dictionary<string, ITimer> _registrationDeadlines = [];
 
     /// <summary>Guards every dictionary above. None of the sections it wraps await, so a plain
     /// non-reentrant lock is enough; the per-session <see cref="SessionAuth.SendGate"/> is the one
@@ -42,26 +52,54 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
         IHubContext<ScreenHub> hubContext,
         IScreenKeyStore keyStore,
         IOptions<ServiceOptions>? options = null,
-        ILogger<ScreenServerService>? logger = null)
+        ILogger<ScreenServerService>? logger = null,
+        TimeProvider? time = null)
     {
         _hubContext = hubContext;
         _keyStore = keyStore;
         _options = options?.Value ?? new ServiceOptions();
         _logger = logger;
+        _time = time ?? TimeProvider.System;
     }
 
-    bool IHubCallback.TryAcquireConnectionSlot(string connectionId)
+    bool IHubCallback.TryAcquireConnectionSlot(string connectionId, bool isLoopback, Action abort)
     {
         lock (_lock)
         {
-            if (_liveConnectionIds.Count >= _options.MaxConcurrentConnections) return false;
-            return _liveConnectionIds.Add(connectionId);
+            // The screen runs on this machine, so a cap filled from the network never keeps it out.
+            if (!isLoopback && _liveConnectionIds.Count >= _options.MaxConcurrentConnections) return false;
+            if (!_liveConnectionIds.Add(connectionId)) return false;
+
+            _registrationDeadlines[connectionId] = _time.CreateTimer(
+                _ => DropIfUnregistered(connectionId, abort), null, RegistrationDeadline, Timeout.InfiniteTimeSpan);
+
+            return true;
         }
     }
 
     void IHubCallback.ReleaseConnectionSlot(string connectionId)
     {
         lock (_lock) { _liveConnectionIds.Remove(connectionId); }
+    }
+
+    /// <summary>Runs once per connection, at its deadline, whether or not it is still here.</summary>
+    private void DropIfUnregistered(string connectionId, Action abort)
+    {
+        lock (_lock)
+        {
+            if (_registrationDeadlines.Remove(connectionId, out var deadline)) deadline.Dispose();
+
+            // Gone already: its slot was released, and an abort now would reach nothing of use.
+            if (!_liveConnectionIds.Contains(connectionId)) return;
+            if (_sessions.TryGetValue(connectionId, out var session) && session.Key is not null) return;
+        }
+
+        _logger?.LogWarning(
+            "Dropped connection {ConnectionId}: it did not register within {Seconds}s",
+            connectionId, RegistrationDeadline.TotalSeconds);
+
+        // Outside the lock: the abort runs the hub's disconnect, which releases the slot under it.
+        abort();
     }
 
     string IHubCallback.BeginSession(string connectionId)

@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -29,8 +30,9 @@ internal sealed class ScreenHub : Hub
         }
 
         // Rejected before the cap-holder set gains an entry: Abort() still runs OnDisconnectedAsync,
-        // whose ReleaseConnectionSlot is a no-op for a connectionId that was never acquired.
-        if (!_callback.TryAcquireConnectionSlot(Context.ConnectionId))
+        // whose ReleaseConnectionSlot is a no-op for a connectionId that was never acquired. The
+        // abort is handed over too: the server drops a connection that never registers.
+        if (!_callback.TryAcquireConnectionSlot(Context.ConnectionId, IsFromThisMachine(), Context.Abort))
         {
             _logger.LogWarning("Dropped connection {ConnectionId}: the connection cap is full", Context.ConnectionId);
             Context.Abort();
@@ -44,6 +46,11 @@ internal sealed class ScreenHub : Hub
 
         await base.OnConnectedAsync();
     }
+
+    /// <summary>The screen runs on this machine and connects over loopback.</summary>
+    /// <remarks><c>IPAddress.IsLoopback</c> also reads an IPv4-mapped address as loopback.</remarks>
+    private bool IsFromThisMachine()
+        => Context.GetHttpContext()?.Connection.RemoteIpAddress is { } remote && IPAddress.IsLoopback(remote);
 
     public override Task OnDisconnectedAsync(Exception? exception)
     {

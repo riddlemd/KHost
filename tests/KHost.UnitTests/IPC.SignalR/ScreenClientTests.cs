@@ -382,7 +382,8 @@ public sealed class ScreenClientTests : IAsyncLifetime
         }
 
         public void OnScreenDisconnected(string connectionId) => inner.OnScreenDisconnected(connectionId);
-        public bool TryAcquireConnectionSlot(string connectionId) => inner.TryAcquireConnectionSlot(connectionId);
+        public bool TryAcquireConnectionSlot(string connectionId, bool isLoopback, Action abort)
+            => inner.TryAcquireConnectionSlot(connectionId, isLoopback, abort);
         public void ReleaseConnectionSlot(string connectionId) => inner.ReleaseConnectionSlot(connectionId);
         public string BeginSession(string connectionId) => inner.BeginSession(connectionId);
         public string? TryRegisterScreen(string connectionId, string? hostAddress, string envelopeJson)

@@ -3,6 +3,7 @@ using KHost.IPC.SignalR.Contracts;
 using KHost.IPC.SignalR;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.IPC.SignalR;
 
@@ -450,12 +451,12 @@ public class ScreenServerServiceTests
         var service = ServiceWithOptions(new ScreenServerService.ServiceOptions { MaxConcurrentConnections = 2 });
         IHubCallback callback = service;
 
-        Assert.True(callback.TryAcquireConnectionSlot("conn-a"));
-        Assert.True(callback.TryAcquireConnectionSlot("conn-b"));
-        Assert.False(callback.TryAcquireConnectionSlot("conn-c"));
+        Assert.True(callback.TryAcquireConnectionSlot("conn-a", false, () => { }));
+        Assert.True(callback.TryAcquireConnectionSlot("conn-b", false, () => { }));
+        Assert.False(callback.TryAcquireConnectionSlot("conn-c", false, () => { }));
 
         callback.ReleaseConnectionSlot("conn-a");
-        Assert.True(callback.TryAcquireConnectionSlot("conn-c"));
+        Assert.True(callback.TryAcquireConnectionSlot("conn-c", false, () => { }));
     }
 
     [Fact]
@@ -463,7 +464,83 @@ public class ScreenServerServiceTests
     {
         IHubCallback callback = _service;
         callback.ReleaseConnectionSlot("conn-never");
-        Assert.True(callback.TryAcquireConnectionSlot("conn-a"));
+        Assert.True(callback.TryAcquireConnectionSlot("conn-a", false, () => { }));
+    }
+
+    /// <summary>Anything on the venue network can open a connection (the host listens on every
+    /// address), and one that never registers used to keep its slot until it chose to leave, so a
+    /// handful of them could fill the cap and shut the real screen out for the night.</summary>
+    [Fact]
+    public void AConnectionThatNeverRegisters_IsDroppedOnceTheDeadlinePasses()
+    {
+        var time = new FakeTimeProvider();
+        IHubCallback callback = new ScreenServerService(_hubContext, _keys, time: time);
+        var aborted = 0;
+
+        Assert.True(callback.TryAcquireConnectionSlot("conn-a", false, () => aborted++));
+        callback.BeginSession("conn-a");
+
+        time.Advance(TimeSpan.FromSeconds(9.9));
+        Assert.Equal(0, aborted);
+
+        time.Advance(TimeSpan.FromSeconds(0.1));
+        Assert.Equal(1, aborted);
+    }
+
+    /// <summary>Held to the same deadline: on this machine is not the same as registered.</summary>
+    [Fact]
+    public void AConnectionFromThisMachineThatNeverRegisters_IsDroppedToo()
+    {
+        var time = new FakeTimeProvider();
+        IHubCallback callback = new ScreenServerService(_hubContext, _keys, time: time);
+        var aborted = 0;
+
+        callback.TryAcquireConnectionSlot("conn-a", true, () => aborted++);
+        time.Advance(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(1, aborted);
+    }
+
+    [Fact]
+    public void AConnectionThatRegistered_IsNotDropped()
+    {
+        var time = new FakeTimeProvider();
+        var service = new ScreenServerService(_hubContext, _keys, time: time);
+        IHubCallback callback = service;
+        var aborted = 0;
+
+        callback.TryAcquireConnectionSlot("conn-a", false, () => aborted++);
+        Assert.True(RegisterOn(service, "conn-a", "Screen 1"));
+        time.Advance(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(0, aborted);
+    }
+
+    [Fact]
+    public void AConnectionAlreadyGone_IsNotAbortedAtItsDeadline()
+    {
+        var time = new FakeTimeProvider();
+        IHubCallback callback = new ScreenServerService(_hubContext, _keys, time: time);
+        var aborted = 0;
+
+        callback.TryAcquireConnectionSlot("conn-a", false, () => aborted++);
+        callback.ReleaseConnectionSlot("conn-a");
+        time.Advance(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(0, aborted);
+    }
+
+    /// <summary>The screen runs on this machine, so a full cap of strangers never keeps it out.</summary>
+    [Fact]
+    public void AConnectionFromThisMachine_IsAdmittedWithTheCapFull()
+    {
+        var service = ServiceWithOptions(new ScreenServerService.ServiceOptions { MaxConcurrentConnections = 1 });
+        IHubCallback callback = service;
+
+        Assert.True(callback.TryAcquireConnectionSlot("conn-a", false, () => { }));
+        Assert.False(callback.TryAcquireConnectionSlot("conn-b", false, () => { }));
+
+        Assert.True(callback.TryAcquireConnectionSlot("conn-c", true, () => { }));
     }
 
     private bool RegisterOn(ScreenServerService service, string connectionId, string screenId)
