@@ -56,6 +56,19 @@ public class BreakMusicBarTests : BunitContext
         Assert.Equal(playTitle, toggle.NextElementSibling!.GetAttribute("title"));
     }
 
+    /// <summary>The venue settings a host changes mid-show come first, then a divider, then the
+    /// bed's own controls: during a singer's song, crossfade | ♫↗, play/pause, skip, ad.</summary>
+    [Fact]
+    public void TheVenueSettings_LeadTheControls_BeforeADivider()
+    {
+        var controls = Render().Find(".kh-break-music-bar__controls").Children;
+
+        Assert.NotNull(controls[0].QuerySelector("button[aria-label=\"During a singer's song\"]"));
+        Assert.Equal("Singer break crossfade", controls[1].GetAttribute("aria-label"));
+        Assert.True(controls[2].ClassList.Contains("kh-break-music-bar__divider"));
+        Assert.Equal("Stop after the last lyric", controls[3].GetAttribute("aria-label"));
+    }
+
     [Fact]
     public void WithNoProvider_TheBarIsNotRendered()
     {

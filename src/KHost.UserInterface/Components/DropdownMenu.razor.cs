@@ -12,6 +12,9 @@ public partial class DropdownMenu : IAsyncDisposable
     [Parameter] public string Class { get; set; } = "";
     [Parameter] public string? Title { get; set; }
 
+    /// <summary>Names a trigger that shows only an icon; null leaves it to the trigger's text.</summary>
+    [Parameter] public string? AriaLabel { get; set; }
+
     /// <summary>Set false for menus holding toggles, which should survive being clicked.</summary>
     [Parameter] public bool CloseOnItemClick { get; set; } = true;
 

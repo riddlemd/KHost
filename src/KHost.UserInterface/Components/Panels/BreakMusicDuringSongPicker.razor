@@ -1,0 +1,36 @@
+@using KHost.Abstractions.Models
+@using KHost.UserInterface.Models
+@* Its own element around the menu, so the bar's look for it reaches inside DropdownMenu. *@
+<span class="kh-break-music-during-song">
+@if (!_hasVenue)
+{
+    @* Nowhere to keep it without a venue: the same button, greyed out, with no menu behind it. *@
+    <div class="kh-dropdown">
+        <button type="button" class="kh-dropdown__trigger" disabled
+                title="During a singer's song: select a venue to use it"
+                aria-label="During a singer's song">
+            <span class="kh-dropdown__trigger-label"><Icon Name="@IconOf(_choice)" /></span>
+            <Icon Name="chevron-down" Class="kh-dropdown__caret" />
+        </button>
+    </div>
+}
+else
+{
+    <DropdownMenu Title="@Title" AriaLabel="During a singer's song">
+        <Trigger><Icon Name="@IconOf(_choice)" /></Trigger>
+        <Items>
+            <div class="kh-dropdown__heading">During a singer's song</div>
+            @foreach (var choice in BreakMusicDuringSongChoices.Choices)
+            {
+                var picked = choice == _choice;
+                <button type="button" class="kh-dropdown__item @(picked ? "kh-dropdown__item--selected" : "")"
+                        disabled="@_saving" @onclick="() => PickAsync(choice)">
+                    <span class="kh-dropdown__check">@if (picked) { <Icon Name="check2" /> }</span>
+                    <Icon Name="@IconOf(choice)" />
+                    @BreakMusicDuringSongChoices.Label(choice)
+                </button>
+            }
+        </Items>
+    </DropdownMenu>
+}
+</span>
