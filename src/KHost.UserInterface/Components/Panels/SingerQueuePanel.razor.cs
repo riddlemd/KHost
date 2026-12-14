@@ -60,6 +60,9 @@ public partial class SingerQueuePanel : IAsyncDisposable
     private IReadOnlyDictionary<Guid, int> _sungTonight = new Dictionary<Guid, int>();
     private Dictionary<Guid, RecentVenueVisit> _lastVenues = [];
     private Dictionary<Guid, string> _venueNames = [];
+
+    /// <summary>Whether the venue in effect removes idle singers: the pin button shows only then.</summary>
+    private bool _offerPins;
     private bool _showEwt = true;
 
     // The selected venue's (or tonight's host's) rounding, read with the venue's other settings.
@@ -327,6 +330,9 @@ public partial class SingerQueuePanel : IAsyncDisposable
         _showEwt = venue?.Settings.ShowEstimatedWaitTime ?? true;
         _ewtRounding = venue?.Settings.EstimatedWaitRounding ?? EstimatedWaitRounding.Off;
         _ewtGapSeconds = EstimatedWaitGap.NearestChoice(venue?.Settings.EstimatedWaitGapSeconds ?? 0);
+
+        // A pin only keeps a singer from idle removal, so with removal off there is nothing to pin.
+        _offerPins = venue?.Settings.RemoveIdleSingersAfterMinutes > 0;
 
         var venues = await VenuesService.ReadAllAsync(pageSize: 0);
         _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
