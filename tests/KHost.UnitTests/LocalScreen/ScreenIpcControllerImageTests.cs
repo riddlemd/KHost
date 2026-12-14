@@ -16,7 +16,7 @@ public class ScreenIpcControllerImageTests : IAsyncDisposable
 
     public ScreenIpcControllerImageTests()
     {
-        _client.SendStateAsync(Arg.Any<IScreenState>()).Returns(Task.CompletedTask);
+        _client.SendStateAsync(Arg.Any<IScreenState>()).Returns(true);
         _player.SendToBrowser = _sentToPage.Add;
         _controller = new ScreenIpcController(_client, _player, NullLogger<ScreenIpcController>.Instance);
     }

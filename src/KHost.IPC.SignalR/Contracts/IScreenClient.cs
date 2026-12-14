@@ -57,7 +57,9 @@ public interface IScreenClient
 
     /// <summary>Skipped, not thrown, while the screen is not registered on a live session.</summary>
     /// <param name="state">One of the <see cref="ScreenStateBase"/> types.</param>
-    Task SendStateAsync(IScreenState state);
+    /// <returns>True once the host has taken it; false when it was skipped. A report that must
+    /// arrive (a song's end) is kept and sent again on a false or a throw.</returns>
+    Task<bool> SendStateAsync(IScreenState state);
 
     /// <summary>Estimates how far the host's clock is from this machine's, for a scheduled start.</summary>
     /// <returns>Host time minus local time: add it to a local UTC time to get the host's.</returns>

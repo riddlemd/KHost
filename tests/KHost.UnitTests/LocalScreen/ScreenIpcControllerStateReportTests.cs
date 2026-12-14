@@ -16,7 +16,7 @@ public class ScreenIpcControllerStateReportTests : IAsyncDisposable
 
     public ScreenIpcControllerStateReportTests()
     {
-        _client.SendStateAsync(Arg.Do<IScreenState>(_sentToHost.Add)).Returns(Task.CompletedTask);
+        _client.SendStateAsync(Arg.Do<IScreenState>(_sentToHost.Add)).Returns(true);
         _controller = new ScreenIpcController(_client, _player, NullLogger<ScreenIpcController>.Instance);
     }
 
