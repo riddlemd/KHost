@@ -9,13 +9,16 @@ using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
-/// <remarks>With a host picked, one dialog with two targets: it opens on the venue's own settings
-/// (Venue mode, saved as before), and the "Saving to" switch turns it to the host's view, the venue
-/// with the host's settings on (Host mode), where Save stores only the host's own settings and hands
-/// the caller null, since the venue has nothing to store.</remarks>
+/// <remarks>With a host picked, the form shows tonight's values (the venue with the host's settings
+/// on) and Save is split. The main half stores the changed rows as the host's own, with what they
+/// kept; the menu's "Save to" stores the changed rows on the venue and drops the host's value from
+/// each, so either way tonight shows what was saved. The venue's own fields (name, Enabled, notes)
+/// only ever go to the venue.</remarks>
 public partial class EditVenueDialog : IAsyncDisposable
 {
     private const string _rootClassName = "kh-venue-edit-dialog";
@@ -33,11 +36,12 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     private bool _isNew;
 
-    // The model the form is bound to, holding the target in view. The form keeps one model and one
-    // EditContext for good (an input cannot follow a new EditContext), so a switch of target swaps
-    // every value between this and _other rather than the instance.
+    // The model the form is bound to: the venue's settings, or with a host picked tonight's.
     private EditVenueModel _model = new();
-    private EditVenueModel? _other;
+
+    // The venue's own model as the dialog opened, with a host picked: what "Save to" the venue
+    // starts from, so rows nobody changed keep the venue's values rather than the host's.
+    private EditVenueModel? _venueOwn;
     private HostSelection? _host;
     private HostOverrideContext? _overrides;
 
@@ -62,16 +66,7 @@ public partial class EditVenueDialog : IAsyncDisposable
         await JS.InvokeVoidAsync("openSectionsWithErrors", ".kh-venue-settings");
     }
 
-    /// <summary>Both targets' values, whichever is in view, so a switch alone is no change.</summary>
-    protected override object? Draft => _other is null ? _model : HostMode ? new[] { _other, _model } : new[] { _model, _other };
-
-    private bool HostMode => _overrides?.HostMode == true;
-
-    private string Title => HostMode ? $"Edit Venue — as {_host!.Name}" : _isNew ? "Add Venue" : "Edit Venue";
-
-    private string SaveText => HostMode ? $"Save for {_host!.Name}" : "Save";
-
-    private string RootClass => HostMode ? $"{_rootClassName} {_rootClassName}--host" : _rootClassName;
+    private string Title => _isNew ? "Add Venue" : "Edit Venue";
 
     protected override async Task OnInitializedAsync()
     {
@@ -83,9 +78,11 @@ public partial class EditVenueDialog : IAsyncDisposable
         if (Venue is { } venue && Hosts.Selected is { } host)
         {
             _host = host;
-            var merged = WithHostSettings(venue, host);
-            _other = Tidied(EditVenueModel.From(merged, defaults));
-            _overrides = new HostOverrideContext(host.Name, host.Keys, () => HostMode ? _model : _other, Tidied(EditVenueModel.From(merged, defaults)),
+            _venueOwn = EditVenueModel.From(venue, defaults);
+            _model = Tidied(EditVenueModel.From(WithHostSettings(venue, host), defaults));
+            EditContext = new EditContext(_model);
+            _overrides = new HostOverrideContext(host.Name, host.Keys, () => _model,
+                Tidied(EditVenueModel.From(WithHostSettings(venue, host), defaults)),
                 () => Tidied(EditVenueModel.From(venue, defaults)), StateHasChanged);
         }
 
@@ -95,14 +92,44 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     protected override void OnInvalidSubmit() => _revealErrors = true;
 
-    protected override async Task SaveAsync()
+    /// <summary>The split Save's main half (and Enter, and Esc's Save): with a host picked, theirs.</summary>
+    protected override Task SaveAsync() => _overrides is null ? SaveVenueAsync(_model) : SaveForHostAsync();
+
+    /// <summary>The split Save's "Save to" the venue.</summary>
+    private async Task SaveToVenueAsync()
     {
-        if (HostMode)
+        if (!EditContext.Validate())
         {
-            await SaveForHostAsync();
+            OnInvalidSubmit();
             return;
         }
 
+        var (host, overrides) = (_host!, _overrides!);
+
+        // The venue as it was, with every changed row and the venue's own fields as now set.
+        var venueModel = _venueOwn!;
+        foreach (var field in overrides.ChangedFields().Concat(VenueOwnFields))
+            Copy(field, _model, venueModel);
+
+        if (!await SaveVenueAsync(venueModel))
+            return;
+
+        // The host loses each changed row (so tonight shows what was saved) and each dropped one.
+        var kept = host.Keys.Where(key => !EditVenueModel.SettingsKeys.Values.Contains(key) || overrides.KeepsSaved(key))
+            .Except(overrides.ChangedKeys())
+            .ToList();
+        if (kept.Count == host.Keys.Count())
+            return;
+
+        var own = new JsonObject();
+        foreach (var key in kept)
+            own[key] = host.Overrides[key]?.DeepClone();
+        await Hosts.SaveOverridesAsync(host.Id, own);
+    }
+
+    /// <summary>Stores <paramref name="model"/> as the venue; false when the store refused it.</summary>
+    private async Task<bool> SaveVenueAsync(EditVenueModel model)
+    {
         // Applied to a copy, never to Venue itself: a save the caller ends up refusing must leave
         // nothing half-edited on the instance the rest of the app is still showing.
         var venue = Venue is null
@@ -119,7 +146,7 @@ public partial class EditVenueDialog : IAsyncDisposable
                 Settings = Venue.Settings.Clone(),
             };
 
-        _model.ApplyTo(venue);
+        model.ApplyTo(venue);
 
         // DialogHost closes after awaiting this itself; closing again here would also fire
         // OnClose's onCancel, marking a successful save as a cancel.
@@ -132,18 +159,32 @@ public partial class EditVenueDialog : IAsyncDisposable
             // A name another venue has: the host's to correct, here, with every other section's
             // edits and the screen's draft kept. DialogHost closes only after a save returns.
             Flash.Show(refused.WhatHappened, FlashType.Warning);
-            return;
+            return false;
         }
 
         // After the save, so the screen goes from the draft straight to the same layout saved.
         await ClearDraftAsync();
+        return true;
     }
 
     /// <summary>Only the host's own settings: kept as saved, or as now set where changed or new. The
-    /// venue row is never written.</summary>
+    /// venue is written only when its own fields (name, Enabled, notes) changed, and then with its
+    /// own settings as they were.</summary>
     private async Task SaveForHostAsync()
     {
         var (host, overrides, venue) = (_host!, _overrides!, Venue!);
+
+        // The caller is handed the venue to store only when its own fields changed; else null.
+        var venueChanged = VenueOwnFields.Any(field => !Same(field, _model, _venueOwn!));
+        if (venueChanged)
+        {
+            var venueModel = _venueOwn!;
+            foreach (var field in VenueOwnFields)
+                Copy(field, _model, venueModel);
+
+            if (!await SaveVenueAsync(venueModel))
+                return;
+        }
 
         var applied = WithHostSettings(venue, host);
         _model.ApplyTo(applied);
@@ -160,24 +201,25 @@ public partial class EditVenueDialog : IAsyncDisposable
         await Hosts.SaveOverridesAsync(host.Id, own);
 
         // Null: nothing for the caller to store. DialogHost closes after it.
-        await OnSave.InvokeAsync(null!);
+        if (!venueChanged)
+            await OnSave.InvokeAsync(null!);
     }
 
-    /// <summary>Switches what Save stores: the venue's own settings, or the host's.</summary>
-    private void ShowTarget(bool host)
+    /// <summary>The fields that are the venue's alone, never a host's: every field not a setting.</summary>
+    private static readonly IReadOnlyList<string> VenueOwnFields = [.. typeof(EditVenueModel).GetProperties()
+        .Where(p => p.CanRead && p.CanWrite && !EditVenueModel.SettingsKeys.ContainsKey(p.Name))
+        .Select(p => p.Name)];
+
+    private static void Copy(string field, EditVenueModel from, EditVenueModel to)
     {
-        if (_overrides is null || _other is null || host == HostMode)
-            return;
+        var property = typeof(EditVenueModel).GetProperty(field)!;
+        property.SetValue(to, property.GetValue(from));
+    }
 
-        // Every value changes hands; the instances stay, so the form and its inputs stay too.
-        foreach (var property in typeof(EditVenueModel).GetProperties().Where(p => p.CanRead && p.CanWrite))
-        {
-            var shown = property.GetValue(_model);
-            property.SetValue(_model, property.GetValue(_other));
-            property.SetValue(_other, shown);
-        }
-
-        _overrides.HostMode = host;
+    private static bool Same(string field, EditVenueModel a, EditVenueModel b)
+    {
+        var property = typeof(EditVenueModel).GetProperty(field)!;
+        return JsonSerializer.Serialize(property.GetValue(a)) == JsonSerializer.Serialize(property.GetValue(b));
     }
 
     /// <summary>A copy of the venue wearing the host's settings: the host's view.</summary>

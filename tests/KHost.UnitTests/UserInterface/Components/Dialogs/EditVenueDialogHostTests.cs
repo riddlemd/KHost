@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Bunit;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
@@ -12,14 +13,14 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>One dialog, two targets: with a host picked, Edit Venue opens on the venue as before and
-/// a switch turns it to the host's own settings; Save stores only the target in view.</summary>
+/// <summary>With a host picked, Edit Venue shows tonight's values (the venue's, the host's own on top)
+/// and Save is split: the main half saves the changed rows as the host's, the menu's "Save to" the
+/// venue's. Either way tonight then shows what was saved.</summary>
 public class EditVenueDialogHostTests : BunitContext
 {
-    private const string Target = ".kh-venue-edit-dialog__target";
-    private const string ToHost = ".kh-venue-edit-dialog__target-host";
-    private const string ToVenue = ".kh-venue-edit-dialog__target-venue";
     private const string Save = ".kh-venue-edit-dialog__save-btn";
+    private const string SaveForHost = ".kh-venue-edit-dialog__save .kh-split-btn__primary";
+    private const string SaveToVenue = ".kh-venue-edit-dialog__save .kh-split-btn__menu button";
     private const string LyricsOffset = "#venue-lyrics-offset";
     private const string ShowQueue = "#venue-show-queue-to-guests";
 
@@ -67,42 +68,13 @@ public class EditVenueDialogHostTests : BunitContext
         => _hosts.Selected.Returns(new HostSelection(_mike, "Mike", overrides ?? new JsonObject { ["LyricsOffsetMilliseconds"] = -80 }));
 
     [Fact]
-    public void NoHost_TheDialogIsAsItWas()
+    public void NoHost_APlainSave_NoTags()
     {
         var cut = Render();
 
-        Assert.Empty(cut.FindAll(Target));
+        Assert.Empty(cut.FindAll(".kh-split-btn"));
         Assert.Empty(cut.FindAll(".kh-host-tag"));
         Assert.Equal("Save", cut.Find(Save).TextContent.Trim());
-    }
-
-    /// <summary>The settings search is in the strip under the header, which stays put while the body
-    /// scrolls; with no host it is the strip's only content.</summary>
-    [Fact]
-    public void NoHost_TheSearchIsTheStripUnderTheHeader()
-    {
-        var strip = Render().Find(".kh-dialog__subheader .kh-venue-edit-dialog__strip");
-
-        Assert.NotNull(strip.QuerySelector(".kh-settings-search input[type=search]"));
-        Assert.Empty(strip.QuerySelectorAll(Target));
-    }
-
-    /// <summary>One line: the "Saving to" switch on the left, the search on the right. No sentence
-    /// explaining where changes go; the switch says it.</summary>
-    [Fact]
-    public void WithAHost_TheSwitchThenTheSearch_OnOneLine_NoNote()
-    {
-        PickMike();
-
-        var cut = Render();
-        var strip = cut.Find(".kh-dialog__subheader .kh-venue-edit-dialog__strip");
-
-        Assert.Equal(["kh-venue-edit-dialog__target", "kh-settings-search"],
-            strip.Children.Select(c => c.ClassList.First()));
-        Assert.Empty(cut.FindAll(".kh-venue-edit-dialog__target-note"));
-
-        cut.Find(ToHost).Click();
-        Assert.Empty(cut.FindAll(".kh-venue-edit-dialog__target-note"));
     }
 
     [Fact]
@@ -112,92 +84,91 @@ public class EditVenueDialogHostTests : BunitContext
 
         var cut = Render<EditVenueDialog>(ps => ps.Add(p => p.IsOpen, true).Add(p => p.Venue, null));
 
-        Assert.Empty(cut.FindAll(Target));
+        Assert.Empty(cut.FindAll(".kh-split-btn"));
+        Assert.Equal("Save", cut.Find(Save).TextContent.Trim());
     }
 
+    /// <summary>No switch any more: the strip under the header holds the search alone, host or not.</summary>
     [Fact]
-    public void WithAHost_OpensOnTheVenuesOwnSettings()
+    public void WithAHost_TheStripIsTheSearchAlone()
+    {
+        PickMike();
+
+        var strip = Render().Find(".kh-dialog__subheader .kh-venue-edit-dialog__strip");
+
+        Assert.Equal(["kh-settings-search"], strip.Children.Select(c => c.ClassList.First()));
+    }
+
+    /// <summary>The form shows what is used tonight: the host's own value where they keep one. No host
+    /// mode: the frame, the title and the venue's own fields are as without a host.</summary>
+    [Fact]
+    public void WithAHost_ShowsTonightsValues_InThePlainDialog()
+    {
+        _venue.Notes = "Side door after 10";
+        PickMike();
+
+        var cut = Render();
+
+        Assert.Equal("-80", cut.Find(LyricsOffset).GetAttribute("value"));
+        Assert.Equal("true", cut.Find(ShowQueue).GetAttribute("checked") is null ? "false" : "true");
+        Assert.Equal("Edit Venue", cut.Find(".kh-dialog__header").TextContent.Trim());
+        Assert.DoesNotContain("kh-venue-edit-dialog--host", cut.Find(".kh-dialog").ClassList);
+        Assert.False(cut.Find(".kh-venue-settings__section--head input").HasAttribute("disabled"));
+        Assert.False(cut.Find("textarea").HasAttribute("disabled"));
+    }
+
+    /// <summary>The main half saves for the host (the host at the console runs their own show); the
+    /// menu offers the venue.</summary>
+    [Fact]
+    public void WithAHost_TheSaveIsSplit_TheHostFirst()
     {
         PickMike();
 
         var cut = Render();
 
-        Assert.Equal("true", cut.Find(ToVenue).GetAttribute("aria-pressed"));
-        Assert.Contains("Venue: Bar 21", cut.Find(ToVenue).TextContent);
-        Assert.Contains("Host: Mike", cut.Find(ToHost).TextContent);
-        Assert.Equal("40", cut.Find(LyricsOffset).GetAttribute("value"));
-        Assert.Equal("Save", cut.Find(Save).TextContent.Trim());
-        Assert.DoesNotContain("as Mike", cut.Find(".kh-dialog__header").TextContent);
+        Assert.Empty(cut.FindAll(Save));
+        Assert.Equal("Save for Mike", cut.Find(SaveForHost).TextContent.Trim());
+        Assert.Equal("Save to Bar 21", Assert.Single(cut.FindAll(SaveToVenue)).TextContent.Trim());
     }
 
+    /// <summary>The host's own rows are tagged, with "↩ Venue's" always at hand; the hover is just
+    /// whose value it is.</summary>
     [Fact]
-    public void VenueMode_MarksWhatTheHostOverrides_WithNoWayToDropIt()
+    public void TheHostsOwnRows_AreTagged_WithAWayBackToTheVenue()
     {
         PickMike();
 
         var tag = Render().Find("[data-host-field='LyricsOffsetMilliseconds']");
 
-        Assert.Contains("kh-host-tag--venue", tag.ClassList);
-        Assert.Contains("Mike overrides this: Mike's value is used tonight, not this one", tag.TextContent);
-        Assert.Empty(tag.QuerySelectorAll(".kh-host-tag__drop"));
+        Assert.Contains("kh-host-tag--host", tag.ClassList);
+        Assert.Contains("Mike's own value", tag.TextContent);
+        Assert.NotEmpty(tag.QuerySelectorAll(".kh-host-tag__drop"));
     }
 
+    /// <summary>Where a change goes is decided at Save, so a changed row is not tagged as anyone's.</summary>
     [Fact]
-    public async Task VenueMode_Save_SavesTheVenueAndNotTheHost()
+    public void AChangedRow_IsNotTagged()
     {
         PickMike();
         var cut = Render();
-
-        cut.Find(LyricsOffset).Change("10");
-        cut.Find(Save).Click();
-
-        cut.WaitForAssertion(() => Assert.Equal(10, Assert.IsType<Venue>(Assert.Single(_saves)).Settings.LyricsOffsetMilliseconds));
-        await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
-    }
-
-    [Fact]
-    public void HostMode_ShowsTheHostsView_FramedAndRetitled()
-    {
-        PickMike();
-        var cut = Render();
-
-        cut.Find(ToHost).Click();
-
-        Assert.Equal("-80", cut.Find(LyricsOffset).GetAttribute("value"));
-        Assert.Equal("true", cut.Find(ToHost).GetAttribute("aria-pressed"));
-        Assert.Contains("Edit Venue — as Mike", cut.Find(".kh-dialog__header").TextContent);
-        Assert.Equal("Save for Mike", cut.Find(Save).TextContent.Trim());
-        Assert.Contains("kh-venue-edit-dialog--host", cut.Find(".kh-dialog").ClassList);
-    }
-
-    [Fact]
-    public void HostMode_ChangingARow_MakesItTheHosts()
-    {
-        PickMike();
-        var cut = Render();
-        cut.Find(ToHost).Click();
-        Assert.Empty(cut.FindAll("[data-host-field='ShowQueueToGuests']"));
 
         cut.Find(ShowQueue).Change(false);
 
-        var tag = cut.Find("[data-host-field='ShowQueueToGuests']");
-        Assert.Contains("kh-host-tag--host", tag.ClassList);
-        Assert.NotEmpty(tag.QuerySelectorAll(".kh-host-tag__drop"));
+        Assert.Empty(cut.FindAll("[data-host-field='ShowQueueToGuests']"));
     }
 
     /// <summary>Only the host's own settings are written: what they kept, and what changed. The venue
     /// row is not, and the caller is handed nothing to store.</summary>
     [Fact]
-    public async Task HostMode_Save_StoresOnlyTheHostsOwnSettings()
+    public async Task SaveForTheHost_StoresOnlyTheHostsOwnSettings()
     {
         PickMike();
         JsonObject? stored = null;
         _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
         var cut = Render();
-        cut.Find(ToHost).Click();
 
         cut.Find(ShowQueue).Change(false);
-        cut.Find(Save).Click();
+        cut.Find(SaveForHost).Click();
 
         cut.WaitForAssertion(() => Assert.NotNull(stored));
         Assert.Equal(["LyricsOffsetMilliseconds", "ShowQueueToGuests"], stored!.Select(p => p.Key).Order());
@@ -207,53 +178,131 @@ public class EditVenueDialogHostTests : BunitContext
         await _hosts.Received(1).SaveOverridesAsync(_mike, Arg.Any<JsonObject>());
     }
 
+    /// <summary>The name, Enabled and notes are the venue's alone: changed, they go to the venue even
+    /// from the host's Save, with the venue's own settings untouched.</summary>
     [Fact]
-    public void HostMode_Dropping_FollowsTheVenueAgain()
+    public void SaveForTheHost_TheVenuesOwnFields_StillGoToTheVenue()
     {
         PickMike();
         JsonObject? stored = null;
         _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
         var cut = Render();
-        cut.Find(ToHost).Click();
+
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
+        cut.Find(ShowQueue).Change(false);
+        cut.Find(SaveForHost).Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(stored));
+        var venue = Assert.IsType<Venue>(Assert.Single(_saves));
+        Assert.Equal("Bar 22", venue.Name);
+        Assert.Equal(40, venue.Settings.LyricsOffsetMilliseconds);
+        Assert.True(venue.Settings.ShowQueueToGuests);
+        Assert.False(stored!["ShowQueueToGuests"]!.GetValue<bool>());
+    }
+
+    /// <summary>"Save to" the venue writes only the changed rows to it: a row the host keeps and nobody
+    /// changed stays the host's, and the venue keeps its own value there.</summary>
+    [Fact]
+    public async Task SaveToTheVenue_WritesOnlyTheChangedRows()
+    {
+        PickMike();
+        var cut = Render();
+
+        cut.Find(ShowQueue).Change(false);
+        cut.Find(SaveToVenue).Click();
+
+        cut.WaitForAssertion(() => Assert.Single(_saves));
+        var venue = Assert.IsType<Venue>(_saves[0]);
+        Assert.False(venue.Settings.ShowQueueToGuests);
+        Assert.Equal(40, venue.Settings.LyricsOffsetMilliseconds);
+        await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+    }
+
+    /// <summary>Changing a row the host keeps and saving it to the venue drops the host's value, so
+    /// tonight shows what was saved.</summary>
+    [Fact]
+    public void SaveToTheVenue_ARowTheHostKeeps_DropsTheirValue()
+    {
+        PickMike(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
+        JsonObject? stored = null;
+        _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
+        var cut = Render();
+
+        cut.Find(LyricsOffset).Change("10");
+        cut.Find(SaveToVenue).Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(stored));
+        Assert.Equal(10, Assert.IsType<Venue>(Assert.Single(_saves)).Settings.LyricsOffsetMilliseconds);
+        Assert.Equal(["TippingEnabled"], stored!.Select(p => p.Key));
+    }
+
+    /// <summary>A venue Save the store refuses (a taken name) leaves the host's settings alone.</summary>
+    [Fact]
+    public async Task SaveToTheVenue_Refused_TouchesNoHostSettings()
+    {
+        PickMike();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue _) => throw new KHostException("Name taken", "Pick another", "T-1")));
+
+        cut.Find(LyricsOffset).Change("10");
+        cut.Find(SaveToVenue).Click();
+
+        await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+    }
+
+    /// <summary>The host's Save with a renamed venue the store refuses (a taken name) saves nothing for
+    /// the host either: the dialog stays open on the whole edit.</summary>
+    [Fact]
+    public async Task SaveForTheHost_ARenameRefused_TouchesNoHostSettings()
+    {
+        PickMike();
+        var cut = Render<EditVenueDialog>(ps => ps
+            .Add(p => p.IsOpen, true)
+            .Add(p => p.Venue, _venue)
+            .Add(p => p.OnSave, (Venue _) => throw new KHostException("Name taken", "Pick another", "T-1")));
+
+        cut.Find(".kh-venue-settings__section--head input").Change("Bar 22");
+        cut.Find(ShowQueue).Change(false);
+        cut.Find(SaveForHost).Click();
+
+        await _hosts.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<JsonObject>());
+    }
+
+    [Fact]
+    public void Dropping_FollowsTheVenueAgain()
+    {
+        PickMike();
+        JsonObject? stored = null;
+        _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
+        var cut = Render();
 
         cut.Find("[data-host-field='LyricsOffsetMilliseconds'] .kh-host-tag__drop").Click();
 
         Assert.Equal("40", cut.Find(LyricsOffset).GetAttribute("value"));
         Assert.Empty(cut.FindAll("[data-host-field='LyricsOffsetMilliseconds']"));
 
-        cut.Find(Save).Click();
+        cut.Find(SaveForHost).Click();
         cut.WaitForAssertion(() => Assert.NotNull(stored));
         Assert.Empty(stored!);
     }
 
-    /// <summary>Changing a row back to what it was is no change: the row follows the venue as before.</summary>
+    /// <summary>A drop is the host's: saved to the venue too, the host loses that value.</summary>
     [Fact]
-    public void HostMode_ARowChangedBack_IsNotTheHosts()
+    public void Dropping_ThenSaveToTheVenue_StillDropsIt()
     {
         PickMike();
+        JsonObject? stored = null;
+        _hosts.SaveOverridesAsync(_mike, Arg.Do<JsonObject>(o => stored = o)).Returns(Task.CompletedTask);
         var cut = Render();
-        cut.Find(ToHost).Click();
 
-        cut.Find(ShowQueue).Change(false);
-        cut.Find(ShowQueue).Change(true);
+        cut.Find("[data-host-field='LyricsOffsetMilliseconds'] .kh-host-tag__drop").Click();
+        cut.Find(SaveToVenue).Click();
 
-        Assert.Empty(cut.FindAll("[data-host-field='ShowQueueToGuests']"));
-    }
-
-    /// <summary>A row whose section draws it alone (not the dialog) still turns the host's at once,
-    /// and its section counts it.</summary>
-    [Fact]
-    public void HostMode_ARowInASection_TurnsTheHostsAndIsCounted()
-    {
-        PickMike(new JsonObject { ["TippingEnabled"] = false });
-        var cut = Render();
-        cut.Find(ToHost).Click();
-        Assert.Null(Count(cut, "General"));
-
-        cut.Find(LyricsOffset).Change("10");
-
-        Assert.Contains("kh-host-tag--host", cut.Find("[data-host-field='LyricsOffsetMilliseconds']").ClassList);
-        Assert.Equal("1 Mike", Count(cut, "General"));
+        cut.WaitForAssertion(() => Assert.NotNull(stored));
+        Assert.Empty(stored!);
+        Assert.Equal(40, Assert.IsType<Venue>(Assert.Single(_saves)).Settings.LyricsOffsetMilliseconds);
     }
 
     /// <summary>The screen layout is one setting: a host's layout marks the whole section.</summary>
@@ -268,33 +317,18 @@ public class EditVenueDialogHostTests : BunitContext
         Assert.Equal("1 Mike", summary.QuerySelector(".kh-venue-settings__host-count")!.TextContent.Trim());
     }
 
-    /// <summary>The venue's own notes show as they are, though host mode cannot change them.</summary>
     [Fact]
-    public void HostMode_ShowsTheVenuesOwnNotes()
+    public void Sections_CountTheHostsSettings()
     {
-        _venue.Notes = "Side door after 10";
-        PickMike();
-        var cut = Render();
-
-        cut.Find(ToHost).Click();
-
-        Assert.Equal("Side door after 10", cut.Find("textarea").GetAttribute("value") ?? cut.Find("textarea").TextContent);
-    }
-
-    [Fact]
-    public void Sections_CountTheHostsSettings_InBothModes()
-    {
-        PickMike();
+        PickMike(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
         var cut = Render();
 
         Assert.Equal("1 Mike", Count(cut, "General"));
+        Assert.Equal("1 Mike", Count(cut, "Tipping"));
         Assert.Null(Count(cut, "Guests on their phones"));
 
-        cut.Find(ToHost).Click();
-        cut.Find(ShowQueue).Change(false);
-
-        Assert.Equal("1 Mike", Count(cut, "General"));
-        Assert.Equal("1 Mike", Count(cut, "Guests on their phones"));
+        cut.Find("[data-host-field='TippingEnabled'] .kh-host-tag__drop").Click();
+        Assert.Null(Count(cut, "Tipping"));
     }
 
     /// <summary>The section titles the sections test pins stay as they were with a host picked.</summary>
@@ -302,57 +336,28 @@ public class EditVenueDialogHostTests : BunitContext
     public void Sections_KeepTheirTitlesBesideTheCount()
         => Assert.StartsWith("General", Section(Render(), "General").QuerySelector("summary")!.TextContent.Trim());
 
-    /// <summary>Flipping the switch and back is not an edit: Esc closes without asking.</summary>
+    /// <summary>Opening on tonight's values is no edit: Esc closes without asking.</summary>
     [Fact]
-    public async Task Switching_AndBack_LeavesNothingUnsaved()
+    public async Task OpeningWithAHost_LeavesNothingUnsaved()
     {
         PickMike();
         var cut = Render();
 
-        cut.Find(ToHost).Click();
-        cut.Find(ToVenue).Click();
         cut.Find("[data-kh-escape]").Click();
 
         await _dialogs.DidNotReceiveWithAnyArgs().ShowUnsavedChangesAsync(default!, default!);
     }
 
     [Fact]
-    public async Task Switching_ToTheHost_IsNoChangeOnItsOwn()
+    public async Task AChange_AsksBeforeEscCloses()
     {
         PickMike();
         var cut = Render();
 
-        cut.Find(ToHost).Click();
-        cut.Find("[data-kh-escape]").Click();
-
-        await _dialogs.DidNotReceiveWithAnyArgs().ShowUnsavedChangesAsync(default!, default!);
-    }
-
-    [Fact]
-    public async Task AChangeInHostMode_AsksBeforeEscCloses()
-    {
-        PickMike();
-        var cut = Render();
-
-        cut.Find(ToHost).Click();
         cut.Find(ShowQueue).Change(false);
-        cut.Find(ToVenue).Click();
         cut.Find("[data-kh-escape]").Click();
 
         await _dialogs.ReceivedWithAnyArgs(1).ShowUnsavedChangesAsync(default!, default!);
-    }
-
-    /// <summary>The venue's own name, switch and notes are not settings a host can own.</summary>
-    [Fact]
-    public void HostMode_LeavesTheVenuesOwnFieldsAlone()
-    {
-        PickMike();
-        var cut = Render();
-
-        cut.Find(ToHost).Click();
-
-        Assert.True(cut.Find(".kh-venue-settings__section--head input").HasAttribute("disabled"));
-        Assert.True(cut.Find("textarea").HasAttribute("disabled"));
     }
 
     /// <summary>Every field that writes a venue setting carries the tag, so the host can see each one
