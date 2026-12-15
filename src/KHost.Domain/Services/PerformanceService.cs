@@ -113,7 +113,7 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         var settings = (await _venuesService.ReadSelectedVenueAsync())?.Settings;
 
         // Read once for both checks below; the re-check under the lock reads it fresh.
-        var queued = await ReadQueuedAsync();
+        var queued = WeighedByTheRules(await ReadQueuedAsync(), performance.SingerId);
 
         // Before the duplicate-song warning: a remote's double tap must not put a dialog in front of
         // the host. The plugin that sent it reads the conflict off the result to tell the singer.
@@ -164,7 +164,7 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         {
             // Asked again under the lock: two taps arriving together both pass the first check while
             // the gate is awaited, and the lock is not held there because the warning waits on a person.
-            if (RefusalByTheQueue(performance, await ReadQueuedAsync(), settings, origin) is { } lateConflict)
+            if (RefusalByTheQueue(performance, WeighedByTheRules(await ReadQueuedAsync(), performance.SingerId), settings, origin) is { } lateConflict)
                 return lateConflict;
 
             performance.QueuePosition = await Repository.ReadNextQueuePositionForSingerAsync(performance.SingerId);
@@ -229,6 +229,20 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
             Logger.LogWarning(ex, "Could not ask a provider about media {MediaId}", mediaId);
             return null;
         }
+    }
+
+    /// <summary>The queued songs the queue rules weigh: those of singers in tonight's Singer Queue, and
+    /// always the asking singer's own. A song left queued for anybody else (a singer taken out of the
+    /// queue keeps theirs until re-added; a crash or a venue that keeps songs on close leaves others)
+    /// shows nowhere, so it must not refuse or warn about a song for someone who is here.</summary>
+    private List<Performance> WeighedByTheRules(List<Performance> queued, Guid singerId)
+    {
+        // Resolved late: the Singer Queue is built on this service, so it cannot be injected.
+        if (_services.GetService<ISingerQueueService>() is not { } singerQueue)
+            return queued;
+
+        var tonight = singerQueue.Users.Select(u => u.Id).ToHashSet();
+        return [.. queued.Where(p => p.SingerId == singerId || tonight.Contains(p.SingerId))];
     }
 
     /// <summary>The refusal a song already in the queue earns, or null when nothing queued stands in
@@ -494,7 +508,7 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         var moving = new Performance { SingerId = singerId, MediaId = song.MediaId };
 
         // The rest of the queue as it would be without this song: it must not count against itself.
-        var others = (await ReadQueuedAsync()).Where(p => p.Id != performanceId).ToList();
+        var others = WeighedByTheRules([.. (await ReadQueuedAsync()).Where(p => p.Id != performanceId)], singerId);
 
         if (RefusalByTheQueue(moving, others, settings, EnqueueOrigin.Host) is { } refusal)
             return refusal;
@@ -515,7 +529,7 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
             if (await MovableAsync(performanceId, singerId) is not { } current)
                 return null;
 
-            others = (await ReadQueuedAsync()).Where(p => p.Id != performanceId).ToList();
+            others = WeighedByTheRules([.. (await ReadQueuedAsync()).Where(p => p.Id != performanceId)], singerId);
             if (RefusalByTheQueue(moving, others, settings, EnqueueOrigin.Host) is { } lateRefusal)
                 return lateRefusal;
 
