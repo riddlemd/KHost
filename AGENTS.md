@@ -415,6 +415,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 - Read GitHub through `GithubReleasesSource`, not Velopack's `GithubSource`: Velopack takes the newest 10 releases *then* drops prereleases, so a run of test builds would hide every release from Stable copies.
 - **Test → Stable goes back** to the latest release, even an older one (`Updates:DowngradeToStable`, only ever acted on from a test build). Velopack installs only newer versions at startup, so a downgrade installs as KHost closes, after `DowngradeBackup` copies `khost.db` and `settings.json`; no backup, no downgrade.
 - The release workflow publishes a `-beta.<n>` tag as a prerelease and fails if GitHub doesn't show it as one.
+- **Each release carries only its own delta.** Copies from 2.4.0 on read the update lists of the last 10 releases (`GithubReleasesSource`) and chain the small updates across them, so older deltas are never copied forward into a new release's feed (the old `keep-delta-chain.py` step is gone). Copies up to 2.3.1 read only the latest release and take the full package once.
 
 ## Finding and installing FFmpeg
 
