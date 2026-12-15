@@ -68,9 +68,9 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
     ///
     /// <para>With a host picked (<see cref="IHostsService"/>), a copy with the host's own settings laid
     /// over the venue's: what is in effect tonight, for every reader and plugin alike. Saving that copy
-    /// through <see cref="UpdateAsync"/> sends a change to a setting the host overrides to the host,
-    /// and anything else to the venue. <see cref="IRepositoryService{T}.ReadAsync"/> stays the venue's
-    /// own.</para></remarks>
+    /// through <see cref="UpdateAsync"/> sends every changed setting to the host, even one who kept no
+    /// settings before, and only the venue's own fields to the venue.
+    /// <see cref="IRepositoryService{T}.ReadAsync"/> stays the venue's own.</para></remarks>
     public async Task<Venue?> ReadSelectedVenueAsync()
     {
         if (SelectedVenueId is not { } id)
@@ -80,7 +80,9 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         if (venue is null)
             return null;
 
-        if (_hosts?.Selected is { Overrides.Count: > 0 } host)
+        // Any host, even one who keeps nothing yet (the copy then equals the venue): a save of this
+        // reading must still make the change theirs rather than the venue's for everyone.
+        if (_hosts?.Selected is { } host)
         {
             var merged = Merge(venue, host);
             merged.Settings.AllowGuestRemote = _signups.IsOpen;
@@ -116,8 +118,8 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         return base.CreateAsync(entity);
     }
 
-    /// <remarks>A venue read through <see cref="ReadSelectedVenueAsync"/> with a host's settings on it
-    /// is tonight's: each changed setting is saved as the host's, whether or not they kept it before,
+    /// <remarks>A venue read through <see cref="ReadSelectedVenueAsync"/> with a host picked is
+    /// tonight's: each changed setting is saved as the host's, whether or not they kept it before,
     /// and only the venue's own fields (name, notes) reach the venue, which never receives a host's
     /// value. The host is the one picked at save time; with none picked by then, the changed settings
     /// alone go to the venue.</remarks>

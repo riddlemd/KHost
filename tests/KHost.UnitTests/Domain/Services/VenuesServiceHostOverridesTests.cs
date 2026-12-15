@@ -74,6 +74,34 @@ public class VenuesServiceHostOverridesTests
         Assert.Equal(40, venue!.Settings.LyricsOffsetMilliseconds);
     }
 
+    /// <summary>A host who keeps nothing yet sees the venue's settings as they are.</summary>
+    [Fact]
+    public async Task ReadSelectedVenue_AHostWithNoSettingsYet_ReadsAsTheVenue()
+    {
+        _hosts.Pick([]);
+
+        var venue = await _service.ReadSelectedVenueAsync();
+
+        Assert.Equal(40, venue!.Settings.LyricsOffsetMilliseconds);
+        Assert.Equal("Happy hour", venue.Settings.MarqueeMessage);
+    }
+
+    /// <summary>A dashboard toggle saved with a host picked who keeps nothing yet: the change is still
+    /// theirs, from the first click, and the venue is not written for everyone.</summary>
+    [Fact]
+    public async Task Update_AHostWithNoSettingsYet_TheChangeBecomesTheirs_AndTheVenueIsNotWritten()
+    {
+        _hosts.Pick([]);
+        var venue = await _service.ReadSelectedVenueAsync();
+
+        venue!.Settings.ColorBlindFriendlyLyrics = !venue.Settings.ColorBlindFriendlyLyrics;
+        await _service.UpdateAsync(venue);
+
+        Assert.Equal(_hosts.SelectedHostId, _hosts.SavedFor);
+        Assert.Equal(["ColorBlindFriendlyLyrics"], _hosts.Saved!.Select(p => p.Key));
+        Assert.Empty(_saved);
+    }
+
     /// <summary>The placement settings older readers use (the QR offer) follow the host's layout.</summary>
     [Fact]
     public async Task ReadSelectedVenue_AHostsLayout_BringsItsOlderPlacementWithIt()
