@@ -63,8 +63,9 @@ public interface IPerformanceService : IRepositoryService<Performance>
     /// <summary>Puts a song at the end of a singer's list, applying the rules that guard it, and says
     /// which rule refused it when one did.</summary>
     /// <returns>The outcome. Refused when the singer already has this song queued, or another singer
-    /// does and the venue refuses that (both silently, before any warning, with the queued turn in
-    /// <see cref="EnqueueResult.Conflict"/>); when the venue's duplicate-song warning was shown and
+    /// does and the venue refuses that (both before any warning, with the queued turn in
+    /// <see cref="EnqueueResult.Conflict"/>; a host's own add flashes the host who has it, a
+    /// <see cref="EnqueueOrigin.Remote"/> one is left for its plugin to tell); when the venue's duplicate-song warning was shown and
     /// declined; or when the gate that owns the media refused it for <see cref="MediaAction.Queue"/>,
     /// in which case the reason is flashed to the host and carried in
     /// <see cref="EnqueueResult.Reason"/>.</returns>

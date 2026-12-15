@@ -89,14 +89,16 @@ public class LocalMediaProvider : BaseService, IMediaProvider
             return;
         }
 
-        await _performanceService.CreateAndEnqueueAsync(new()
+        var enqueued = await _performanceService.CreateAndEnqueueAsync(new()
         {
             MediaId = new Guid(mediaSearchEntity.ForeignKey),
             SingerId = singerId,
             CreatedDate = DateTime.UtcNow
         });
 
-        Logger.LogInformation("Enqueued media {MediaId} for singer {SingerId}", mediaSearchEntity.ForeignKey, singerId);
+        // A refusal or a declined warning has already said so; this line is only for a song that went in.
+        if (enqueued is not null)
+            Logger.LogInformation("Enqueued media {MediaId} for singer {SingerId}", mediaSearchEntity.ForeignKey, singerId);
     }
 
     public async Task EditAsync(MediaSearchEntity mediaSearchEntity)
