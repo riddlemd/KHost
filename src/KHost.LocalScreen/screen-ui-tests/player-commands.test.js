@@ -42,7 +42,8 @@ function page() {
     vm.runInContext(`
         var commandHandlers = {
             'load': (m) => transport.push('load'),
-            'play': (m) => transport.push('play'),
+            // The real onPlay hands the song the screen the same way.
+            'play': (m) => { transport.push('play'); screenChrome.songDrawing(); },
             'pause': (m) => transport.push('pause'),
             'seek': (m) => transport.push('seek'),
             'next-singer': screenChrome.showNextSinger,
@@ -84,13 +85,16 @@ test('handleCommand_KeyChangeReloadOfTheSameSong_LeavesTheCardUp', () => {
     assert.equal(nextSinger.hidden, false);
 });
 
-// A new song starting is somebody taking the screen back: the card goes at its load.
-test('handleCommand_ANewSongLoads_TakesTheCardDown', () => {
+// A new song starting is somebody taking the screen back: the card stays through its load and goes
+// when it plays, so nothing shows between the card and the song.
+test('handleCommand_ANewSongLoads_KeepsTheCardUntilItPlays', () => {
     const { send, nextSinger } = page();
     send({ type: 'next-singer', singer: 'Ana', song: 'Song', background: 'over' });
 
     send({ type: 'load', url: 'next.m3u8' });
+    assert.equal(nextSinger.hidden, false);
 
+    send({ type: 'play' });
     assert.equal(nextSinger.hidden, true);
 });
 

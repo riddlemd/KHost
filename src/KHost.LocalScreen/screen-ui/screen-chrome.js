@@ -47,6 +47,10 @@ function createScreenChrome({
     let venueStill = null;
     let adUp = false;
 
+    // A new song has loaded over the card: the card goes when that song plays, not before, so the room
+    // never sees the picture or the placeholder between the announcement and the song.
+    let cardGoesOnPlay = false;
+
     /// A still from the host: the venue's card or an ad. Only sent while no song is on.
     function showStill(message) {
         songUp = false;
@@ -86,16 +90,36 @@ function createScreenChrome({
         keepCardBackground();
     }
 
-    /// The song is playing, so it has the screen: the still sits above it and goes.
+    /// The song is playing, so it has the screen: the still sits above it and goes, and so does a
+    /// card the song loaded over.
     function songDrawing() {
         songUp = true;
         still.hidden = true;
         placeholder.hidden = true;
+        if (cardGoesOnPlay) clearNextSinger();
+    }
+
+    /// A new song (not a reload of this one) has loaded: it takes the card down once it plays.
+    function songLoading() {
+        if (!nextSinger.hidden) cardGoesOnPlay = true;
+    }
+
+    /// The loading song's own visualiser setting, arriving before it plays. Over the card's
+    /// visualisation, one the song draws takes it over (the card no longer owns it, so its going leaves
+    /// it up); one turned off leaves the card's up until the song plays. False: leave the visualiser be.
+    function songVisualiser(enabled) {
+        if (!cardVisualiser) return true;
+        if (!enabled) return false;
+
+        cardVisualiser = false;
+        return true;
     }
 
     /// A stop's fade has run out: the screen is the venue's again.
     function songEnded() {
         songUp = false;
+        // A song stopped before it played took nothing: the card stays for whoever comes next.
+        cardGoesOnPlay = false;
         if (adUp) putVenueStillBack();
         showIdlePicture();
     }
@@ -186,6 +210,7 @@ function createScreenChrome({
     /// every command: a picture, a marquee or a code update is not somebody taking the screen back,
     /// and would cancel an announcement the host had only just made.
     function clearNextSinger() {
+        cardGoesOnPlay = false;
         if (nextSinger.hidden) return;
 
         nextSinger.hidden = true;
@@ -262,6 +287,8 @@ function createScreenChrome({
         showStill,
         hideStill,
         songDrawing,
+        songLoading,
+        songVisualiser,
         songEnded,
     };
 }
