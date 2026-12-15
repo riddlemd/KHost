@@ -116,12 +116,12 @@ public sealed class NextSingerAutoAnnouncer : IStartsWithTheHost, IDisposable
                 return;
 
             if (await _card.AnnounceAsync())
-                _logger.LogInformation("Put who is up on the screens by itself, {Seconds} s after the song", Wait.TotalSeconds);
+                _logger.LogInformation("Auto announced the next singer, {Seconds} s after the song", Wait.TotalSeconds);
         }
         catch (Exception ex)
         {
             // Never fatal: the host can always press the button themselves.
-            _logger.LogWarning(ex, "Could not put who is up on the screens by itself");
+            _logger.LogWarning(ex, "Could not auto announce the next singer");
         }
     }
 

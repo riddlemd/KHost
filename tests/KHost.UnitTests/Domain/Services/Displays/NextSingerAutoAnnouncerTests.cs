@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.Domain.Services.Displays;
 
-/// <summary>Edit Venue → "Up next" card → "Put who is up on the screens by itself": 5 seconds after a
+/// <summary>Edit Venue → "Up next" card → "Auto announce next singer": 5 seconds after a
 /// singer's song ends, or after the ads that follow it, the card goes up as if the host pressed the button.</summary>
 public class NextSingerAutoAnnouncerTests : IDisposable
 {
