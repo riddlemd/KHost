@@ -182,6 +182,20 @@ test('Escape_WithTwoMenusOpen_ClosesTheLastOne', () => {
     assert.deepEqual(log, ['click [data-kh-menu-escape] Second']);
 });
 
+// A SplitButton's menu (Edit Venue's "Save ▾") as the component draws it: the toggle keeps focus
+// once clicked and reads aria-expanded="true", and its overlay is the menu's Esc target.
+test('Escape_OnAnOpenSplitButtonInADialog_ClosesItsMenuNotTheDialog', () => {
+    const { doc, dialog, log, press } = consoleWithADialog();
+    const root = new FakeElement('.kh-split-btn', { parent: dialog, log, doc });
+    const toggle = new FakeElement('.kh-split-btn__toggle', { parent: root, log, doc, also: ['[aria-expanded="true"]'] });
+    new FakeElement('[data-kh-menu-escape] Save', { parent: root, log, doc, also: ['[data-kh-menu-escape]'] });
+    doc.activeElement = toggle;
+
+    press(toggle);
+
+    assert.deepEqual(log, ['click [data-kh-menu-escape] Save']);
+});
+
 test('Escape_WithNothingOpen_IsLeftAlone', () => {
     const { doc, log, press, prevented } = console_({ withDialog: false });
 

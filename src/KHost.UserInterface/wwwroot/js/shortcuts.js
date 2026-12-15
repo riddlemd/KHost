@@ -152,11 +152,11 @@
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 
-        // A DropdownMenu's own trigger reads aria-expanded too, and keeps focus once clicked, but the
-        // menu leaves Esc to this script.
+        // A DropdownMenu's trigger and a SplitButton's toggle read aria-expanded too, and keep focus
+        // once clicked, but their menus leave Esc to this script.
         const target = event.target;
         const owner = target instanceof Element ? target.closest('[aria-expanded="true"], [data-menu-open="true"]') : null;
-        if (owner && !owner.matches('.kh-dropdown__trigger')) return;
+        if (owner && !owner.matches('.kh-dropdown__trigger, .kh-split-btn__toggle')) return;
 
         const escape = last(document.querySelectorAll('.kh-dialog [data-kh-escape]'));
         const top = escape ? escape.closest('.kh-dialog') : null;
