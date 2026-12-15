@@ -15,6 +15,9 @@ public class EditVenueModel
     /// <summary>The idle-singer waits a host picks from, in minutes; 0 is Off.</summary>
     public static readonly int[] IdleSingerMinutesOptions = [0, 1, 5, 10, 15, 20, 25, 30];
 
+    /// <summary>How far Skip moves the singer up next, in places; 0 is to the end.</summary>
+    public static readonly int[] SkipPlacesOptions = [0, 1, 2, 3, 5];
+
     // The screen's own default look: today's opacity, and the singer/song color with nothing
     // chosen, which is the same one color as the band's own text.
     private const int DefaultMarqueeBackgroundOpacity = 82;
@@ -72,6 +75,8 @@ public class EditVenueModel
     public bool ClearQueuedSongsOnClose { get; set; } = true;
     public bool RemoveUnsungSingersOnClose { get; set; }
     public int RemoveIdleSingersAfterMinutes { get; set; }
+
+    public int SkipSingerPlaces { get; set; }
 
     /// <summary>Off for a venue never asked, which is why the setting needed no backfill.</summary>
     public bool AllowAliases { get; set; }
@@ -245,6 +250,7 @@ public class EditVenueModel
             RemoveIdleSingersAfterMinutes = IdleSingerMinutesOptions.Contains(settings.RemoveIdleSingersAfterMinutes)
                 ? settings.RemoveIdleSingersAfterMinutes
                 : 0,
+            SkipSingerPlaces = SkipPlacesOptions.Contains(settings.SkipSingerPlaces) ? settings.SkipSingerPlaces : 0,
             ClearQueueOnClose = settings.ClearQueueOnClose,
             // Shown as what the venue does today: before the split, the queue setting decided both.
             ClearQueuedSongsOnClose = settings.ClearQueuedSongsOnClose ?? settings.ClearQueueOnClose,
@@ -355,6 +361,7 @@ public class EditVenueModel
         venue.Settings.RefuseSongQueuedForAnotherSinger = RefuseSongQueuedForAnotherSinger;
         venue.Settings.RemoteSongLimit = RemoteSongLimit;
         venue.Settings.RemoveIdleSingersAfterMinutes = RemoveIdleSingersAfterMinutes;
+        venue.Settings.SkipSingerPlaces = SkipSingerPlaces;
         venue.Settings.ClearQueueOnClose = ClearQueueOnClose;
         venue.Settings.ClearQueuedSongsOnClose = ClearQueuedSongsOnClose;
         venue.Settings.RemoveUnsungSingersOnClose = RemoveUnsungSingersOnClose;

@@ -104,6 +104,26 @@ public class EditVenueQueueBehaviourTests : BunitContext
         Assert.Equal(10, model.RemoveIdleSingersAfterMinutes);
     }
 
+    /// <summary>Skip is one dropdown: To the end first (the default), then the places, each worded.</summary>
+    [Fact]
+    public void SkipDistance_OffersTheEndAndThePlaces_AndSetsTheChoice()
+    {
+        var model = new EditVenueModel();
+        var cut = Render<EditVenueQueueBehaviour>(parameters => parameters
+            .Add(p => p.Model, model)
+            .AddCascadingValue(new Microsoft.AspNetCore.Components.Forms.EditContext(model)));
+
+        var select = cut.Find("#venue-skip-singer-places");
+        Assert.Equal(
+            ["To the end", "Down 1 place", "Down 2 places", "Down 3 places", "Down 5 places"],
+            select.QuerySelectorAll("option").Select(o => o.TextContent.Trim()));
+        Assert.Equal("0", select.GetAttribute("value"));
+
+        select.Change("2");
+
+        Assert.Equal(2, model.SkipSingerPlaces);
+    }
+
     [Fact]
     public void RotationButton_Clicked_OpensTheRotationDialog()
     {

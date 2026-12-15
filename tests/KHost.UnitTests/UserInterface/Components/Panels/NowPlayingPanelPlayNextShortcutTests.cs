@@ -135,9 +135,11 @@ public class NowPlayingPanelPlayNextShortcutTests : BunitContext
 
         var actions = panel.Find(".kh-now-playing__empty-actions").Children;
 
-        Assert.Equal(2, actions.Length);
+        // Announce, then Skip just left of Play next.
+        Assert.Equal(3, actions.Length);
         Assert.Equal("announce-next-singer", actions[0].GetAttribute("data-kh-shortcut"));
-        Assert.Equal("play-next", actions[1].GetAttribute("data-kh-shortcut"));
+        Assert.Contains("kh-now-playing__skip", actions[1].ClassName);
+        Assert.Equal("play-next", actions[2].GetAttribute("data-kh-shortcut"));
     }
 
     [Fact]

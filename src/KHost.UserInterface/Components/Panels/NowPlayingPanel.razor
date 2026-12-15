@@ -58,6 +58,13 @@
                         }
                     </button>
 
+                    @* Moves the rotation's head down the queue, as far as the venue sets; their songs go with them. *@
+                    <button class="kh-button kh-button--secondary kh-now-playing__skip"
+                            disabled="@(!_canSkip)"
+                            title="@SkipTitle"
+                            @onclick="SkipNextSingerAsync">
+                        <Icon Name="skip-forward" /> Skip
+                    </button>
                     @* The rotation's own head, not whoever the console has selected — same target
                        Ctrl/Cmd+Enter clicks (shortcuts.js). *@
                     <button class="kh-button kh-button--secondary kh-now-playing__play-next"

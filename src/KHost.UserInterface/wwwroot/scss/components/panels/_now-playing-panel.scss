@@ -53,8 +53,9 @@
         gap: 10px;
     }
 
-    // Pushed to the far end of the empty row and stacked, so the two read as the things to do here
-    // rather than as part of the sentence explaining that nothing is loaded.
+    // Pushed to the far end of the empty row and stacked, so they read as the things to do here
+    // rather than as part of the sentence explaining that nothing is loaded: Announce on its own
+    // line, Skip just left of Play next under it.
     // Capped, so a long singer name cuts off with "…" instead of pushing the buttons past the panel
     // and squeezing the sentence beside them into a column a word wide. The hover text keeps the name.
     &__empty-actions {
@@ -62,12 +63,17 @@
         flex: 0 1 auto;
         min-width: 0;
         max-width: 18rem;
-        display: flex;
-        flex-direction: column;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
         gap: 8px;
     }
 
+    &__announce {
+        grid-column: 1 / -1;
+    }
+
     &__announce,
+    &__skip,
     &__play-next {
         white-space: nowrap;
         max-width: 100%;
