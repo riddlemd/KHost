@@ -398,9 +398,16 @@
                                             {
                                                 <button id="check-for-updates" type="button"
                                                         class="kh-button kh-button--secondary kh-app-settings__check-updates"
-                                                        disabled="@UpdateBusy" @onclick="CheckForUpdatesAsync"
+                                                        disabled="@UpdateBusy" aria-busy="@(UpdateBusy ? "true" : "false")" @onclick="CheckForUpdatesAsync"
                                                         title="Look for a new version now and download it, showing how far along it is">
-                                                    Check for updates
+                                                    @if (UpdateBusy)
+                                                    {
+                                                        <Loader Type="Loader.LoaderType.Spinner" /> @UpdateButtonText
+                                                    }
+                                                    else
+                                                    {
+                                                        @UpdateButtonText
+                                                    }
                                                 </button>
                                             }
                                             <InputCheckbox id="automatic-updates" class="kh-form-check-input"
