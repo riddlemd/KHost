@@ -69,6 +69,10 @@ internal static class Program
         app.SetPath("userData", ProfileDirectory(screenId));
         // Songs start on a command from the host, never on a click in this window.
         app.CommandLine.AppendSwitch("autoplay-policy", "no-user-gesture-required");
+        // The screen keeps no logins or secrets (a throwaway profile per run), so Chromium needs no Keychain key for
+        // its cookie store. Without this, macOS asks the room for a Keychain password whenever the screen's code
+        // signature changes (a release that moves it into KHost.app's own Contents/MacOS signs it as a new program).
+        app.CommandLine.AppendSwitch("use-mock-keychain");
 
         BrowserWindow? window = null;
         var ready = false;
