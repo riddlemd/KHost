@@ -60,6 +60,20 @@ public class EditVenueModelTests
         Assert.Equal(0, model.RemoveIdleSingersAfterMinutes);
     }
 
+    /// <summary>A skip distance that is no choice (hand-edited) opens as To the end, the default,
+    /// so the select never opens blank.</summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(-2)]
+    public void From_ASkipDistanceThatIsNoChoice_OpensAsToTheEnd(int saved)
+    {
+        var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { SkipSingerPlaces = saved } };
+
+        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+
+        Assert.Equal(0, model.SkipSingerPlaces);
+    }
+
     /// <summary>A hand-edited rounding naming no choice opens as Off, as App Settings read it, so the
     /// select never opens blank.</summary>
     [Theory]
@@ -392,6 +406,7 @@ public class EditVenueModelTests
         ClearQueuedSongsOnClose = true,
         RemoveUnsungSingersOnClose = true,
         RemoveIdleSingersAfterMinutes = 15,
+        SkipSingerPlaces = 3,
         QueueRotation = new QueueRotationConfig { StrategyId = "weighted-fair" },
         BrandingImageMediaId = Guid.NewGuid(),
         AdPoolId = Guid.NewGuid(),

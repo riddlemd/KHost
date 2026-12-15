@@ -10,6 +10,18 @@
         </button>
         <HostOverrideTag Field="@nameof(EditVenueModel.QueueRotation)" />
     </div>
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-skip-singer-places" class="kh-form-label">Skip moves the singer<HostOverrideTag Field="@nameof(EditVenueModel.SkipSingerPlaces)" /></label>
+            <span class="kh-note">Where Skip, beside Play next, puts the singer up next. Their songs go with them.</span>
+        </span>
+        <InputSelect id="venue-skip-singer-places" class="kh-form-select" @bind-Value="Model.SkipSingerPlaces">
+            @foreach (var places in EditVenueModel.SkipPlacesOptions)
+            {
+                <option value="@places">@(places == 0 ? "To the end" : places == 1 ? "Down 1 place" : $"Down {places} places")</option>
+            }
+        </InputSelect>
+    </div>
 </VenueSettingsSection>
 
 <VenueSettingsSection Title="Limits">

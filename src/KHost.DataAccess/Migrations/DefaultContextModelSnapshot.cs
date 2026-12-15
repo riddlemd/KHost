@@ -805,6 +805,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<bool>("ShowQueueToGuests");
 
+                            b1.Property<int>("SkipSingerPlaces");
+
                             b1.Property<int>("SongControlStyle");
 
                             b1.Property<double?>("StopFadeSeconds");

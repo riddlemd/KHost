@@ -150,6 +150,12 @@ public class Venue : RepositoryModel
         /// their history stay.</remarks>
         public int RemoveIdleSingersAfterMinutes { get; set; }
 
+        /// <summary>How far the console's Skip moves the singer up next down the queue: a number of
+        /// places, or to the end at zero, the default.</summary>
+        /// <remarks>Their songs stay queued with them. Fewer singers behind than the places moves them
+        /// to the end.</remarks>
+        public int SkipSingerPlaces { get; set; }
+
         /// <summary>No longer read: asking before a singer is removed is the host's own setting now
         /// (App Settings → Interface), one answer for every venue.</summary>
         /// <remarks>Kept so a venue saved before the move still says what it said, which is carried
