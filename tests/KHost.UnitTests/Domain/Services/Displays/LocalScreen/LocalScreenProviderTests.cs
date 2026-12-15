@@ -16,10 +16,19 @@ public class LocalScreenProviderTests
     }
 
     [Fact]
-    public void ResolveExePath_RunsFromInsideTheBundle_OnMacOS()
-        => Assert.Equal(
-            Path.Combine("/app", "KHost.LocalScreen.app", "Contents", "MacOS", "KHost.LocalScreen"),
-            LocalScreenProvider.ResolveExePath(null, "/app", isWindows: false, isMacOS: true));
+    public void ResolveExePath_RunsFromInsideTheNestedBundle_OnMacOS_WhenThereIsOne()
+    {
+        var nested = Path.Combine("/app", "KHost.LocalScreen.app", "Contents", "MacOS", "KHost.LocalScreen");
+
+        Assert.Equal(nested,
+            LocalScreenProvider.ResolveExePath(null, "/app", isWindows: false, isMacOS: true, fileExists: p => p == nested));
+    }
+
+    // A release bundle shares KHost.app's Chromium and .NET: the screen's apphost sits beside KHost's.
+    [Fact]
+    public void ResolveExePath_RunsBesideKHost_OnMacOS_WhenThereIsNoNestedBundle()
+        => Assert.Equal(Path.Combine("/app", "KHost.LocalScreen"),
+            LocalScreenProvider.ResolveExePath(null, "/app", isWindows: false, isMacOS: true, fileExists: _ => false));
 
     [Fact]
     public void ResolveExePath_ConfiguredPath_WinsOnMacOSToo()
