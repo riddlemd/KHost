@@ -1125,6 +1125,68 @@ public class PerformanceServiceTests
         await _interactions.DidNotReceive().RequestAsync(Arg.Any<ConfirmDuplicateSongRequest>());
     }
 
+    private (KHostUser priya, KHostUser marcus, Guid song, IFlashService flash) TwoSingersAndASong()
+    {
+        var priya = new KHostUser { Id = Guid.NewGuid(), Name = "Priya" };
+        var marcus = new KHostUser { Id = Guid.NewGuid(), Name = "Marcus" };
+        _usersService.ReadAsync(priya.Id).Returns(priya);
+        _usersService.ReadAsync(marcus.Id).Returns(marcus);
+        var song = Guid.NewGuid();
+        _mediaService.ReadAsync(song).Returns(new Media { Id = song, FilePath = "/library/neon.mp4", Title = "Neon Skyline" });
+        QueueOf(priya, marcus);
+        var flash = Substitute.For<IFlashService>();
+        _services.GetService(typeof(IFlashService)).Returns(flash);
+        return (priya, marcus, song, flash);
+    }
+
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_HostAddsASongTheSingerAlreadyHas_WarnsTheHost()
+    {
+        var (priya, _, song, flash) = TwoSingersAndASong();
+        await EnqueueMediaAsync(priya.Id, song);
+
+        var result = await _service.TryCreateAndEnqueueAsync(new Performance { SingerId = priya.Id, MediaId = song });
+
+        Assert.Equal(EnqueueResultType.AlreadyQueued, result.Type);
+        flash.Received(1).Show("Priya already has Neon Skyline queued.", FlashType.Warning);
+    }
+
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_HostAddsASongAnotherSingerHas_VenueRefusing_WarnsTheHostWhoHasIt()
+    {
+        _venue.Settings.RefuseSongQueuedForAnotherSinger = true;
+        var (priya, marcus, song, flash) = TwoSingersAndASong();
+        await EnqueueMediaAsync(marcus.Id, song);
+
+        var result = await _service.TryCreateAndEnqueueAsync(new Performance { SingerId = priya.Id, MediaId = song });
+
+        Assert.Equal(EnqueueResultType.QueuedForAnotherSinger, result.Type);
+        flash.Received(1).Show("Marcus already has Neon Skyline queued, and this venue doesn't allow a song another singer has.", FlashType.Warning);
+    }
+
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_RemoteAddRefused_LeavesTheTellingToThePlugin()
+    {
+        var (priya, _, song, flash) = TwoSingersAndASong();
+        await EnqueueMediaAsync(priya.Id, song);
+
+        var result = await _service.TryCreateAndEnqueueAsync(new Performance { SingerId = priya.Id, MediaId = song }, EnqueueOrigin.Remote);
+
+        Assert.Equal(EnqueueResultType.AlreadyQueued, result.Type);
+        flash.DidNotReceive().Show(Arg.Any<string>(), Arg.Any<FlashType>());
+    }
+
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_HostAddQueued_ShowsNoWarning()
+    {
+        var (priya, _, song, flash) = TwoSingersAndASong();
+
+        var result = await _service.TryCreateAndEnqueueAsync(new Performance { SingerId = priya.Id, MediaId = song });
+
+        Assert.Equal(EnqueueResultType.Queued, result.Type);
+        flash.DidNotReceive().Show(Arg.Any<string>(), FlashType.Warning);
+    }
+
     private async Task<Performance> EnqueueForAsync(Guid singerId)
         => Assert.IsType<Performance>(await EnqueueMediaAsync(singerId, Guid.NewGuid()));
 

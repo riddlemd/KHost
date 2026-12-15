@@ -118,7 +118,10 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         // Before the duplicate-song warning: a remote's double tap must not put a dialog in front of
         // the host. The plugin that sent it reads the conflict off the result to tell the singer.
         if (RefusalByTheQueue(performance, queued, settings, origin) is { } conflict)
+        {
+            await TellTheHostAsync(conflict, performance, origin);
             return conflict;
+        }
 
         if (!await ConfirmNotADuplicateAsync(performance.MediaId, queued, settings))
         {
@@ -165,7 +168,10 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
             // Asked again under the lock: two taps arriving together both pass the first check while
             // the gate is awaited, and the lock is not held there because the warning waits on a person.
             if (RefusalByTheQueue(performance, await ReadQueuedAsync(), settings, origin) is { } lateConflict)
+            {
+                await TellTheHostAsync(lateConflict, performance, origin);
                 return lateConflict;
+            }
 
             performance.QueuePosition = await Repository.ReadNextQueuePositionForSingerAsync(performance.SingerId);
 
@@ -233,6 +239,39 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
 
     /// <summary>The refusal a song already in the queue earns, or null when nothing queued stands in
     /// its way.</summary>
+    /// <summary>Says why a host's own add was refused, so the click is not met with nothing.</summary>
+    /// <remarks>Only the host's adds: a remote's refusal goes back to the plugin that sent it, which
+    /// tells the singer. The name is the one in the singer list, the one the host can find.</remarks>
+    private async Task TellTheHostAsync(EnqueueResult refusal, Performance performance, EnqueueOrigin origin)
+    {
+        if (origin != EnqueueOrigin.Host || refusal.Conflict is not { } holder)
+            return;
+
+        try
+        {
+            if (_services.GetService<IFlashService>() is not { } flash)
+                return;
+
+            var title = (await _mediaService.ReadAsync(performance.MediaId))?.Title ?? "That song";
+            var who = (await _usersService.ReadAsync(holder.SingerId))?.Name ?? "Another singer";
+
+            var text = refusal.Type switch
+            {
+                EnqueueResultType.AlreadyQueued => $"{who} already has {title} queued.",
+                EnqueueResultType.QueuedForAnotherSinger => $"{who} already has {title} queued, and this venue doesn't allow a song another singer has.",
+                _ => null,
+            };
+
+            if (text is not null)
+                flash.Show(text, FlashType.Warning);
+        }
+        catch (Exception ex)
+        {
+            // Only the wording depends on it: the refusal has already happened.
+            Logger.LogWarning(ex, "Could not describe the refused enqueue of media {MediaId}", performance.MediaId);
+        }
+    }
+
     private EnqueueResult? RefusalByTheQueue(Performance performance, List<Performance> queued, Venue.VenueSettings? settings, EnqueueOrigin origin)
     {
         var holders = queued.Where(p => p.MediaId == performance.MediaId).ToList();
