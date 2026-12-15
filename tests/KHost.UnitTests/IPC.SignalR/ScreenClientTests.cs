@@ -239,6 +239,35 @@ public sealed class ScreenClientTests : IAsyncLifetime
         Assert.Equal(ScreenClientState.Connected, client.State);
     }
 
+    /// <summary>A song's end must reach the host, so its sender needs to know when a report was
+    /// skipped (the screen not yet registered on the session) rather than taken.</summary>
+    [Fact]
+    public async Task SendStateAsync_SaysWhetherTheHostTookTheReport()
+    {
+        var key = RandomNumberGenerator.GetBytes(32);
+        _keys.Set("Screen 1", key);
+
+        await using var client = new ScreenClient(NullLoggerFactory.Instance);
+        await client.ConnectAsync(_url, "Screen 1", authKey: key);
+
+        Assert.True(await client.SendStateAsync(PlaybackState()));
+
+        // As SignalR's own reconnect leaves it: up on a new connection, not yet registered there.
+        typeof(ScreenClient).GetField("_registeredOn", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(client, "an older connection");
+
+        Assert.False(await client.SendStateAsync(PlaybackState()));
+        Assert.Single(_callback!.StateSeqs().Accepted);
+    }
+
+    [Fact]
+    public async Task SendStateAsync_BeforeAnyConnection_SaysItWasSkipped()
+    {
+        await using var client = new ScreenClient(NullLoggerFactory.Instance);
+
+        Assert.False(await client.SendStateAsync(PlaybackState()));
+    }
+
     /// <summary>A hub-side Abort closes without allowing SignalR's own reconnect, which used to leave
     /// the screen on "Lost the host" until someone relaunched it.</summary>
     [Fact]
@@ -353,7 +382,8 @@ public sealed class ScreenClientTests : IAsyncLifetime
         }
 
         public void OnScreenDisconnected(string connectionId) => inner.OnScreenDisconnected(connectionId);
-        public bool TryAcquireConnectionSlot(string connectionId) => inner.TryAcquireConnectionSlot(connectionId);
+        public bool TryAcquireConnectionSlot(string connectionId, bool isLoopback, Action abort)
+            => inner.TryAcquireConnectionSlot(connectionId, isLoopback, abort);
         public void ReleaseConnectionSlot(string connectionId) => inner.ReleaseConnectionSlot(connectionId);
         public string BeginSession(string connectionId) => inner.BeginSession(connectionId);
         public string? TryRegisterScreen(string connectionId, string? hostAddress, string envelopeJson)

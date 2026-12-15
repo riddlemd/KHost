@@ -1,5 +1,6 @@
 using KHost.Domain.Services.Playback;
 using Bunit;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
@@ -288,6 +289,25 @@ public class EditPerformanceDialogTests : BunitContext
         host.WaitForAssertion(() => Assert.NotNull(_saved));
         await _songVolumes.Received(1).SaveAsync(_media.Id, 60);
         Assert.Null(_saved!.Settings);
+    }
+
+    /// <summary>The level is part of what Save stores, so a refused edit leaves it as it was.</summary>
+    [Fact]
+    public async Task Saving_ARefusedEdit_LeavesTheSongVolumeAsItWas()
+    {
+        var refused = 0;
+        var host = await OpenAsync(_ =>
+        {
+            refused++;
+            throw new KHostException("That turn has gone.", "", "KH-TEST");
+        });
+
+        host.FindAll(Sliders)[^1].Change("60");
+        await host.InvokeAsync(() => host.Find(Save).ClickAsync(new()));
+
+        host.WaitForAssertion(() => Assert.Equal(1, refused));
+        await _songVolumes.DidNotReceiveWithAnyArgs().SaveAsync(default, default);
+        Assert.NotEmpty(host.FindAll(Save));
     }
 
     [Fact]
@@ -723,12 +743,12 @@ public class EditPerformanceDialogTests : BunitContext
         Assert.Equal(["0", "0%"], host.FindAll(Values).Take(2).Select(v => v.TextContent.Trim()));
     }
 
-    private async Task<IRenderedComponent<DialogHost>> OpenAsync()
+    private async Task<IRenderedComponent<DialogHost>> OpenAsync(Func<PerformanceEdit, Task>? onSave = null)
     {
         var host = Render<DialogHost>();
 
         await _dialogs.RequestEditPerformanceAsync(_performance, _media, "Ann",
-            edit => { _saved = edit; return Task.CompletedTask; },
+            onSave ?? (edit => { _saved = edit; return Task.CompletedTask; }),
             onCancel: () => _cancelled++);
 
         host.WaitForElement(Save);

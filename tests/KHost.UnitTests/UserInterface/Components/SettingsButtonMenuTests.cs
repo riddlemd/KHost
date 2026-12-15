@@ -58,4 +58,20 @@ public class SettingsButtonMenuTests : BunitContext
     {
         Assert.Equal("Hosting Dashboard", MenuItems()[0].TextContent.Trim());
     }
+
+    /// <summary>The console's Menu is a DropdownMenu, so Esc reaches it the same way: shortcuts.js
+    /// clicks its [data-kh-menu-escape] target, which closes it with any flyout open in it.</summary>
+    [Fact]
+    public void TheMenusEscapeTarget_ClosesIt()
+    {
+        var menu = Render<SettingsButton>();
+        menu.Find(".kh-dropdown__trigger").Click();
+        menu.FindAll(".kh-dropdown__item").First(i => i.TextContent.Contains("Theme")).Click();
+        Assert.NotEmpty(menu.FindAll(".kh-settings-menu__flyout"));
+
+        menu.Find("[data-kh-menu-escape]").Click();
+
+        Assert.Empty(menu.FindAll(".kh-dropdown__item"));
+        Assert.Empty(menu.FindAll(".kh-settings-menu__flyout"));
+    }
 }

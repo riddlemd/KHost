@@ -3,6 +3,7 @@ using KHost.DataAccess.Repositories;
 using KHost.DataAccess.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace KHost.DataAccess
 {
@@ -10,9 +11,11 @@ namespace KHost.DataAccess
     {
         public static IServiceCollection AddDataAccess(this IServiceCollection serviceCollection)
         {
-            serviceCollection.AddDbContextFactory<DefaultContext>(options =>
-                options.UseSqlite($"Data Source={DatabaseLocation.FilePath}")
-                       .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+            serviceCollection.AddDbContextFactory<DefaultContext>((services, options) =>
+                RefusedSaveLogging.Configure(
+                    options.UseSqlite($"Data Source={DatabaseLocation.FilePath}")
+                           .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking),
+                    services.GetRequiredService<ILoggerFactory>()));
 
             serviceCollection.AddSingleton<IMediaRepository, MediaRepository>();
             serviceCollection.AddSingleton<IMediaPoolRepository, MediaPoolRepository>();

@@ -126,4 +126,26 @@ public class SplitButtonTests : BunitContext
         Assert.True(button.Find(PrimarySelector).HasAttribute("disabled"));
         Assert.False(button.Find(ToggleSelector).HasAttribute("disabled"));
     }
+
+    // Esc closes an open menu: shortcuts.js clicks the open menu's [data-kh-menu-escape] target and
+    // lets a focused toggle saying aria-expanded="true" through (console-escape.test.js).
+    [Fact]
+    public void Open_TheOverlayIsTheEscTarget_AndTheToggleSaysTrue()
+    {
+        var button = RenderWith(Items("Edit"));
+
+        button.Find(ToggleSelector).Click();
+
+        Assert.True(Assert.Single(button.FindAll("[data-kh-menu-escape]")).ClassList.Contains("kh-split-btn__overlay"));
+        Assert.Equal("true", button.Find(ToggleSelector).GetAttribute("aria-expanded"));
+    }
+
+    [Fact]
+    public void Closed_HasNoEscTarget_AndTheToggleSaysFalse()
+    {
+        var button = RenderWith(Items("Edit"));
+
+        Assert.Empty(button.FindAll("[data-kh-menu-escape]"));
+        Assert.Equal("false", button.Find(ToggleSelector).GetAttribute("aria-expanded"));
+    }
 }

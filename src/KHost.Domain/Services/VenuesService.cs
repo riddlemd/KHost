@@ -23,8 +23,8 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
     private readonly IRemoteSignups _signups;
     private readonly IHostsService? _hosts;
 
-    // Every venue handed out with a host's overrides on it, against its settings as handed out and
-    // whose they were: a save of one sends each change to whoever it belongs to. Weak, so a read
+    // Every venue handed out with a host's overrides on it, against its settings as handed out: a save
+    // of one sends each change to whoever it belongs to. Weak, so a read
     // nobody saves is forgotten with the instance.
     private readonly ConditionalWeakTable<Venue, MergedRead> _merged = new();
 
@@ -68,9 +68,9 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
     ///
     /// <para>With a host picked (<see cref="IHostsService"/>), a copy with the host's own settings laid
     /// over the venue's: what is in effect tonight, for every reader and plugin alike. Saving that copy
-    /// through <see cref="UpdateAsync"/> sends a change to a setting the host overrides to the host,
-    /// and anything else to the venue. <see cref="IRepositoryService{T}.ReadAsync"/> stays the venue's
-    /// own.</para></remarks>
+    /// through <see cref="UpdateAsync"/> sends every changed setting to the host, even one who kept no
+    /// settings before, and only the venue's own fields to the venue.
+    /// <see cref="IRepositoryService{T}.ReadAsync"/> stays the venue's own.</para></remarks>
     public async Task<Venue?> ReadSelectedVenueAsync()
     {
         if (SelectedVenueId is not { } id)
@@ -80,13 +80,15 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         if (venue is null)
             return null;
 
-        if (_hosts?.Selected is { Overrides.Count: > 0 } host)
+        // Any host, even one who keeps nothing yet (the copy then equals the venue): a save of this
+        // reading must still make the change theirs rather than the venue's for everyone.
+        if (_hosts?.Selected is { } host)
         {
             var merged = Merge(venue, host);
             merged.Settings.AllowGuestRemote = _signups.IsOpen;
 
             // Taken last, so a caller who changes nothing saves nothing.
-            _merged.AddOrUpdate(merged, new MergedRead(host.Id, VenueSettingsOverrides.ToJson(merged.Settings)));
+            _merged.AddOrUpdate(merged, new MergedRead(VenueSettingsOverrides.ToJson(merged.Settings)));
             return merged;
         }
 
@@ -116,10 +118,11 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         return base.CreateAsync(entity);
     }
 
-    /// <remarks>A venue read through <see cref="ReadSelectedVenueAsync"/> with a host's settings on it
-    /// is tonight's: each changed setting is saved as the host's, whether or not they kept it before,
+    /// <remarks>A venue read through <see cref="ReadSelectedVenueAsync"/> with a host picked is
+    /// tonight's: each changed setting is saved as the host's, whether or not they kept it before,
     /// and only the venue's own fields (name, notes) reach the venue, which never receives a host's
-    /// value.</remarks>
+    /// value. The host is the one picked at save time; with none picked by then, the changed settings
+    /// alone go to the venue.</remarks>
     public override async Task UpdateAsync(Venue entity)
     {
         ClampToRange(entity);
@@ -175,24 +178,39 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         var now = VenueSettingsOverrides.ToJson(entity.Settings);
         var changed = VenueSettingsOverrides.ChangedKeys(read.Settings, now);
 
-        // The venue's own fields are the venue's. Its settings are not written from here at all: with a
-        // host picked a change is theirs, and the venue's change only through Edit Venue's "Save to".
-        if (await ReadAsync(entity.Id) is { } stored && !SameOwnFields(stored, entity))
-        {
-            stored.Name = entity.Name;
-            stored.NameFolded = entity.NameFolded;
-            stored.Notes = entity.Notes;
-            stored.Address = entity.Address;
-            stored.Phone = entity.Phone;
-            stored.Enabled = entity.Enabled;
+        // Whoever is hosting now, not whoever was when it was read: a dialog left open across a change
+        // of host must not write into the last host's settings.
+        var host = hosts.SelectedHostId;
 
-            await base.UpdateAsync(stored);
+        // The venue's own fields are the venue's. Its settings are written from here only once no host
+        // is picked, and then only what changed: the reading still carries the last host's values.
+        if (await ReadAsync(entity.Id) is { } stored)
+        {
+            var settingsToVenue = host is null && changed.Count > 0;
+
+            if (settingsToVenue || !SameOwnFields(stored, entity))
+            {
+                stored.Name = entity.Name;
+                stored.NameFolded = entity.NameFolded;
+                stored.Notes = entity.Notes;
+                stored.Address = entity.Address;
+                stored.Phone = entity.Phone;
+                stored.Enabled = entity.Enabled;
+
+                if (settingsToVenue)
+                    stored.Settings = VenueSettingsOverrides.Merge(stored.Settings, VenueSettingsOverrides.Pick(entity.Settings, changed));
+
+                await base.UpdateAsync(stored);
+            }
+
+            if (settingsToVenue)
+                Logger.LogInformation("Saved {Settings} to venue {VenueId}: no host is picked now", string.Join(", ", changed), entity.Id);
         }
 
-        if (changed.Count > 0)
+        if (host is { } hostId && changed.Count > 0)
         {
-            await hosts.UpdateOverridesAsync(read.HostId, VenueSettingsOverrides.Pick(entity.Settings, changed));
-            Logger.LogInformation("Saved {Settings} to host {UserId}, not venue {VenueId}", string.Join(", ", changed), read.HostId, entity.Id);
+            await hosts.UpdateOverridesAsync(hostId, VenueSettingsOverrides.Pick(entity.Settings, changed));
+            Logger.LogInformation("Saved {Settings} to host {UserId}, not venue {VenueId}", string.Join(", ", changed), hostId, entity.Id);
         }
 
         // The instance may be saved again; the next save compares with this one.
@@ -228,7 +246,7 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         };
     }
 
-    private sealed record MergedRead(Guid HostId, JsonObject Settings);
+    private sealed record MergedRead(JsonObject Settings);
 
     private async Task SelectFirstAvailableVenueAsync(bool staleSelectionCached)
     {

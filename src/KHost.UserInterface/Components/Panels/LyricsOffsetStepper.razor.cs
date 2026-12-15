@@ -112,9 +112,8 @@ public partial class LyricsOffsetStepper : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        _subscriptions.Dispose();
-        _saveLock.Dispose();
-    }
+    // The save lock is not disposed: a save still running when the dashboard closes releases it
+    // afterwards, and a disposed one throws out of the click. It holds nothing until someone asks
+    // for its wait handle, which nothing here does.
+    public void Dispose() => _subscriptions.Dispose();
 }

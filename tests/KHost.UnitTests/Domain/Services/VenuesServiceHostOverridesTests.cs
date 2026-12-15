@@ -74,6 +74,34 @@ public class VenuesServiceHostOverridesTests
         Assert.Equal(40, venue!.Settings.LyricsOffsetMilliseconds);
     }
 
+    /// <summary>A host who keeps nothing yet sees the venue's settings as they are.</summary>
+    [Fact]
+    public async Task ReadSelectedVenue_AHostWithNoSettingsYet_ReadsAsTheVenue()
+    {
+        _hosts.Pick([]);
+
+        var venue = await _service.ReadSelectedVenueAsync();
+
+        Assert.Equal(40, venue!.Settings.LyricsOffsetMilliseconds);
+        Assert.Equal("Happy hour", venue.Settings.MarqueeMessage);
+    }
+
+    /// <summary>A dashboard toggle saved with a host picked who keeps nothing yet: the change is still
+    /// theirs, from the first click, and the venue is not written for everyone.</summary>
+    [Fact]
+    public async Task Update_AHostWithNoSettingsYet_TheChangeBecomesTheirs_AndTheVenueIsNotWritten()
+    {
+        _hosts.Pick([]);
+        var venue = await _service.ReadSelectedVenueAsync();
+
+        venue!.Settings.ColorBlindFriendlyLyrics = !venue.Settings.ColorBlindFriendlyLyrics;
+        await _service.UpdateAsync(venue);
+
+        Assert.Equal(_hosts.SelectedHostId, _hosts.SavedFor);
+        Assert.Equal(["ColorBlindFriendlyLyrics"], _hosts.Saved!.Select(p => p.Key));
+        Assert.Empty(_saved);
+    }
+
     /// <summary>The placement settings older readers use (the QR offer) follow the host's layout.</summary>
     [Fact]
     public async Task ReadSelectedVenue_AHostsLayout_BringsItsOlderPlacementWithIt()
@@ -186,6 +214,77 @@ public class VenuesServiceHostOverridesTests
         Assert.True(raised >= 1);
     }
 
+    /// <summary>A reading made with one host picked and saved after another took over: the change is
+    /// the host's in charge now, and the one who read it keeps what they had.</summary>
+    [Fact]
+    public async Task Update_AfterTheHostChanged_GoesToTheHostPickedNow()
+    {
+        _hosts.Pick(new JsonObject { ["LyricsOffsetMilliseconds"] = -80 });
+        var venue = await _service.ReadSelectedVenueAsync();
+        var first = _hosts.SelectedHostId;
+        _hosts.PickAnother(new JsonObject { ["TippingEnabled"] = false });
+
+        venue!.Settings.MarqueeMessage = "Two for one";
+        await _service.UpdateAsync(venue);
+
+        Assert.Equal(_hosts.SelectedHostId, _hosts.SavedFor);
+        Assert.Equal(["MarqueeMessage", "TippingEnabled"], _hosts.Saved!.Select(p => p.Key).Order());
+        Assert.Equal("Two for one", _hosts.Saved!["MarqueeMessage"]!.GetValue<string>());
+        Assert.Equal(-80, _hosts.OverridesOf(first!.Value)["LyricsOffsetMilliseconds"]!.GetValue<int>());
+        Assert.False(_hosts.OverridesOf(first.Value).ContainsKey("MarqueeMessage"));
+        Assert.Empty(_saved);
+    }
+
+    /// <summary>A reading made with a host picked and saved after the host was cleared: the change is
+    /// the venue's, and only the change, never the host's values the reading still carries.</summary>
+    [Fact]
+    public async Task Update_AfterTheHostWasCleared_WritesOnlyTheChangeToTheVenue()
+    {
+        _hosts.Pick(new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false });
+        var venue = await _service.ReadSelectedVenueAsync();
+        _hosts.PickNone();
+
+        venue!.Settings.MarqueeMessage = "Two for one";
+        await _service.UpdateAsync(venue);
+
+        var saved = Assert.Single(_saved);
+        Assert.Equal("Two for one", saved.Settings.MarqueeMessage);
+        Assert.Equal(40, saved.Settings.LyricsOffsetMilliseconds);
+        Assert.True(saved.Settings.TippingEnabled);
+        Assert.Null(_hosts.Saved);
+    }
+
+    [Fact]
+    public async Task Update_AfterTheHostWasCleared_NothingChanged_WritesNothing()
+    {
+        _hosts.Pick(new JsonObject { ["LyricsOffsetMilliseconds"] = -80 });
+        var venue = await _service.ReadSelectedVenueAsync();
+        _hosts.PickNone();
+
+        await _service.UpdateAsync(venue!);
+
+        Assert.Empty(_saved);
+        Assert.Null(_hosts.Saved);
+    }
+
+    /// <summary>With the host cleared a rename and a setting change still make one write.</summary>
+    [Fact]
+    public async Task Update_AfterTheHostWasCleared_ARenameAndAChange_BothReachTheVenue()
+    {
+        _hosts.Pick(new JsonObject { ["LyricsOffsetMilliseconds"] = -80 });
+        var venue = await _service.ReadSelectedVenueAsync();
+        _hosts.PickNone();
+
+        venue!.Name = "Bar 22";
+        venue.Settings.MarqueeMessage = "Two for one";
+        await _service.UpdateAsync(venue);
+
+        var saved = Assert.Single(_saved);
+        Assert.Equal("Bar 22", saved.Name);
+        Assert.Equal("Two for one", saved.Settings.MarqueeMessage);
+        Assert.Equal(40, saved.Settings.LyricsOffsetMilliseconds);
+    }
+
     /// <summary>A venue read by id is saved as it is, as before hosts existed.</summary>
     [Fact]
     public async Task Update_AVenueReadById_IsSavedWhole()
@@ -210,20 +309,29 @@ public class VenuesServiceHostOverridesTests
 
     private sealed class FakeHosts : IHostsService
     {
-        private static readonly Guid HostId = Guid.NewGuid();
-        private JsonObject _overrides = [];
+        private readonly Dictionary<Guid, JsonObject> _overrides = [];
 
+        /// <summary>The last overrides written, and whose they were.</summary>
         public JsonObject? Saved { get; private set; }
+        public Guid? SavedFor { get; private set; }
 
         public Guid? SelectedHostId { get; private set; }
 
-        public HostSelection? Selected => SelectedHostId is { } id ? new HostSelection(id, "Mike", (JsonObject)_overrides.DeepClone()) : null;
+        public HostSelection? Selected => SelectedHostId is { } id ? new HostSelection(id, "Mike", OverridesOf(id)) : null;
 
-        public void Pick(JsonObject overrides)
+        public void Pick(JsonObject overrides) => PickAnother(overrides);
+
+        /// <summary>Another host takes over, keeping these.</summary>
+        public void PickAnother(JsonObject overrides)
         {
-            SelectedHostId = HostId;
-            _overrides = overrides;
+            var id = Guid.NewGuid();
+            _overrides[id] = overrides;
+            SelectedHostId = id;
         }
+
+        public void PickNone() => SelectedHostId = null;
+
+        public JsonObject OverridesOf(Guid id) => (JsonObject)(_overrides.GetValueOrDefault(id) ?? []).DeepClone();
 
         public Task InitializeAsync() => Task.CompletedTask;
 
@@ -231,12 +339,13 @@ public class VenuesServiceHostOverridesTests
 
         public Task SelectHostAsync(Guid? userId) => Task.CompletedTask;
 
-        public Task<JsonObject> ReadOverridesAsync(Guid userId) => Task.FromResult((JsonObject)_overrides.DeepClone());
+        public Task<JsonObject> ReadOverridesAsync(Guid userId) => Task.FromResult(OverridesOf(userId));
 
         public Task SaveOverridesAsync(Guid userId, JsonObject overrides)
         {
             Saved = (JsonObject)overrides.DeepClone();
-            _overrides = (JsonObject)overrides.DeepClone();
+            SavedFor = userId;
+            _overrides[userId] = (JsonObject)overrides.DeepClone();
             return Task.CompletedTask;
         }
     }

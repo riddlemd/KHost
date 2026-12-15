@@ -8,7 +8,7 @@
     </button>
     <button class="kh-split-btn__toggle kh-button"
         disabled="@Disabled"
-        aria-haspopup="listbox" aria-expanded="@_open"
+        aria-haspopup="listbox" aria-expanded="@(_open ? "true" : "false")"
         title="Click to show more options"
         @onclick="ToggleMenu" @onclick:stopPropagation>
         <Icon Name="@(_open ? "chevron-up" : "chevron-down")" />
@@ -16,7 +16,7 @@
 
     @if (_open)
     {
-        <div class="kh-split-btn__overlay" @onclick="CloseMenu"></div>
+        <div class="kh-split-btn__overlay" data-kh-menu-escape @onclick="CloseMenu"></div>
     }
 
     @* Rendered closed too: whether there is anything to open is a question only the

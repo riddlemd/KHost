@@ -194,13 +194,19 @@ public partial class MediaSearchPanel : IDisposable
         => entity.Fields.GetValueOrDefault(MediaResultColumn.ThumbnailKey);
 
     /// <remarks>Only the library is given a page size: a plugin's provider keeps its own default,
-    /// since a remote search may be metered by the row.</remarks>
+    /// since a remote search may be metered by the row.
+    /// A press while a search runs does nothing: the second click of a double-click lands before the
+    /// button redraws disabled, and would ask the provider again.</remarks>
     private Task RunSearchAsync()
-        => SearchTarget is { } provider
+    {
+        if (_searching) return Task.CompletedTask;
+
+        return SearchTarget is { } provider
             ? RunSearchCoreAsync(provider.DisplayName, provider.SourceName == nameof(LocalMediaProvider)
                 ? service => service.SearchAsync(_query, provider.SourceName, 1, LibraryPageSize)
                 : service => service.SearchAsync(_query, provider.SourceName))
             : RunSearchCoreAsync("the library", service => service.SearchAsync(_query));
+    }
 
     /// <summary>More rows came back than are drawn.</summary>
     private bool ResultsCut => _results is not null && _results.Count > MaxVisibleResults;
@@ -254,12 +260,16 @@ public partial class MediaSearchPanel : IDisposable
         }
         finally
         {
-            // Safe unguarded: cancelling makes the await above throw at once, so this method has
-            // already returned before the button is live enough to start another search.
-            _searching = false;
-            _searchingSource = null;
+            // Only the newest search owns the wait message. A superseded one is usually gone
+            // already (cancelling throws into it at once), but one whose answer had arrived and was
+            // still queued to resume ends here after its replacement started.
+            if (_searchCts == cts)
+            {
+                _searching = false;
+                _searchingSource = null;
 
-            StateHasChanged();
+                StateHasChanged();
+            }
         }
     }
 

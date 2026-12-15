@@ -22,6 +22,17 @@ internal sealed class ScreenIpcController : IAsyncDisposable
     private Timer? _hostLostTimer;
     private bool _hostLost;
 
+    /// <summary>The page says a song or a bed ended once, and the host advances on nothing else. An
+    /// end the link could not carry (skipped while re-registering, or lost with the connection) is
+    /// kept here and sent again at every registration until the host has taken it.</summary>
+    /// <remarks>Guarded by <see cref="_pendingLock"/>; sent under <see cref="_pendingGate"/>, so a
+    /// registration and the end itself never both send one: a second bed end would take another
+    /// track out of the host's pool.</remarks>
+    private ScreenPlaybackState? _pendingEnd;
+    private ScreenBackgroundState? _pendingBackgroundEnd;
+    private readonly Lock _pendingLock = new();
+    private readonly SemaphoreSlim _pendingGate = new(1, 1);
+
     public ScreenIpcController(IScreenClient client, StreamMediaPlayer player, ILogger<ScreenIpcController> logger)
     {
         _client = client;
@@ -83,8 +94,10 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 StartHostLostCountdown();
                 break;
 
+            // Registered again, so anything the drop kept from the host can go now.
             case ScreenClientState.Connected:
                 SetHostLost(false);
+                _ = SendPendingEndsAsync();
                 break;
         }
     }
@@ -128,6 +141,8 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 
     private async Task ExecuteCommandAsync(IScreenCommand command)
     {
+        ForgetEndsMovedPast(command);
+
         switch (command)
         {
             case LoadMediaCommand cmd:
@@ -228,48 +243,105 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         or SetSongVolumeCommand
         or SetShortPiecesCommand;
 
-    private void OnPlaybackEnded(object? sender, EventArgs e) => _ = SendCurrentStateAsync(hasEnded: true);
+    /// <summary>Kept whole, stamped when the song ended: the host drops an end sampled before its
+    /// last load or seek, so a late resend can never retire a song it has since moved on to.</summary>
+    private void OnPlaybackEnded(object? sender, EventArgs e)
+    {
+        lock (_pendingLock) { _pendingEnd = CurrentState(hasEnded: true); }
+        _ = SendPendingEndsAsync();
+    }
 
     private void OnHoldingChanged(object? sender, EventArgs e) => _ = SendCurrentStateAsync();
 
-    private void OnBackgroundEnded(object? sender, EventArgs e) => _ = SendBackgroundStateAsync(hasEnded: true);
-
-    public async Task SendBackgroundStateAsync(bool hasEnded)
+    private void OnBackgroundEnded(object? sender, EventArgs e)
     {
-        var state = new ScreenBackgroundState { HasEnded = hasEnded };
+        lock (_pendingLock) { _pendingBackgroundEnd = new ScreenBackgroundState { HasEnded = true }; }
+        _ = SendPendingEndsAsync();
+    }
 
+    /// <summary>A load plays out to an end of its own, and a stopped bed is one the host has moved
+    /// past, so an older end kept for the host no longer describes what is on the screen.</summary>
+    private void ForgetEndsMovedPast(IScreenCommand command)
+    {
+        lock (_pendingLock)
+        {
+            if (command is LoadMediaCommand)
+                _pendingEnd = null;
+            else if (command is LoadBackgroundCommand or StopBackgroundCommand)
+                _pendingBackgroundEnd = null;
+        }
+    }
+
+    /// <summary>Sends each kept end, letting it go only once the host has taken it.</summary>
+    private async Task SendPendingEndsAsync()
+    {
+        // Detached on every path, so a screen closing meanwhile must not throw out of here.
+        try { await _pendingGate.WaitAsync(); }
+        catch (ObjectDisposedException) { return; }
+
+        try
+        {
+            ScreenPlaybackState? end;
+            lock (_pendingLock) { end = _pendingEnd; }
+
+            if (end is not null && await TrySendEndAsync(end))
+                lock (_pendingLock) { if (ReferenceEquals(_pendingEnd, end)) _pendingEnd = null; }
+
+            ScreenBackgroundState? bedEnd;
+            lock (_pendingLock) { bedEnd = _pendingBackgroundEnd; }
+
+            if (bedEnd is not null && await TrySendEndAsync(bedEnd))
+                lock (_pendingLock) { if (ReferenceEquals(_pendingBackgroundEnd, bedEnd)) _pendingBackgroundEnd = null; }
+        }
+        finally
+        {
+            try { _pendingGate.Release(); }
+            catch (ObjectDisposedException) { }
+        }
+    }
+
+    private async Task<bool> TrySendEndAsync(IScreenState end)
+    {
+        try
+        {
+            if (await _client.SendStateAsync(end)) return true;
+
+            _logger.LogInformation("{State} kept for the host: the screen is not registered right now", end.GetType().Name);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "{State} kept for the host: the send failed", end.GetType().Name);
+        }
+
+        return false;
+    }
+
+    public async Task SendCurrentStateAsync()
+    {
+        var state = CurrentState(hasEnded: false);
+
+        // Detached on every path that calls it, so nothing may escape. The next report replaces a
+        // lost one within a second; an end never comes this way.
         try
         {
             await _client.SendStateAsync(state);
         }
-        catch (InvalidOperationException)
+        catch (Exception ex)
         {
-            // Not connected yet, or already torn down. State is resent on the next command.
+            _logger.LogDebug(ex, "A playback report did not reach the host");
         }
     }
 
-    /// <param name="hasEnded">True only for the one report sent as the song plays out.</param>
-    public async Task SendCurrentStateAsync(bool hasEnded = false)
+    /// <param name="hasEnded">True only for the report of the song playing out.</param>
+    private ScreenPlaybackState CurrentState(bool hasEnded) => new()
     {
-        var state = new ScreenPlaybackState
-        {
-            StreamUrl = _player.Info?.FilePath,
-            IsPlaying = _player.IsPlaying,
-            Position = _player.Position,
-            SampledAtUtc = _player.SampledAtUtc,
-            HasEnded = hasEnded,
-            IsHolding = _player.IsHolding,
-        };
-
-        try
-        {
-            await _client.SendStateAsync(state);
-        }
-        catch (InvalidOperationException)
-        {
-            // Not connected yet, or already torn down. State is resent on the next command.
-        }
-    }
+        StreamUrl = _player.Info?.FilePath,
+        IsPlaying = _player.IsPlaying,
+        Position = _player.Position,
+        SampledAtUtc = _player.SampledAtUtc,
+        HasEnded = hasEnded,
+        IsHolding = _player.IsHolding,
+    };
 
     public async ValueTask DisposeAsync()
     {
@@ -287,5 +359,6 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         await _client.DisconnectAsync();
         if (_client is IAsyncDisposable disposable) await disposable.DisposeAsync();
         _commandGate.Dispose();
+        _pendingGate.Dispose();
     }
 }

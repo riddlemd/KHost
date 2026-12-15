@@ -798,16 +798,20 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _sound.ScheduleRebuild();
     }
 
+    /// <summary>The words read started by <see cref="ReadLastWordIfSwitchedOn"/>, done once it has landed.</summary>
+    internal Task LastWordReading { get; private set; } = Task.CompletedTask;
+
     /// <summary>The outro stop switched on mid-song (the dashboard toggle) applies to that song too:
     /// its words are read once, off the tick, and the stop counts from them as at load.</summary>
     private void ReadLastWordIfSwitchedOn()
     {
+        // Kept so a test can wait for the read to land instead of guessing how long it takes.
         if (_lastWordRead || OutroStopSeconds <= 0 || CurrentPerformance is null
             || CurrentMedia is not { } media)
             return;
 
         _lastWordRead = true;
-        _ = Task.Run(async () =>
+        LastWordReading = Task.Run(async () =>
         {
             var lastWord = await LastWordEndAsync(media);
             if (ReferenceEquals(media, CurrentMedia))
@@ -894,11 +898,23 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         _broker.Announce(new PlaybackChanged());
 
-        await _link.SendAsync(display => display.StopAsync(fade));
+        try
+        {
+            await _link.SendAsync(display => display.StopAsync(fade));
 
-        if (fade > TimeSpan.Zero)
-            await Task.Delay(fade, _time);
+            if (fade > TimeSpan.Zero)
+                await Task.Delay(fade, _time);
+        }
+        finally
+        {
+            // Reached whatever the display did: left in Stopping, every later Stop returns at the
+            // top and the song never ends.
+            await FinishStopAsync(stop);
+        }
+    }
 
+    private async Task FinishStopAsync(int stop)
+    {
         // Play or Load during the fade supersedes this stop, and so does a later stop.
         if (State != PlaybackState.Stopping || Volatile.Read(ref _stopGeneration) != stop)
             return;
@@ -1340,7 +1356,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             // No dequeue and no rotation: an ad is nobody's turn, and there is no slot to unlock
             // because none was ever locked for it.
-            await _breakMusic.RestoreAsync();
+            await RestoreBedAsync();
             return;
         }
 
@@ -1351,15 +1367,23 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         Logger.LogInformation("Performance {PerformanceId} ended for user {UserId}", currentPerformance.Id, currentPerformance.SingerId);
 
+        // Each step below is guarded on its own: a transient database error on the dequeue would
+        // otherwise skip the rotation, the gap's ad and the bed, leaving the room silent.
+
         // Dequeue first so rotation's songs-sung-tonight count includes the finished song.
-        await _performanceService.DequeueAsync(currentPerformance.SingerId, currentPerformance.Id);
-        await _singerQueueService.RotateQueueAsync(currentPerformance.SingerId);
+        await CarryOnPastAsync(() => _performanceService.DequeueAsync(currentPerformance.SingerId, currentPerformance.Id),
+            "take the finished song off the queue");
+        await CarryOnPastAsync(() => _singerQueueService.RotateQueueAsync(currentPerformance.SingerId),
+            "rotate the singer queue");
 
         // Raised before the bed comes back, and awaited, so an ad taking this gap is never
         // started underneath break music that was restored a moment earlier.
-        var gap = new PerformanceEndedEventArgs();
-        PerformanceEnded?.Invoke(this, gap);
-        await gap.WhenFilledAsync();
+        await CarryOnPastAsync(() =>
+        {
+            var gap = new PerformanceEndedEventArgs();
+            PerformanceEnded?.Invoke(this, gap);
+            return gap.WhenFilledAsync();
+        }, "fill the gap after the song");
 
         // The host may have loaded the next song while this one was being wrapped up above. Its
         // suspend found the bed already down, so it stays down for that song, whose own end
@@ -1376,13 +1400,30 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             // A silent ad (a still with no voiceover) runs over the bed, not over nothing. Starting one
             // only suspends the bed when it has its own sound, so only the ended song put it down.
             if (!next.HasOwnAudio())
-                await _breakMusic.RestoreAsync();
+                await RestoreBedAsync();
 
             return;
         }
 
-        await _breakMusic.RestoreAsync();
+        await RestoreBedAsync();
     }
+
+    /// <summary>One step of a song's end; a failure is logged and the end carries on.</summary>
+    private async Task CarryOnPastAsync(Func<Task> step, string what)
+    {
+        try
+        {
+            await step();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to {What}; carrying on with the rest of the song's end", what);
+        }
+    }
+
+    /// <summary>The song is over whatever the bed does, so a bed that will not come back is logged
+    /// rather than failing the end that is announcing it.</summary>
+    private Task RestoreBedAsync() => CarryOnPastAsync(() => _breakMusic.RestoreAsync(), "bring break music back");
 
     private Task LoadOntoDisplayAsync(DisplayLoad load)
     {
@@ -1446,11 +1487,18 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         if (!_clock.TryClaim(generation)) return;
 
-        // As a stop does, so the song's last frame comes down; unfaded, the song being over.
-        // Before EndedAsync, which may start a gap ad this would otherwise stop.
-        await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
-
-        ResetState();
+        try
+        {
+            // As a stop does, so the song's last frame comes down; unfaded, the song being over.
+            // Before EndedAsync, which may start a gap ad this would otherwise stop.
+            await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
+        }
+        finally
+        {
+            // Reached whatever the display did: only the reset releases the claim, and until it
+            // does every later conclusion is refused and the song plays on with nothing to end it.
+            ResetState();
+        }
 
         Logger.LogInformation("Playback concluded: {Why}", why);
 

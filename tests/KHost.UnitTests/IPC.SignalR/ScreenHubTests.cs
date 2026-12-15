@@ -1,4 +1,8 @@
+using System.Net;
 using KHost.IPC.SignalR;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Connections.Features;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.SignalR;
 
 namespace KHost.UnitTests.IPC.SignalR;
@@ -26,7 +30,7 @@ public class ScreenHubTests
     public async Task Given_TheHostIsStopping_When_AScreenConnects_Then_ItIsAbortedBeforeTakingASlotOrASession()
     {
         // Given
-        _callback.TryAcquireConnectionSlot("conn-a").Returns(true);
+        _callback.TryAcquireConnectionSlot("conn-a", Arg.Any<bool>(), Arg.Any<Action>()).Returns(true);
         _stopping.Cancel();
 
         // When
@@ -34,14 +38,14 @@ public class ScreenHubTests
 
         // Then
         _context.Received(1).Abort();
-        _callback.DidNotReceive().TryAcquireConnectionSlot(Arg.Any<string>());
+        _callback.DidNotReceive().TryAcquireConnectionSlot(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<Action>());
         _callback.DidNotReceive().BeginSession(Arg.Any<string>());
     }
 
     [Fact]
     public async Task OnConnectedAsync_WithASlotAvailable_SendsTheSessionNonce()
     {
-        _callback.TryAcquireConnectionSlot("conn-a").Returns(true);
+        _callback.TryAcquireConnectionSlot("conn-a", Arg.Any<bool>(), Arg.Any<Action>()).Returns(true);
 
         await _hub.OnConnectedAsync();
 
@@ -56,12 +60,68 @@ public class ScreenHubTests
     [Fact]
     public async Task OnConnectedAsync_BeyondTheConnectionCap_AbortsBeforeBeginningASession()
     {
-        _callback.TryAcquireConnectionSlot("conn-a").Returns(false);
+        _callback.TryAcquireConnectionSlot("conn-a", Arg.Any<bool>(), Arg.Any<Action>()).Returns(false);
 
         await _hub.OnConnectedAsync();
 
         _context.Received(1).Abort();
         _callback.DidNotReceive().BeginSession(Arg.Any<string>());
+    }
+
+    /// <summary>Puts the connection's remote address where the hub reads it.</summary>
+    private void ConnectingFrom(string address)
+    {
+        var http = new DefaultHttpContext();
+        http.Connection.RemoteIpAddress = IPAddress.Parse(address);
+        var features = new FeatureCollection();
+        features.Set<IHttpContextFeature>(new HttpContextFeature { HttpContext = http });
+        _context.Features.Returns(features);
+    }
+
+    private sealed class HttpContextFeature : IHttpContextFeature
+    {
+        public HttpContext? HttpContext { get; set; }
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("::1")]
+    [InlineData("::ffff:127.0.0.1")]
+    public async Task OnConnectedAsync_FromThisMachine_AsksForALoopbackSlot(string address)
+    {
+        ConnectingFrom(address);
+        _callback.TryAcquireConnectionSlot("conn-a", Arg.Any<bool>(), Arg.Any<Action>()).Returns(true);
+
+        await _hub.OnConnectedAsync();
+
+        _callback.Received(1).TryAcquireConnectionSlot("conn-a", true, Arg.Any<Action>());
+    }
+
+    [Theory]
+    [InlineData("192.168.1.20")]
+    [InlineData("::ffff:192.168.1.20")]
+    public async Task OnConnectedAsync_FromTheNetwork_AsksForAnOrdinarySlot(string address)
+    {
+        ConnectingFrom(address);
+        _callback.TryAcquireConnectionSlot("conn-a", Arg.Any<bool>(), Arg.Any<Action>()).Returns(true);
+
+        await _hub.OnConnectedAsync();
+
+        _callback.Received(1).TryAcquireConnectionSlot("conn-a", false, Arg.Any<Action>());
+    }
+
+    /// <summary>The server calls it from its deadline timer, long after this hub instance is gone.</summary>
+    [Fact]
+    public async Task OnConnectedAsync_HandsTheSlotAWayToDropThisConnection()
+    {
+        Action? abort = null;
+        _callback.TryAcquireConnectionSlot("conn-a", Arg.Any<bool>(), Arg.Do<Action>(a => abort = a)).Returns(true);
+
+        await _hub.OnConnectedAsync();
+        _context.DidNotReceive().Abort();
+        abort!();
+
+        _context.Received(1).Abort();
     }
 
     [Fact]

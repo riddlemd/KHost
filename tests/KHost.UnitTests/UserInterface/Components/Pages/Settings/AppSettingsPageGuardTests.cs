@@ -115,6 +115,20 @@ public class AppSettingsPageGuardTests : BunitContext
     }
 
     [Fact]
+    public async Task AFailedSave_KeepsTheHostOnThePage()
+    {
+        _settings.SaveAsync(Arg.Any<AppSettings>()).Returns(_ => FailingSaveAsync());
+        var page = Render<AppSettingsPage>();
+        Edit(page, leadInGraceSeconds: 5);
+
+        await NavigateAsync(page);
+        await Record.ExceptionAsync(() => AnswerAsync(page, save: true));
+
+        // The edits did not take: leaving would drop them with no way back.
+        Assert.DoesNotContain("media-manager", Navigation.Uri);
+    }
+
+    [Fact]
     public async Task EditingBackToWhatIsStored_IsNotAChange()
     {
         var page = Render<AppSettingsPage>();
@@ -158,4 +172,12 @@ public class AppSettingsPageGuardTests : BunitContext
 
     private static void Edit(IRenderedComponent<AppSettingsPage> page, int leadInGraceSeconds)
         => page.Find("select#lead-in-grace").Change(leadInGraceSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>The settings file could not be written: thrown once the save has yielded, as a
+    /// real write fails.</summary>
+    private static async Task<AppSettingsSaveResult> FailingSaveAsync()
+    {
+        await Task.Yield();
+        throw new IOException("Disk full");
+    }
 }

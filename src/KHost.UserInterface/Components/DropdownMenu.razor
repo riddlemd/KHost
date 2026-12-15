@@ -2,7 +2,7 @@
     <button class="kh-dropdown__trigger"
             title="@Title"
             aria-label="@AriaLabel"
-            aria-haspopup="menu" aria-expanded="@_open"
+            aria-haspopup="menu" aria-expanded="@(_open ? "true" : "false")"
             @onclick="Toggle">
         <span class="kh-dropdown__trigger-label">@Trigger</span>
         <Icon Name="@(_open ? "chevron-up" : "chevron-down")" Class="kh-dropdown__caret" />
@@ -10,7 +10,8 @@
 
     @if (_open)
     {
-        <div class="kh-dropdown__overlay" @onclick="Close"></div>
+        @* Also what Esc clicks: shortcuts.js closes the open menu through it (data-kh-menu-escape). *@
+        <div class="kh-dropdown__overlay" data-kh-menu-escape @onclick="Close"></div>
 
         <div class="kh-dropdown__menu" @ref="_menuRef" @onclick="OnMenuClick">
             @Items

@@ -172,7 +172,8 @@ public class PlaybackServiceTests : IDisposable
         TimeSpan? displayStartTimeout = null,
         TimeProvider? time = null,
         int outroStopSeconds = 0,
-        bool crossfadeIntoBreakMusic = false)
+        bool crossfadeIntoBreakMusic = false,
+        IBreakMusicService? breakMusic = null)
     {
         PlaybackService? built = null;
 
@@ -208,7 +209,7 @@ public class PlaybackServiceTests : IDisposable
             [_renderer],
             new StreamingMediaRenderer(_mediaStreams), Substitute.For<IStemMixdown>()),
         [_screensProvider = ScreensAsADisplay(services), _display],
-        _breakMusic,
+        breakMusic ?? _breakMusic,
         Monitor(_options = new PlaybackService.ServiceOptions
         {
             // The delay exists to collapse a burst of presses; the collapsing has its own test.
@@ -2259,6 +2260,70 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(PlaybackState.Stopped, service.State);
     }
 
+    // --- a display plugin that throws when asked what is connected ---
+
+    /// <summary>Plays the song on a plugin display, then has that display throw on every read of its
+    /// device list, as a plugin whose connection broke mid-song can.</summary>
+    private async Task<Performance> PlayOnADisplayThatThenThrowsAsync(PlaybackService service, TimeSpan? duration = null)
+    {
+        ConnectScreens(0);
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+
+        var (performance, media) = CreatePerformance();
+        if (duration is { } length) media.Duration = length;
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        Assert.Equal(PlaybackState.Playing, service.State);
+
+        _display.Devices.Returns(_ => throw new InvalidOperationException("receiver connection broke"));
+        return performance;
+    }
+
+    /// <summary>Left in Stopping, every later Stop returns at its first line and the song never ends.</summary>
+    [Fact]
+    public async Task StopAsync_TheDisplayThrowsOnARead_StillEndsTheSong()
+    {
+        var performance = await PlayOnADisplayThatThenThrowsAsync(_service);
+
+        await _service.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+    }
+
+    /// <summary>The faded stop asks the display whether it can fade before anything else.</summary>
+    [Fact]
+    public async Task StopAsync_Faded_TheDisplayThrowsOnARead_StillEndsTheSong()
+    {
+        var fade = TimeSpan.FromSeconds(2);
+        using var service = MakeService(fade);
+        var performance = await PlayOnADisplayThatThenThrowsAsync(service);
+
+        var stop = service.StopAsync();
+        _clock.Advance(fade);
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, service.State);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+    }
+
+    /// <summary>The conclusion's claim is released only by the reset after it: a throw before that
+    /// left the song Playing with every later conclusion refused.</summary>
+    [Fact]
+    public async Task ClockEnd_TheDisplayThrowsOnARead_StillConcludesTheSong()
+    {
+        var performance = await PlayOnADisplayThatThenThrowsAsync(_service, TimeSpan.FromMilliseconds(1));
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        await _service.TickAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+    }
+
     // The host waits out the fade it asks for, so a receiver that cuts dead would otherwise buy
     // the room five seconds of silence before the queue moved on.
     [Fact]
@@ -3895,6 +3960,106 @@ public class PlaybackServiceTests : IDisposable
         await _service.TickAsync();
 
         await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A break music provider that throws on its stop (another app not answering) must not
+    /// hold the song back: the real break music service over such a provider.</summary>
+    [Fact]
+    public async Task LoadAsync_BreakMusicWillNotStop_TheSongStillLoads()
+    {
+        var bed = Substitute.For<IBreakMusicProvider>();
+        bed.SourceName.Returns("Jukebox");
+        bed.StartAsync(Arg.Any<CancellationToken>()).Returns(true);
+        bed.StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(new InvalidOperationException("app not answering")));
+        using var breakMusic = new KHost.Domain.Services.BreakMusic.BreakMusicService(
+            NullLogger<KHost.Domain.Services.BreakMusic.BreakMusicService>.Instance, [bed],
+            Monitor(new KHost.Domain.Services.BreakMusic.BreakMusicService.ServiceOptions()), _broker, _venuesService, _flash);
+        await breakMusic.InitializeAsync();
+        await breakMusic.StartAsync();
+        using var service = MakeService(TimeSpan.Zero, breakMusic: breakMusic);
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+
+        Assert.Same(performance, service.CurrentPerformance);
+        Assert.Equal(BreakMusicState.Stopped, breakMusic.State);
+    }
+
+    // --- a step of a song's end that fails: the rest still runs ---
+
+    private static Task Fails() => Task.FromException(new InvalidOperationException("database is locked"));
+
+    /// <summary>A transient database error on the dequeue skipped the rotation, the gap and the bed,
+    /// leaving the room silent.</summary>
+    [Fact]
+    public async Task PlaybackEnding_TheDequeueFails_StillRotatesAndBringsTheBedBack()
+    {
+        _performanceService.DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>()).Returns(_ => Fails());
+
+        await EndAPerformanceAsync();
+
+        await _queueService.Received(1).RotateQueueAsync(Arg.Any<Guid>());
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+        Assert.Null(_service.CurrentPerformance);
+    }
+
+    [Fact]
+    public async Task PlaybackEnding_TheRotationFails_StillOffersTheGapAndBringsTheBedBack()
+    {
+        _queueService.RotateQueueAsync(Arg.Any<Guid>()).Returns(_ => Fails());
+        var ended = 0;
+        _service.PerformanceEnded += (_, _) => ended++;
+
+        await EndAPerformanceAsync();
+
+        Assert.Equal(1, ended);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PlaybackEnding_AGapHandlerThrows_StillBringsTheBedBack()
+    {
+        _service.PerformanceEnded += (_, _) => throw new InvalidOperationException("ad playlist unreadable");
+
+        await EndAPerformanceAsync();
+
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PlaybackEnding_TheGapsFillFails_StillBringsTheBedBack()
+    {
+        _service.PerformanceEnded += (_, gap) => gap.Fill(Fails());
+
+        await EndAPerformanceAsync();
+
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>The song is over whatever the bed does: the end still finishes and says so.</summary>
+    [Fact]
+    public async Task PlaybackEnding_TheBedWillNotComeBack_TheSongStillEnds()
+    {
+        _breakMusic.RestoreAsync(Arg.Any<CancellationToken>()).Returns(_ => Fails());
+
+        await EndAPerformanceAsync();
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+    }
+
+    [Fact]
+    public async Task AdEnding_TheBedWillNotComeBack_TheAdStillEnds()
+    {
+        _breakMusic.RestoreAsync(Arg.Any<CancellationToken>()).Returns(_ => Fails());
+        await _service.PlayAdAsync(CreateAd(TimeSpan.FromMilliseconds(1)));
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        await _service.TickAsync();
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
     }
 
     /// <summary>A silent still leaves the bed alone, but the ended song already put it down.</summary>
@@ -6106,7 +6271,7 @@ public class PlaybackServiceTests : IDisposable
         await VenueOutroStopAsync(3);
         await PlayToAsync(service, TimeSpan.FromSeconds(6));
         await WaitUntilAsync(() => _timedLyrics.ReceivedCalls().Count() > readsBefore);
-        await Task.Delay(50);
+        await service.LastWordReading.WaitAsync(TimeSpan.FromSeconds(5));
 
         await PlayToAsync(service, TimeSpan.FromSeconds(12.9));
         Assert.Equal(PlaybackState.Playing, service.State);

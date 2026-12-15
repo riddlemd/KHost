@@ -297,15 +297,16 @@ internal sealed class ScreenClient : IScreenClient, IAsyncDisposable
     }
 
     /// <summary>Skipped, not thrown, while this screen is not registered on a live session.</summary>
-    public async Task SendStateAsync(IScreenState state)
+    /// <returns>True once the hub has run it, which is the host having taken it.</returns>
+    public async Task<bool> SendStateAsync(IScreenState state)
     {
         if (_connection is not { } connection)
         {
             _logger.LogDebug("SendStateAsync dropped (not connected)");
-            return;
+            return false;
         }
 
-        await SendSignedAsync(
+        return await SendSignedAsync(
             connection, nameof(ScreenHub.ReceiveStateAsync), ScreenIpcSerializer.SerializeState(state), requiresRegistration: true);
     }
 
@@ -484,7 +485,8 @@ internal sealed class ScreenClient : IScreenClient, IAsyncDisposable
         lock (_signLock) { _registeredOn = connection.ConnectionId; }
     }
 
-    private async Task SendSignedAsync(HubConnection connection, string method, string payload, bool requiresRegistration)
+    /// <returns>False when skipped for want of a registration; true once the hub has run it.</returns>
+    private async Task<bool> SendSignedAsync(HubConnection connection, string method, string payload, bool requiresRegistration)
     {
         await _sendGate.WaitAsync();
         try
@@ -496,13 +498,14 @@ internal sealed class ScreenClient : IScreenClient, IAsyncDisposable
                 if (requiresRegistration && (_registeredOn is null || _registeredOn != connection.ConnectionId))
                 {
                     _logger.LogDebug("{Method} skipped: not registered on the current session", method);
-                    return;
+                    return false;
                 }
 
                 envelope = Sign(payload);
             }
 
             await connection.InvokeAsync(method, envelope.ToJson());
+            return true;
         }
         finally
         {

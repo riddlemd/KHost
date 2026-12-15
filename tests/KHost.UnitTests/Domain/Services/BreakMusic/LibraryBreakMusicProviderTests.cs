@@ -342,6 +342,140 @@ public class LibraryBreakMusicProviderTests : IDisposable
         Assert.Equal(BreakMusicPlayback.Stopped, await ((IBreakMusicProvider)_provider).ReadPlaybackAsync());
     }
 
+    // --- a Ready track whose file will not open ---
+
+    /// <summary>The pool hands out <paramref name="tracks"/> in turn, the last one again after that.</summary>
+    private void PoolYieldsInTurn(params Media[] tracks)
+        => _pools.SelectNextAsync(_poolId, Arg.Any<Guid?>()).Returns(
+            Task.FromResult<MediaPoolEntry?>(new MediaPoolEntry { MediaId = tracks[0].Id }),
+            [.. tracks.Skip(1).Select(t => Task.FromResult<MediaPoolEntry?>(new MediaPoolEntry { MediaId = t.Id }))]);
+
+    private void WillNotOpen(Media media)
+        => _streams.OpenAsync(media.FilePath, Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<MediaStreamSession>(new IOException("file is unreadable")));
+
+    private void NothingWillOpen()
+        => _streams.OpenAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<MediaStreamSession>(new IOException("file is unreadable")));
+
+    /// <summary>The bed coming back after a song starts this way: one bad file in the pool must not
+    /// keep it off, or throw out of the song's end.</summary>
+    [Fact]
+    public async Task StartAsync_ThePickWillNotOpen_PlaysTheNextOne()
+    {
+        VenueWithPool(_poolId);
+        var bad = MediaWith("Bad", MediaStatus.Ready);
+        var good = MediaWith("Good", MediaStatus.Ready);
+        PoolYieldsInTurn(bad, good);
+        WillNotOpen(bad);
+
+        Assert.True(await _provider.StartAsync());
+
+        Assert.Equal("Good", _provider.CurrentTrack?.Title);
+        Assert.Single(_sent.OfType<LoadBackgroundCommand>());
+    }
+
+    [Fact]
+    public async Task StartAsync_NoPickWillOpen_GivesUpWithinTheLimit()
+    {
+        VenueWithPool(_poolId);
+        PoolYields();
+        NothingWillOpen();
+
+        Assert.False(await _provider.StartAsync());
+
+        await _pools.Received(10).SelectNextAsync(_poolId, Arg.Any<Guid?>());
+        Assert.Null(_provider.CurrentTrack);
+        Assert.Empty(_sent.OfType<LoadBackgroundCommand>());
+    }
+
+    /// <summary>Passed over for not being Ready or for not opening, a pick spends the same budget.</summary>
+    [Fact]
+    public async Task StartAsync_NotReadyAndUnopenablePicks_ShareTheOneLimit()
+    {
+        VenueWithPool(_poolId);
+        var gone = MediaWith("Gone", MediaStatus.Broken);
+        var bad = MediaWith("Bad", MediaStatus.Ready);
+        PoolYieldsInTurn(gone, gone, gone, gone, gone, bad);
+        WillNotOpen(bad);
+
+        Assert.False(await _provider.StartAsync());
+
+        await _pools.Received(10).SelectNextAsync(_poolId, Arg.Any<Guid?>());
+    }
+
+    [Fact]
+    public async Task TheScreenSaysTheBedEnded_NextPickWillNotOpen_PlaysTheOneAfter()
+    {
+        VenueWithPool(_poolId);
+        PoolYields("First");
+        await _provider.StartAsync();
+
+        var bad = MediaWith("Bad", MediaStatus.Ready);
+        var next = MediaWith("Next", MediaStatus.Ready);
+        PoolYieldsInTurn(bad, next);
+        WillNotOpen(bad);
+
+        RaiseBackgroundEnded();
+
+        Assert.True(await WaitForLoadsAsync(2));
+        Assert.Equal("Next", _provider.CurrentTrack?.Title);
+    }
+
+    /// <summary>The playing track's stream is closed before the next opens, so when none opens the bed
+    /// has stopped: the room, the card and the console must all say so.</summary>
+    [Fact]
+    public async Task SkipAsync_NoPickWillOpen_StopsTheBedAndSaysSo()
+    {
+        VenueWithPool(_poolId);
+        PoolYields("First");
+        await _provider.StartAsync();
+        NothingWillOpen();
+        var announced = 0;
+        using var subscription = _broker.Subscribe<BreakMusicTrackChanged>(_ => announced++);
+
+        await _provider.SkipAsync();
+
+        Assert.Null(_provider.CurrentTrack);
+        Assert.IsType<StopBackgroundCommand>(_sent[^1]);
+        Assert.Equal(1, announced);
+    }
+
+    [Fact]
+    public async Task SkipAsync_ThePickWillNotOpenAndThePoolRunsDry_StopsTheBed()
+    {
+        VenueWithPool(_poolId);
+        PoolYields("First");
+        await _provider.StartAsync();
+        var bad = MediaWith("Bad", MediaStatus.Ready);
+        _pools.SelectNextAsync(_poolId, Arg.Any<Guid?>()).Returns(
+            Task.FromResult<MediaPoolEntry?>(new MediaPoolEntry { MediaId = bad.Id }),
+            Task.FromResult<MediaPoolEntry?>(null));
+        WillNotOpen(bad);
+
+        await _provider.SkipAsync();
+
+        Assert.Null(_provider.CurrentTrack);
+        Assert.IsType<StopBackgroundCommand>(_sent[^1]);
+    }
+
+    [Fact]
+    public async Task TheScreenSaysTheBedEnded_NoPickWillOpen_ClearsTheTrackAndSaysSoOnce()
+    {
+        VenueWithPool(_poolId);
+        PoolYields("First");
+        await _provider.StartAsync();
+        NothingWillOpen();
+        var announced = 0;
+        using var subscription = _broker.Subscribe<BreakMusicTrackChanged>(_ => announced++);
+
+        RaiseBackgroundEnded();
+
+        Assert.True(await WaitForAsync(() => _provider.CurrentTrack is null));
+        await Task.Delay(50);
+        Assert.Equal(1, announced);
+    }
+
     private static async Task<bool> WaitForAsync(Func<bool> condition)
     {
         for (var i = 0; i < 100; i++)
