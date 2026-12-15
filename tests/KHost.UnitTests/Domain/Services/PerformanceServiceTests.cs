@@ -1256,6 +1256,87 @@ public class PerformanceServiceTests
         Assert.Equal(dana.Id, (await _repository.ReadAsync(song.Id))!.SingerId);
     }
 
+    /// <summary>Tonight's Singer Queue as the duplicate rules see it: only these singers' songs count.</summary>
+    private void TonightsQueueIs(params Guid[] singerIds)
+    {
+        var queue = Substitute.For<ISingerQueueService>();
+        queue.Users.Returns([.. singerIds.Select(id => new KHostUser { Id = id, Name = id.ToString("N")[..6] })]);
+        _services.GetService(typeof(ISingerQueueService)).Returns(queue);
+    }
+
+    // Last night: a song still marked queued for a singer the host had taken out of the queue (or one
+    // left by a crash) refused the song to a singer who was in it, naming somebody nobody could see.
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_SongHeldBySomeoneNotInTonightsQueue_VenueRefusing_IsQueued()
+    {
+        _venue.Settings.RefuseSongQueuedForAnotherSinger = true;
+        var mediaId = Guid.NewGuid();
+        var gone = Guid.NewGuid();
+        var requester = Guid.NewGuid();
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = gone, MediaId = mediaId, QueuePosition = 1, SungAs = "Mystery" });
+        TonightsQueueIs(requester);
+
+        var result = await _service.TryCreateAndEnqueueAsync(new Performance { Id = Guid.NewGuid(), SingerId = requester, MediaId = mediaId });
+
+        Assert.Equal(EnqueueResultType.Queued, result.Type);
+    }
+
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_SongHeldBySomeoneInTonightsQueue_VenueRefusing_IsStillRefused()
+    {
+        _venue.Settings.RefuseSongQueuedForAnotherSinger = true;
+        var mediaId = Guid.NewGuid();
+        var holder = Guid.NewGuid();
+        var requester = Guid.NewGuid();
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = holder, MediaId = mediaId, QueuePosition = 1 });
+        TonightsQueueIs(holder, requester);
+
+        var result = await _service.TryCreateAndEnqueueAsync(new Performance { Id = Guid.NewGuid(), SingerId = requester, MediaId = mediaId });
+
+        Assert.Equal(EnqueueResultType.QueuedForAnotherSinger, result.Type);
+        Assert.Equal(holder, result.Conflict?.SingerId);
+    }
+
+    // The asking singer's own waiting songs always count, in the queue or not: no song twice for one singer.
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_TheSingersOwnSong_NotInTonightsQueue_IsStillAlreadyQueued()
+    {
+        var mediaId = Guid.NewGuid();
+        var singer = Guid.NewGuid();
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = singer, MediaId = mediaId, QueuePosition = 1 });
+        TonightsQueueIs();
+
+        var result = await _service.TryCreateAndEnqueueAsync(new Performance { Id = Guid.NewGuid(), SingerId = singer, MediaId = mediaId });
+
+        Assert.Equal(EnqueueResultType.AlreadyQueued, result.Type);
+    }
+
+    [Fact]
+    public async Task TryCreateAndEnqueueAsync_SongHeldOnlyBySomeoneNotInTonightsQueue_DoesNotWarnTheHost()
+    {
+        _venue.Settings.WarnOnDuplicateSong = true;
+        var mediaId = Guid.NewGuid();
+        var requester = Guid.NewGuid();
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = mediaId, QueuePosition = 1 });
+        TonightsQueueIs(requester);
+
+        await _service.TryCreateAndEnqueueAsync(new Performance { Id = Guid.NewGuid(), SingerId = requester, MediaId = mediaId });
+
+        await _interactions.DidNotReceive().RequestAsync(Arg.Any<ConfirmDuplicateSongRequest>());
+    }
+
+    [Fact]
+    public async Task MoveToSinger_SongHeldBySomeoneNotInTonightsQueue_VenueRefusing_Moves()
+    {
+        _venue.Settings.RefuseSongQueuedForAnotherSinger = true;
+        var mediaId = Guid.NewGuid();
+        var (alex, dana, song) = await AlexHandsASongToDanaAsync(mediaId);
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = mediaId, QueuePosition = 9 });
+        TonightsQueueIs(alex.Id, dana.Id);
+
+        Assert.Equal(EnqueueResultType.Queued, (await _service.MoveToSingerAsync(song.Id, dana.Id))?.Type);
+    }
+
     [Fact]
     public async Task MoveToSinger_TheDuplicateWarning_IsAskedWithoutCountingTheSongItself()
     {
@@ -1389,8 +1470,10 @@ public class PerformanceServiceTests
         _venue.Settings.RefuseSongQueuedForAnotherSinger = true;
         var mediaId = Guid.NewGuid();
         var (alex, _, song) = await AlexHandsASongToDanaAsync(mediaId);
-        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = mediaId, QueuePosition = 1 });
-        var queue = QueueOf(alex);
+        // Held by a singer in tonight's queue: only their songs count against the venue's rules.
+        var priya = new KHostUser { Id = Guid.NewGuid(), Name = "Priya" };
+        _performanceDb.Add(new Performance { Id = Guid.NewGuid(), SingerId = priya.Id, MediaId = mediaId, QueuePosition = 1 });
+        var queue = QueueOf(alex, priya);
         var jordan = new KHostUser { Id = Guid.NewGuid(), Name = "Jordan" };
         _usersService.CreateAsync(Arg.Any<KHostUser>()).Returns(jordan);
 
@@ -1422,10 +1505,12 @@ public class PerformanceServiceTests
     {
         var mediaId = Guid.NewGuid();
         var (alex, _, song) = await AlexHandsASongToDanaAsync(mediaId);
-        await EnqueueMediaAsync(Guid.NewGuid(), mediaId);
+        // Held by a singer in tonight's queue: only their songs count towards the warning.
+        var priya = new KHostUser { Id = Guid.NewGuid(), Name = "Priya" };
+        await EnqueueMediaAsync(priya.Id, mediaId);
         _venue.Settings.WarnOnDuplicateSong = true;
         _interactions.RequestAsync(Arg.Any<ConfirmDuplicateSongRequest>()).Returns(false);
-        var queue = QueueOf(alex);
+        var queue = QueueOf(alex, priya);
         var jordan = new KHostUser { Id = Guid.NewGuid(), Name = "Jordan" };
         _usersService.CreateAsync(Arg.Any<KHostUser>()).Returns(jordan);
 
