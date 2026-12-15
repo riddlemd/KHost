@@ -138,28 +138,45 @@
 })();
 
 // Esc closes the dialog on top, as its header X does (an edit dialog with changes asks first). It
-// clicks that dialog's [data-kh-escape] target, so no key crosses the circuit for typing. Left alone
+// clicks that dialog's [data-kh-escape] target, so no key crosses the circuit for typing. An open
+// DropdownMenu shuts first the same way, through its overlay's [data-kh-menu-escape]: one opened in
+// the top dialog, or any when no dialog is up, but never one left open behind a dialog. Left alone
 // when something inside took the key first: a ComboBox or other open menu shuts on Esc itself.
 (function () {
+    // Things on top come later in page order.
+    function last(list) {
+        return list.length ? list[list.length - 1] : null;
+    }
+
     document.addEventListener('keydown', function (event) {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
 
+        // A DropdownMenu's own trigger reads aria-expanded too, and keeps focus once clicked, but the
+        // menu leaves Esc to this script.
         const target = event.target;
-        if (target instanceof Element && target.closest('[aria-expanded="true"], [data-menu-open="true"]')) return;
+        const owner = target instanceof Element ? target.closest('[aria-expanded="true"], [data-menu-open="true"]') : null;
+        if (owner && !owner.matches('.kh-dropdown__trigger')) return;
 
-        // Dialogs stack in page order, so the last one is on top.
-        const targets = document.querySelectorAll('.kh-dialog [data-kh-escape]');
-        const escape = targets[targets.length - 1];
+        const escape = last(document.querySelectorAll('.kh-dialog [data-kh-escape]'));
+        const top = escape ? escape.closest('.kh-dialog') : null;
+
+        const menu = last(Array.prototype.filter.call(
+            document.querySelectorAll('[data-kh-menu-escape]'), (m) => !top || top.contains(m)));
+        if (menu) {
+            event.preventDefault();
+            menu.click();
+            return;
+        }
+
         if (!escape) return;
 
         event.preventDefault();
 
         // A text box still being typed in tells .NET only on blur (its change event), and click()
         // moves no focus: blur it first, or the dialog sees no change and closes on the edit.
-        const dialog = escape.closest('.kh-dialog');
         const active = document.activeElement;
-        if (dialog && active && active !== dialog && dialog.contains(active) && typeof active.blur === 'function')
+        if (top && active && active !== top && top.contains(active) && typeof active.blur === 'function')
             active.blur();
 
         escape.click();
