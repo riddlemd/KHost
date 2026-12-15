@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const { createFakeHls } = require('./fake-hls.js');
 
 const player = fs.readFileSync(path.join(__dirname, '..', 'screen-ui', 'player.js'), 'utf8');
 
@@ -31,8 +32,13 @@ function page() {
     let nextTimer = 1;
     const background = { volume: 1, src: '', plays: 0, play() { this.plays++; return Promise.resolve(); }, pause() {} };
 
+    // The bed's stream is up as soon as it is attached: these tests are about its level.
+    const { Hls } = createFakeHls({ manifestOnAttach: true });
+
     const context = vm.createContext({
         background,
+        Hls,
+        window: { Hls },
         performance: { now: () => now },
         setInterval: (fn) => { const id = nextTimer++; timers.set(id, fn); return id; },
         clearInterval: (id) => timers.delete(id),
@@ -43,7 +49,11 @@ function page() {
         var backgroundVolume = 0.8;
         var backgroundGeneration = 0;
         var backgroundMuted = false;
+        var backgroundHls = null;
         ${lifted('rampVolume')}
+        ${lifted('destroyHls')}
+        ${lifted('isHlsPlaylist')}
+        ${lifted('detachBackgroundHls')}
         ${lifted('loadBackground')}
     `, context);
 

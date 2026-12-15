@@ -612,6 +612,19 @@ let backgroundVolume = 1;
 let backgroundGeneration = 0;
 // Kept playing under a singer, unheard: every way the channel's level is set honours it until unmuted.
 let backgroundMuted = false;
+// The hls.js instance feeding the second channel. The host's beds (break music, an ad's sound) are
+// HLS streams, and this engine has no native HLS: set as the src, they fail with no supported source.
+let backgroundHls = null;
+
+/// Whether a URL is an HLS playlist, which only hls.js can play here; a plain file the element opens itself.
+function isHlsPlaylist(url) {
+    return /\.m3u8(?:[?#]|$)/i.test(String(url));
+}
+
+function detachBackgroundHls() {
+    destroyHls(backgroundHls);
+    backgroundHls = null;
+}
 
 /// Starts the second channel on a stream. A bed that starts playing with a fade rises from silence
 /// to the host's level over it; a stop or another track during the rise takes the channel over.
@@ -620,15 +633,44 @@ function loadBackground(url, autoplay, fadeInMs = 0) {
     const generation = backgroundGeneration;
     const rises = autoplay && fadeInMs > 0 && !backgroundMuted;
 
+    // Before the element takes anything new: two streams must never feed it at once.
+    detachBackgroundHls();
     background.volume = rises || backgroundMuted ? 0 : backgroundVolume;
-    background.src = url;
-    if (!autoplay) return;
 
-    background.play().catch((e) => reportError(`bg play: ${e}`));
-    if (rises) rampVolume(background, 0, backgroundVolume, fadeInMs, () => generation === backgroundGeneration);
+    const start = () => {
+        background.play().catch((e) => reportError(`bg play: ${e}`));
+        if (rises) rampVolume(background, 0, backgroundVolume, fadeInMs, () => generation === backgroundGeneration);
+    };
+
+    if (!isHlsPlaylist(url)) {
+        background.src = url;
+        if (autoplay) start();
+        return;
+    }
+
+    if (!window.Hls || !Hls.isSupported()) {
+        reportError('background: this webview cannot run hls.js: no Media Source Extensions');
+        return;
+    }
+
+    const instance = new Hls({ preferManagedMediaSource: false });
+    backgroundHls = instance;
+
+    instance.on(Hls.Events.ERROR, (_, data) => {
+        if (!data.fatal) return;
+
+        reportError(`background hls: ${data.details}`);
+        detachBackgroundHls();
+    });
+    // As a song's: the element has nothing to play until the manifest is in, and the rise waits with it.
+    if (autoplay) instance.on(Hls.Events.MANIFEST_PARSED, start);
+    instance.loadSource(url);
+    instance.attachMedia(background);
 }
 
 function teardownBackground() {
+    // Before the element is cleared: destroy() detaches the media it is driving.
+    detachBackgroundHls();
     try { background.pause(); } catch { /* ignore */ }
     try { background.removeAttribute('src'); background.load(); } catch { /* ignore */ }
 }
