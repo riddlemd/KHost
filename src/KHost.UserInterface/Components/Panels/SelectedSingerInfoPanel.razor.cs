@@ -31,6 +31,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
+    [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private ILogger<SelectedSingerInfoPanel> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
@@ -59,6 +60,12 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     // A second click while the first is still reading or writing is the same press, not a second
     // toggle: both would read the same membership and each change it.
     private bool _togglingRegular;
+
+    // A real double-click's second press lands about 50 ms after the first, by which time the first
+    // toggle has usually finished and the flag above is clear: it would flag the singer and then
+    // take it back. A press this soon after the last one counted is the same press.
+    private static readonly TimeSpan RegularPressWindow = TimeSpan.FromMilliseconds(500);
+    private long? _lastRegularPress;
 
     private int _performanceCount => _performances.Count;
 
@@ -294,6 +301,10 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     {
         if (_togglingRegular || SingerQueueService.SelectedUser is not { } user) return;
 
+        var now = Clock.GetTimestamp();
+        if (_lastRegularPress is { } last && Clock.GetElapsedTime(last, now) < RegularPressWindow) return;
+
+        _lastRegularPress = now;
         _togglingRegular = true;
         try
         {
