@@ -80,6 +80,15 @@ internal abstract partial class BaseRepository<T> : IRepository<T> where T : Rep
         };
     }
 
+    /// <summary><paramref name="refusal"/>, logged as one line: the host reads it under the field, so
+    /// the log needs no stack (EF's own errors for it are left out, <see cref="RefusedSaveLogging"/>).</summary>
+    /// <remarks>Throw it from a save made inside <see cref="RefusedSaveLogging.Refusing"/>.</remarks>
+    protected KHostException Refused(KHostException refusal)
+    {
+        Logger.LogInformation("Refused: {WhatHappened} ({ReferenceCode})", refusal.WhatHappened, refusal.ReferenceCode);
+        return refusal;
+    }
+
     /// <summary>SQLite's "UNIQUE constraint failed: Table.Column[, Table.Column…]": the first column.</summary>
     [GeneratedRegex(@"UNIQUE constraint failed: \w+\.(?<column>\w+)")]
     private static partial Regex UniqueColumn();
@@ -92,11 +101,12 @@ internal abstract partial class BaseRepository<T> : IRepository<T> where T : Rep
 
         try
         {
+            using var refusing = RefusedSaveLogging.Refusing();
             await context.SaveChangesAsync();
         }
         catch (DbUpdateException ex) when (Taken(ex, entity) is { } taken)
         {
-            throw taken;
+            throw Refused(taken);
         }
         catch (Exception ex)
         {
@@ -123,11 +133,12 @@ internal abstract partial class BaseRepository<T> : IRepository<T> where T : Rep
 
         try
         {
+            using var refusing = RefusedSaveLogging.Refusing();
             await context.SaveChangesAsync();
         }
         catch (DbUpdateException ex) when (Taken(ex, entity) is { } taken)
         {
-            throw taken;
+            throw Refused(taken);
         }
         catch (Exception ex)
         {

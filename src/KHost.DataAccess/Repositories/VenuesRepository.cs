@@ -48,11 +48,12 @@ internal class VenuesRepository : BaseSearchableRepository<Venue>, IVenuesReposi
 
         try
         {
+            using var refusing = RefusedSaveLogging.Refusing();
             await context.SaveChangesAsync();
         }
         catch (DbUpdateException ex) when (Taken(ex, entity) is { } taken)
         {
-            throw taken;
+            throw Refused(taken);
         }
         catch (Exception ex)
         {

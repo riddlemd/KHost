@@ -45,12 +45,9 @@ internal static class HostConfigurationExtensions
 
         var logFilePath = Path.Combine(logDirectory, KHostLogFiles.HostFileName());
         var logLevel = HostLogLevel.Read(builder.Configuration);
-        var frameworkLogLevel = HostLogLevel.ToSerilog(HostLogLevel.ForFramework(logLevel));
 
         builder.Host.UseSerilog((_, _, cfg) => cfg
-            .MinimumLevel.Is(HostLogLevel.ToSerilog(logLevel))
-            .MinimumLevel.Override("Microsoft", frameworkLogLevel)
-            .MinimumLevel.Override("Microsoft.AspNetCore", frameworkLogLevel)
+            .HostLogPipeline(logLevel)
             .WriteTo.Console()
             .WriteTo.File(
                 path: logFilePath,
@@ -69,5 +66,17 @@ internal static class HostConfigurationExtensions
 
         // A screen launched while the host is raised is raised with it, unless LocalScreen:LogLevel says otherwise.
         builder.Services.PostConfigure<LocalScreenProvider.ServiceOptions>(options => options.LogLevel ??= logLevel.ToString());
+    }
+
+    /// <summary>What reaches the host log, before the sinks: the levels for the host and for the framework.</summary>
+    /// <remarks>Its own method so a test reads EF's save errors through the same levels (RefusedSaveLoggingTests).</remarks>
+    internal static LoggerConfiguration HostLogPipeline(this LoggerConfiguration cfg, LogLevel logLevel)
+    {
+        var frameworkLogLevel = HostLogLevel.ToSerilog(HostLogLevel.ForFramework(logLevel));
+
+        return cfg
+            .MinimumLevel.Is(HostLogLevel.ToSerilog(logLevel))
+            .MinimumLevel.Override("Microsoft", frameworkLogLevel)
+            .MinimumLevel.Override("Microsoft.AspNetCore", frameworkLogLevel);
     }
 }

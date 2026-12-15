@@ -109,11 +109,12 @@ internal class UsersRepository : BaseSearchableRepository<KHostUser, UserSearchO
 
         try
         {
+            using var refusing = RefusedSaveLogging.Refusing();
             await context.SaveChangesAsync();
         }
         catch (DbUpdateException ex) when (IsForeignKeyTaken(ex))
         {
-            throw ForeignKeyTaken(source, key, ex);
+            throw Refused(ForeignKeyTaken(source, key, ex));
         }
     }
 
