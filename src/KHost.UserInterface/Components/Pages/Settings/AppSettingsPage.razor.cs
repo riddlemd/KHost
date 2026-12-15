@@ -27,6 +27,7 @@ public partial class AppSettingsPage : IDisposable
     [Inject] private IBreakMusicService BreakMusic { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private ILogger<AppSettingsPage> Logger { get; set; } = default!;
 
     /// <summary>One area down the left: its key, title, icon and its panels, top to bottom (the jumps
     /// under it while it is shown).</summary>
@@ -270,24 +271,38 @@ public partial class AppSettingsPage : IDisposable
         _saving = true;
         _error = null;
 
-        var result = await AppSettings.SaveAsync(_model);
-
-        if (result.Saved)
+        try
         {
-            Flash.Show("App settings saved.");
-        }
-        else
-        {
-            _error = result.Error;
-            Flash.Show(_error ?? "App settings were not saved.", FlashType.Warning);
-            // A refused setting must not keep looking changed, but every other edit stays as typed to
-            // be saved again: putting back the whole page lost them all.
-            if (result.Field is { } field)
-                PutBack(field);
-        }
+            var result = await AppSettings.SaveAsync(_model);
 
-        _restartRequired = AppSettings.RestartRequired;
-        _saving = false;
+            if (result.Saved)
+            {
+                Flash.Show("App settings saved.");
+            }
+            else
+            {
+                _error = result.Error;
+                Flash.Show(_error ?? "App settings were not saved.", FlashType.Warning);
+                // A refused setting must not keep looking changed, but every other edit stays as
+                // typed to be saved again: putting back the whole page lost them all.
+                if (result.Field is { } field)
+                    PutBack(field);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Not a refusal: the file could not be written, or a change it set off failed. Said here
+            // and Save let go, or the button stays "Saving…" until the page is opened again; the
+            // error keeps a save-and-leave on the page.
+            Logger.LogWarning(ex, "App settings could not be saved");
+            _error = "App settings could not be saved.";
+            Flash.Show(_error, FlashType.Warning);
+        }
+        finally
+        {
+            _restartRequired = AppSettings.RestartRequired;
+            _saving = false;
+        }
     }
 
     /// <summary>Puts one setting back as stored; a name no setting has puts back nothing.</summary>
