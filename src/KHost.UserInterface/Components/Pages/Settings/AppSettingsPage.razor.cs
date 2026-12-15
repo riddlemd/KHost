@@ -110,6 +110,14 @@ public partial class AppSettingsPage : IDisposable
 
     private bool UpdateBusy => Updates?.Status is AppUpdateService.UpdateStatus.Checking or AppUpdateService.UpdateStatus.Downloading;
 
+    /// <summary>The button's own words: what it is doing while it works, so greyed out never reads as broken.</summary>
+    private string UpdateButtonText => Updates?.Status switch
+    {
+        AppUpdateService.UpdateStatus.Checking => "Checking…",
+        AppUpdateService.UpdateStatus.Downloading => $"Downloading {Updates.Progress}%",
+        _ => "Check for updates",
+    };
+
     private Task CheckForUpdatesAsync() => Updates?.CheckNowAsync() ?? Task.CompletedTask;
 
     /// <summary>What the button's last press found, in words; null before it is pressed.</summary>

@@ -218,6 +218,19 @@
             flex: 0 0 auto;
             white-space: nowrap;
 
+            // Working, not unavailable: full strength, so its words can be read.
+            &[aria-busy="true"]:disabled {
+                opacity: 1;
+                cursor: progress;
+            }
+
+            // Icon-sized while it works, so pressing it never makes the row taller.
+            .kh-loader {
+                font-size: 0.55em;
+                margin-right: 4px;
+                vertical-align: middle;
+            }
+
             + .kh-form-check-input {
                 margin-left: 0;
             }

@@ -73,6 +73,62 @@ public class AppSettingsPageUpdatesTests : BunitContext
             Assert.Contains("KHost 9.9.9 is downloaded. It installs the next time KHost starts.", page.Find("#update-status").TextContent));
     }
 
+    /// <summary>The button itself says what it is doing once pressed, not only a line further down the
+    /// panel: greyed out alone reads as broken.</summary>
+    [Fact]
+    public void Pressed_WhileItAsks_TheButtonSaysChecking()
+    {
+        _updates.Feed = _feed;
+        _feed.CheckHold = new TaskCompletionSource<string?>();
+        var page = Render<AppSettingsPage>();
+
+        page.Find("#check-for-updates").Click();
+
+        page.WaitForAssertion(() =>
+        {
+            var button = page.Find("#check-for-updates");
+            Assert.Equal("Checking…", button.TextContent.Trim());
+            Assert.NotNull(button.QuerySelector(".kh-loader--spinner"));
+            Assert.True(button.HasAttribute("disabled"));
+            // Busy, so it draws at full strength rather than greyed out.
+            Assert.Equal("true", button.GetAttribute("aria-busy"));
+        });
+
+        _feed.CheckHold.SetResult(null);
+
+        page.WaitForAssertion(() =>
+        {
+            var button = page.Find("#check-for-updates");
+            Assert.Equal("Check for updates", button.TextContent.Trim());
+            Assert.Null(button.QuerySelector(".kh-loader"));
+            Assert.False(button.HasAttribute("disabled"));
+            Assert.Equal("false", button.GetAttribute("aria-busy"));
+        });
+    }
+
+    [Fact]
+    public void Pressed_WhileItDownloads_TheButtonShowsHowFarAlong()
+    {
+        _updates.Feed = _feed;
+        _feed.Newer = "9.9.9";
+        _feed.Hold = new TaskCompletionSource();
+        var page = Render<AppSettingsPage>();
+
+        page.Find("#check-for-updates").Click();
+        _feed.Report(42);
+
+        page.WaitForAssertion(() =>
+        {
+            var button = page.Find("#check-for-updates");
+            Assert.Equal("Downloading 42%", button.TextContent.Trim());
+            Assert.NotNull(button.QuerySelector(".kh-loader--spinner"));
+        });
+
+        _feed.Hold.SetResult();
+
+        page.WaitForAssertion(() => Assert.Equal("Check for updates", page.Find("#check-for-updates").TextContent.Trim()));
+    }
+
     [Fact]
     public void Pressed_OnACopyThatIsNotInstalled_SaysItCannotUpdate()
     {
@@ -93,7 +149,9 @@ public class AppSettingsPageUpdatesTests : BunitContext
         public string? Newer { get; set; }
         public TaskCompletionSource? Hold { get; set; }
 
-        public Task<string?> CheckAsync() => Task.FromResult(Newer);
+        public TaskCompletionSource<string?>? CheckHold { get; set; }
+
+        public Task<string?> CheckAsync() => CheckHold?.Task ?? Task.FromResult(Newer);
 
         public async Task DownloadAsync(Action<int>? progress = null)
         {
