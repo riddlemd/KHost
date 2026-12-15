@@ -750,6 +750,9 @@ function onLoad(message) {
 }
 
 function onVisualiser(message) {
+    // The card's visualisation stays up until the loading song plays, unless the song draws its own.
+    if (!screenChrome.songVisualiser(message.enabled === true)) return;
+
     if (message.enabled === true) {
         visualiser.setLook(message);
         // Tapped once it is up: an imported preset arrives after a fetch, and a tap is
@@ -972,12 +975,13 @@ function handleCommand(raw) {
     let message;
     try { message = JSON.parse(raw); } catch { return; }
 
-    // Taking the screen back: a new song loading. Not a resume, nor the same song opened again (a key
-    // change, a play during a stop's fade): the host still has the card up then. Not a stop or a
+    // Taking the screen back: a new song loading, whose play takes the card down (songDrawing), so the
+    // room goes from card to song with nothing between. Not a resume, nor the same song opened again (a
+    // key change, a play during a stop's fade): the host still has the card up then. Not a stop or a
     // picture either: the host announces in the outro and the venue's picture comes back under the
     // card; it says so outright to take the card down (hide-next-singer), and an ad still is preceded
     // by that. Never a component's content.
-    if (message.type === 'load' && message.reload !== true) screenChrome.clearNextSinger();
+    if (message.type === 'load' && message.reload !== true) screenChrome.songLoading();
 
     // Own keys only: a type such as 'constructor' would otherwise reach Object.prototype.
     if (Object.prototype.hasOwnProperty.call(commandHandlers, message.type)) commandHandlers[message.type](message);

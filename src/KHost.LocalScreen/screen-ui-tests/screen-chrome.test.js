@@ -363,18 +363,76 @@ test('hideStill_UnderABlackoutCard_LeavesTheScreenBlack', () => {
     assert.deepEqual([elements.nextSinger.hidden, elements.still.hidden, elements.placeholder.hidden], [false, true, true]);
 });
 
-// The next song loading takes the card down; the venue's picture stays until the song plays.
-test('clearNextSinger_AsTheNextSongLoads_LeavesThePictureUpUntilItPlays', () => {
+// The next song loading leaves the card up: it goes when the song plays, so the room sees card then
+// song, never the venue's picture or the placeholder for the moment in between.
+test('songLoading_CardUp_KeepsTheCardUntilTheSongPlays', () => {
     const { chrome, elements } = chromePage();
     chrome.showStill({ url: 'venue.png', scaling: 'fit' });
     chrome.showNextSinger({ singer: 'Ana', background: 'over' });
 
     chrome.hideStill({ forSong: true });
-    chrome.clearNextSinger();
-    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
+    chrome.songLoading();
+    assert.deepEqual([elements.nextSinger.hidden, elements.placeholder.hidden], [false, true]);
 
     chrome.songDrawing();
-    assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, true]);
+    assert.deepEqual([elements.nextSinger.hidden, elements.still.hidden, elements.placeholder.hidden], [true, true, true]);
+});
+
+test('songLoading_BlackoutCard_ShowsNeitherThePictureNorThePlaceholderBeforeTheSong', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fit' });
+    chrome.showNextSinger({ singer: 'Ana', background: 'blackout' });
+
+    chrome.hideStill({ forSong: true });
+    chrome.songLoading();
+    assert.deepEqual([elements.nextSinger.hidden, elements.still.hidden, elements.placeholder.hidden], [false, true, true]);
+
+    chrome.songDrawing();
+    assert.deepEqual([elements.nextSinger.hidden, elements.still.hidden, elements.placeholder.hidden], [true, true, true]);
+});
+
+// The song's own visualiser arrives between its load and its play: the card hands its visualiser
+// over rather than hiding it from under the song when it goes.
+test('songVisualiser_WhileTheCardsIsUp_IsHandedOverAndNotHiddenAtPlay', async () => {
+    const { chrome, calls } = chromePage();
+    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x' } });
+    chrome.songLoading();
+
+    assert.equal(chrome.songVisualiser(true), true, 'the song draws its own');
+    chrome.songDrawing();
+
+    assert.deepEqual(calls, [], 'the song\'s visualiser stays up');
+});
+
+// A song with no visualiser leaves the card's up until it plays, then the card takes it down.
+test('songVisualiser_OffWhileTheCardsIsUp_LeavesTheCardsUntilThePlay', async () => {
+    const { chrome, calls } = chromePage();
+    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x' } });
+    chrome.songLoading();
+
+    assert.equal(chrome.songVisualiser(false), false, 'the card\'s stays up for now');
+    assert.deepEqual(calls, []);
+
+    chrome.songDrawing();
+    assert.deepEqual(calls, ['hide']);
+});
+
+test('songVisualiser_NoCardVisualiser_IsTheSongsToDraw', () => {
+    const { chrome } = chromePage();
+    assert.equal(chrome.songVisualiser(true), true);
+    assert.equal(chrome.songVisualiser(false), true);
+});
+
+// Stopped before it ever played: nobody took the screen, so the card stays for the next song.
+test('songEnded_BeforeTheLoadedSongPlayed_LeavesTheCardUp', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showNextSinger({ singer: 'Ana', background: 'over' });
+    chrome.songLoading();
+
+    chrome.songEnded();
+    chrome.songDrawing();
+
+    assert.equal(elements.nextSinger.hidden, false);
 });
 
 test('showNextSinger_Visualisation_DrawsTheLookWithoutAVideoAndFallsBackWhenItCannot', async () => {
