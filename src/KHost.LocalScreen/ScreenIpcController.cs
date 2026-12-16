@@ -355,6 +355,37 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         return false;
     }
 
+    /// <summary>Ticks of the 1 s report without a page sample before the page counts as silent.</summary>
+    private const int SilentPageTicks = 3;
+
+    // Touched only by the 1 s report, whose ticks run one after another.
+    private long _pageReportsAtLastTick;
+    private int _silentTicks;
+
+    /// <summary>The 1 s report: the page's latest sample, sent only when the page has reported since
+    /// the last tick. A page that has gone silent (its renderer crashed or hung) would otherwise have
+    /// its last sample repeated, which the host works forward as a song still playing.</summary>
+    public async Task SendPeriodicStateAsync()
+    {
+        var reports = _player.PageReports;
+
+        if (reports == _pageReportsAtLastTick)
+        {
+            if (++_silentTicks == SilentPageTicks)
+                _logger.LogWarning(
+                    "The screen page has sent no playback report for {Seconds}s (crashed, hung or hidden); its last one is not repeated to the host",
+                    SilentPageTicks);
+            return;
+        }
+
+        if (_silentTicks >= SilentPageTicks)
+            _logger.LogInformation("The screen page is reporting again");
+
+        _silentTicks = 0;
+        _pageReportsAtLastTick = reports;
+        await SendCurrentStateAsync();
+    }
+
     public async Task SendCurrentStateAsync()
     {
         var state = CurrentState(hasEnded: false);

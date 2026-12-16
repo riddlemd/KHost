@@ -108,7 +108,7 @@ internal static class Program
                     () => _ipc!.LastRefusalReason, logger, serverUri, Task.Delay, _closing.Token);
                 // Position keeps the host's playhead live between commands, which only report
                 // on completion; the resync keeps those reports' stamps honest as clocks drift.
-                _ = RepeatAsync(TimeSpan.FromSeconds(1), () => _ipc!.SendCurrentStateAsync(), logger, _closing.Token);
+                _ = RepeatAsync(TimeSpan.FromSeconds(1), () => _ipc!.SendPeriodicStateAsync(), logger, _closing.Token);
                 _ = RepeatAsync(TimeSpan.FromMinutes(5), () => _ipc!.ResyncClockAsync(), logger, _closing.Token);
 
                 // Before full screen, and here rather than at construction because both need a

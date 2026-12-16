@@ -47,6 +47,8 @@ internal sealed class StreamMediaPlayer
     /// <summary>Host-clock instant <see cref="_position"/> was sampled at, per the page's stamp.</summary>
     private DateTime? _sampledAtUtc;
 
+    private long _pageReports;
+
     /// <summary>The loaded media played to its end; not raised by <see cref="Stop"/>.</summary>
     public event EventHandler? PlaybackEnded;
 
@@ -76,6 +78,10 @@ internal sealed class StreamMediaPlayer
 
     /// <summary>Host-clock instant <see cref="Position"/> was sampled at, or null before a report.</summary>
     public DateTime? SampledAtUtc { get { lock (_lock) return _sampledAtUtc; } }
+
+    /// <summary>How many playback reports the page has sent: one that stops moving is a page that has
+    /// gone silent.</summary>
+    internal long PageReports { get { lock (_lock) return _pageReports; } }
 
     /// <summary>Output level: 0.0 silent to 1.0 full.</summary>
     public void SetVolume(float value) => Send(new { type = "volume", value });
@@ -436,6 +442,7 @@ internal sealed class StreamMediaPlayer
                 bool holdingMoved;
                 lock (_lock)
                 {
+                    _pageReports++;
                     var reportedHolding = root.TryGetProperty("holding", out var h) && h.GetBoolean();
                     holdingMoved = reportedHolding != _isHolding;
                     _isHolding = reportedHolding;
