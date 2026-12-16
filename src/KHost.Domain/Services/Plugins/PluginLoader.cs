@@ -294,16 +294,12 @@ public static partial class PluginLoader
                 continue;
             }
 
-            var name = string.IsNullOrWhiteSpace(declared.Name) ? TitleCase(id) : declared.Name.Trim();
+            var name = string.IsNullOrWhiteSpace(declared.Name) ? DisplayNames.FromId(id) : declared.Name.Trim();
             kept.Add((id, name, path));
         }
 
         return kept;
     }
-
-    private static string TitleCase(string id)
-        => string.Join(' ', id.Split('-', StringSplitOptions.RemoveEmptyEntries)
-            .Select(word => char.ToUpperInvariant(word[0]) + word[1..]));
 
     [System.Text.RegularExpressions.GeneratedRegex("^[a-z0-9]+(-[a-z0-9]+)*$")]
     private static partial System.Text.RegularExpressions.Regex ThemeIdPattern();

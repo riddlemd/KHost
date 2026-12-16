@@ -3,6 +3,7 @@ using System.Text;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Models.Plugins;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Plugins;
 using KHost.UserInterface.Messaging;
 using KHost.UserInterface.Models;
@@ -45,7 +46,7 @@ public class ThemeService : IThemeService
             var builtIns = _builtInIds.Select(id => new ThemeDefinition
             {
                 Id = id,
-                Name = TitleCase(id),
+                Name = DisplayNames.FromId(id),
                 IsBuiltIn = true,
                 IsEnabled = !disabled.Contains(id)
             });
@@ -397,7 +398,7 @@ public class ThemeService : IThemeService
     }
 
     public string DisplayNameFor(string id)
-        => Read(id)?.Name ?? TitleCase(id);
+        => Read(id)?.Name ?? DisplayNames.FromId(id);
 
     private void Announce(string themeId)
     {
@@ -480,10 +481,6 @@ public class ThemeService : IThemeService
 
         return slug.Length == 0 ? "theme" : slug;
     }
-
-    private static string TitleCase(string id)
-        => string.Join(' ', id.Split('-', StringSplitOptions.RemoveEmptyEntries)
-            .Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
 
     private static string Stamp(ThemeDefinition theme)
     {
