@@ -11,6 +11,8 @@ using KHost.Domain.Services.Playback;
 using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.ShortMode;
 
+using KHost.Domain.Services.BreakMusic;
+
 namespace KHost.Domain.Services;
 
 /// <summary>The transport: what is loaded, playing, paused or stopped, and what follows a turn.</summary>
@@ -555,7 +557,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         // Only what the room can hear takes the room. A silent still leaves the bed playing under
         // it rather than dropping the venue into fifteen seconds of nothing.
-        if (ad.HasOwnAudio())
+        // A voiceover loads into the background channel the library bed plays on, so that bed is
+        // stopped rather than kept playing silent under it (#24).
+        if (ad.Audio is not null && _breakMusic is IYieldsTheBackgroundChannel bed)
+            await bed.SuspendForBackgroundAudioAsync();
+        else if (ad.HasOwnAudio())
             await _breakMusic.SuspendAsync();
 
         CurrentMedia = ad.Visual;

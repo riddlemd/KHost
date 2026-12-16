@@ -100,6 +100,11 @@ public class LibraryBreakMusicProviderTests : IDisposable
         return (provider, display);
     }
 
+    // Its bed plays on the screen's background channel, where an ad's voiceover also loads (#24).
+    [Fact]
+    public void PlaysOnTheBackgroundChannel()
+        => Assert.True(typeof(IPlaysOnTheBackgroundChannel).IsAssignableFrom(typeof(LibraryBreakMusicProvider)));
+
     [Fact]
     public async Task Mute_WhilePlayingOnAScreenThatCan_SilencesItWithoutStopping()
     {
