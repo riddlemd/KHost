@@ -106,8 +106,8 @@ The words `LyricWordFilter` (`src/KHost.Domain/Services/LyricWordFilter.cs`) off
 venue that has never saved its own list were picked from the racial, religious and LGBTQ
 entries of [dsojevic/profanity-list](https://github.com/dsojevic/profanity-list)
 (`en.json`), MIT, © 2021 David Sojevic. KHost keeps only single words whose common use is
-the slur, leaving out phrases and words with an everyday meaning, and adds two disability
-slurs; no other part of the list is used.
+the slur, leaving out phrases and words with an everyday meaning; no other part of the list
+is used.
 
 ---
 

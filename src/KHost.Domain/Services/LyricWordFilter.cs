@@ -41,14 +41,14 @@ public static class LyricWordFilter
     /// the slur, so a filter that is on never changes an innocent line.</summary>
     /// <remarks>Picked from the racial, religious and LGBTQ entries of dsojevic/profanity-list
     /// (MIT; THIRD-PARTY-NOTICES.md), leaving out words with an everyday meaning a song is likelier
-    /// to use (coon, chink, honky, pansy, sissy, poof, negro) and phrases. Plurals need no row of their
-    /// own. A venue adds or removes rows in Edit Venue; blank replacements mask.</remarks>
+    /// to use (coon, chink, honky, pansy, sissy, poof, negro), phrases, and lesbo and shemale, left
+    /// for a venue to add. Plurals need no row of their own. A venue adds or removes rows in Edit
+    /// Venue; blank replacements mask.</remarks>
     private static readonly string[] BuiltInList =
     [
         "nigger", "nigga", "niggah", "nigguh", "nignog", "sandnigger", "darkie", "darky", "jigaboo",
         "spearchucker", "kike", "spic", "spick", "wetback", "beaner", "gook", "zipperhead", "slanteye",
-        "paki", "raghead", "towelhead", "wigger", "faggot", "fag", "dyke", "lesbo", "tranny", "shemale",
-        "retard", "retarded",
+        "paki", "raghead", "towelhead", "wigger", "faggot", "fag", "dyke", "tranny",
     ];
 
     /// <summary>A fresh copy of the built-in list, for a venue with none of its own.</summary>
