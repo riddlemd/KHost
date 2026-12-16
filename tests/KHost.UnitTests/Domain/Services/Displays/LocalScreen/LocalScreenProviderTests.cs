@@ -573,7 +573,7 @@ public class LocalScreenProviderTests
     private static Process StartLongLivedProcess()
     {
         var info = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("cmd.exe", "/c timeout /t 60 /nobreak")
+            ? new ProcessStartInfo("cmd.exe", "/c ping -n 61 127.0.0.1 >nul")
             : new ProcessStartInfo("/bin/sleep", "60");
 
         info.UseShellExecute = false;
