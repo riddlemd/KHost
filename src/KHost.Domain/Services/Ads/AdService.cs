@@ -1,3 +1,4 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging.Messages;
@@ -267,83 +268,148 @@ public class AdService : BaseService, IAdService, IDisposable
     }
 
     /// <summary>Caller holds <see cref="_starting"/>; <see cref="_lock"/> is not held across playback.</summary>
+    /// <remarks>A line that cannot play (its media gone or not Ready, nothing left to run, a file
+    /// that will not open) does not cost the slot: the next line is tried, at most once around the
+    /// playlist. A refusal that is not about the line (a song loaded, no screen) is never retried:
+    /// every other line would be refused the same way, and the playlist would move on for nothing.</remarks>
     private async Task<bool> PlayFromAsync(Venue venue, MediaPool pool)
     {
-        // Asked before choosing: choosing moves the playlist on, so a refusal after it would
-        // silently skip an ad.
-        if (_playback.CurrentPerformance is not null)
+        var tried = new HashSet<Guid>();
+
+        while (true)
         {
-            Logger.LogInformation("No ad played: a song is loaded");
-            return false;
+            // Asked before choosing, and again before each next line: choosing moves the playlist
+            // on, so a refusal after it would silently skip an ad.
+            if (_playback.CurrentPerformance is not null)
+            {
+                Logger.LogInformation("No ad played: a song is loaded");
+                return false;
+            }
+
+            if (!await _playback.HasConnectedScreenAsync())
+            {
+                Logger.LogInformation("No ad played: no screen is connected");
+                return false;
+            }
+
+            var entry = await _pools.SelectNextAsync(pool.Id, venue.Id);
+
+            if (entry is null)
+            {
+                Logger.LogInformation("No ad played: playlist {PoolId} holds nothing playable", pool.Id);
+                return false;
+            }
+
+            // Back at a line already tried: every line has had its turn.
+            if (!tried.Add(entry.Id))
+            {
+                Logger.LogWarning("No ad played: nothing in playlist {PoolId} could play ({Count} lines tried)", pool.Id, tried.Count);
+                return false;
+            }
+
+            var (ad, unplayable) = await ResolveAsync(entry);
+
+            if (ad is null)
+            {
+                Logger.LogWarning("Ad line {EntryId} skipped: {Reason}", entry.Id, unplayable);
+                continue;
+            }
+
+            bool played;
+            try
+            {
+                played = await _playback.PlayAdAsync(ad);
+            }
+            catch (Exception ex) when (IsAboutTheLine(ex))
+            {
+                // Playback has put itself back (the bed, the main channel) before throwing.
+                Logger.LogWarning(ex, "Ad line {EntryId} skipped: '{Title}' would not open", entry.Id, ad.Visual?.Title ?? ad.Audio?.Title);
+                continue;
+            }
+
+            // Counters move only on an ad that actually reached the screen. A refusal leaves it due
+            // so the next gap tries again rather than skipping the slot. What is left to refuse
+            // once the line itself checked out is not about the line.
+            if (!played)
+                return false;
+
+            await _lock.WaitAsync();
+            try
+            {
+                PerformancesSinceLastAd = 0;
+                LastAdAtUtc = _time.GetUtcNow();
+            }
+            finally
+            {
+                _lock.Release();
+            }
+
+            Logger.LogInformation("Ad playing from playlist {PoolId}", pool.Id);
+
+            _broker.Announce(new AdsChanged());
+
+            return true;
         }
-
-        if (!await _playback.HasConnectedScreenAsync())
-        {
-            Logger.LogInformation("No ad played: no screen is connected");
-            return false;
-        }
-
-        var entry = await _pools.SelectNextAsync(pool.Id, venue.Id);
-
-        if (entry is null)
-        {
-            Logger.LogInformation("No ad played: playlist {PoolId} holds nothing playable", pool.Id);
-            return false;
-        }
-
-        var ad = await ComposeAsync(entry);
-
-        if (ad is null)
-        {
-            Logger.LogWarning("No ad played: entry {EntryId} could not be resolved", entry.Id);
-            return false;
-        }
-
-        // Counters move only on an ad that actually reached the screen. A refusal (no screen, a
-        // broken file) leaves it due so the next gap tries again rather than skipping the slot.
-        if (!await _playback.PlayAdAsync(ad))
-            return false;
-
-        await _lock.WaitAsync();
-        try
-        {
-            PerformancesSinceLastAd = 0;
-            LastAdAtUtc = _time.GetUtcNow();
-        }
-        finally
-        {
-            _lock.Release();
-        }
-
-        Logger.LogInformation("Ad playing from playlist {PoolId}", pool.Id);
-
-        _broker.Announce(new AdsChanged());
-
-        return true;
     }
 
+    /// <summary>A failure to open the line's own file. The video path wraps its encode's failure as
+    /// KH-STREAM-OPEN; a voiceover's open throws whatever the stream threw. Any other KHostException
+    /// (ffmpeg missing, the screen's load timing out) is not about the line and goes to the host.</summary>
+    private static bool IsAboutTheLine(Exception ex) => ex switch
+    {
+        OperationCanceledException => false,
+        KHostException k => k.ReferenceCode == "KH-STREAM-OPEN",
+        _ => true,
+    };
+
     /// <summary>Turns a playlist line into what reaches the room; null when nothing resolves.</summary>
-    internal async Task<AdPlayback?> ComposeAsync(MediaPoolEntry entry)
+    internal async Task<AdPlayback?> ComposeAsync(MediaPoolEntry entry) => (await ComposeWithReasonAsync(entry)).Ad;
+
+    /// <summary>The line composed and checked as playback will check it; else why it cannot play.</summary>
+    private async Task<(AdPlayback? Ad, string? Unplayable)> ResolveAsync(MediaPoolEntry entry)
+    {
+        var (ad, unplayable) = await ComposeWithReasonAsync(entry);
+
+        if (ad is null)
+            return (null, unplayable);
+
+        // Playback refuses media that is not Ready; asked here so that refusal is told apart from
+        // one about the moment (a song loaded, no screen), which must not move on to the next line.
+        if (ad.Visual is { Status: not MediaStatus.Ready } visual)
+            return (null, $"'{visual.Title}' is {visual.Status}, not Ready");
+
+        if (ad.Audio is { Status: not MediaStatus.Ready } audio)
+            return (null, $"'{audio.Title}' is {audio.Status}, not Ready");
+
+        return (ad, null);
+    }
+
+    private async Task<(AdPlayback? Ad, string? Unplayable)> ComposeWithReasonAsync(MediaPoolEntry entry)
     {
         var visual = entry.MediaId is { } visualId ? await _media.ReadAsync(visualId) : null;
         var audio = entry.AudioMediaId is { } audioId ? await _media.ReadAsync(audioId) : null;
 
         if (visual is null && audio is null)
-            return null;
+            return (null, "its media is no longer in the library");
 
         var audioStart = entry.AudioStart ?? TimeSpan.Zero;
+
+        // Checked whatever the line's own duration says: the stream would open past the end.
+        if (audio?.Duration is { } clip && audioStart >= clip)
+            return (null, $"its sound starts at {audioStart}, past the end of '{audio.Title}' ({clip})");
+
         var duration = entry.Duration ?? ResolveDuration(visual, audio, audioStart);
 
         if (duration is not { } length || length <= TimeSpan.Zero)
-            return null;
+            return (null, "it has no length to run for");
 
-        return new AdPlayback
+        return (new AdPlayback
         {
             Visual = visual,
             Audio = audio,
             AudioStart = audioStart,
             Duration = length,
-        };
+        }, null);
     }
 
     /// <summary>What the entry runs for when unset: video for itself, still with voice for clip.</summary>
