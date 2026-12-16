@@ -94,12 +94,17 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private IDisposable? _displaySubscription;
     private IDisposable? _lyricSettingsSubscription;
 
-    // Where the loaded song's last sung word ends, for OutroStopSeconds; null with nothing sung.
+    // Where the loaded song's last sung word ends, for the outro stop and the crossfade; null with
+    // nothing sung (or the words not read).
     private TimeSpan? _lastWordEnd;
 
-    // Whether this song's words have been read (or are being read) for the outro stop: at load when
-    // it was on, or the first tick after it is switched on mid-song.
+    // Whether this song's words have been read (or are being read) for either: at load when one was
+    // on, or the first tick after one is switched on mid-song.
     private bool _lastWordRead;
+
+    /// <summary>Whether anything needs to know where the last word ends: the outro stop counts from it,
+    /// and the crossfade waits for it.</summary>
+    private bool LastWordWanted => OutroStopSeconds > 0 || _crossfadeIntoBreakMusic;
 
     /// <summary>Where the last word ends on the clock the song plays to: short time for a short version.</summary>
     private TimeSpan? LastWordEndPlayed => _lastWordEnd is { } end && ShortTimeline is { } timeline
@@ -466,7 +471,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             await _sound.TakeSongVolumeAsync(media);
 
             // Only when wanted: reading the words is a second parse of the song beside the screen's.
-            _lastWordRead = OutroStopSeconds > 0;
+            _lastWordRead = LastWordWanted;
             _lastWordEnd = _lastWordRead ? await LastWordEndAsync(media) : null;
 
             _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
@@ -778,8 +783,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // An ad, or a song with nothing open, is left to ReopenStreamAsync to refuse, as a key change is.
         if (CurrentMedia is not { } media) return;
 
-        // The offset moves the last word too, and the outro stop counts from where the room sees it.
-        if (CurrentPerformance is not null && OutroStopSeconds > 0)
+        // The offset moves the last word too, and the outro stop and the crossfade go by where the room sees it.
+        if (CurrentPerformance is not null && LastWordWanted)
         {
             var lastWord = await LastWordEndAsync(media);
             if (ReferenceEquals(media, CurrentMedia))
@@ -807,12 +812,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>The words read started by <see cref="ReadLastWordIfSwitchedOn"/>, done once it has landed.</summary>
     internal Task LastWordReading { get; private set; } = Task.CompletedTask;
 
-    /// <summary>The outro stop switched on mid-song (the dashboard toggle) applies to that song too:
-    /// its words are read once, off the tick, and the stop counts from them as at load.</summary>
+    /// <summary>The outro stop or the crossfade switched on mid-song (the dashboard toggles) applies to
+    /// that song too: its words are read once, off the tick, and used as at load.</summary>
     private void ReadLastWordIfSwitchedOn()
     {
         // Kept so a test can wait for the read to land instead of guessing how long it takes.
-        if (_lastWordRead || OutroStopSeconds <= 0 || CurrentPerformance is null
+        if (_lastWordRead || !LastWordWanted || CurrentPerformance is null
             || CurrentMedia is not { } media)
             return;
 
@@ -1591,8 +1596,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         PositionChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Whether a singer's song is within one stop fade of its end, when the bed comes in
-    /// under it.</summary>
+    /// <summary>Whether a singer's song is within one stop fade of its end and its last word is sung,
+    /// when the bed comes in under it.</summary>
+    /// <remarks>The last word matters on a song sung right up to its end (AJR's "Karma"): one fade
+    /// before the end, the bed came in over the last line. It now comes in at whichever is later,
+    /// so it overlaps less, or follows the song. A song with no timed words keeps the fade alone, and
+    /// so does one whose words are still being read.</remarks>
     private bool IsInTheEnding(TimeSpan position)
         => _crossfadeIntoBreakMusic
             && State == PlaybackState.Playing
@@ -1600,7 +1609,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             && VenueStopFade is var fade && fade > TimeSpan.Zero
             && CurrentMedia is { } media
             && PlayedDuration(media) is { } length
-            && position >= length - fade;
+            && position >= length - fade
+            && LastWordReading.IsCompleted
+            && (LastWordEndPlayed is not { } lastWord || position >= lastWord);
 
     /// <summary>Brings break music in under a singer's song as it starts to end, when the host
     /// crossfades: once per ending, never into an ad's gap.</summary>

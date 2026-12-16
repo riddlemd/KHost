@@ -3065,10 +3065,11 @@ public class PlaybackServiceTests : IDisposable
     private static readonly TimeSpan Fade = TimeSpan.FromSeconds(5);
 
     private async Task<(PlaybackService Service, Performance Performance)> SingingWithCrossfadeAsync(
-        bool crossfade = true, int outroStopSeconds = 0, TimeSpan? length = null)
+        bool crossfade = true, int outroStopSeconds = 0, TimeSpan? length = null, double? wordsEndAt = null)
     {
         var service = MakeService(Fade, outroStopSeconds: outroStopSeconds, crossfadeIntoBreakMusic: crossfade);
-        var (performance, media) = outroStopSeconds > 0 ? SongWhoseWordsEndAtTen() : CreatePerformance();
+        var (performance, media) = wordsEndAt is { } end ? SongWhoseWordsEndAt(end)
+            : outroStopSeconds > 0 ? SongWhoseWordsEndAtTen() : CreatePerformance();
         media.Duration = length ?? TimeSpan.FromMinutes(4);
         await service.LoadAsync(performance, media);
         await service.PlayAsync();
@@ -3214,6 +3215,121 @@ public class PlaybackServiceTests : IDisposable
         await PlayToAsync(service, TimeSpan.FromSeconds(59));
         Assert.Equal(1, Restores());
         Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
+    // A song sung right up to its end (AJR's "Karma"): the bed came in over the last line. It now
+    // waits for the last word too, so it comes in at whichever is later.
+
+    /// <summary>Words sung into the last fade: the bed waits for the last word, then comes in.</summary>
+    [Fact]
+    public async Task Crossfade_WordsSungIntoTheLastFade_TheBedWaitsForTheLastWord()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60), wordsEndAt: 58);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(55));
+        await PlayToAsync(service, TimeSpan.FromSeconds(57.5));
+        Assert.Equal(0, Restores());
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(58));
+        await WaitUntilAsync(() => Restores() == 1);
+        Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
+    /// <summary>Words that end well before it: the bed comes in one fade before the end, as before. The
+    /// words are read for the crossfade alone, with the outro stop off.</summary>
+    [Fact]
+    public async Task Crossfade_WordsEndingBeforeTheLastFade_ComeInOneFadeBeforeTheEnd()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60), wordsEndAt: 10);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(54.5));
+        Assert.Equal(0, Restores());
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(55));
+        await WaitUntilAsync(() => Restores() == 1);
+        await _timedLyrics.Received().GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Sung to the very last second: no bed under the song at all; it follows the song.</summary>
+    [Fact]
+    public async Task Crossfade_WordsSungToTheVeryEnd_NoBedUnderTheSong()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60), wordsEndAt: 60);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(55));
+        await PlayToAsync(service, TimeSpan.FromSeconds(59.5));
+
+        Assert.Equal(0, Restores());
+    }
+
+    /// <summary>Switched on mid-song: the song's words are read then, and the bed still waits for them.</summary>
+    [Fact]
+    public async Task Crossfade_VenueTurnsItOnMidSong_StillWaitsForTheLastWord()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(crossfade: false, length: TimeSpan.FromSeconds(60), wordsEndAt: 58);
+        VenueCrossfades(true);
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(30));
+        await service.LastWordReading;
+        await PlayToAsync(service, TimeSpan.FromSeconds(56));
+        Assert.Equal(0, Restores());
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(58));
+        await WaitUntilAsync(() => Restores() == 1);
+    }
+
+    /// <summary>The lyrics offset moves the last word: with only the crossfade on, the bed goes by
+    /// where the room now sees it.</summary>
+    [Fact]
+    public async Task Crossfade_OffsetMovesTheLastWordEarlier_TheBedGoesByTheNewOne()
+    {
+        var (service, performance) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60), wordsEndAt: 58);
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(WordsEndingAt(50));
+
+        await _broker.PublishAsync(new TimedLyricsSettingsChanged());
+        await PlayToAsync(service, TimeSpan.FromSeconds(55));
+
+        await WaitUntilAsync(() => Restores() == 1);
+    }
+
+    /// <summary>Switched on near the end, while the words are still being read: the bed waits for the
+    /// read rather than taking "no words" for an answer.</summary>
+    [Fact]
+    public async Task Crossfade_TurnedOnWhileTheWordsAreStillBeingRead_WaitsForThem()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(crossfade: false, length: TimeSpan.FromSeconds(60), wordsEndAt: 58);
+        VenueCrossfades(true);
+        await _broker.PublishAsync(new SelectedVenueChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+        // Only now: the venue change itself reads the words too, for the screen.
+        var words = new TaskCompletionSource<TimedLyrics?>();
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(words.Task);
+
+        await PlayToAsync(service, TimeSpan.FromSeconds(55)).WaitAsync(TimeSpan.FromSeconds(5));
+        await PlayToAsync(service, TimeSpan.FromSeconds(56)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, Restores());
+
+        words.SetResult(WordsEndingAt(58));
+        await service.LastWordReading.WaitAsync(TimeSpan.FromSeconds(5));
+        await PlayToAsync(service, TimeSpan.FromSeconds(57)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, Restores());
+        await PlayToAsync(service, TimeSpan.FromSeconds(58)).WaitAsync(TimeSpan.FromSeconds(5));
+        await WaitUntilAsync(() => Restores() == 1);
+    }
+
+    /// <summary>The host pressing Stop meant to end it: the bed comes in at once, words or not.</summary>
+    [Fact]
+    public async Task Crossfade_StopBeforeTheLastWord_StillBringsTheBedInAtOnce()
+    {
+        var (service, _) = await SingingWithCrossfadeAsync(length: TimeSpan.FromSeconds(60), wordsEndAt: 58);
+        await PlayToAsync(service, TimeSpan.FromSeconds(30));
+
+        var stop = service.StopAsync();
+        await WaitUntilAsync(() => Restores() == 1);
+
+        Assert.Equal(PlaybackState.Stopping, service.State);
+        _clock.Advance(Fade);
+        await stop;
     }
 
     /// <summary>A stop with no fade (paused first) has nothing to cross: the bed comes back after, as before.</summary>
@@ -6184,26 +6300,32 @@ public class PlaybackServiceTests : IDisposable
     // --- Stop after the last lyric -------------------------------------------------------------
 
     /// <summary>A minute-long song whose last sung word ends at 10s.</summary>
-    private (Performance, Media) SongWhoseWordsEndAtTen()
+    private (Performance, Media) SongWhoseWordsEndAtTen() => SongWhoseWordsEndAt(10);
+
+    /// <summary>A minute-long song whose last sung word ends at <paramref name="seconds"/>.</summary>
+    private (Performance, Media) SongWhoseWordsEndAt(double seconds)
     {
         var (performance, media) = CreatePerformance();
         media.Duration = TimeSpan.FromSeconds(60);
-        _timedLyrics.GetTimedLyricsAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns(new TimedLyrics
-        {
-            DurationSeconds = 60,
-            Bounds = new LyricBox(0, 0, 640, 360),
-            Pages =
-            [
-                new LyricPage
-                {
-                    ShowFromSeconds = 0,
-                    ShowUntilSeconds = 11,
-                    Lines = [new LyricLine { Syllables = [new(2, 6, "la"), new(6, 10, "la")] }],
-                },
-            ],
-        });
+        _timedLyrics.GetTimedLyricsAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns(WordsEndingAt(seconds));
         return (performance, media);
     }
+
+    /// <summary>A minute's timing whose last sung word ends at <paramref name="seconds"/>.</summary>
+    private static TimedLyrics WordsEndingAt(double seconds) => new()
+    {
+        DurationSeconds = 60,
+        Bounds = new LyricBox(0, 0, 640, 360),
+        Pages =
+        [
+            new LyricPage
+            {
+                ShowFromSeconds = 0,
+                ShowUntilSeconds = seconds + 1,
+                Lines = [new LyricLine { Syllables = [new(2, 6, "la"), new(6, seconds, "la")] }],
+            },
+        ],
+    };
 
     /// <param name="settle">Waits for the stop the tick may have started; false when that stop
     /// fades, since its fade waits on this test's clock and would never finish.</param>
