@@ -73,12 +73,8 @@ internal static class HostInitialization
         InitializeOrWarn("Host initialization",
             () => app.Services.GetRequiredService<KHost.Domain.Services.Hosts.IHostsService>().InitializeAsync());
 
-        // Before the queue, which counts tonight's songs: the night is the selected venue's.
-        InitializeOrWarn("Night ends at migration",
-            () => ActivatorUtilities.CreateInstance<NightEndsAtMigration>(app.Services).RunAsync());
-        InitializeOrWarn("Lyrics offset migration",
-            () => ActivatorUtilities.CreateInstance<LyricsOffsetMigration>(app.Services).RunAsync());
-        // Before playback starts, which reads them from the venue.
+        // Before the night is counted (the queue counts tonight's songs, and the night is the
+        // selected venue's) and before playback starts, which reads them from the venue.
         InitializeOrWarn("Venue playback settings migration",
             () => ActivatorUtilities.CreateInstance<VenuePlaybackSettingsMigration>(app.Services).RunAsync());
         InitializeOrWarn("Show night initialization",
