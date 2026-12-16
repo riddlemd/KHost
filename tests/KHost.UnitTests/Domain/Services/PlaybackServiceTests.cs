@@ -6419,6 +6419,31 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(PlaybackState.Stopped, service.State);
     }
 
+    /// <summary>Switched off, the lyrics offset moved while off, then switched back on: the words are
+    /// read again, so the stop goes by where the room now sees the last word, not where it was.</summary>
+    [Fact]
+    public async Task OutroStop_OffThenOffsetMovedThenOnAgain_GoesByTheNewLastWord()
+    {
+        var service = MakeService(TimeSpan.Zero, outroStopSeconds: 3);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+        await service.LoadAsync(performance, media).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await PlayToAsync(service, TimeSpan.FromSeconds(5)).WaitAsync(TimeSpan.FromSeconds(5));
+
+        await VenueOutroStopAsync(0);
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(WordsEndingAt(12));
+        await _broker.PublishAsync(new TimedLyricsSettingsChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+        await VenueOutroStopAsync(3);
+        await PlayToAsync(service, TimeSpan.FromSeconds(6)).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.LastWordReading.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The words now end at 12 s, so the stop belongs at 15 s, not at the old 13 s.
+        await PlayToAsync(service, TimeSpan.FromSeconds(14.9)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlaybackState.Playing, service.State);
+        await PlayToAsync(service, TimeSpan.FromSeconds(15)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlaybackState.Stopped, service.State);
+    }
+
     /// <summary>Switched on after the stop point has passed: the song stops now, with the stop fade.</summary>
     [Fact]
     public async Task OutroStop_SwitchedOnPastTheStopPoint_StopsNow()

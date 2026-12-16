@@ -790,6 +790,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             if (ReferenceEquals(media, CurrentMedia))
                 _lastWordEnd = lastWord;
         }
+        else if (!LastWordWanted)
+        {
+            // Nothing re-reads it while both are off, so the words read before this change are
+            // stale: switched back on later this song, they are read again.
+            _lastWordRead = false;
+        }
 
         if (!_link.DescribeTarget().BurnLyrics) return;
 
