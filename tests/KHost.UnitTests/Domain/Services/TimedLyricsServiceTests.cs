@@ -546,6 +546,92 @@ public class TimedLyricsServiceTests
         Assert.Equal(1, announced());
     }
 
+    private static TimedLyrics OneLine(params string[] syllables) => SomeLyrics() with
+    {
+        Pages =
+        [
+            new LyricPage
+            {
+                ShowFromSeconds = 0,
+                ShowUntilSeconds = 10,
+                Lines = [new LyricLine { Syllables = [.. syllables.Select((text, i) => new LyricSyllable(i + 1, i + 2, text))] }],
+            },
+        ],
+    };
+
+    private static string Words(TimedLyrics lyrics) => string.Concat(lyrics.Pages[0].Lines[0].Syllables.Select(s => s.Text));
+
+    /// <summary>With the venue's filter on, its words are replaced where the screen and the burn-in
+    /// both read them; a venue with no list of its own uses the built-in one.</summary>
+    [Fact]
+    public async Task GetTimedLyricsAsync_TheWordFilterOn_ReplacesTheVenuesWords()
+    {
+        var builtIn = await Service(VenueWith(new Venue.VenueSettings { LyricWordFilterEnabled = true }),
+            Provider(claims: true, OneLine("my ", "nig", "ga"))).GetTimedLyricsAsync(SourceFile);
+        Assert.Equal("my *****", Words(builtIn!));
+
+        var own = await Service(VenueWith(new Venue.VenueSettings
+            {
+                LyricWordFilterEnabled = true,
+                LyricWordReplacements = new LyricWordReplacements { Words = [new LyricWordReplacement { Word = "damn", Replacement = "darn" }] },
+            }),
+            Provider(claims: true, OneLine("Damn ", "nigga"))).GetTimedLyricsAsync(SourceFile);
+        Assert.Equal("Darn nigga", Words(own!));
+    }
+
+    [Fact]
+    public async Task GetTimedLyricsAsync_TheWordFilterOff_LeavesEveryWord()
+    {
+        var lyrics = await Service(VenueWith(new Venue.VenueSettings()), Provider(claims: true, OneLine("my ", "nig", "ga")))
+            .GetTimedLyricsAsync(SourceFile);
+
+        Assert.Equal("my nigga", Words(lyrics!));
+    }
+
+    private static void NowFilters(IVenuesService venues, bool enabled, params string[] words)
+        => venues.ReadSelectedVenueAsync().Returns(new Venue
+        {
+            Name = "The Bar",
+            Settings = new Venue.VenueSettings
+            {
+                LyricWordFilterEnabled = enabled,
+                LyricWordReplacements = words.Length == 0
+                    ? null
+                    : new LyricWordReplacements { Words = [.. words.Select(w => new LyricWordReplacement { Word = w })] },
+            },
+        });
+
+    /// <summary>The filter switched on or off, or its words changed while it is on: the song already up
+    /// (burned-in words included) is told.</summary>
+    [Fact]
+    public async Task TheSelectedVenuesWordFilterMoved_Announces()
+    {
+        var (venues, announced, lifetime) = WatchedVenue(offset: 0);
+        using var _ = lifetime;
+
+        NowFilters(venues, enabled: true);
+        await _broker.PublishAsync(new SelectedVenueChanged());
+        NowFilters(venues, enabled: true, "damn");
+        await _broker.PublishAsync(new SelectedVenueChanged());
+        NowFilters(venues, enabled: false, "damn");
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        Assert.Equal(3, announced());
+    }
+
+    /// <summary>A list edited with the filter off changes no word, so a burned-in song is left alone.</summary>
+    [Fact]
+    public async Task TheWordListEditedWithTheFilterOff_AnnouncesNothing()
+    {
+        var (venues, announced, lifetime) = WatchedVenue(offset: 0);
+        using var _ = lifetime;
+
+        NowFilters(venues, enabled: false, "damn");
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        Assert.Equal(0, announced());
+    }
+
     [Fact]
     public void OptionsReloaded_SeveralMovedInOneSave_AnnouncesOnce()
     {

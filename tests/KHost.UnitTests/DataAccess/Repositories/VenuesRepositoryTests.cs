@@ -164,6 +164,37 @@ public class VenuesRepositoryTests : IDisposable
         Assert.Equal(QrCodeSize.ExtraLarge, settings.QrCodeSize);
     }
 
+    /// <summary>A venue that never saved a word list reads back none (so it follows the built-in one),
+    /// an emptied list reads back empty rather than none, and a saved list keeps its rows in order.</summary>
+    [Fact]
+    public async Task UpdateAsync_TheWordFilter_KeepsNoneEmptyAndAListApart()
+    {
+        var venue = await _repository.CreateAsync(new Venue { Name = "The Alley" });
+        Assert.Null((await _repository.ReadAsync(venue.Id))!.Settings.LyricWordReplacements);
+
+        var edited = (await _repository.ReadAsync(venue.Id))!;
+        edited.Settings.LyricWordFilterEnabled = true;
+        edited.Settings.LyricWordReplacements = new LyricWordReplacements
+        {
+            Words = [new() { Word = "damn", Replacement = "darn" }, new() { Word = "heck*" }],
+        };
+        await _repository.UpdateAsync(edited);
+
+        var settings = (await _repository.ReadAsync(venue.Id))!.Settings;
+        Assert.True(settings.LyricWordFilterEnabled);
+        Assert.Equal([("damn", "darn"), ("heck*", "")], settings.LyricWordReplacements!.Words.Select(w => (w.Word, w.Replacement)));
+
+        var emptied = (await _repository.ReadAsync(venue.Id))!;
+        emptied.Settings.LyricWordReplacements = new LyricWordReplacements();
+        await _repository.UpdateAsync(emptied);
+        Assert.Empty((await _repository.ReadAsync(venue.Id))!.Settings.LyricWordReplacements!.Words);
+
+        var restored = (await _repository.ReadAsync(venue.Id))!;
+        restored.Settings.LyricWordReplacements = null;
+        await _repository.UpdateAsync(restored);
+        Assert.Null((await _repository.ReadAsync(venue.Id))!.Settings.LyricWordReplacements);
+    }
+
     /// <summary>The console saves a venue it read earlier (not tracked), so the layout's components
     /// arrive as a fresh list; saving must replace the stored one, however many there were.</summary>
     [Theory]

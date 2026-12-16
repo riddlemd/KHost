@@ -1,0 +1,28 @@
+// The word filter's list (Songs & music → Word filter): two text columns and a remove button.
+.kh-venue-word-filter {
+    &__table {
+        width: 100%;
+        margin-bottom: 0.5rem;
+
+        // InputText renders the input itself, so it is reached through ::deep.
+        ::deep .kh-form-control {
+            width: 100%;
+        }
+    }
+
+    &__col--actions {
+        width: 2rem;
+    }
+
+    &__empty {
+        margin: 0 0 0.5rem;
+        color: var(--kh-text-muted);
+    }
+
+    &__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+    }
+}

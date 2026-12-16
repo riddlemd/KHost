@@ -20,7 +20,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     {
         { "Venue", [] },
         { "Screen", ["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"] },
-        { "Songs & music", ["Playback", "Lyrics", "Break music", "Ads"] },
+        { "Songs & music", ["Playback", "Lyrics", "Word filter", "Break music", "Ads"] },
         { "Queue & singers", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"] },
         { "Hosting dashboard", [] },
     };
@@ -140,7 +140,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         var cut = Render(new Venue
         {
             Name = "The Lounge",
-            Settings = { MarqueeEnabled = true, BreakMusicCardEnabled = true, WarnOnDuplicateSong = true },
+            Settings = { MarqueeEnabled = true, BreakMusicCardEnabled = true, WarnOnDuplicateSong = true, LyricWordFilterEnabled = true },
         });
 
         Assert.Equal(rows, RowLabels(cut, section));
@@ -160,6 +160,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         },
         { "Playback", ["Stop fade", "Stop after the last lyric", "Default backing vocals volume"] },
         { "Lyrics", ["Lyrics offset", "Color-blind friendly lyrics"] },
+        { "Word filter", ["Replace words in the lyrics", "Words to replace"] },
         { "“Up next” card", ["Preview over", "Auto announce next singer", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
         { "Break music", ["Break music playlist", "During a singer's song", "Fade", "Singer break crossfade"] },
         { "Ads", ["Ad playlist"] },

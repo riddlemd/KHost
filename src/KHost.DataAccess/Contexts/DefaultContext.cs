@@ -202,6 +202,7 @@ internal class DefaultContext : DbContext
                 settings.Ignore(s => s.AllowGuestRemote);
                 settings.OwnsOne(s => s.QueueRotation);
                 settings.OwnsOne(s => s.ScreenLayout, layout => layout.OwnsMany(l => l.Items));
+                settings.OwnsOne(s => s.LyricWordReplacements, list => list.OwnsMany(l => l.Words));
             });
 
             entity.HasIndex(e => e.Name)

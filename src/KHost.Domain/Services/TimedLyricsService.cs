@@ -21,8 +21,8 @@ public interface ISongTiming
 /// <inheritdoc cref="ITimedLyricsService"/>
 /// <remarks>Also the one place <see cref="TimedLyricsSettingsChanged"/> is announced from: it owns
 /// the adjustments, and hearing the options rather than the settings page catches a hand edit too.
-/// The lyrics offset and color-blind friendly lyrics are the selected venue's, so a
-/// <see cref="SelectedVenueChanged"/> that moved either is announced the same way; one that did not
+/// The lyrics offset, color-blind friendly lyrics and the word filter are the selected venue's, so a
+/// <see cref="SelectedVenueChanged"/> that moved any of them is announced the same way; one that did not
 /// says nothing, since most venue saves move no word.</remarks>
 public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStartsWithTheHost, IDisposable
 {
@@ -92,7 +92,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         if (lyrics is null) return null;
 
         var venue = await SelectedVenueSettingsAsync(filePath);
-        return Adjusted(InVenueColors(lyrics, venue, filePath), VenueAdjustments.Of(venue), filePath);
+        return Adjusted(InVenueColors(lyrics, venue, filePath), venue, filePath);
     }
 
     /// <remarks>Lets the owner's failure through, so a caller that remembers the answer can tell
@@ -156,15 +156,20 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     }
 
     /// <summary>Adjusted here, the one door both the screen and the burn-in read through, so they agree.</summary>
-    private TimedLyrics Adjusted(TimedLyrics lyrics, VenueAdjustments venue, string filePath)
+    private TimedLyrics Adjusted(TimedLyrics lyrics, Venue.VenueSettings? settings, string filePath)
     {
-        var settings = _options.CurrentValue;
+        var options = _options.CurrentValue;
+        var venue = VenueAdjustments.Of(settings);
+
+        // First: it changes only words, and the adjustments below go by the words left.
+        if (settings is { LyricWordFilterEnabled: true })
+            lyrics = AdjustedOrAsIs(lyrics, l => LyricWordFilter.Apply(l, LyricWordFilter.WordsOf(settings)), "replacing words", filePath);
 
         if (venue.ColorBlind)
             lyrics = AdjustedOrAsIs(lyrics, ColorBlindSafeLyrics.Separate, "separating its colors", filePath);
 
-        if (settings.DynamicLeadIns)
-            lyrics = AdjustedOrAsIs(lyrics, l => LeadInGenerator.AddMissing(l, settings.DynamicLeadInPauseSeconds), "adding lead-ins", filePath);
+        if (options.DynamicLeadIns)
+            lyrics = AdjustedOrAsIs(lyrics, l => LeadInGenerator.AddMissing(l, options.DynamicLeadInPauseSeconds), "adding lead-ins", filePath);
 
         // Last, so lead-ins added above move with the words they lead into.
         if (venue.OffsetMilliseconds is not 0 and var offset)
@@ -243,11 +248,16 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
 
     /// <summary>Everything <see cref="Adjusted"/> reads from the selected venue, compared as one value;
     /// none (no venue, or one that could not be read) adjusts nothing.</summary>
-    private readonly record struct VenueAdjustments(int OffsetMilliseconds, bool ColorBlind)
+    /// <param name="WordFilter">The words replaced, as one string, or empty while the filter is off:
+    /// editing the list with the filter off changes no word.</param>
+    private readonly record struct VenueAdjustments(int OffsetMilliseconds, bool ColorBlind, string WordFilter)
     {
         // Past the limit either way is the limit, so the words do not move further.
         public static VenueAdjustments Of(Venue.VenueSettings? settings) => new(
             LyricsOffset.ClampMilliseconds(settings?.LyricsOffsetMilliseconds ?? 0),
-            settings?.ColorBlindFriendlyLyrics == true);
+            settings?.ColorBlindFriendlyLyrics == true,
+            settings is { LyricWordFilterEnabled: true }
+                ? string.Join('\n', LyricWordFilter.WordsOf(settings).Select(w => $"{w.Word}\u001f{w.Replacement}"))
+                : "");
     }
 }

@@ -3,12 +3,13 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Models.QueueRotation;
 using KHost.Common.Chronography;
 using KHost.Common.Display;
+using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Playback;
 
 namespace KHost.UserInterface.Models;
 
-public class EditVenueModel
+public class EditVenueModel : IValidatableObject
 {
     public static readonly int[] DuplicateWindowOptions = [1, 2, 4, 8, 12];
 
@@ -194,6 +195,13 @@ public class EditVenueModel
 
     public bool ColorBlindFriendlyLyrics { get; set; }
 
+    /// <summary>Whether the word list is applied to this venue's lyrics.</summary>
+    public bool LyricWordFilterEnabled { get; set; }
+
+    /// <summary>The words this venue replaces, as edited: its own list, or the built-in one for a
+    /// venue that never saved its own (saving that unchanged keeps it following the built-in one).</summary>
+    public List<LyricWordReplacement> LyricWordReplacements { get; set; } = LyricWordFilter.BuiltIn();
+
     /// <summary>Kept as saved, a number naming no style included, as App Settings read it.</summary>
     public SongControlStyle SongControlStyle { get; set; }
 
@@ -324,6 +332,9 @@ public class EditVenueModel
             BreakMusicFadeSeconds = BreakMusicFade.NearestChoice(settings.BreakMusicFadeSeconds ?? BreakMusicFade.DefaultSeconds),
             DefaultBackingVolume = DefaultBacking.Of(settings),
             ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
+            LyricWordFilterEnabled = settings.LyricWordFilterEnabled,
+            // Copies, so Cancel discards edits to the rows along with the rest of the model.
+            LyricWordReplacements = [.. LyricWordFilter.WordsOf(settings).Select(w => new LyricWordReplacement { Word = w.Word, Replacement = w.Replacement })],
             SongControlStyle = settings.SongControlStyle,
             // A number naming no choice opens as Off, as App Settings read it, so the select never opens blank.
             EstimatedWaitRounding = Enum.IsDefined(settings.EstimatedWaitRounding) ? settings.EstimatedWaitRounding : EstimatedWaitRounding.Off,
@@ -417,6 +428,14 @@ public class EditVenueModel
         venue.Settings.BreakMusicFadeSeconds = BreakMusicFadeSeconds == BreakMusicFade.DefaultSeconds ? null : BreakMusicFadeSeconds;
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
+        venue.Settings.LyricWordFilterEnabled = LyricWordFilterEnabled;
+        // A row with no word replaces nothing, so it is not kept. The built-in list, unchanged, is
+        // left unset, so the venue keeps following it as it grows.
+        var words = LyricWordReplacements
+            .Select(w => new LyricWordReplacement { Word = w.Word.Trim(), Replacement = w.Replacement.Trim() })
+            .Where(w => w.Word.Length > 0)
+            .ToList();
+        venue.Settings.LyricWordReplacements = LyricWordFilter.IsBuiltIn(words) ? null : new LyricWordReplacements { Words = words };
         venue.Settings.SongControlStyle = SongControlStyle;
         venue.Settings.EstimatedWaitRounding = EstimatedWaitRounding;
         venue.Settings.EstimatedWaitGapSeconds = EstimatedWaitGapSeconds;
@@ -445,6 +464,15 @@ public class EditVenueModel
 
     /// <summary>The venue setting <paramref name="field"/> writes, or null for a field that is not one.</summary>
     public static string? SettingsKeyOf(string field) => SettingsKeys.GetValueOrDefault(field);
+
+    /// <summary>A word-list row is one word: the filter matches sung words one at a time, so a phrase
+    /// would never be found.</summary>
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var phrase = LyricWordReplacements.Select(w => w.Word.Trim()).FirstOrDefault(word => word.Any(char.IsWhiteSpace));
+        if (phrase is not null)
+            yield return new ValidationResult($"One word per row: \u201c{phrase}\u201d is more than one.", [nameof(LyricWordReplacements)]);
+    }
 
     /// <summary>Whether the layout puts <paramref name="item"/> anywhere on the screen.</summary>
     public bool Places(ScreenItem item) => Layout.Find(item).Slot != ScreenSlot.Off;
