@@ -270,6 +270,23 @@ test('songEnded_AfterASongLoadedOverAnAdStill_NoVenuePicture_PutsThePlaceholderB
     assert.deepEqual([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden], [true, null, false]);
 });
 
+// A page reloaded mid-ad is sent the venue's card and then the ad's still (the host's connect redraw).
+// The ad's end is a stop, whose fade puts the venue's picture back here, ahead of the host's copy: at no
+// step may the room read the placeholder ("KHost").
+test('songEnded_AStillAdEndsOnAPageReloadedMidAd_PutsTheVenuesPictureBackWithNoPlaceholder', () => {
+    const { chrome, elements } = chromePage();
+    const seen = [];
+    const look = () => seen.push([elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden]);
+
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+    look();
+    chrome.songEnded();
+    look();
+
+    assert.deepEqual(seen, [[false, 'ad.png', true], [false, 'venue.png', true]]);
+});
+
 test('hideStill_PictureGone_ForgetsItSoTheEmptyScreenIsThePlaceholder', () => {
     const { chrome, elements } = chromePage();
 

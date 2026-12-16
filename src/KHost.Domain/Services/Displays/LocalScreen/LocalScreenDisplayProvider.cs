@@ -910,6 +910,15 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
             {
                 case PlaybackProgram.AdStill still:
                     await _visualiser.TakeDownAsync();
+                    // A joiner (a page reloaded mid-ad) has never seen the venue's card, and the ad's
+                    // end puts that back on the page itself: with none held, the room read the
+                    // placeholder until the host's card landed. Sent first, the ad's still replaces it.
+                    if (cause == PictureCause.Connected)
+                    {
+                        // Never at the cost of the ad itself.
+                        try { await DrawIdleCardAsync(venue, onlyACard: true); }
+                        catch (Exception ex) { _logger.LogWarning(ex, "Could not send the venue's card behind the ad"); }
+                    }
                     await SendAsync(new ShowImageCommand { Url = still.ImageUrl, Scaling = still.Scaling, IsAd = true });
                     break;
 
@@ -936,13 +945,16 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     }
 
     /// <summary>The venue's card while nothing is playing, or a clear screen when it has none.</summary>
-    private async Task DrawIdleCardAsync(VenueRead read)
+    /// <param name="onlyACard">Sends nothing for a venue with no card, rather than the clear: a joiner
+    /// holds no picture already, and a clear would put the placeholder up under an ad's still.</param>
+    private async Task DrawIdleCardAsync(VenueRead read, bool onlyACard = false)
     {
         var venue = await read.VenueAsync();
 
         if (venue is null || await VenueBrandingImage.ReadAsync(venue, _services) is not { } branding)
         {
-            await SendAsync(new HideImageCommand());
+            if (!onlyACard)
+                await SendAsync(new HideImageCommand());
             return;
         }
 
