@@ -276,6 +276,13 @@ public partial class EditPlaylistDialog
 
     private static string? FieldSeconds(TimeSpan? value) => value?.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 
+    private static string FieldNumber(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    // Held as typed, not only at Save, so the box shows what will be stored.
+    private void SetNoRepeatCount(int value) => _noRepeatCount = Math.Clamp(value, 0, 50);
+
+    private void SetAdTriggerInterval(int value) => _adTriggerInterval = Math.Clamp(value, 1, MaxAdTriggerInterval);
+
     /// <summary>Focused a render late: the box does not exist until the one that revealed it.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

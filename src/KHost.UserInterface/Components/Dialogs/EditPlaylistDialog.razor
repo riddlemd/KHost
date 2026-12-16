@@ -27,7 +27,7 @@
 
             <div class="kh-venue-settings__row">
                 <label for="playlist-norepeat" class="kh-form-label">Don't repeat the last</label>
-                <input id="playlist-norepeat" type="number" class="kh-form-control" min="0" max="50" @bind="_noRepeatCount" />
+                <input id="playlist-norepeat" type="number" class="kh-form-control" min="0" max="50" @bind:get="_noRepeatCount" @bind:set="SetNoRepeatCount" />
             </div>
         </div>
 
@@ -52,7 +52,7 @@
                         <label for="playlist-interval" class="kh-form-label">
                             @(_adTrigger == AdTriggerMode.EveryNPerformances ? "Songs between ads" : "Minutes between ads")
                         </label>
-                        <input id="playlist-interval" type="number" class="kh-form-control" min="1" max="@MaxAdTriggerInterval" @bind="_adTriggerInterval" />
+                        <input id="playlist-interval" type="number" class="kh-form-control" min="1" max="@MaxAdTriggerInterval" @bind:get="_adTriggerInterval" @bind:set="SetAdTriggerInterval" />
                     </div>
                 }
 
@@ -121,8 +121,8 @@
                                             Sound from
                                             <input type="number" class="kh-form-control kh-playlist-dialog__start-input"
                                                    min="0" step="1" placeholder="0"
-                                                   value="@FieldSeconds(entry.AudioStart)"
-                                                   @onchange="e => SetAudioStart(index, e.Value?.ToString())" />
+                                                   @bind:get="FieldSeconds(entry.AudioStart)"
+                                                   @bind:set="(string? value) => SetAudioStart(index, value)" />
                                             sec
                                         </label>
                                     }
@@ -132,8 +132,8 @@
                                 {
                                     <td>
                                         <input type="number" class="kh-form-control kh-playlist-dialog__weight" min="0" max="@MaxWeight"
-                                               value="@entry.Weight"
-                                               @onchange="e => SetEntryWeight(index, e.Value?.ToString())" />
+                                               @bind:get="FieldNumber(entry.Weight)"
+                                               @bind:set="(string? value) => SetEntryWeight(index, value)" />
                                     </td>
                                 }
                                 @if (Purpose == PoolPurpose.Ads)
@@ -152,8 +152,8 @@
                                             <input type="number" class="kh-form-control kh-playlist-dialog__duration"
                                                    min="@MinAdDurationSeconds" max="@MaxAdDurationSeconds" step="1"
                                                    placeholder="@DescribeDefaultDuration(entry)"
-                                                   value="@FieldSeconds(entry.Duration)"
-                                                   @onchange="e => SetEntryDuration(index, e.Value?.ToString())" />
+                                                   @bind:get="FieldSeconds(entry.Duration)"
+                                                   @bind:set="(string? value) => SetEntryDuration(index, value)" />
                                         }
                                     </td>
                                 }
