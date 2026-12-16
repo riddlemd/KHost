@@ -32,6 +32,11 @@ public interface IScreenServer
     /// <param name="command">One of the <see cref="ScreenCommandBase"/> types; nothing else can be
     /// sent.</param>
     Task BroadcastCommandAsync(IScreenCommand command);
+
+    /// <summary>Sends <paramref name="command"/> to the screen registered as <paramref name="screenId"/>
+    /// only.</summary>
+    /// <returns>Whether it went out: false when no screen of that name has finished registering.</returns>
+    Task<bool> SendCommandAsync(string screenId, IScreenCommand command);
 }
 
 /// <summary>One registered screen, as <see cref="IScreenServer"/> sees it.</summary>

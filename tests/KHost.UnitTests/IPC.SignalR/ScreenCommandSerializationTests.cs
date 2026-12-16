@@ -94,6 +94,7 @@ public class ScreenCommandSerializationTests
             NextSingerNameSize = "large",
         },
         [nameof(HideNextSingerCommand)] = new HideNextSingerCommand(),
+        [nameof(CloseWindowCommand)] = new CloseWindowCommand(),
         [nameof(ShowNextSingerCommand)] = new ShowNextSingerCommand
         {
             Singer = "Ada",

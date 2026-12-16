@@ -301,7 +301,17 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
         await Task.WhenAll(snapshot.Select(conn => SendToAsync(conn, command)));
     }
 
-    private async Task SendToAsync(ScreenConnection connection, IScreenCommand command)
+    public async Task<bool> SendCommandAsync(string screenId, IScreenCommand command)
+    {
+        List<ScreenConnection> matching;
+        lock (_lock) { matching = [.. _connections.Values.Where(c => c.ScreenId == screenId)]; }
+
+        var sent = await Task.WhenAll(matching.Select(conn => SendToAsync(conn, command)));
+        return sent.Any(went => went);
+    }
+
+    /// <returns>False for a screen still mid-handshake (or whose session ended), which is skipped.</returns>
+    private async Task<bool> SendToAsync(ScreenConnection connection, IScreenCommand command)
     {
         var payload = ScreenIpcSerializer.SerializeCommand(Reachable(command, connection));
 
@@ -314,7 +324,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
                 session = found;
         }
 
-        if (session is null) return;
+        if (session is null) return false;
 
         // Numbering and delivery are one step: splitting them lets two commands overtake and lose the loser.
         // Held per screen, not shared, so one slow screen doesn't block anybody else's queue.
@@ -322,7 +332,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
         try
         {
             // Re-read under the gate: a queued command may have outlived its session.
-            if (session.Key is not { } key) return;
+            if (session.Key is not { } key) return false;
 
             var seq = ++session.OutboundSeq;
 
@@ -330,6 +340,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
                 connection.ScreenId, seq, payload, ScreenMessageAuth.Sign(key, session.Nonce, seq, payload));
 
             await _hubContext.Clients.Client(connection.ConnectionId).SendAsync(ScreenClientMethods.ReceiveCommand, envelope.ToJson());
+            return true;
         }
         finally { session.SendGate.Release(); }
     }

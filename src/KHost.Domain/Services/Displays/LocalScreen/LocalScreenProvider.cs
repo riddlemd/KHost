@@ -26,12 +26,26 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
     private readonly ILogger<LocalScreenProvider> _logger;
     private readonly ConcurrentDictionary<string, Process> _processes = new();
 
-    public LocalScreenProvider(IOptions<ServiceOptions> options, IScreenKeyStore keyStore, ILogger<LocalScreenProvider> logger)
+    private readonly IScreenServer? _screens;
+
+    public LocalScreenProvider(IOptions<ServiceOptions> options, IScreenKeyStore keyStore, ILogger<LocalScreenProvider> logger,
+        IScreenServer? screens = null)
     {
         _options = options.Value;
         _keyStore = keyStore;
         _logger = logger;
+        _screens = screens;
     }
+
+    /// <summary>The longest the host waits for its "close your window" to go out.</summary>
+    internal TimeSpan AskTimeout { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long screens that were asked get to close their windows, all at once, before the
+    /// rest are killed.</summary>
+    internal TimeSpan QuitGrace { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>Ends a screen that would not close; a test watches it.</summary>
+    internal Action<Process> Kill { get; init; } = process => process.Kill(entireProcessTree: true);
 
     public string Name => "Local";
 
@@ -50,7 +64,7 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         // would hold the key this launch overwrites, retry a refused registration all night, and be
         // out of reach of CloseSpawnedScreens.
         if (_processes.TryRemove(screenId, out var earlier))
-            Close(screenId, earlier);
+            Close([(screenId, earlier)]);
 
         _logger.LogInformation("Launching local screen '{ScreenId}' via {ExePath}", screenId, exePath);
 
@@ -78,17 +92,22 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         return Task.CompletedTask;
     }
 
-    /// <summary>Kills the processes this provider started, not by asking them to quit over IPC.</summary>
-    /// <remarks>A hub message would also reach screens running on other machines.</remarks>
+    /// <summary>Closes the screens this provider started: asked by name to close their windows, then
+    /// killed if still running.</summary>
+    /// <remarks>Asked by name, never by a broadcast, which would also reach screens running on other
+    /// machines.</remarks>
     public void CloseSpawnedScreens()
     {
         // Take each screen out of the map as it is handled, so running this on the way down and
         // again on disposal does the work once.
+        var screens = new List<(string ScreenId, Process Process)>();
         foreach (var screenId in _processes.Keys)
         {
             if (_processes.TryRemove(screenId, out var process))
-                Close(screenId, process);
+                screens.Add((screenId, process));
         }
+
+        Close(screens);
     }
 
     public void Dispose() => CloseSpawnedScreens();
@@ -142,31 +161,108 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         process.Dispose();
     }
 
-    /// <summary>Kills a screen already taken out of the map, and revokes its key.</summary>
-    private void Close(string screenId, Process process)
+    /// <summary>Closes screens already taken out of the map, and revokes their keys.</summary>
+    /// <remarks>Each is first asked to close its window, which ends it as its close button would: macOS
+    /// removes the copy of the app it made at launch only after a normal exit, so a killed screen left
+    /// about 300 MB behind every time (#23). Nothing here may hold the host up (it runs as KHost quits,
+    /// and on a relaunch): the asks get <see cref="AskTimeout"/>, the screens that were asked share one
+    /// <see cref="QuitGrace"/>, and whatever is still running then is killed as before.</remarks>
+    private void Close(IReadOnlyList<(string ScreenId, Process Process)> screens)
     {
-        // The key dies with the screen it was for: a relaunch mints a fresh one, and a lingering
-        // file is one more thing that could authenticate something we are no longer running.
-        _keyStore.Revoke(screenId);
-
         try
         {
-            if (!process.HasExited)
-            {
+            var running = screens.Where(s => !HasExited(s.Process)).ToList();
+            foreach (var (screenId, _) in running)
                 _logger.LogInformation("Closing local screen '{ScreenId}'", screenId);
-                process.Kill(entireProcessTree: true);
-                process.WaitForExit(ExitGraceMilliseconds);
+
+            var asked = AskToClose([.. running.Select(s => s.ScreenId)]);
+
+            var grace = Stopwatch.StartNew();
+            foreach (var (_, process) in running.Where(s => asked.Contains(s.ScreenId)))
+            {
+                var left = QuitGrace - grace.Elapsed;
+                if (left <= TimeSpan.Zero) break;
+                WaitForExit(process, left);
             }
+
+            foreach (var (screenId, process) in running)
+            {
+                if (HasExited(process)) continue;
+
+                if (asked.Contains(screenId))
+                    _logger.LogWarning("Local screen '{ScreenId}' did not close when asked; killing it", screenId);
+
+                KillAndWait(screenId, process);
+            }
+        }
+        finally
+        {
+            // The key dies with the screen it was for: a relaunch mints a fresh one, and a lingering
+            // file is one more thing that could authenticate something we are no longer running.
+            foreach (var (screenId, process) in screens)
+            {
+                _keyStore.Revoke(screenId);
+                process.Dispose();
+            }
+        }
+    }
+
+    /// <summary>Sends "close your window" to each screen, waiting at most <see cref="AskTimeout"/>.</summary>
+    /// <returns>The screens the ask reached. One not connected (still starting, link down) or whose send
+    /// failed or ran out of time is not waited on.</returns>
+    private HashSet<string> AskToClose(IReadOnlyList<string> screenIds)
+    {
+        var asked = new HashSet<string>();
+        if (_screens is not { } server || screenIds.Count == 0)
+            return asked;
+
+        // Task.Run: a send that blocks before its first await must not hold this thread either.
+        var sends = screenIds.ToDictionary(id => id, id => Task.Run(() => server.SendCommandAsync(id, new CloseWindowCommand())));
+
+        try { Task.WaitAll([.. sends.Values], AskTimeout); }
+        catch (Exception ex) { _logger.LogDebug(ex, "Could not ask every local screen to close"); }
+
+        foreach (var (screenId, send) in sends)
+        {
+            if (send.IsCompletedSuccessfully && send.Result)
+            {
+                asked.Add(screenId);
+                _logger.LogInformation("Asked local screen '{ScreenId}' to close its window", screenId);
+            }
+            else if (send.IsCompletedSuccessfully)
+                _logger.LogInformation("Local screen '{ScreenId}' is not connected to ask; closing it outright", screenId);
+            else
+                _logger.LogWarning(send.Exception, "Could not ask local screen '{ScreenId}' to close ({Outcome}); closing it outright",
+                    screenId, send.IsCompleted ? "failed" : "no answer in time");
+        }
+
+        return asked;
+    }
+
+    private void KillAndWait(string screenId, Process process)
+    {
+        try
+        {
+            Kill(process);
+            process.WaitForExit(ExitGraceMilliseconds);
         }
         catch (Exception ex)
         {
             // A screen that will not die must not hold the host's shutdown open.
             _logger.LogWarning(ex, "Could not close local screen '{ScreenId}'", screenId);
         }
-        finally
-        {
-            process.Dispose();
-        }
+    }
+
+    private static bool HasExited(Process process)
+    {
+        try { return process.HasExited; }
+        catch (InvalidOperationException) { return true; }
+    }
+
+    private static void WaitForExit(Process process, TimeSpan timeout)
+    {
+        try { process.WaitForExit(timeout); }
+        catch (InvalidOperationException) { }
     }
 
     private string ResolvedExePath =>

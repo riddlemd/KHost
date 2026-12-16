@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using KHost.Domain.Services.Displays.LocalScreen;
+using KHost.IPC.SignalR.Contracts;
 
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 
@@ -151,6 +152,147 @@ public class LocalScreenProviderTests
         provider.CloseSpawnedScreens();
 
         AssertGone(pid);
+    }
+
+    // --- asked to close its window first (#23): macOS removes the copy of the app it made at launch
+    //     only when the app exits normally, so a killed screen left about 300 MB behind every time.
+    //     None of it may hold the console up: every step has a bound, and the kill still follows.
+
+    [Fact]
+    public void CloseSpawnedScreens_AsksTheScreenToCloseItsWindow()
+    {
+        var screens = Substitute.For<IScreenServer>();
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
+        var provider = AskingProvider(screens, []);
+        var screen = StartLongLivedProcess();
+        var pid = screen.Id;
+        provider.Track("Screen 1", screen);
+
+        provider.CloseSpawnedScreens();
+
+        screens.Received(1).SendCommandAsync("Screen 1", Arg.Any<CloseWindowCommand>());
+        AssertGone(pid);
+    }
+
+    [Fact]
+    public void CloseSpawnedScreens_AScreenThatClosesWhenAsked_IsNotKilled()
+    {
+        var screens = Substitute.For<IScreenServer>();
+        var killed = new List<int>();
+        var provider = AskingProvider(screens, killed);
+        var screen = StartLongLivedProcess();
+        var pid = screen.Id;
+        // The screen closing its own window, as the real one does on the command.
+        screens.SendCommandAsync("Screen 1", Arg.Any<IScreenCommand>())
+            .Returns(_ => { using var self = Process.GetProcessById(pid); self.Kill(); return true; });
+        provider.Track("Screen 1", screen);
+
+        provider.CloseSpawnedScreens();
+
+        AssertGone(pid);
+        Assert.Empty(killed);
+    }
+
+    [Fact]
+    public void CloseSpawnedScreens_AScreenThatStaysOpen_IsKilledOnceTheGraceIsUp()
+    {
+        var screens = Substitute.For<IScreenServer>();
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
+        var killed = new List<int>();
+        var provider = AskingProvider(screens, killed);
+        var screen = StartLongLivedProcess();
+        var pid = screen.Id;
+        provider.Track("Screen 1", screen);
+
+        var clock = Stopwatch.StartNew();
+        provider.CloseSpawnedScreens();
+        clock.Stop();
+
+        AssertGone(pid);
+        Assert.Equal([pid], killed);
+        Assert.InRange(clock.Elapsed, Grace * 0.9, Grace + TimeSpan.FromSeconds(2.5));
+    }
+
+    [Fact]
+    public void CloseSpawnedScreens_ASendThatNeverFinishes_CannotHoldItUp()
+    {
+        var screens = Substitute.For<IScreenServer>();
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(new TaskCompletionSource<bool>().Task);
+        var killed = new List<int>();
+        var provider = AskingProvider(screens, killed);
+        var screen = StartLongLivedProcess();
+        var pid = screen.Id;
+        provider.Track("Screen 1", screen);
+
+        var clock = Stopwatch.StartNew();
+        provider.CloseSpawnedScreens();
+        clock.Stop();
+
+        AssertGone(pid);
+        Assert.Equal([pid], killed);
+        Assert.True(clock.Elapsed < Ask + TimeSpan.FromSeconds(2.5), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
+    public void CloseSpawnedScreens_ASendThatThrows_StillKillsTheScreen()
+    {
+        var screens = Substitute.For<IScreenServer>();
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>())
+            .Returns(Task.FromException<bool>(new InvalidOperationException("hub gone")));
+        var killed = new List<int>();
+        var provider = AskingProvider(screens, killed);
+        var screen = StartLongLivedProcess();
+        var pid = screen.Id;
+        provider.Track("Screen 1", screen);
+
+        provider.CloseSpawnedScreens();
+
+        AssertGone(pid);
+        Assert.Equal([pid], killed);
+    }
+
+    [Fact]
+    public void CloseSpawnedScreens_AScreenNotYetConnected_IsKilledWithoutWaiting()
+    {
+        var screens = Substitute.For<IScreenServer>();
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(false);
+        var killed = new List<int>();
+        var provider = AskingProvider(screens, killed);
+        var screen = StartLongLivedProcess();
+        var pid = screen.Id;
+        provider.Track("Screen 1", screen);
+
+        var clock = Stopwatch.StartNew();
+        provider.CloseSpawnedScreens();
+        clock.Stop();
+
+        AssertGone(pid);
+        Assert.Equal([pid], killed);
+        Assert.True(clock.Elapsed < Grace, $"waited {clock.Elapsed} for a screen that was never asked");
+    }
+
+    [Fact]
+    public void CloseSpawnedScreens_SeveralScreensStayingOpen_ShareOneGrace()
+    {
+        var screens = Substitute.For<IScreenServer>();
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
+        var killed = new List<int>();
+        var provider = AskingProvider(screens, killed);
+        var pids = new List<int>();
+        for (var i = 1; i <= 3; i++)
+        {
+            var screen = StartLongLivedProcess();
+            pids.Add(screen.Id);
+            provider.Track($"Screen {i}", screen);
+        }
+
+        var clock = Stopwatch.StartNew();
+        provider.CloseSpawnedScreens();
+        clock.Stop();
+
+        foreach (var pid in pids) AssertGone(pid);
+        Assert.Equal(3, killed.Count);
+        Assert.True(clock.Elapsed < Grace * 2, $"took {clock.Elapsed}: the screens waited one after another");
     }
 
     [Fact]
@@ -346,6 +488,22 @@ public class LocalScreenProviderTests
             Options.Create(new LocalScreenProvider.ServiceOptions { ExePath = exePath }),
             keys ?? new NoOpKeyStore(),
             NullLogger<LocalScreenProvider>.Instance);
+
+    // Short bounds keep these quick; the shipped ones are 1 s and 3 s.
+    private static readonly TimeSpan Ask = TimeSpan.FromMilliseconds(300);
+    private static readonly TimeSpan Grace = TimeSpan.FromMilliseconds(800);
+
+    private static LocalScreenProvider AskingProvider(IScreenServer screens, List<int> killed)
+        => new(
+            Options.Create(new LocalScreenProvider.ServiceOptions()),
+            new NoOpKeyStore(),
+            NullLogger<LocalScreenProvider>.Instance,
+            screens)
+        {
+            AskTimeout = Ask,
+            QuitGrace = Grace,
+            Kill = process => { killed.Add(process.Id); process.Kill(entireProcessTree: true); },
+        };
 
     /// <summary>Remembers which screens hold a key: provisioned and not yet revoked.</summary>
     private sealed class RecordingKeyStore : KHost.IPC.SignalR.Contracts.IScreenKeyStore
