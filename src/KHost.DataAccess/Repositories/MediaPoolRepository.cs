@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Contexts;
 using Microsoft.EntityFrameworkCore;
@@ -89,6 +90,35 @@ internal class MediaPoolRepository : BaseSearchableRepository<MediaPool, MediaPo
         }
 
         Logger.LogDebug("Updated MediaPool {EntityId}", entity.Id);
+    }
+
+    /// <summary>Refuses a playlist another playlist contains, naming those playlists.</summary>
+    /// <remarks>The nested line's foreign key is Restrict, so the delete would fail anyway, but as a
+    /// raw <see cref="DbUpdateException"/> the console can only call unexpected.</remarks>
+    public override async Task<bool> DeleteAsync(Guid id)
+    {
+        using (var context = await ContextFactory.CreateDbContextAsync())
+        {
+            var holders = await context.MediaPoolEntries
+                .Where(e => e.ChildPoolId == id)
+                .Join(context.MediaPools, e => e.MediaPoolId, p => p.Id, (_, p) => p.Name)
+                .Distinct()
+                .OrderBy(name => name)
+                .ToListAsync();
+
+            if (holders.Count > 0)
+            {
+                var name = await context.MediaPools.Where(p => p.Id == id).Select(p => p.Name).FirstAsync();
+                var inside = string.Join(" and ", holders.Select(h => $"“{h}”"));
+                var playlist = holders.Count == 1 ? "playlist" : "playlists";
+                throw Refused(new KHostException(
+                    $"“{name}” is inside the {playlist} {inside}, so it was not deleted.",
+                    $"Take it out of {inside} first.",
+                    "KH-PLAYLIST-IN-USE"));
+            }
+        }
+
+        return await base.DeleteAsync(id);
     }
 
     public async Task ReplaceEntriesAsync(Guid poolId, IReadOnlyList<MediaPoolEntry> entries)
