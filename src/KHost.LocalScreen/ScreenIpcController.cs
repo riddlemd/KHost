@@ -14,6 +14,9 @@ internal sealed class ScreenIpcController : IAsyncDisposable
     // Serialized so a load settles before a following Play, rather than racing on the page.
     private readonly SemaphoreSlim _commandGate = new(1, 1);
 
+    /// <summary>Set as the screen closes; see <see cref="OnCommandReceived"/>.</summary>
+    private bool _disposed;
+
     /// <summary>Long enough to ride out the first couple of automatic reconnect attempts.</summary>
     /// <remarks>Those recover in seconds; blanking on every blip is worse than a short wait.</remarks>
     private static readonly TimeSpan HostLostGrace = TimeSpan.FromSeconds(5);
@@ -153,8 +156,19 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         await _commandGate.WaitAsync();
         try
         {
+            // The window has closed: a command that waited out the close has nothing left to drive.
+            if (Volatile.Read(ref _disposed))
+            {
+                _logger.LogDebug("{Type} arrived as the screen closed; dropped", e.Command.GetType().Name);
+                return;
+            }
+
             _logger.LogInformation("Command received: {CommandType}", e.Command.GetType().Name);
             await ExecuteCommandAsync(e.Command);
+        }
+        catch (ObjectDisposedException ex) when (Volatile.Read(ref _disposed))
+        {
+            _logger.LogDebug(ex, "{Type} was cut short by the screen closing", e.Command.GetType().Name);
         }
         catch (Exception ex) { _logger.LogError(ex, "Error executing {Type}", e.Command.GetType().Name); }
         finally { _commandGate.Release(); }
@@ -370,6 +384,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Volatile.Write(ref _disposed, true);
         _client.CommandReceived -= OnCommandReceived;
         _client.StateChanged -= OnClientStateChanged;
 
@@ -383,7 +398,10 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         _player.BackgroundEnded -= OnBackgroundEnded;
         await _client.DisconnectAsync();
         if (_client is IAsyncDisposable disposable) await disposable.DisposeAsync();
-        _commandGate.Dispose();
+        // _commandGate is left undisposed on purpose: a command still inside it, or queued behind
+        // it, releases it after this, and an async void throwing ObjectDisposedException ends the
+        // process instead of letting it exit cleanly. A SemaphoreSlim whose wait handle is never
+        // read holds nothing that needs disposing.
         _pendingGate.Dispose();
     }
 }
