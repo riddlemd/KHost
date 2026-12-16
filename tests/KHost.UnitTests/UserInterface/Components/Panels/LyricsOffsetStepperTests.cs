@@ -53,6 +53,7 @@ public class LyricsOffsetStepperTests : BunitContext
         Services.AddSingleton(_flash);
         Services.AddSingleton(_venues);
         Services.AddSingleton<IMessageBroker>(_broker);
+        Services.AddScoped<KHost.UserInterface.Services.SelectedVenueChanges>();
     }
 
     private IRenderedComponent<LyricsOffsetStepper> RenderStepper(bool songHasTimedLyrics = true)

@@ -32,6 +32,7 @@ public class ColorBlindLyricsToggleTests : BunitContext
         Services.AddSingleton(_venues);
         Services.AddSingleton(_flash);
         Services.AddSingleton<IMessageBroker>(_broker);
+        Services.AddScoped<KHost.UserInterface.Services.SelectedVenueChanges>();
     }
 
     [Theory]

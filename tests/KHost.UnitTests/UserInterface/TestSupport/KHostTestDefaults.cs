@@ -98,6 +98,10 @@ internal static class KHostTestDefaults
         // testing venues registers its own.
         context.Services.AddSingleton(Substitute.For<IVenuesService>());
 
+        // The real per-window share of the selected venue's reading, over whichever venues service
+        // the fixture registers.
+        context.Services.AddScoped<SelectedVenueChanges>();
+
         // No media provider loaded: Edit Venue's Default search mode lists only "Remember". A fixture
         // testing search registers its own.
         var search = Substitute.For<IMediaSearchService>();

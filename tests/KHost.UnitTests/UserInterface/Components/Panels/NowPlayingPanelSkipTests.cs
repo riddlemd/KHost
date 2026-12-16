@@ -117,6 +117,23 @@ public class NowPlayingPanelSkipTests : BunitContext
             Assert.Equal("Skip Ann: move them to the end of the queue", panel.Find(SkipSelector).GetAttribute("title")));
     }
 
+    /// <summary>Another venue or host picked, or the venue saved: the title follows the new distance.</summary>
+    [Fact]
+    public async Task Title_FollowsAVenueChange()
+    {
+        _queue.Users.Returns([_ann, _bob, _cy]);
+        var panel = Render<NowPlayingPanel>();
+        panel.WaitForAssertion(() =>
+            Assert.Equal("Skip Ann: move them to the end of the queue", panel.Find(SkipSelector).GetAttribute("title")));
+
+        _venue.Settings.SkipSingerPlaces = 2;
+        await Services.GetRequiredService<KHost.Abstractions.Messaging.IMessageBroker>()
+            .PublishAsync(new KHost.Abstractions.Messaging.Messages.SelectedVenueChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+
+        panel.WaitForAssertion(() =>
+            Assert.Equal("Skip Ann: move them down 2 places", panel.Find(SkipSelector).GetAttribute("title")), TimeSpan.FromSeconds(5));
+    }
+
     /// <summary>They are no longer next, so the card naming them comes down.</summary>
     [Fact]
     public void CardUp_SkipTakesItDown()

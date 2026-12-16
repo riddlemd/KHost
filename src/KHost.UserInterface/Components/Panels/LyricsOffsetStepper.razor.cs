@@ -26,6 +26,7 @@ public partial class LyricsOffsetStepper : IDisposable
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IVenuesService Venues { get; set; } = default!;
+    [Inject] private SelectedVenueChanges VenueChanges { get; set; } = default!;
     [Inject] private ILogger<LyricsOffsetStepper> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
@@ -52,24 +53,31 @@ public partial class LyricsOffsetStepper : IDisposable
     {
         // The offset moved, by a save here or in Edit Venue, or another venue was selected.
         _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
+        _subscriptions.Add(VenueChanges.Subscribe(venue => InvokeAsync(() => Reshow(venue)).LogFailures(Logger)));
 
         await ReadSavedAsync();
     }
 
     private async Task RereadAsync()
     {
+        if (_saveLock.CurrentCount == 0) return;
+
+        Reshow(await Venues.ReadSelectedVenueAsync());
+    }
+
+    private void Reshow(Venue? venue)
+    {
         // A burst still saving keeps its own newest value rather than jumping back to an older save.
         if (_saveLock.CurrentCount == 0) return;
 
-        await ReadSavedAsync();
+        Show(venue);
         StateHasChanged();
     }
 
-    private async Task ReadSavedAsync()
-    {
-        var venue = await Venues.ReadSelectedVenueAsync();
+    private async Task ReadSavedAsync() => Show(await Venues.ReadSelectedVenueAsync());
 
+    private void Show(Venue? venue)
+    {
         // With no venue there is nowhere to keep an offset.
         _shown = venue is not null && (AppSettings.Current?.ShowLyricsOffsetControl ?? false);
         _offset = LyricsOffset.ClampMilliseconds(venue?.Settings.LyricsOffsetMilliseconds ?? 0);

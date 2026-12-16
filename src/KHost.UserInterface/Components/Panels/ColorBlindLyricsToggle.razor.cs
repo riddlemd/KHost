@@ -2,6 +2,7 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
@@ -16,6 +17,7 @@ public partial class ColorBlindLyricsToggle : IDisposable
     [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private SelectedVenueChanges VenueChanges { get; set; } = default!;
     [Inject] private ILogger<ColorBlindLyricsToggle> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
@@ -34,23 +36,29 @@ public partial class ColorBlindLyricsToggle : IDisposable
     {
         // The words changed (a save here or in Edit Venue), or another venue or host was picked.
         _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
+        _subscriptions.Add(VenueChanges.Subscribe(venue => InvokeAsync(() => Reshow(venue)).LogFailures(Logger)));
 
-        await ReadSavedAsync();
+        Show(await Venues.ReadSelectedVenueAsync());
     }
 
     private async Task RereadAsync()
     {
+        if (_saving) return;
+
+        Reshow(await Venues.ReadSelectedVenueAsync());
+    }
+
+    private void Reshow(Venue? venue)
+    {
         // A save in flight shows its own value rather than one read halfway through it.
         if (_saving) return;
 
-        await ReadSavedAsync();
+        Show(venue);
         StateHasChanged();
     }
 
-    private async Task ReadSavedAsync()
+    private void Show(Venue? venue)
     {
-        var venue = await Venues.ReadSelectedVenueAsync();
         _hasVenue = venue is not null;
         _on = venue?.Settings.ColorBlindFriendlyLyrics == true;
     }

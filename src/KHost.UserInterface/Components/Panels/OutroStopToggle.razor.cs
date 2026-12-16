@@ -1,5 +1,4 @@
 using KHost.Abstractions.Messaging;
-using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Hosts;
@@ -18,7 +17,7 @@ public partial class OutroStopToggle : IDisposable
 {
     [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IHostsService Hosts { get; set; } = default!;
-    [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private SelectedVenueChanges VenueChanges { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private ILogger<OutroStopToggle> Logger { get; set; } = default!;
 
@@ -39,24 +38,18 @@ public partial class OutroStopToggle : IDisposable
     protected override async Task OnInitializedAsync()
     {
         // Saved here, in Edit Venue or on another console, or another venue or host picked.
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
+        _subscriptions.Add(VenueChanges.Subscribe(venue => InvokeAsync(() => Reshow(venue?.Settings)).LogFailures(Logger)));
 
-        await ReadAsync();
+        Show((await Venues.ReadSelectedVenueAsync())?.Settings);
     }
 
-    private async Task RereadAsync()
+    private void Reshow(Venue.VenueSettings? settings)
     {
         // A save in flight shows its own value rather than one read halfway through it.
         if (_saving) return;
 
-        await ReadAsync();
-        StateHasChanged();
-    }
-
-    private async Task ReadAsync()
-    {
-        var settings = (await Venues.ReadSelectedVenueAsync())?.Settings;
         Show(settings);
+        StateHasChanged();
     }
 
     private void Show(Venue.VenueSettings? settings)
