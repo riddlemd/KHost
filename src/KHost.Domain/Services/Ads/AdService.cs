@@ -19,7 +19,12 @@ public class AdService : BaseService, IAdService, IDisposable
         public TimeSpan DefaultDuration { get; set; } = TimeSpan.FromSeconds(10);
     }
 
+    // Two locks, so playback can call back in while an ad starts. _lock guards the counters and is
+    // never held across playback; _starting lets one ad start at a time (the pick, then PlayAdAsync).
+    // Playback may end a song inside PlayAdAsync and wait for the gap's handler, and asks the
+    // forecast on its own clock: neither may wait on _starting, or each waits for the other forever.
     private readonly SemaphoreSlim _lock = new(1, 1);
+    private readonly SemaphoreSlim _starting = new(1, 1);
     private readonly SubscriptionSet _subscriptions = new();
     private readonly IMessageBroker _broker;
     private readonly IPlaybackService _playback;
@@ -83,7 +88,8 @@ public class AdService : BaseService, IAdService, IDisposable
 
     public async Task<bool> PlayNowAsync(CancellationToken cancellationToken = default)
     {
-        await _lock.WaitAsync(cancellationToken);
+        // Waits its turn: a second press while an ad starts plays after it, as before.
+        await _starting.WaitAsync(cancellationToken);
         try
         {
             var (venue, pool) = await ReadActiveAsync();
@@ -98,7 +104,7 @@ public class AdService : BaseService, IAdService, IDisposable
         }
         finally
         {
-            _lock.Release();
+            _starting.Release();
         }
     }
 
@@ -107,6 +113,7 @@ public class AdService : BaseService, IAdService, IDisposable
         _playback.PerformanceEnded -= OnPerformanceEnded;
         _subscriptions.Dispose();
         _lock.Dispose();
+        _starting.Dispose();
 
         GC.SuppressFinalize(this);
     }
@@ -117,6 +124,42 @@ public class AdService : BaseService, IAdService, IDisposable
         => e.Fill(HandlePerformanceEndedAsync());
 
     internal async Task HandlePerformanceEndedAsync()
+    {
+        try
+        {
+            var (venue, pool, due) = await CountTheGapAsync();
+
+            if (venue is null || pool is null || !due)
+                return;
+
+            // Never waited for: an ad already starting may be the very call that is waiting for
+            // this gap (playback ended a song inside its PlayAdAsync). That ad fills the gap; if it
+            // fails, the slot is still due and the next gap tries again.
+            if (!await _starting.WaitAsync(TimeSpan.Zero))
+            {
+                Logger.LogInformation("No ad played after the performance: another ad is starting");
+                _broker.Announce(new AdsChanged());
+                return;
+            }
+
+            try
+            {
+                await PlayFromAsync(venue, pool);
+            }
+            finally
+            {
+                _starting.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            // Never fatal: a broken ad must not stop the queue moving on to the next singer.
+            Logger.LogError(ex, "Failed to play an ad after a performance");
+        }
+    }
+
+    /// <summary>Counts the song that just ended; says whether its gap takes an ad.</summary>
+    private async Task<(Venue? Venue, MediaPool? Pool, bool Due)> CountTheGapAsync()
     {
         await _lock.WaitAsync();
         try
@@ -129,7 +172,7 @@ public class AdService : BaseService, IAdService, IDisposable
             {
                 IsConfigured = false;
                 _broker.Announce(new AdsChanged());
-                return;
+                return (venue, pool, false);
             }
 
             IsConfigured = true;
@@ -137,15 +180,10 @@ public class AdService : BaseService, IAdService, IDisposable
             if (!await IsDueAsync(pool))
             {
                 _broker.Announce(new AdsChanged());
-                return;
+                return (venue, pool, false);
             }
 
-            await PlayFromAsync(venue, pool);
-        }
-        catch (Exception ex)
-        {
-            // Never fatal: a broken ad must not stop the queue moving on to the next singer.
-            Logger.LogError(ex, "Failed to play an ad after a performance");
+            return (venue, pool, true);
         }
         finally
         {
@@ -228,7 +266,7 @@ public class AdService : BaseService, IAdService, IDisposable
         return (venue, await _pools.ReadWithEntriesAsync(poolId));
     }
 
-    /// <summary>Caller holds the lock.</summary>
+    /// <summary>Caller holds <see cref="_starting"/>; <see cref="_lock"/> is not held across playback.</summary>
     private async Task<bool> PlayFromAsync(Venue venue, MediaPool pool)
     {
         // Asked before choosing: choosing moves the playlist on, so a refusal after it would
@@ -266,8 +304,16 @@ public class AdService : BaseService, IAdService, IDisposable
         if (!await _playback.PlayAdAsync(ad))
             return false;
 
-        PerformancesSinceLastAd = 0;
-        LastAdAtUtc = _time.GetUtcNow();
+        await _lock.WaitAsync();
+        try
+        {
+            PerformancesSinceLastAd = 0;
+            LastAdAtUtc = _time.GetUtcNow();
+        }
+        finally
+        {
+            _lock.Release();
+        }
 
         Logger.LogInformation("Ad playing from playlist {PoolId}", pool.Id);
 

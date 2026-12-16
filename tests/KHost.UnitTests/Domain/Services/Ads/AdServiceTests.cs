@@ -827,4 +827,92 @@ public class AdServiceTests : IDisposable
 
         await filled.WaitAsync(TimeSpan.FromSeconds(5));
     }
+
+    // --- an ad starting must never hold up playback calling back in (audit ads #2 case c) ---
+
+    /// <summary>Playback can end a song while the ad is starting (a load slipped in and the ad then
+    /// failed): it raises PerformanceEnded and waits for the gap to be filled before PlayAdAsync
+    /// returns. The gap's handler must not wait for the ad that is waiting for it.</summary>
+    [Fact]
+    public async Task PlayNowAsync_PlaybackEndsASongWhileTheAdStarts_NeitherWaitsForTheOther()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNPerformances, interval: 1);
+        var calls = 0;
+        _playback.PlayAdAsync(Arg.Any<AdPlayback>()).Returns(async _ =>
+        {
+            if (Interlocked.Increment(ref calls) > 1)
+                return true;
+
+            // What EndedAsync does: raise the event, then await whatever the gap registered.
+            var gap = new PerformanceEndedEventArgs();
+            _playback.PerformanceEnded += Raise.EventWith(gap);
+            await gap.WhenFilledAsync();
+            return false;
+        });
+
+        var pressed = _service.PlayNowAsync();
+
+        Assert.False(await pressed.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        // The song still counted, and the slot is still due: the ad starting failed.
+        Assert.Equal(1, _service.PerformancesSinceLastAd);
+
+        // And the button works afterwards.
+        Assert.True(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(0, _service.PerformancesSinceLastAd);
+    }
+
+    /// <summary>The crossfade forecast is asked by playback, which may be inside the ad's start.</summary>
+    [Fact]
+    public async Task Forecast_AskedWhileAnAdIsStarting_AnswersWithoutWaitingForIt()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNPerformances, interval: 3);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playback.PlayAdAsync(Arg.Any<AdPlayback>()).Returns(_ =>
+        {
+            started.TrySetResult();
+            return finish.Task;
+        });
+
+        var pressed = _service.PlayNowAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()).WaitAsync(TimeSpan.FromSeconds(5)));
+
+        finish.SetResult(true);
+        Assert.True(await pressed.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    /// <summary>Two presses at once take turns: the second picks only after the first ad has
+    /// started, so the playlist moves on once per ad and the counters reset once per ad.</summary>
+    [Fact]
+    public async Task PlayNowAsync_TwoPressesAtOnce_TakeTurnsOverThePick()
+    {
+        ConfigureVenue(AdTriggerMode.HostOnly);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        _playback.PlayAdAsync(Arg.Any<AdPlayback>()).Returns(_ =>
+        {
+            if (Interlocked.Increment(ref calls) > 1)
+                return Task.FromResult(true);
+
+            started.TrySetResult();
+            return finish.Task;
+        });
+
+        var first = _service.PlayNowAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var second = _service.PlayNowAsync();
+        await Task.Delay(100);
+
+        Assert.False(second.IsCompleted);
+        await _pools.Received(1).SelectNextAsync(_poolId, Arg.Any<Guid?>());
+
+        finish.SetResult(true);
+        Assert.True(await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(5)));
+        await _pools.Received(2).SelectNextAsync(_poolId, Arg.Any<Guid?>());
+    }
 }
