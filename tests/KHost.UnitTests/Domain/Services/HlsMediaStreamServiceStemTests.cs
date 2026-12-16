@@ -41,7 +41,7 @@ public class HlsMediaStreamServiceStemTests : IDisposable
         var arguments = HlsArguments.BuildStemArguments(Stems, TimeSpan.Zero, 0, 0, 2);
 
         Assert.StartsWith(
-            "-hide_banner -loglevel error -i \"/s/music.ogg\" -i \"/s/lead.ogg\" -i \"/s/backing.ogg\" ", arguments);
+            "-hide_banner -nostdin -loglevel error -i \"/s/music.ogg\" -i \"/s/lead.ogg\" -i \"/s/backing.ogg\" ", arguments);
         Assert.Contains(
             " -filter_complex \"[0:a:0]volume=1.000[m0];[1:a:0]volume=0.000[l1];[2:a:0]volume=0.500[b2];"
             + "[m0][l1][b2]amix=inputs=3:normalize=0[x];[x]anull[a]\" -map \"[a]\" ",

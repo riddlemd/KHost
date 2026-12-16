@@ -257,7 +257,7 @@ internal sealed class VideoEncoderSelector : BaseService, IVideoEncoderSelector,
 
         var run = await _runner.RunAsync(
             ffmpeg,
-            "-hide_banner -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 3"
+            "-hide_banner -nostdin -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30 -t 3"
             + candidate.Arguments(720, 1)
             + " -f hls -hls_time 1 -hls_playlist_type event -hls_flags independent_segments"
             + $" -hls_segment_filename probe_%03d.ts {ProbePlaylist}",

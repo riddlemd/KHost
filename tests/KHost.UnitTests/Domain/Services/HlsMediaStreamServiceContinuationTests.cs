@@ -50,7 +50,7 @@ public sealed class HlsMediaStreamServiceContinuationTests : IDisposable
 
         Assert.Contains(" -output_ts_offset 36.000000 -f hls", arguments);
         Assert.Contains(" -hls_flags independent_segments+append_list -hls_segment_filename", arguments);
-        Assert.StartsWith("-hide_banner -loglevel error -ss 41.000", arguments);
+        Assert.StartsWith("-hide_banner -nostdin -loglevel error -ss 41.000", arguments);
     }
 
     [Fact]

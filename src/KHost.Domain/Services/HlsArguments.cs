@@ -66,7 +66,9 @@ internal static class HlsArguments
         var (filePath, startOffset, pitch, tempo, segmentSeconds) = inputs;
         var companionAudioPath = inputs.CompanionAudioPath;
         var burnIn = inputs.BurnIn;
-        var arguments = "-hide_banner -loglevel error";
+        // -nostdin: run from a terminal, ffmpeg would read its keys (a "q" ends the encode) and leave the
+        // terminal without echo once killed. Safe with -i pipe:0, which only turns off key handling.
+        var arguments = "-hide_banner -nostdin -loglevel error";
 
         // CDG decoding is stateful, so an input seek lands mid-packet and the graphics decode to
         // garbage. Such a source seeks on the output instead and eats the frames.
@@ -207,7 +209,8 @@ internal static class HlsArguments
         PlaylistPart part = default,
         int songVolume = SongVolumeLevels.Default)
     {
-        var arguments = "-hide_banner -loglevel error";
+        // Keys off, as in BuildArguments.
+        var arguments = "-hide_banner -nostdin -loglevel error";
 
         // Each input seeks on its own: -ss binds to the next -i only.
         var seek = startOffset > TimeSpan.Zero
