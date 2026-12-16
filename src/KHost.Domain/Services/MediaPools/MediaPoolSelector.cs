@@ -82,7 +82,28 @@ public static class MediaPoolSelector
     }
 
     /// <summary>The id the no-repeat window remembers, so a doubled listing does not repeat.</summary>
-    private static Guid IdentityOf(MediaPoolEntry entry) => entry.MediaId ?? entry.AudioMediaId ?? entry.Id;
+    /// <remarks>A line's picture and voiceover together make the ad: one venue card with two spoken
+    /// specials is two ads, and keyed on the picture alone the second was a "repeat" of the first,
+    /// which scrambled "In the order below". A plain media line (all of break music) is its media,
+    /// so a track listed twice still counts once.</remarks>
+    private static Guid IdentityOf(MediaPoolEntry entry)
+        => entry is { MediaId: { } picture, AudioMediaId: { } voiceover }
+            ? Combined(picture, voiceover)
+            : entry.MediaId ?? entry.AudioMediaId ?? entry.Id;
+
+    /// <summary>One id standing for the pair; order matters, and it is no row's own id.</summary>
+    private static Guid Combined(Guid picture, Guid voiceover)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        Span<byte> other = stackalloc byte[16];
+        picture.TryWriteBytes(bytes);
+        voiceover.TryWriteBytes(other);
+
+        for (var i = 0; i < bytes.Length; i++)
+            bytes[i] ^= other[bytes.Length - 1 - i];
+
+        return new Guid(bytes);
+    }
 
     private static bool IsBlocked(Guid mediaId, int noRepeatCount, PoolSelectionState state)
     {
