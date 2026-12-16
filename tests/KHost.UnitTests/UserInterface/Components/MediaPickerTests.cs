@@ -169,10 +169,6 @@ public class MediaPickerTests : BunitContext
         Assert.Empty(Render(types: [MediaType.Karaoke]).FindAll("#picker-browse"));
     }
 
-    [Fact]
-    public void Browse_IsHiddenWhenTheCallerTurnsItOff()
-        => Assert.Empty(Render(allowBrowse: false).FindAll("#picker-browse"));
-
     private static void Browse(IRenderedComponent<MediaPicker> cut, string name, byte[] bytes)
         => cut.FindComponent<InputFile>().UploadFiles(InputFileContent.CreateFromBinary(bytes, name));
 
@@ -183,11 +179,10 @@ public class MediaPickerTests : BunitContext
         => [.. cut.FindAll(".kh-combobox__option").Select(option => option.TextContent.Trim())];
 
     private IRenderedComponent<MediaPicker> Render(
-        MediaType[]? types = null, Guid? mediaId = null, Action<Guid?>? onChanged = null, bool allowBrowse = true)
+        MediaType[]? types = null, Guid? mediaId = null, Action<Guid?>? onChanged = null)
         => Render<MediaPicker>(ps => ps
             .Add(p => p.Types, types ?? [MediaType.Image])
             .Add(p => p.MediaId, mediaId)
-            .Add(p => p.AllowBrowse, allowBrowse)
             .Add(p => p.BrowseId, "picker-browse")
             .Add(p => p.MediaIdChanged, EventCallback.Factory.Create<Guid?>(this, id => onChanged?.Invoke(id))));
 }

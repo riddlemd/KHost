@@ -28,9 +28,6 @@ public partial class MediaPicker
     /// <summary>Shown while nothing is picked; say what none means here.</summary>
     [Parameter] public string Placeholder { get; set; } = "None";
 
-    /// <summary>False keeps the picker to what is already in the library.</summary>
-    [Parameter] public bool AllowBrowse { get; set; } = true;
-
     /// <summary>The file input's id, for a label or a test to find it by.</summary>
     [Parameter] public string? BrowseId { get; set; }
 
@@ -47,7 +44,7 @@ public partial class MediaPicker
     private string _text = "";
     private bool _uploading;
 
-    private bool CanBrowse => AllowBrowse && _accept.Count > 0;
+    private bool CanBrowse => _accept.Count > 0;
 
     protected override async Task OnInitializedAsync()
     {

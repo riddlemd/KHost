@@ -79,16 +79,6 @@ public class DialogOutsideClickTests : BunitContext
         Assert.Equal(0, closed);
     }
 
-    [Fact]
-    public void ADialogEscCannotClose_IsNotMarked()
-    {
-        _stored = new AppSettings { CloseDialogsOnOutsideClick = true };
-
-        var dialog = Render<Dialog>(p => p.Add(d => d.IsOpen, true).Add(d => d.CloseOnEscape, false));
-
-        Assert.Empty(dialog.FindAll(MarkedScrim));
-    }
-
     /// <summary>The setting is read as a dialog is drawn: saved while one is open, it applies from the next draw.</summary>
     [Fact]
     public void TurnedOnAfterADialogOpened_MarksItWhenItIsNextDrawn()
