@@ -61,6 +61,12 @@ public interface IScreenClient
     /// arrive (a song's end) is kept and sent again on a false or a throw.</returns>
     Task<bool> SendStateAsync(IScreenState state);
 
+    /// <summary>Registers again on the live link, so the host treats the screen as just joined and
+    /// sends it everything it draws. For a screen page that loaded again and holds none of it.</summary>
+    /// <returns>True once the host has taken the registration; false when there is no live link to
+    /// register on (a reconnect registers by itself) or the host did not answer in time.</returns>
+    Task<bool> RegisterAgainAsync();
+
     /// <summary>Estimates how far the host's clock is from this machine's, for a scheduled start.</summary>
     /// <returns>Host time minus local time: add it to a local UTC time to get the host's.</returns>
     /// <exception cref="InvalidOperationException">Not <see cref="ScreenClientState.Connected"/>.</exception>

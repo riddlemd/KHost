@@ -140,6 +140,18 @@ internal static class Program
             using (document)
             {
                 var root = document.RootElement;
+
+                // A second 'ready' is a fresh page: reloaded (View → Reload on a Mac), or loaded
+                // again after its renderer died. It holds nothing that was drawn on it.
+                if (root.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
+                    && type.GetString() == "ready")
+                {
+                    logger.LogWarning("The screen page loaded again; asking the host to draw everything again");
+                    _chrome!.PublishState();
+                    _ = _ipc!.RedrawPageAsync();
+                    return;
+                }
+
                 if (!player.HandleBrowserMessage(root, message) && !_chrome!.Handle(root))
                     HandleWindowMessage(window!, root, logger);
             }
@@ -180,6 +192,30 @@ internal static class Program
 
             _screenWindow = new RiftwayScreenWindow(window);
             _chrome = new WindowChrome(_screenWindow, logger);
+
+            // A renderer that dies (out of memory, a GPU fault) leaves the window blank and silent;
+            // the page is loaded again, and its 'ready' has the host draw everything on it again.
+            var crashReloads = new PageCrashReloads(TimeProvider.System);
+            window.WebContents.RenderProcessGone += (_, e) =>
+            {
+                player.ForgetPageState();
+
+                if (crashReloads.TryTake())
+                {
+                    logger.LogError("The screen page's renderer ended ({Reason}, exit code {ExitCode}); loading the page again",
+                        e.Reason, e.ExitCode);
+                    window.WebContents.Reload();
+                }
+                else
+                {
+                    logger.LogError(
+                        "The screen page's renderer ended ({Reason}, exit code {ExitCode}), more than {Max} times in a minute; " +
+                        "leaving it closed. Reopen the screen from the host",
+                        e.Reason, e.ExitCode, PageCrashReloads.MaxPerMinute);
+                }
+            };
+            window.WebContents.Unresponsive += (_, _) => logger.LogWarning("The screen page has stopped answering");
+            window.WebContents.Responsive += (_, _) => logger.LogInformation("The screen page is answering again");
 
             MacDockIcon.TrySet(logger);
 

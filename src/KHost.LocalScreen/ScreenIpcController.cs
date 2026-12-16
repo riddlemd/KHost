@@ -386,6 +386,35 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         await SendCurrentStateAsync();
     }
 
+    /// <summary>The page loaded again (a reload, or brought back after its renderer died) and holds
+    /// nothing that was drawn on it, so the host is asked to draw everything again.</summary>
+    /// <remarks>Detached by its caller, so nothing may escape.</remarks>
+    public async Task RedrawPageAsync()
+    {
+        // The new page plays nothing until the host says so; the old page's last sample is not its.
+        _player.ForgetPageState();
+
+        bool lost;
+        lock (_hostLostLock) lost = _hostLost;
+
+        // Nothing to register on; the host draws everything when the link comes back.
+        if (lost)
+        {
+            _player.SetHostLost(true);
+            return;
+        }
+
+        try
+        {
+            if (!await _client.RegisterAgainAsync())
+                _logger.LogInformation("The host draws the page again once the link to it is back");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not ask the host to draw the page again");
+        }
+    }
+
     public async Task SendCurrentStateAsync()
     {
         var state = CurrentState(hasEnded: false);

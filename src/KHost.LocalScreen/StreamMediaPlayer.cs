@@ -83,6 +83,17 @@ internal sealed class StreamMediaPlayer
     /// gone silent.</summary>
     internal long PageReports { get { lock (_lock) return _pageReports; } }
 
+    /// <summary>The page is gone (its renderer died) or loaded again: what it last reported is no
+    /// longer on the screen, and a new page plays nothing until the host says so.</summary>
+    public void ForgetPageState()
+    {
+        lock (_lock)
+        {
+            _isPlaying = false;
+            _isHolding = false;
+        }
+    }
+
     /// <summary>Output level: 0.0 silent to 1.0 full.</summary>
     public void SetVolume(float value) => Send(new { type = "volume", value });
 
