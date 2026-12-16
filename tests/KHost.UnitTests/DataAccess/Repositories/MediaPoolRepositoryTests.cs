@@ -222,6 +222,35 @@ public class MediaPoolRepositoryTests : IDisposable
         Assert.Empty(await context.MediaPoolEntries.Where(e => e.MediaPoolId == pool.Id).ToListAsync());
     }
 
+    // The lines are ReplaceEntriesAsync's. An update that walked the graph marked a line it had
+    // never stored as Modified, and the whole save failed on an UPDATE that matched no row.
+    [Fact]
+    public async Task UpdateAsync_WithEntriesAttached_WritesThePlaylistRowAlone()
+    {
+        var pool = await SeedPoolAsync("Bed");
+        var kept = await SeedMediaAsync("Kept", MediaType.Audio);
+        var added = await SeedMediaAsync("Added", MediaType.Audio);
+        await _repository.ReplaceEntriesAsync(pool.Id, [new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = kept.Id }]);
+        var stored = Assert.Single((await _repository.ReadWithEntriesAsync(pool.Id))!.Entries);
+
+        await _repository.UpdateAsync(new MediaPool
+        {
+            Id = pool.Id,
+            Name = "Bed renamed",
+            Entries =
+            [
+                new MediaPoolEntry { Id = stored.Id, MediaPoolId = pool.Id, MediaId = kept.Id, Weight = 9 },
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaPoolId = pool.Id, MediaId = added.Id },
+            ],
+        });
+
+        var loaded = await _repository.ReadWithEntriesAsync(pool.Id);
+        Assert.Equal("Bed renamed", loaded!.Name);
+        var line = Assert.Single(loaded.Entries);
+        Assert.Equal(stored.Id, line.Id);
+        Assert.Equal(1, line.Weight);
+    }
+
     [Fact]
     public async Task SearchAsync_WithKindOption_ReturnsThatKindOnly()
     {

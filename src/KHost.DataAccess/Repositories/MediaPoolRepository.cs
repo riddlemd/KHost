@@ -51,6 +51,46 @@ internal class MediaPoolRepository : BaseSearchableRepository<MediaPool, MediaPo
             .ToListAsync();
     }
 
+    /// <summary>Writes the playlist row alone; its lines are <see cref="ReplaceEntriesAsync"/>'s.</summary>
+    /// <remarks>The base update attaches the whole graph, so a line the editor had just added (its id
+    /// already set) went out as an UPDATE of a row that did not exist and the save failed whole.
+    /// The venue scope stays as stored: the editor builds a fresh pool and knows nothing of it.</remarks>
+    public override async Task UpdateAsync(MediaPool entity)
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        // Tracked on purpose: the app's contexts default to no tracking, and an untracked load
+        // would make this save write nothing, silently.
+        var stored = await context.MediaPools.AsTracking().FirstOrDefaultAsync(p => p.Id == entity.Id);
+        if (stored is null)
+        {
+            // Not there to update: keep the base behaviour (EF reports the missing row).
+            await base.UpdateAsync(entity);
+            return;
+        }
+
+        // Scalars only: SetValues never touches the Entries navigation.
+        context.Entry(stored).CurrentValues.SetValues(entity);
+        context.Entry(stored).Property(p => p.VenueId).IsModified = false;
+
+        try
+        {
+            using var refusing = RefusedSaveLogging.Refusing();
+            await context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (Taken(ex, entity) is { } taken)
+        {
+            throw Refused(taken);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "EF SaveChanges failed updating MediaPool {EntityId}", entity.Id);
+            throw;
+        }
+
+        Logger.LogDebug("Updated MediaPool {EntityId}", entity.Id);
+    }
+
     public async Task ReplaceEntriesAsync(Guid poolId, IReadOnlyList<MediaPoolEntry> entries)
     {
         using var context = await ContextFactory.CreateDbContextAsync();
