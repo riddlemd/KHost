@@ -82,7 +82,7 @@ function page() {
         reportError: noop, send: (payload) => sent.push(payload), a, b,
         leadIn: { active: false, armed: false, paused: false, start: noop, cancel: noop, resume: noop, pause: noop },
         visualiser: { active: false, freeze: noop, hide: noop, setAudio: noop },
-        screenChrome: { songDrawing: noop, songEnded: noop },
+        screenChrome: { stops: 0, songDrawing: noop, songEnded: noop, songStopping() { this.stops++; } },
         overlay: { clear: noop },
         songLayers: [layer(), layer()],
     });
@@ -248,4 +248,14 @@ test('reportStemEnd_AfterTheHostsStop_DuringTheFade_IsNotReported', () => {
     fixture.context.onPlay();
     fixture.context.reportStemEnd();
     assert.equal(fixture.plain().filter((m) => m.type === 'ended').length, 1);
+});
+
+// The picture side hears of the stop as it arrives, so a still sent during the fade is left up at its end.
+test('onStop_TellsThePictureTheStopHasArrived', () => {
+    const fixture = page();
+    videoAdPlaying(fixture);
+
+    fixture.context.onStop({ fadeMs: 0 });
+
+    assert.equal(fixture.context.screenChrome.stops, 1);
 });

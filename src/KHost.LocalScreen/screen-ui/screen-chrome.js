@@ -47,12 +47,19 @@ function createScreenChrome({
     let venueStill = null;
     let adUp = false;
 
+    // Whether the still up arrived after the host's last stop, while its fade ran out: the next
+    // program's (a still ad replacing a video ad), which the fade's end leaves up rather than putting
+    // the venue's picture back.
+    let stopSeen = false;
+    let stillSinceStop = false;
+
     // A new song has loaded over the card: the card goes when that song plays, not before, so the room
     // never sees the picture or the placeholder between the announcement and the song.
     let cardGoesOnPlay = false;
 
     /// A still from the host: the venue's card or an ad. Only sent while no song is on.
     function showStill(message) {
+        if (stopSeen) stillSinceStop = true;
         songUp = false;
         adUp = message.ad === true;
         if (!adUp) venueStill = { url: message.url, scaling: message.scaling };
@@ -115,12 +122,18 @@ function createScreenChrome({
         return true;
     }
 
+    /// The host's stop has arrived; its fade runs out in songEnded, unless a play takes the song back.
+    function songStopping() {
+        stopSeen = true;
+        stillSinceStop = false;
+    }
+
     /// A stop's fade has run out: the screen is the venue's again.
     function songEnded() {
         songUp = false;
         // A song stopped before it played took nothing: the card stays for whoever comes next.
         cardGoesOnPlay = false;
-        if (adUp) putVenueStillBack();
+        if (adUp && !stillSinceStop) putVenueStillBack();
         showIdlePicture();
     }
 
@@ -289,6 +302,7 @@ function createScreenChrome({
         songDrawing,
         songLoading,
         songVisualiser,
+        songStopping,
         songEnded,
     };
 }

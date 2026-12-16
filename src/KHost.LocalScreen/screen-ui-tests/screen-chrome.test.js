@@ -287,6 +287,50 @@ test('songEnded_AStillAdEndsOnAPageReloadedMidAd_PutsTheVenuesPictureBackWithNoP
     assert.deepEqual(seen, [[false, 'ad.png', true], [false, 'venue.png', true]]);
 });
 
+// A still ad replacing a video ad: the host stops the video and puts the still up at once, which can
+// land before the stop's fade has run out. The fade's end puts the venue's picture back for what it
+// stopped, never over a still sent after the stop.
+test('songEnded_AnAdStillSentDuringTheStopsFade_StaysUp', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.hideStill({ forSong: true });
+    chrome.songDrawing(); // the video ad plays
+
+    chrome.songStopping();
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+    chrome.songEnded();
+
+    assert.deepEqual(
+        [elements.still.hidden, elements.still.getAttribute('src'), elements.placeholder.hidden],
+        [false, 'ad.png', true]);
+});
+
+// Control: an ad still up before the stop (the ad's own end) still gives way to the venue's picture.
+test('songEnded_AnAdStillUpBeforeTheStop_GivesWayToTheVenuesPicture', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+
+    chrome.songStopping();
+    chrome.songEnded();
+
+    assert.equal(elements.still.getAttribute('src'), 'venue.png');
+});
+
+// A play during the fade takes the song back; its own later stop is judged afresh.
+test('songEnded_APlayDuringTheFadeThenAStop_PutsTheVenuesPictureBackOverTheAdTheSongCovered', () => {
+    const { chrome, elements } = chromePage();
+    chrome.showStill({ url: 'venue.png', scaling: 'fill' });
+    chrome.songStopping();
+    chrome.showStill({ url: 'ad.png', scaling: 'fit', ad: true });
+    chrome.songDrawing(); // a song loaded over the ad plays
+
+    chrome.songStopping();
+    chrome.songEnded();
+
+    assert.equal(elements.still.getAttribute('src'), 'venue.png');
+});
+
 test('hideStill_PictureGone_ForgetsItSoTheEmptyScreenIsThePlaceholder', () => {
     const { chrome, elements } = chromePage();
 

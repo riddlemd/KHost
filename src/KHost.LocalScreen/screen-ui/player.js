@@ -880,6 +880,7 @@ function onPause() {
 function onStop(message) {
     transportMoves++;
     hostStopped = true;
+    screenChrome.songStopping();
     // Paused rather than dropped: a play superseding the fade picks it back up, and a
     // fade that completes cancels it with everything else.
     leadIn.pause();
