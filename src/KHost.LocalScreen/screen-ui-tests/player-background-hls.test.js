@@ -278,3 +278,75 @@ test('bgTransport_WithAStreamAttached_ActsOnTheElementAndKeepsTheStream', () => 
     assert.equal(instances[0].destroyed, false);
     assert.equal(instances[0].media, background);
 });
+
+// A voiceover ad shares this element with a library bed the host paused (#7 in the Dec 16 ads audit):
+// the voiceover's load replaces the bed's stream and its end tears the channel down. The host then
+// brings the bed back by loading its stream again; nothing left on the page may stand in its way.
+const BED = 'http://localhost:5261/media/bed/stream.m3u8';
+const VOICE = 'http://localhost:5261/media/voice/stream.m3u8';
+
+/// Bed playing, paused by the host, then a voiceover ad played and stopped on the same element.
+function bedPausedUnderAVoiceover({ context, instances, Hls }, voiceStopFadeMs = 0) {
+    context.onBgLoad({ url: BED, autoplay: true, fadeInMs: 0 });
+    instances[0].emit(Hls.Events.MANIFEST_PARSED);
+    context.onBgPause();
+
+    context.onBgLoad({ url: VOICE, autoplay: true, fadeInMs: 0 });
+    instances[1].emit(Hls.Events.MANIFEST_PARSED);
+    context.onBgStop({ fadeMs: voiceStopFadeMs });
+}
+
+test('bedReloadedAfterAVoiceover_LoadedThenPlayed_PlaysOnAFreshStreamAtTheHostsLevel', () => {
+    const fixture = page();
+    const { context, background, instances, Hls, errors } = fixture;
+    bedPausedUnderAVoiceover(fixture);
+    assert.equal(instances[1].destroyed, true, 'the voiceover\'s end took the channel down');
+
+    context.onBgLoad({ url: BED, autoplay: false, fadeInMs: 0 });
+    instances[2].emit(Hls.Events.MANIFEST_PARSED);
+    const playsBefore = background.plays;
+    context.onBgPlay();
+
+    assert.equal(instances.length, 3);
+    assert.deepEqual(instances.map((i) => i.destroyed), [true, true, false]);
+    assert.equal(instances[2].url, BED);
+    assert.equal(instances[2].media, background);
+    assert.equal(context.backgroundHls, instances[2]);
+    assert.equal(background.plays, playsBefore + 1);
+    assert.equal(background.volume, 0.8);
+    assert.equal(context.backgroundMuted, false);
+    assert.deepEqual(errors, []);
+});
+
+test('bedReloadedAfterAVoiceover_WithAutoplayAndAFade_RisesToTheHostsLevel', () => {
+    const fixture = page();
+    const { context, background, instances, Hls, advance } = fixture;
+    bedPausedUnderAVoiceover(fixture);
+
+    context.onBgLoad({ url: BED, autoplay: true, fadeInMs: 1000 });
+    const playsBefore = background.plays;
+    instances[2].emit(Hls.Events.MANIFEST_PARSED);
+    advance(1000);
+
+    assert.equal(background.plays, playsBefore + 1);
+    assert.equal(background.volume, 0.8);
+    assert.equal(instances[2].destroyed, false);
+});
+
+// The voiceover's stop fading out when the bed's load arrives: the fade must not take the new bed down.
+test('bedReloadedDuringTheVoiceoversFadeOut_IsLeftPlaying', async () => {
+    const fixture = page();
+    const { context, background, instances, Hls, advance } = fixture;
+    bedPausedUnderAVoiceover(fixture, 1000);
+    advance(400);
+
+    context.onBgLoad({ url: BED, autoplay: true, fadeInMs: 0 });
+    instances[2].emit(Hls.Events.MANIFEST_PARSED);
+    advance(1000);
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(instances[1].destroyed, true, 'the voiceover went with the new load');
+    assert.equal(instances[2].destroyed, false, 'the bed is not torn down by the old fade');
+    assert.equal(instances[2].media, background);
+    assert.equal(background.volume, 0.8);
+});
