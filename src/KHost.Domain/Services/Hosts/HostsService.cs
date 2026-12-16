@@ -158,8 +158,7 @@ public sealed class HostsService : BaseService, IHostsService, IDisposable
 
             if (host is null)
             {
-                Logger.LogInformation("Host {UserId} left the Hosts group; no host selected", selected.Id);
-                await SelectHostAsync(null);
+                await ClearIfStillSelectedAsync(selected.Id);
                 return;
             }
 
@@ -184,6 +183,29 @@ public sealed class HostsService : BaseService, IHostsService, IDisposable
             // Heard from the broker: a failure here must not reach whoever changed the user.
             Logger.LogWarning(ex, "Could not re-read the selected host");
         }
+    }
+
+    /// <summary>Clears the pick only if it is still the host who left: one picked while the group was
+    /// being read is a fresh choice and stays.</summary>
+    private async Task ClearIfStillSelectedAsync(Guid userId)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            if (_selected?.Id != userId)
+                return;
+
+            _selected = null;
+            await _cache.SaveAsync<Guid?>(_cacheKey, null);
+            Logger.LogInformation("Host {UserId} left the Hosts group; no host selected", userId);
+        }
+        finally
+        {
+            _lock.Release();
+        }
+
+        // Reached only when the pick was cleared (the early return skips it).
+        AnnounceInEffect();
     }
 
     private async Task<KHostUser?> FindHostAsync(Guid userId)
