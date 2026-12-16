@@ -1,3 +1,4 @@
+@use 'shared/area-rail';
 @use 'shared/truncate';
 
 // The strip under the header: the settings search, on the right.
@@ -33,34 +34,7 @@
 }
 
 .kh-venue-edit-dialog__area-btn {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    width: 100%;
-    padding: 0.45rem 0.6rem;
-    font: inherit;
-    font-size: 0.9rem;
-    font-weight: 600;
-    text-align: left;
-    color: var(--kh-text-secondary);
-    background: transparent;
-    border: 0;
-    border-radius: var(--kh-radius);
-    cursor: pointer;
-
-    &:hover {
-        color: var(--kh-text);
-    }
-
-    &[aria-current="true"] {
-        color: var(--kh-text);
-        background: var(--kh-primary-subtle);
-    }
-
-    &:focus-visible {
-        outline: 2px solid var(--kh-success);
-        outline-offset: -2px;
-    }
+    @include area-rail.area-button;
 }
 
 .kh-venue-edit-dialog__area-name {
@@ -79,31 +53,11 @@
 }
 
 .kh-venue-edit-dialog__jumps {
-    display: flex;
-    flex-direction: column;
-    margin: 2px 0 0.5rem;
+    @include area-rail.jumps;
 }
 
 .kh-venue-edit-dialog__jump {
-    padding: 0.2rem 0.6rem 0.2rem 2.1rem;
-    font: inherit;
-    font-size: 0.8rem;
-    text-align: left;
-    color: var(--kh-text-muted);
-    background: transparent;
-    border: 0;
-    border-radius: 4px;
-    cursor: pointer;
-
-    &:hover {
-        color: var(--kh-text);
-        background: var(--kh-bg-card);
-    }
-
-    &:focus-visible {
-        outline: 2px solid var(--kh-success);
-        outline-offset: -2px;
-    }
+    @include area-rail.jump;
 }
 
 .kh-venue-edit-dialog__pane {
