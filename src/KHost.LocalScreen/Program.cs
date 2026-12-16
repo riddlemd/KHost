@@ -75,7 +75,9 @@ internal static class Program
             left, top, width, height, stored?.FullScreen ?? false, stored?.Maximised ?? false);
 
         // Every screen is its own process, and two on one profile would fight over Chromium's lock on it.
-        app.SetPath("userData", ProfileDirectory(screenId));
+        var profile = ProfileDirectory(screenId);
+        ScreenTemp.CreateFolder(profile);
+        app.SetPath("userData", profile);
         // Songs start on a command from the host, never on a click in this window.
         app.CommandLine.AppendSwitch("autoplay-policy", "no-user-gesture-required");
         // The screen keeps no logins or secrets (a throwaway profile per run), so Chromium needs no Keychain key for
@@ -251,7 +253,7 @@ internal static class Program
     internal static string ProfileDirectory(string screenId)
     {
         var safe = string.Concat(screenId.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
-        return Path.Combine(Path.GetTempPath(), "khost-screen", "profiles", safe);
+        return Path.Combine(ScreenTemp.Current, "profiles", safe);
     }
 
     /// <summary>Moves a remembered window onto the monitors there are now; see <see cref="MonitorSpace.Fit"/>
@@ -310,11 +312,11 @@ internal static class Program
     /// <summary>Writes the built page and its preload beside the screen's own temp state and answers their paths.</summary>
     internal static (string Page, string Preload) WritePlayerPage()
     {
-        var root = Path.Combine(Path.GetTempPath(), "khost-screen");
+        var root = ScreenTemp.Current;
         var directory = Path.Combine(root, Environment.ProcessId.ToString());
 
         SweepAbandonedPages(root);
-        Directory.CreateDirectory(directory);
+        ScreenTemp.CreateFolder(directory);
 
         var path = Path.Combine(directory, "player.html");
         File.WriteAllText(path, ScreenPage.Build(ScreenPageMode.Screen));
