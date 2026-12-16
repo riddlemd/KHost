@@ -291,7 +291,14 @@ public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBack
             // Only playback is interrupted. Paused and Stopped are where a host put it, and coming
             // back on the song's behalf would override them.
             if (State != BreakMusicState.Playing)
+            {
+                // But a paused bed on the voiceover's element cannot keep its place there: it lets
+                // go, stays Paused, and loads again when the host presses Play.
+                if (mustStop && State == BreakMusicState.Paused)
+                    await TryYieldWhilePausedAsync((IPlaysOnTheBackgroundChannel)provider, cancellationToken);
+
                 return Suspension.None;
+            }
 
             _muted = !mustStop
                 && await DuringSongAsync() == BreakMusicDuringSong.KeepPlayingSilent
@@ -323,6 +330,19 @@ public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBack
     }
 
     private enum Suspension { None, Suspended, WouldNotStop }
+
+    /// <summary>Caller holds the lock. Never throws: the ad loads behind this.</summary>
+    private async Task TryYieldWhilePausedAsync(IPlaysOnTheBackgroundChannel provider, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await provider.YieldWhilePausedAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Paused break music could not give the background channel up; Play after the ad may need a skip");
+        }
+    }
 
     /// <summary>Caller holds the lock. False when the provider threw: the song loads behind this,
     /// and a provider that will not answer must not hold every song back.</summary>

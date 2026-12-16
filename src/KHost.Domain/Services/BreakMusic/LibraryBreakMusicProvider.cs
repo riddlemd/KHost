@@ -37,6 +37,11 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlay
     // SemaphoreSlim cannot be taken by a plain lock, and one reference read needs no more.
     private volatile BreakMusicTrack? _currentTrack;
 
+    // Set when the host's paused track gave the element up to other audio (an ad's voiceover): the
+    // element's end report is then the other audio's, and resuming must load the track again.
+    // Changed under _lock; read without it by the end report, which asks again under the lock.
+    private volatile bool _yielded;
+
     private Task PublishTrackChangedAsync()
         => _broker.PublishAsync(new BreakMusicTrackChanged(SourceName));
 
@@ -94,16 +99,85 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlay
     public Task PauseAsync(CancellationToken cancellationToken = default)
         => SendToDisplaysAsync(display => display.PauseBackgroundAsync());
 
-    public Task ResumeAsync(CancellationToken cancellationToken = default)
-        => SendToDisplaysAsync(display => display.PlayBackgroundAsync());
+    public async Task ResumeAsync(CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            if (!_yielded)
+            {
+                await SendToDisplaysAsync(display => display.PlayBackgroundAsync());
+                return;
+            }
+
+            // The element holds another source's leftovers, or nothing: the paused track is loaded
+            // again, from its start (the element knew where it was, and has forgotten).
+            if (await ReloadYieldedTrackAsync(cancellationToken))
+                return;
+
+            // Gone from the library, or it will not open: the next track, as a skip would.
+            if (!await PlayNextAsync(cancellationToken) && _currentTrack is not null)
+            {
+                _currentTrack = null;
+                await PublishTrackChangedAsync();
+            }
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task YieldWhilePausedAsync(CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_currentTrack is null)
+                return;
+
+            // Its encode serves nobody until the host resumes, and the resume opens it again.
+            _yielded = true;
+            await CloseStreamAsync();
+
+            Logger.LogInformation("Paused break music gave the screen's background channel up; Play will load it again");
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>Caller holds the lock and has seen <see cref="_yielded"/>.</summary>
+    private async Task<bool> ReloadYieldedTrackAsync(CancellationToken cancellationToken)
+    {
+        if (_currentTrack?.MediaId is not { } mediaId || await _media.ReadAsync(mediaId) is not { Status: MediaStatus.Ready } media)
+            return false;
+
+        try
+        {
+            _stream = await _streams.OpenAsync(media.FilePath, cancellationToken: cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Break music could not load '{Title}' again; moving to the next track", media.Title);
+            return false;
+        }
+
+        return await PlayOpenedAsync(media, TimeSpan.Zero);
+    }
 
     public async Task StopAsync(TimeSpan? fadeDuration = null, CancellationToken cancellationToken = default)
     {
         await _lock.WaitAsync(cancellationToken);
         try
         {
-            await SendToDisplaysAsync(display => display.StopBackgroundAsync(fadeDuration));
+            // A bed that yielded the element has nothing on it to stop: what is there is the other
+            // audio's (a voiceover still playing), which a stop here would cut.
+            if (!_yielded)
+                await SendToDisplaysAsync(display => display.StopBackgroundAsync(fadeDuration));
 
+            _yielded = false;
             _currentTrack = null;
 
             await CloseStreamAsync();
@@ -192,7 +266,8 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlay
     /// <summary>The bed track played out, so the pool owes another one.</summary>
     private void OnBackgroundTrackEnded(object? sender, EventArgs e)
     {
-        if (CurrentTrack is null) return;
+        // A yielded bed's element is playing someone else's audio: its end is not this track's.
+        if (CurrentTrack is null || _yielded) return;
 
         _ = AdvanceAfterEndAsync();
     }
@@ -206,7 +281,7 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlay
         {
             // Asked again now the lock is held: a stop (a song's suspend) may have taken it between
             // the end report and here, and a bed loaded now would auto-play under the singer.
-            if (_currentTrack is null) return;
+            if (_currentTrack is null || _yielded) return;
 
             ranOut = !await PlayNextAsync(CancellationToken.None);
         }
@@ -307,6 +382,9 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlay
             await CloseStreamAsync();
             return false;
         }
+
+        // The element is this bed's again.
+        _yielded = false;
 
         _currentTrack = new BreakMusicTrack
         {
