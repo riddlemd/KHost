@@ -6239,6 +6239,38 @@ public class PlaybackServiceTests : IDisposable
         Assert.False(_service.IsPlayingAd);
     }
 
+    // --- break music after an ad, with a song loaded as it ends ---
+
+    /// <summary>An ad with a voiceover ends on its clock and, while its voiceover is being handed
+    /// back, the host's load goes out. The song put the bed down for itself, so the ad's end does not
+    /// bring it back under the song.</summary>
+    [Fact]
+    public async Task AnAdEnding_ASongLoadedWhileItsVoiceoverIsHandedBack_LeavesTheBedDown()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10) });
+        _breakMusic.ClearReceivedCalls();
+
+        var handingBack = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _screenServer.BroadcastCommandAsync(Arg.Any<StopBackgroundCommand>()).Returns(_ => handingBack.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => Broadcasts().Any(c => c is StopBackgroundCommand));
+
+        var (performance, media) = CreatePerformance();
+        await _service.LoadAsync(performance, media).WaitAsync(TimeSpan.FromSeconds(5));
+        await _breakMusic.Received(1).SuspendAsync(Arg.Any<CancellationToken>());
+
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        handingBack.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await _breakMusic.DidNotReceive().RestoreAsync(Arg.Any<CancellationToken>());
+        Assert.Same(performance, _service.CurrentPerformance);
+    }
+
     [Fact]
     public async Task PlayAdAsync_WithNothingToShowOrPlay_IsRefused()
     {

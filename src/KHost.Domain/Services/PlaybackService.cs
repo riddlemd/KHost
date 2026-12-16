@@ -1568,6 +1568,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             await _ads.ReleaseAudioAsync();
             await CloseSessionAsync(rendition?.Session);
 
+            // A song loaded while the ad was being handed back put the bed down for itself, and
+            // brought back now it would play under that song, until the song's own end.
+            if (Interlocked.Read(ref _loads) != ending.Loads)
+            {
+                Logger.LogInformation("Break music left down: a song was loaded as the ad ended");
+                return;
+            }
+
             // No dequeue and no rotation: an ad is nobody's turn, and there is no slot to unlock
             // because none was ever locked for it.
             await RestoreBedAsync();
