@@ -312,7 +312,12 @@ public partial class NowPlayingPanel : IAsyncDisposable
         TimedLyrics? lyrics;
         try { lyrics = await LyricsService.GetTimedLyricsAsync(media.FilePath); }
         // Nothing awaits this; a failure only costs the lanes, and the plain bar still seeks.
-        catch (Exception) { return; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException)
+                Logger.LogWarning(ex, "The lyric lanes for {FilePath} could not be read", media.FilePath);
+            return;
+        }
 
         // A newer song may have started while this one was being read.
         if (_lanesMediaId != media.Id) return;

@@ -25,6 +25,7 @@ public partial class LyricsOffsetStepper : IDisposable
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
     [Inject] private IVenuesService Venues { get; set; } = default!;
+    [Inject] private ILogger<LyricsOffsetStepper> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
     private readonly SemaphoreSlim _saveLock = new(1, 1);
@@ -49,8 +50,8 @@ public partial class LyricsOffsetStepper : IDisposable
     protected override async Task OnInitializedAsync()
     {
         // The offset moved, by a save here or in Edit Venue, or another venue was selected.
-        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync)));
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync)));
+        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
 
         await ReadSavedAsync();
     }
@@ -102,6 +103,7 @@ public partial class LyricsOffsetStepper : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                Logger.LogWarning(ex, "The lyrics offset could not be saved");
                 Flash.Show("The lyrics offset could not be saved.", FlashType.Warning);
                 await ReadSavedAsync();
             }

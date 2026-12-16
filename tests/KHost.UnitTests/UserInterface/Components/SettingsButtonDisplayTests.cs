@@ -222,6 +222,23 @@ public class SettingsButtonDisplayTests : BunitContext
         Assert.Contains(rows, r => r.TextContent.Contains("Local Display", StringComparison.Ordinal));
     }
 
+    /// <summary>The menu skips a display plugin that throws; the log names it, once rather than at
+    /// every redraw of the menu.</summary>
+    [Fact]
+    public void AProviderThatThrows_IsLoggedOnce_ByName()
+    {
+        var logs = this.RecordLogs();
+        var failure = new InvalidOperationException("mid-sweep");
+        _cast.Devices.Returns(_ => throw failure);
+
+        var (menu, _) = OpenDisplaySection();
+        menu.Render();
+
+        var entry = Assert.Single(logs.For(failure));
+        Assert.Equal(Microsoft.Extensions.Logging.LogLevel.Warning, entry.Level);
+        Assert.Contains("Chromecast", entry.Message, StringComparison.Ordinal);
+    }
+
     // --- what pressing a row does ---
 
     /// <summary>Two displays carrying one song is the state this control exists to make unreachable.</summary>

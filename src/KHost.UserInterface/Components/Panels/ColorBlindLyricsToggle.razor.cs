@@ -16,6 +16,7 @@ public partial class ColorBlindLyricsToggle : IDisposable
     [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private ILogger<ColorBlindLyricsToggle> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -32,8 +33,8 @@ public partial class ColorBlindLyricsToggle : IDisposable
     protected override async Task OnInitializedAsync()
     {
         // The words changed (a save here or in Edit Venue), or another venue or host was picked.
-        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync)));
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync)));
+        _subscriptions.Add(Broker.Subscribe<TimedLyricsSettingsChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
 
         await ReadSavedAsync();
     }
@@ -79,6 +80,7 @@ public partial class ColorBlindLyricsToggle : IDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            Logger.LogWarning(ex, "Color-blind friendly lyrics could not be saved");
             Flash.Show("Color-blind friendly lyrics could not be saved.", FlashType.Warning);
         }
         finally

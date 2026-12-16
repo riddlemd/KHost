@@ -18,6 +18,7 @@ public partial class SingerBreakCrossfadeToggle : IDisposable
     [Inject] private IHostsService Hosts { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
+    [Inject] private ILogger<SingerBreakCrossfadeToggle> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -32,7 +33,7 @@ public partial class SingerBreakCrossfadeToggle : IDisposable
     protected override async Task OnInitializedAsync()
     {
         // Saved here, in Edit Venue or on another console, or another venue or host picked.
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync)));
+        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(RereadAsync).LogFailures(Logger)));
 
         await ReadAsync();
     }
@@ -66,6 +67,7 @@ public partial class SingerBreakCrossfadeToggle : IDisposable
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            Logger.LogWarning(ex, "Singer break crossfade could not be saved");
             Flash.Show("Singer break crossfade could not be saved.", FlashType.Warning);
         }
         finally

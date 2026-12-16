@@ -218,12 +218,12 @@ public partial class SettingsButton : IAsyncDisposable
     /// <remarks>Takes the live display rather than reading <see cref="LiveDisplay"/> itself, so the
     /// markup can compute it once per render and hand it to both this and the flyout's own check
     /// instead of walking <see cref="Displays"/> twice.</remarks>
-    private static string DisplayValueFor(IDisplayProvider? live)
+    private string DisplayValueFor(IDisplayProvider? live)
         => live is null ? "None" : DeviceOf(live)?.Name ?? live.Name;
 
-    private static DisplayDevice? DeviceOf(IDisplayProvider display)
+    private DisplayDevice? DeviceOf(IDisplayProvider display)
     {
-        var devices = DisplayFlyout.DevicesOf(display);
+        var devices = DisplayFlyout.DevicesOf(display, Logger);
         return devices.FirstOrDefault(device => device.Id == display.ConnectedDeviceId)
             ?? devices.FirstOrDefault(device => device.IsConnected);
     }

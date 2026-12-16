@@ -52,6 +52,20 @@ public class HomePageTests : BunitContext
         Services.AddSingleton(venues);
     }
 
+    /// <summary>The dashboard still works without panel resizing, but the log says why it is off.</summary>
+    [Fact]
+    public void APanelResizeScriptThatFails_IsLoggedWithItsCause()
+    {
+        var logs = this.RecordLogs();
+        var failure = new Microsoft.JSInterop.JSException("panel-resize.js failed to load");
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(new ImportFailsJSRuntime("/js/panel-resize.js", failure));
+
+        var page = Render<HomePage>();
+
+        page.WaitForAssertion(() => Assert.Contains(logs.For(failure), entry => entry.Level == Microsoft.Extensions.Logging.LogLevel.Warning), TimeSpan.FromSeconds(5));
+        Assert.NotNull(page.Find(NowPlayingSelector));
+    }
+
     /// <summary>Wanted most with nobody up, break music must not render only for a selected singer.</summary>
     [Fact]
     public void Render_NoSingersInTheQueue_StillShowsNowPlaying()
@@ -70,5 +84,20 @@ public class HomePageTests : BunitContext
         var page = Render<HomePage>();
 
         Assert.NotNull(page.Find(NowPlayingSelector));
+    }
+
+    /// <summary>Hands every import a module, as <see cref="ModuleRecordingJSRuntime"/> does, except the
+    /// import of one script, which fails.</summary>
+    private sealed class ImportFailsJSRuntime(string script, Exception failure) : Microsoft.JSInterop.IJSRuntime
+    {
+        private readonly ModuleRecordingJSRuntime _others = new();
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+            => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
+            => identifier == "import" && args is [string path, ..] && path == script
+                ? ValueTask.FromException<TValue>(failure)
+                : _others.InvokeAsync<TValue>(identifier, cancellationToken, args);
     }
 }
