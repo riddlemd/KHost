@@ -6,94 +6,62 @@
 
 <PageTitle>KHost: Manage Users</PageTitle>
 
-<div class="kh-app__body">
-    <div class="kh-settings-page">
-        <div class="kh-card">
-            <div class="kh-card__header">
-                <span class="kh-card__title"><Icon Name="person-fill" /> Users Manager</span>
-                <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
-                    <Icon Name="plus-lg" /> Add User
-                </button>
-            </div>
-            <div class="kh-card__body">
-                <form class="kh-panel__form-row" @onsubmit:preventDefault>
-                    <input type="text" class="kh-form-control kh-panel__form-grow" placeholder="Search Users..."
-                            autocomplete="off" @bind="_search.Query" @bind:event="oninput" @onchange="_search.SearchChangedAsync" />
-                </form>
-            </div>
-            <div class="kh-card__body">
-                @if (_search.Result?.Items.Count == 0)
+<ManagerPage Search="_search" Title="Users Manager" TitleIcon="person-fill"
+             SearchPlaceholder="Search Users..."
+             EmptyIcon="person" EmptyText="No Users yet. Add one using the button above to get started."
+             NoMatchText="No Users match your search.">
+    <HeaderActions>
+        <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
+            <Icon Name="plus-lg" /> Add User
+        </button>
+    </HeaderActions>
+    <Table>
+        <table class="kh-table">
+            <thead>
+                <tr>
+                    <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("name")'>
+                        Name @if (_search.SortColumn == "name") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
+                    </th>
+                    <th>Notes</th>
+                    <th>Groups</th>
+                    <th>Total Tips</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in _search.Result!.Items)
                 {
-                    <div class="kh-panel--empty kh-panel--empty-lg">
-                        @if (string.IsNullOrWhiteSpace(_search.Query))
-                        {
-                            <Icon Name="person" />
-                            <span>No Users yet. Add one using the button above to get started.</span>
-                        }
-                        else
-                        {
-                            <Icon Name="search" />
-                            <span>No Users match your search.</span>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <table class="kh-table">
-                        <thead>
-                            <tr>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("name")'>
-                                    Name @if (_search.SortColumn == "name") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
-                                </th>
-                                <th>Notes</th>
-                                <th>Groups</th>
-                                <th>Total Tips</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var user in _search.Result!.Items)
+                    <tr>
+                        <td class="kh-table__cell--fill">@user.Name</td>
+                        <td class="kh-table__cell--fill">@user.Notes</td>
+                        <td>
+                            @foreach (var group in user.Groups)
                             {
-                                <tr>
-                                    <td class="kh-table__cell--fill">@user.Name</td>
-                                    <td class="kh-table__cell--fill">@user.Notes</td>
-                                    <td>
-                                        @foreach (var group in user.Groups)
-                                        {
-                                            <span class="kh-badge kh-badge--secondary">@group.Name</span>
-                                        }
-                                        @if (user.Groups.Count == 0)
-                                        {
-                                            <span class="kh-text--muted">None</span>
-                                        }
-                                    </td>
-                                    <td>@_tipTotals.GetValueOrDefault(user.Id).CentsToCurrencyString()</td>
-                                    <td class="kh-table__cell--actions">
-                                        <button class="kh-singer-manager__edit-btn kh-button--icon-minimal" title="Edit User" @onclick="() => OpenEditDialogAsync(user)">
-                                            <Icon Name="pencil" />
-                                        </button>
-                                        <button class="kh-singer-manager__history-btn kh-button--icon-minimal" title="View Performance History" @onclick="() => OpenPerformanceHistoryAsync(user)">
-                                            <Icon Name="music-note-list" />
-                                        </button>
-                                        @if (!RepositoryModels.IsBuiltIn(user.Id))
-                                        {
-                                            <button class="kh-singer-manager__delete-btn kh-button--icon-minimal" title="Delete User" @onclick="@(async () => await StartDeleteAsync(user))">
-                                                <Icon Name="trash" />
-                                            </button>
-                                        }
-                                    </td>
-                                </tr>
+                                <span class="kh-badge kh-badge--secondary">@group.Name</span>
                             }
-                        </tbody>
-                    </table>
-
-                    <Pagination
-                        CurrentPage="_search.Page"
-                        TotalPages="@(_search.Result?.TotalPages ?? 0)"
-                        OnPreviousPage="_search.PreviousAsync"
-                        OnNextPage="_search.NextAsync" />
+                            @if (user.Groups.Count == 0)
+                            {
+                                <span class="kh-text--muted">None</span>
+                            }
+                        </td>
+                        <td>@_tipTotals.GetValueOrDefault(user.Id).CentsToCurrencyString()</td>
+                        <td class="kh-table__cell--actions">
+                            <button class="kh-singer-manager__edit-btn kh-button--icon-minimal" title="Edit User" @onclick="() => OpenEditDialogAsync(user)">
+                                <Icon Name="pencil" />
+                            </button>
+                            <button class="kh-singer-manager__history-btn kh-button--icon-minimal" title="View Performance History" @onclick="() => OpenPerformanceHistoryAsync(user)">
+                                <Icon Name="music-note-list" />
+                            </button>
+                            @if (!RepositoryModels.IsBuiltIn(user.Id))
+                            {
+                                <button class="kh-singer-manager__delete-btn kh-button--icon-minimal" title="Delete User" @onclick="@(async () => await StartDeleteAsync(user))">
+                                    <Icon Name="trash" />
+                                </button>
+                            }
+                        </td>
+                    </tr>
                 }
-            </div>
-        </div>
-    </div>
-</div>
+            </tbody>
+        </table>
+    </Table>
+</ManagerPage>
