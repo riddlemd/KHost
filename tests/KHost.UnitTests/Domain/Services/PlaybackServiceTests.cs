@@ -6064,6 +6064,86 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(PlaybackState.Stopped, _service.State);
     }
 
+    // --- an ad replacing a video ad ---
+
+    /// <summary>The megaphone pressed during a video ad, the next entry a still. The video is stopped
+    /// on the main channel and its encode closed before the still goes up, and a report from it still
+    /// in flight (or anything else the main channel says) does not run the still's clock.</summary>
+    [Fact]
+    public async Task PlayAdAsync_AStillOverAVideoAd_StopsTheVideo_AndItsReportsDoNotEndTheStill()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+
+        // A 30 s video ad, 15 s in by the screen's reports.
+        Assert.True(await _service.PlayAdAsync(CreateAd(TimeSpan.FromSeconds(30))));
+        _clock.Advance(TimeSpan.FromSeconds(15));
+        RaiseScreenReport(position: TimeSpan.FromSeconds(15));
+        await _service.TickAsync();
+        Assert.True(_service.IsPlayingAd);
+        _screenServer.ClearReceivedCalls();
+
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) }));
+        Assert.True(await WaitForBroadcastAsync<ShowImageCommand>());
+
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Is<StopCommand>(c => c.FadeDuration == TimeSpan.Zero));
+        await _mediaStreams.Received().CloseAsync("stream-1");
+
+        // The page's report of the video's playhead, as it sent every second.
+        _clock.Advance(TimeSpan.FromMilliseconds(500));
+        RaiseScreenReport(position: TimeSpan.FromSeconds(15.5));
+        await _service.TickAsync();
+
+        Assert.True(_service.IsPlayingAd);
+
+        // The still runs its own ten seconds.
+        _clock.Advance(TimeSpan.FromSeconds(10));
+        await _service.TickAsync();
+        Assert.False(_service.IsPlayingAd);
+    }
+
+    /// <summary>The same with a sound-only ad: the video's own end, reported after the replacement,
+    /// does not cut the voiceover short.</summary>
+    [Fact]
+    public async Task PlayAdAsync_ASoundOnlyAdOverAVideoAd_TheVideosEndDoesNotEndIt()
+    {
+        Assert.True(await _service.PlayAdAsync(CreateAd(TimeSpan.FromSeconds(20))));
+        var videoUrl = LastBroadcast<LoadMediaCommand>()!.StreamUrl;
+        _clock.Advance(TimeSpan.FromSeconds(18));
+        RaiseScreenReport(position: TimeSpan.FromSeconds(18));
+        await _service.TickAsync();
+
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(TimeSpan.FromSeconds(30)), Duration = TimeSpan.FromSeconds(30) }));
+        await _screenServer.Received().BroadcastCommandAsync(Arg.Is<StopCommand>(c => c.FadeDuration == TimeSpan.Zero));
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        RaiseScreenReport(hasEnded: true, position: TimeSpan.FromSeconds(20), sampledAtUtc: Now, streamUrl: videoUrl);
+        await ConclusionsAsync();
+
+        Assert.True(_service.IsPlayingAd);
+    }
+
+    /// <summary>A video replacing a video is handed over by its own load (no stop in between), and
+    /// a picture replacing a picture has nothing on the main channel to stop.</summary>
+    [Theory]
+    [InlineData("video", "video")]
+    [InlineData("still", "video")]
+    [InlineData("still", "still")]
+    [InlineData("still+voiceover", "sound only")]
+    public async Task PlayAdAsync_OverAnAdWithNothingToStop_SendsNoStop(string first, string second)
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        Assert.True(await _service.PlayAdAsync(AdOfKind(first)));
+        _screenServer.ClearReceivedCalls();
+
+        Assert.True(await _service.PlayAdAsync(AdOfKind(second)));
+
+        await _screenServer.DidNotReceive().BroadcastCommandAsync(Arg.Any<StopCommand>());
+        Assert.True(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        if (second == "video")
+            await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<LoadMediaCommand>());
+    }
+
     [Fact]
     public async Task PlayAdAsync_WithNothingToShowOrPlay_IsRefused()
     {

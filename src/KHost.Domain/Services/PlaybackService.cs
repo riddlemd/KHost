@@ -619,6 +619,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
     }
 
+    /// <summary>Whether <paramref name="ad"/> drives the main channel (a video), rather than a picture
+    /// the display draws or nothing at all.</summary>
+    private static bool PlaysOnMainChannel(AdPlayback ad) => ad.Visual is { } visual && !MediaFormats.IsImage(visual.Format);
+
+    /// <summary>Whether the main channel carries nothing a display reports on: a still or a sound-only
+    /// ad, which the host clock alone runs out.</summary>
+    private bool MainChannelIsQuiet => _ads.Current is { } ad && !PlaysOnMainChannel(ad);
+
     /// <summary>Whether <paramref name="ad"/> may go out now: never over a singer's song, loaded or loading.</summary>
     private bool AcceptsAd(AdPlayback ad)
     {
@@ -638,11 +646,23 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         ResetState();
 
-        // An ad over an ad replaces it. The main channel is reloaded below, but the first ad's own
-        // audio is on the background channel, which only this hands back; left alone it plays on
-        // under the new ad and its stream is never closed.
-        if (IsPlayingAd)
+        var playsOnMainChannel = PlaysOnMainChannel(ad);
+
+        // An ad over an ad replaces it. The first ad's own audio is on the background channel, which
+        // only this hands back; left alone it plays on under the new ad and its stream is never closed.
+        if (_ads.Current is { } replaced)
+        {
             await _ads.CancelAsync();
+
+            // A video is handed over by the next video's own load, but a still or a sound-only ad
+            // drives nothing on the main channel: the video would play on under it, and its reports
+            // and its end would run this ad's clock (which ignores the main channel from here).
+            if (PlaysOnMainChannel(replaced) && !playsOnMainChannel)
+            {
+                await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
+                await CloseStreamAsync();
+            }
+        }
 
         // Only what the room can hear takes the room. A silent still leaves the bed playing under
         // it rather than dropping the venue into fifteen seconds of nothing.
@@ -669,8 +689,6 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
 
         Logger.LogInformation("Playing ad '{Title}'", ad.Visual?.Title ?? ad.Audio?.Title);
-
-        var playsOnMainChannel = ad.Visual is { } v && !MediaFormats.IsImage(v.Format);
 
         _program = ad.Visual switch
         {
@@ -1647,6 +1665,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         if (State != PlaybackState.Playing || !status.IsPlaying) return;
 
+        // Nothing on the main channel is this ad's: whatever reports there is not its clock.
+        if (MainChannelIsQuiet) return;
+
         // The display carrying the song defines its clock; a report from any other is stale.
         if (!_link.IsCarrying(sender)) return;
 
@@ -1684,6 +1705,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private void OnDisplaySongEnded(object? sender, DisplayPlaybackStatus status)
     {
         if (State != PlaybackState.Playing) return;
+        if (MainChannelIsQuiet) return;
         if (!_link.IsCarrying(sender)) return;
 
         if (!_clock.TryTakeEnd(status, out var generation)) return;
