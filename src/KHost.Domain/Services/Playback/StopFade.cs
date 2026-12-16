@@ -17,19 +17,15 @@ public static class StopFade
     /// <remarks>The stop waits out the whole fade before the queue moves on, so a long one is dead air.</remarks>
     public static readonly IReadOnlyList<double> Choices = [0, 1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
 
+    private static readonly FadeChoices Rules = new(DefaultSeconds, MaxSeconds, Choices);
+
     /// <summary>The fade <paramref name="settings"/> give: their own, else the default.</summary>
-    public static TimeSpan Of(Venue.VenueSettings? settings)
-        => TimeSpan.FromSeconds(Honoured(settings?.StopFadeSeconds ?? DefaultSeconds));
+    public static TimeSpan Of(Venue.VenueSettings? settings) => Rules.Of(settings?.StopFadeSeconds);
 
     /// <summary>Held within zero (no fade) and <see cref="MaxSeconds"/>; a value naming no number
     /// is the default.</summary>
-    public static double Honoured(double seconds)
-        => double.IsNaN(seconds) ? DefaultSeconds : Math.Clamp(seconds, 0, MaxSeconds);
+    public static double Honoured(double seconds) => Rules.Honoured(seconds);
 
     /// <summary>The offered fade nearest <paramref name="seconds"/>.</summary>
-    public static double NearestChoice(double seconds)
-    {
-        var honoured = Honoured(seconds);
-        return Choices.MinBy(choice => Math.Abs(choice - honoured));
-    }
+    public static double NearestChoice(double seconds) => Rules.NearestChoice(seconds);
 }

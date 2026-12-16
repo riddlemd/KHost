@@ -16,19 +16,15 @@ public static class BreakMusicFade
     /// <remarks>Short: a singer taking the room waits out the fade before they are heard.</remarks>
     public static readonly IReadOnlyList<double> Choices = [0, 0.5, 1, 1.5, 2, 3, 4, 5];
 
+    private static readonly FadeChoices Rules = new(DefaultSeconds, MaxSeconds, Choices);
+
     /// <summary>The fade <paramref name="settings"/> give: their own, else the default. Never negative,
     /// as the provider contract promises.</summary>
-    public static TimeSpan Of(Venue.VenueSettings? settings)
-        => TimeSpan.FromSeconds(Honoured(settings?.BreakMusicFadeSeconds ?? DefaultSeconds));
+    public static TimeSpan Of(Venue.VenueSettings? settings) => Rules.Of(settings?.BreakMusicFadeSeconds);
 
     /// <summary>Held within zero and <see cref="MaxSeconds"/>; a value naming no number is the default.</summary>
-    public static double Honoured(double seconds)
-        => double.IsNaN(seconds) ? DefaultSeconds : Math.Clamp(seconds, 0, MaxSeconds);
+    public static double Honoured(double seconds) => Rules.Honoured(seconds);
 
     /// <summary>The offered fade nearest <paramref name="seconds"/>.</summary>
-    public static double NearestChoice(double seconds)
-    {
-        var honoured = Honoured(seconds);
-        return Choices.MinBy(choice => Math.Abs(choice - honoured));
-    }
+    public static double NearestChoice(double seconds) => Rules.NearestChoice(seconds);
 }
