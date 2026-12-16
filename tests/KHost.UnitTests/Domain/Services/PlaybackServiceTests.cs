@@ -5922,6 +5922,89 @@ public class PlaybackServiceTests : IDisposable
         Assert.False(_service.IsPlayingAd);
     }
 
+    // --- the screen lost during an ad ---
+
+    /// <summary>One ad of each shape the playlist can make.</summary>
+    private static AdPlayback AdOfKind(string kind) => kind switch
+    {
+        "still" => new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) },
+        "still+voiceover" => new AdPlayback { Visual = CreateStillAd(), Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10) },
+        "video" => new AdPlayback { Visual = CreateAd(TimeSpan.FromSeconds(10)), Duration = TimeSpan.FromSeconds(10) },
+        "sound only" => new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10) },
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
+    /// <summary>The screen closes or crashes while an ad is up. Nothing would ever end an ad parked
+    /// at its start, so it ends as a finished one does: the bed back, no dequeue or rotation, and
+    /// the console told; the screen reopened then shows no ad.</summary>
+    [Theory]
+    [InlineData("still")]
+    [InlineData("still+voiceover")]
+    [InlineData("video")]
+    [InlineData("sound only")]
+    public async Task ScreenLostMidAd_EndsTheAdAsAFinishedOneDoes(string kind)
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        Assert.True(await _service.PlayAdAsync(AdOfKind(kind)));
+        _breakMusic.ClearReceivedCalls();
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
+
+        ConnectScreens(0);
+        RaiseScreenDisconnected();
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentMedia);
+        Assert.IsType<PlaybackProgram.Idle>(_service.CurrentProgram);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+        await _performanceService.DidNotReceive().DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await _queueService.DidNotReceive().RotateQueueAsync(Arg.Any<Guid>());
+        Assert.True(announced > 0, "the console was never told the ad ended");
+
+        // Whatever the ad opened (its video's encode, its voiceover) is closed.
+        if (kind is not "still")
+            await _mediaStreams.Received().CloseAsync("stream-1");
+
+        ConnectScreens(1);
+        RaiseScreenConnected();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await _service.TickAsync();
+        Assert.False(_service.IsPlayingAd);
+    }
+
+    /// <summary>Another display still carrying the room keeps the ad running.</summary>
+    [Fact]
+    public async Task ScreenLostMidAd_AnotherDisplayStillUp_TheAdRunsOn()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        Assert.True(await _service.PlayAdAsync(AdOfKind("still")));
+
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        ConnectScreens(0);
+        RaiseScreenDisconnected();
+        await Task.Delay(100);
+
+        Assert.True(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>An ad a plugin paused is ended the same way: paused, nothing would resume it either.</summary>
+    [Fact]
+    public async Task ScreenLostMidAd_ThePausedAd_IsEndedToo()
+    {
+        Assert.True(await _service.PlayAdAsync(AdOfKind("sound only")));
+        await _service.PauseAsync();
+
+        ConnectScreens(0);
+        RaiseScreenDisconnected();
+        await WaitForAsync(() => !_service.IsPlayingAd);
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+    }
+
     [Fact]
     public async Task PlayAdAsync_WithNothingToShowOrPlay_IsRefused()
     {

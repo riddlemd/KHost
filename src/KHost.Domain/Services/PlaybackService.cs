@@ -1161,6 +1161,24 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         await _reloadLock.WaitAsync();
         try
         {
+            // An ad has no turn to wait on the play button for, and nothing would ever end one parked
+            // at its start: the console has no Play for it and its clock is stopped. It ends as a
+            // finished one does (the bed back, no dequeue, no rotation), and the room gets its card.
+            if (IsPlayingAd && State is PlaybackState.Playing or PlaybackState.Paused)
+            {
+                if (await HasConnectedScreenAsync())
+                    return;
+
+                Logger.LogWarning("The display carrying an ad went away; ending the ad");
+
+                var ending = WhatIsEnding();
+                ResetState();
+                await EndedAsync(ending);
+
+                _broker.Announce(new PlaybackChanged());
+                return;
+            }
+
             if (State != PlaybackState.Playing)
                 return;
 
