@@ -103,12 +103,11 @@ internal sealed class AdChannels
     /// <summary>Gives the background channel back, so the bed or a song can take it.</summary>
     public async Task ReleaseAudioAsync()
     {
-        if (_audioStream is null) return;
+        // Taken before the stop goes out, so a voiceover an ad after this one opens meanwhile is
+        // that ad's to release, never closed (or left open) by this one.
+        if (Interlocked.Exchange(ref _audioStream, null) is not { } stream) return;
 
         await _link.SendAsync(display => display.StopBackgroundAsync());
-
-        var stream = _audioStream;
-        _audioStream = null;
 
         await _closeSession(stream);
     }

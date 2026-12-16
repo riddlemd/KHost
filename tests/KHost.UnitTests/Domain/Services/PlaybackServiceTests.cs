@@ -5648,6 +5648,280 @@ public class PlaybackServiceTests : IDisposable
         Assert.Same(performance, _service.CurrentPerformance);
     }
 
+    // --- an ad and a song starting at the same moment take turns ---
+
+    private static MediaStreamSession VoiceoverSession() => new()
+    {
+        Id = "voice",
+        SourcePath = "/media/voiceover.mp3",
+        PlaylistUrl = "http://host/media/voice/stream.m3u8",
+        StartOffset = TimeSpan.Zero,
+        Pitch = 0,
+        Tempo = 0,
+    };
+
+    private bool StreamOpenedFor(string path) => _mediaStreams.ReceivedCalls()
+        .Any(c => c.GetMethodInfo().Name == nameof(IMediaStreamService.OpenAsync) && (string)c.GetArguments()[0]! == path);
+
+    /// <summary>Holds the stream for <paramref name="path"/> opening until the test answers it.</summary>
+    private TaskCompletionSource<MediaStreamSession> HoldTheStreamOpening(string path)
+    {
+        var opening = new TaskCompletionSource<MediaStreamSession>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mediaStreams.OpenAsync(path, Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>())
+            .Returns(_ => opening.Task);
+        return opening;
+    }
+
+    /// <summary>A gap ad (a still with a voiceover) is still opening its voiceover when the host
+    /// presses Play Next. The song waits for the ad's start, then cuts the ad and is played: the
+    /// screen is told to play it, the voiceover is not left under it, and it runs its own length.</summary>
+    [Fact]
+    public async Task AnAdStarting_ASongLoadedMeanwhile_WaitsItsTurnAndIsPlayed()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        var opening = HoldTheStreamOpening("/media/voiceover.mp3");
+
+        var ad = _service.PlayAdAsync(new AdPlayback
+        {
+            Visual = CreateStillAd(), Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10),
+        });
+        await WaitUntilAsync(() => StreamOpenedFor("/media/voiceover.mp3"));
+
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromMinutes(4);
+        var load = _service.LoadAsync(performance, media);
+        await Task.Delay(50);
+        Assert.False(load.IsCompleted, "the song's load went ahead while the ad was still starting");
+
+        opening.SetResult(VoiceoverSession());
+        await ad.WaitAsync(TimeSpan.FromSeconds(5));
+        await load.WaitAsync(TimeSpan.FromSeconds(5));
+
+        _screenServer.ClearReceivedCalls();
+        await _service.PlayAsync();
+
+        Assert.Same(performance, _service.CurrentPerformance);
+        Assert.False(_service.IsPlayingAd);
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<PlayCommand>());
+        await _mediaStreams.Received().CloseAsync("voice");
+
+        // Past the ad's ten seconds the song plays on.
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+        Assert.Same(performance, _service.CurrentPerformance);
+        await _performanceService.DidNotReceive().DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+    }
+
+    /// <summary>The megaphone pressed while a song's load is putting the bed down (before anything
+    /// says a song is loaded) is refused at once, not after the load: the song is played, and ends
+    /// as a song.</summary>
+    [Fact]
+    public async Task ASongLoading_AnAdAskedForMeanwhile_IsRefusedAndTheSongPlays()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        var suspending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _breakMusic.SuspendAsync(Arg.Any<CancellationToken>()).Returns(_ => suspending.Task);
+
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromSeconds(30);
+        var load = _service.LoadAsync(performance, media);
+        await WaitUntilAsync(() => _breakMusic.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IBreakMusicService.SuspendAsync)));
+        Assert.Null(_service.CurrentPerformance);
+
+        Assert.False(await _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) })
+            .WaitAsync(TimeSpan.FromSeconds(5)));
+
+        suspending.SetResult();
+        await load.WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync();
+
+        Assert.False(_service.IsPlayingAd);
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<PlayCommand>());
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+        Assert.Same(performance, _service.CurrentPerformance);
+
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        await _service.TickAsync();
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+        _queueService.Received().UnlockTopSlot();
+    }
+
+    /// <summary>A video ad is still opening when the host starts a song, and then its file turns out
+    /// to be gone. The failure ends only the ad: the song is not stopped, dequeued or announced as
+    /// ended, so a caller holding its own lock across the ad (as the ad service does, with its gap
+    /// handler waiting on that lock) gets its answer back.</summary>
+    [Fact]
+    public async Task AnAdStarting_ASongLoadedMeanwhile_TheAdFails_TheSongIsKept()
+    {
+        var spot = CreateAd();
+        var opening = HoldTheStreamOpening(spot.FilePath);
+
+        var callersLock = new SemaphoreSlim(1, 1);
+        var ended = 0;
+        _service.PerformanceEnded += (_, gap) =>
+        {
+            Interlocked.Increment(ref ended);
+            gap.Fill(Task.Run(async () =>
+            {
+                await callersLock.WaitAsync();
+                callersLock.Release();
+            }));
+        };
+
+        await callersLock.WaitAsync();
+        var pressed = Task.Run(async () =>
+        {
+            try { return await _service.PlayAdAsync(spot); }
+            finally { callersLock.Release(); }
+        });
+        await WaitUntilAsync(() => StreamOpenedFor(spot.FilePath));
+
+        var (performance, media) = CreatePerformance();
+        var load = _service.LoadAsync(performance, media);
+        await WaitForAsync(() => _service.CurrentPerformance is not null);
+
+        opening.SetException(new FileNotFoundException("gone", spot.FilePath));
+
+        await Assert.ThrowsAsync<KHostException>(() => pressed.WaitAsync(TimeSpan.FromSeconds(3)));
+        await load.WaitAsync(TimeSpan.FromSeconds(3));
+
+        Assert.Same(performance, _service.CurrentPerformance);
+        Assert.Equal(0, ended);
+        await _performanceService.DidNotReceive().DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+
+        // Nothing stopped the screen once the song had gone to it.
+        var sent = Broadcasts();
+        Assert.DoesNotContain(sent.Skip(sent.FindLastIndex(c => c is LoadMediaCommand)), c => c is StopCommand);
+
+        _screenServer.ClearReceivedCalls();
+        await _service.PlayAsync();
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<PlayCommand>());
+    }
+
+    /// <summary>An ad's clock runs out just as the host's load goes out. The end the clock began is
+    /// the ad's: it neither ends the song that slipped in, unlocks its slot nor clears it.</summary>
+    [Fact]
+    public async Task AnAdEndingOnItsClock_ASongLoadedMeanwhile_IsNotEnded()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10) });
+
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _screenServer.BroadcastCommandAsync(Arg.Any<StopCommand>()).Returns(_ => stopping.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => Broadcasts().Any(c => c is StopCommand));
+
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromMinutes(4);
+        performance.Pitch = 2;
+        await _service.LoadAsync(performance, media).WaitAsync(TimeSpan.FromSeconds(5));
+        _queueService.ClearReceivedCalls();
+
+        // The clock's own timer may be the tick that took the end, so its finish is waited on, not the tick.
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        stopping.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(performance, _service.CurrentPerformance);
+        Assert.Same(media, _service.CurrentMedia);
+        Assert.Equal(2, _service.Pitch);
+        _queueService.DidNotReceive().UnlockTopSlot();
+        await _performanceService.DidNotReceive().DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+
+        await _service.PlayAsync();
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>The same with a singer's song ending on its clock as the next one loads: the song
+    /// that ended is wrapped up (dequeued, rotated) and the one that slipped in is left loaded.</summary>
+    [Fact]
+    public async Task ASongEndingOnItsClock_TheNextSongLoadedMeanwhile_EndsOnlyTheFirst()
+    {
+        var (first, _) = await PlayingAsync(TimeSpan.FromSeconds(10));
+
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _screenServer.BroadcastCommandAsync(Arg.Any<StopCommand>()).Returns(_ => stopping.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => Broadcasts().Any(c => c is StopCommand));
+
+        var (next, nextMedia) = CreatePerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        _queueService.ClearReceivedCalls();
+
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        stopping.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await _performanceService.Received(1).DequeueAsync(first.SingerId, first.Id);
+        await _performanceService.DidNotReceive().DequeueAsync(next.SingerId, next.Id);
+        Assert.Same(next, _service.CurrentPerformance);
+        Assert.Same(nextMedia, _service.CurrentMedia);
+        _queueService.DidNotReceive().UnlockTopSlot();
+    }
+
+    /// <summary>An ad's clock runs out as the megaphone starts another: the second ad is left
+    /// playing, not cleared by the first one's end.</summary>
+    [Fact]
+    public async Task AnAdEndingOnItsClock_AnotherAdStartedMeanwhile_IsLeftPlaying()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10) });
+
+        var stopping = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _screenServer.BroadcastCommandAsync(Arg.Any<StopCommand>()).Returns(_ => stopping.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => Broadcasts().Any(c => c is StopCommand));
+
+        var still = CreateStillAd();
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = still, Duration = TimeSpan.FromSeconds(10) }));
+
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        stopping.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(_service.IsPlayingAd);
+        Assert.Same(still, _service.CurrentMedia);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>The megaphone pressed again while an ad is still starting, with the host's Play Next
+    /// already waiting behind it: the song has the next turn, and the second ad is refused rather
+    /// than played over it.</summary>
+    [Fact]
+    public async Task AnAdStarting_ASecondAdAndASongWaiting_TheSecondAdIsRefused()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        var opening = HoldTheStreamOpening("/media/voiceover.mp3");
+
+        var first = _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10) });
+        await WaitUntilAsync(() => StreamOpenedFor("/media/voiceover.mp3"));
+
+        var second = _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) });
+        var (performance, media) = CreatePerformance();
+        var load = _service.LoadAsync(performance, media);
+
+        opening.SetResult(VoiceoverSession());
+        await first.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(await second.WaitAsync(TimeSpan.FromSeconds(5)));
+        await load.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(performance, _service.CurrentPerformance);
+        Assert.False(_service.IsPlayingAd);
+    }
+
     [Fact]
     public async Task PlayAdAsync_WithNothingToShowOrPlay_IsRefused()
     {

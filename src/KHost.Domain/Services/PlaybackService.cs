@@ -90,6 +90,20 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // Taken before _reloadLock, never while holding it.
     private readonly SemaphoreSlim _startLock = new(1, 1);
 
+    // Interlocked only. Songs asked to load and not yet loaded. An ad asked for meanwhile is refused
+    // without waiting for the turn: the load holding it may be waiting on the ad service (the
+    // crossfade's forecast), which holds its own lock across PlayAdAsync.
+    private int _loadsPending;
+
+    // Interlocked only. Moves each time a song's load takes the main channel, so an end begun before
+    // it can tell that what is up now is not what it is ending.
+    private long _loads;
+
+    /// <summary>What an end is ending, taken when the end begins.</summary>
+    /// <remarks>Read live instead, an end that a load (or another ad) overtook ended the song that
+    /// slipped in: dequeued it unheard, or ran it out as an ad.</remarks>
+    private readonly record struct Ending(Performance? Performance, AdPlayback? Ad, long Loads);
+
     private readonly AdGapForecast _adForecast;
 
     // Break music brought in under a singer's song as it ends, when crossfading; true once it was
@@ -419,14 +433,22 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     public async Task LoadAsync(Performance performance, Media media)
     {
-        await _startLock.WaitAsync();
+        Interlocked.Increment(ref _loadsPending);
         try
         {
-            await LoadInTurnAsync(performance, media);
+            await _startLock.WaitAsync();
+            try
+            {
+                await LoadInTurnAsync(performance, media);
+            }
+            finally
+            {
+                _startLock.Release();
+            }
         }
         finally
         {
-            _startLock.Release();
+            Interlocked.Decrement(ref _loadsPending);
         }
     }
 
@@ -454,6 +476,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
                 _flash.Show(gate.Reason, FlashType.Warning);
             return;
         }
+
+        // Before anything moves: an end already on its way leaves alone whatever this sets up.
+        Interlocked.Increment(ref _loads);
 
         ResetState();
         await ReadVenueAsync();
@@ -522,12 +547,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>Puts back what PlayAdAsync set up before it failed.</summary>
     /// <remarks>Nothing runs the clock for an ad that never loaded, so without this the ad holds the
     /// main channel and the bed until the next button press.</remarks>
-    private async Task AbandonAdAsync()
+    private async Task AbandonAdAsync(Ending ending)
     {
-        // An ad this one replaced is still on the display; the card cannot come back over it.
-        await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
+        // An ad this one replaced is still on the display; the card cannot come back over it. Never
+        // a singer's song: an ad's failure is the ad's alone.
+        if (CurrentPerformance is null)
+            await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
 
-        await EndedAsync();
+        await EndedAsync(ending);
 
         _broker.Announce(new PlaybackChanged());
     }
@@ -569,12 +596,46 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     });
 
     /// <summary>Plays media on the main channel that is nobodys turn.</summary>
-    /// <remarks>Never dequeues or rotates: retiring a singer for an ad would cost their song.</remarks>
+    /// <remarks>Never dequeues or rotates: retiring a singer for an ad would cost their song. Takes
+    /// its turn with loads and plays, since it rewrites the same transport state across awaits.</remarks>
     public async Task<bool> PlayAdAsync(AdPlayback ad)
+    {
+        // Asked once before waiting for the turn, so a refusal never waits behind a load.
+        if (!AcceptsAd(ad))
+            return false;
+
+        await _startLock.WaitAsync();
+        try
+        {
+            // And again in turn: a song loaded while this waited is not cut short for an ad.
+            if (!AcceptsAd(ad))
+                return false;
+
+            return await PlayAdInTurnAsync(ad);
+        }
+        finally
+        {
+            _startLock.Release();
+        }
+    }
+
+    /// <summary>Whether <paramref name="ad"/> may go out now: never over a singer's song, loaded or loading.</summary>
+    private bool AcceptsAd(AdPlayback ad)
     {
         if (!_ads.Accepts(ad, performanceLoaded: CurrentPerformance is not null))
             return false;
 
+        if (Volatile.Read(ref _loadsPending) > 0)
+        {
+            Logger.LogWarning("Ad refused: a song is loading");
+            return false;
+        }
+
+        return true;
+    }
+
+    private async Task<bool> PlayAdInTurnAsync(AdPlayback ad)
+    {
         ResetState();
 
         // An ad over an ad replaces it. The main channel is reloaded below, but the first ad's own
@@ -596,11 +657,13 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _ads.Current = ad;
         Position = TimeSpan.Zero;
 
+        var ending = WhatIsEnding();
+
         if (!await HasConnectedScreenAsync())
         {
             Logger.LogWarning("Ad refused: no screens are connected");
 
-            await EndedAsync();
+            await EndedAsync(ending);
             _broker.Announce(new PlaybackChanged());
             return false;
         }
@@ -626,7 +689,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
         catch
         {
-            await AbandonAdAsync();
+            await AbandonAdAsync(ending);
             throw;
         }
 
@@ -643,14 +706,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             return true;
         }
 
-        await PlayAsync();
+        // In turn already: PlayAsync would wait on the turn this holds.
+        await PlayInTurnAsync();
 
         if (State == PlaybackState.Playing)
             return true;
 
         // A refusal leaves no screen to run the clock down and clear this, so the ad would hold
         // the main channel and keep the bed suspended behind it.
-        await EndedAsync();
+        await EndedAsync(ending);
 
         _broker.Announce(new PlaybackChanged());
 
@@ -993,11 +1057,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         _analytics.RecordPlaybackStateTransition(PlaybackState.Stopped);
 
+        var ending = WhatIsEnding();
         ResetState();
 
         Logger.LogInformation("Playback stopped");
 
-        await EndedAsync();
+        await EndedAsync(ending);
 
         _broker.Announce(new PlaybackChanged());
     }
@@ -1405,18 +1470,39 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         catch (Exception ex) { Logger.LogWarning(ex, "Failed to close media stream {SessionId}", stream.Id); }
     }
 
-    private async Task EndedAsync()
+    /// <summary>What is up now, for an end about to begin.</summary>
+    private Ending WhatIsEnding() => new(CurrentPerformance, _ads.Current, Interlocked.Read(ref _loads));
+
+    /// <summary>Whether something newer has taken the main channel since <paramref name="ending"/>
+    /// began: a song's load, or (for an ad) another ad replacing it or a load cutting it.</summary>
+    private bool Superseded(Ending ending)
+        => Interlocked.Read(ref _loads) != ending.Loads
+            || (ending.Ad is not null && !ReferenceEquals(_ads.Current, ending.Ad));
+
+    private async Task EndedAsync(Ending ending)
     {
         // The bed may already be coming in under the ending; let it arrive before the restores
         // below, which then find it playing and leave it be.
         await SettleBedComingInAsync();
 
+        // A load (or another ad) took the main channel while this end was on its way. What is up now
+        // is that one's: nothing of it is cleared, closed or unlocked here, and the bed stays as it
+        // put it. A song that was sung is still wrapped up; an ad leaves nothing behind it.
+        if (Superseded(ending))
+        {
+            Logger.LogInformation("The end of {What} was overtaken by what started since; leaving that alone",
+                ending.Ad is not null ? "an ad" : "a song");
+
+            if (ending.Performance is { } overtaken)
+                await WrapUpTurnAsync(overtaken);
+
+            return;
+        }
+
         // Every path that finishes a performance runs through here, so it is the one place the
         // encode has to stop. An orphaned ffmpeg would keep burning CPU for a song nobody plays.
-        await CloseStreamAsync();
-
-        var currentPerformance = CurrentPerformance;
-        var wasAd = IsPlayingAd;
+        // Taken out now, with the state below, so nothing started while this end awaits is closed.
+        var rendition = Interlocked.Exchange(ref _rendition, null);
 
         CurrentPerformance = null;
         CurrentMedia = null;
@@ -1426,13 +1512,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // A gap ad started below replaces this with its own.
         _program = new PlaybackProgram.Idle();
 
-        if (wasAd)
+        if (ending.Ad is not null)
         {
             Logger.LogInformation("Ad finished");
 
             // Handed back before the bed is restored, or break music would reclaim the channel
             // while the ad's own voiceover was still playing on it.
             await _ads.ReleaseAudioAsync();
+            await CloseSessionAsync(rendition?.Session);
 
             // No dequeue and no rotation: an ad is nobody's turn, and there is no slot to unlock
             // because none was ever locked for it.
@@ -1440,30 +1527,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             return;
         }
 
+        await CloseSessionAsync(rendition?.Session);
+
         _singerQueueService.UnlockTopSlot();
 
-        if (currentPerformance is null)
+        if (ending.Performance is not { } currentPerformance)
             return;
 
-        Logger.LogInformation("Performance {PerformanceId} ended for user {UserId}", currentPerformance.Id, currentPerformance.SingerId);
-
-        // Each step below is guarded on its own: a transient database error on the dequeue would
-        // otherwise skip the rotation, the gap's ad and the bed, leaving the room silent.
-
-        // Dequeue first so rotation's songs-sung-tonight count includes the finished song.
-        await CarryOnPastAsync(() => _performanceService.DequeueAsync(currentPerformance.SingerId, currentPerformance.Id),
-            "take the finished song off the queue");
-        await CarryOnPastAsync(() => _singerQueueService.RotateQueueAsync(currentPerformance.SingerId),
-            "rotate the singer queue");
-
-        // Raised before the bed comes back, and awaited, so an ad taking this gap is never
-        // started underneath break music that was restored a moment earlier.
-        await CarryOnPastAsync(() =>
-        {
-            var gap = new PerformanceEndedEventArgs();
-            PerformanceEnded?.Invoke(this, gap);
-            return gap.WhenFilledAsync();
-        }, "fill the gap after the song");
+        await WrapUpTurnAsync(currentPerformance);
 
         // The host may have loaded the next song while this one was being wrapped up above. Its
         // suspend found the bed already down, so it stays down for that song, whose own end
@@ -1486,6 +1557,31 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
 
         await RestoreBedAsync();
+    }
+
+    /// <summary>What follows a singer's turn: the song off the queue, the queue rotated, and the gap
+    /// offered (an ad may take it).</summary>
+    private async Task WrapUpTurnAsync(Performance performance)
+    {
+        Logger.LogInformation("Performance {PerformanceId} ended for user {UserId}", performance.Id, performance.SingerId);
+
+        // Each step below is guarded on its own: a transient database error on the dequeue would
+        // otherwise skip the rotation, the gap's ad and the bed, leaving the room silent.
+
+        // Dequeue first so rotation's songs-sung-tonight count includes the finished song.
+        await CarryOnPastAsync(() => _performanceService.DequeueAsync(performance.SingerId, performance.Id),
+            "take the finished song off the queue");
+        await CarryOnPastAsync(() => _singerQueueService.RotateQueueAsync(performance.SingerId),
+            "rotate the singer queue");
+
+        // Raised before the bed comes back, and awaited, so an ad taking this gap is never
+        // started underneath break music that was restored a moment earlier.
+        await CarryOnPastAsync(() =>
+        {
+            var gap = new PerformanceEndedEventArgs();
+            PerformanceEnded?.Invoke(this, gap);
+            return gap.WhenFilledAsync();
+        }, "fill the gap after the song");
     }
 
     /// <summary>One step of a song's end; a failure is logged and the end carries on.</summary>
@@ -1581,6 +1677,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         if (!_clock.TryClaim(generation)) return;
 
+        var ending = WhatIsEnding();
+
         try
         {
             // As a stop does, so the song's last frame comes down; unfaded, the song being over.
@@ -1591,12 +1689,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         {
             // Reached whatever the display did: only the reset releases the claim, and until it
             // does every later conclusion is refused and the song plays on with nothing to end it.
-            ResetState();
+            // A load or ad that overtook this end has reset the clock for itself already, and a
+            // second reset would clear what it set up.
+            if (!Superseded(ending))
+                ResetState();
         }
 
         Logger.LogInformation("Playback concluded: {Why}", why);
 
-        await EndedAsync();
+        await EndedAsync(ending);
 
         _broker.Announce(new PlaybackChanged());
     }
