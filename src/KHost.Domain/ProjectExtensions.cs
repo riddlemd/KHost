@@ -301,7 +301,8 @@ namespace KHost.Domain
         {
             // Before Discover, so a payload staged by the last run is a plugin this one can see. Its own
             // instance: the singleton does not exist yet, and staging keeps no state outside the folder.
-            new PluginStagingArea(PluginPaths.Plugins, PluginPaths.Staging).ApplyPending();
+            var staged = new PluginStagingArea(PluginPaths.Plugins, PluginPaths.Staging).ApplyPending();
+            serviceCollection.AddSingleton(new PluginStagingReport(staged));
 
             var state = PluginLoader.ReadState(PluginPaths.Cache);
             var plugins = PluginLoader.Discover(PluginPaths.Plugins, state);

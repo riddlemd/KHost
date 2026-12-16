@@ -6,10 +6,19 @@ namespace KHost.Domain.Services.Plugins;
 /// <remarks>Installs are keyed by plugin id; removals by folder name, since two can share an id.</remarks>
 public class PluginStagingArea(string pluginsDirectory, string stagingDirectory) : IPluginStagingArea
 {
-    public void ApplyPending()
+    /// <summary>An installed copy moved aside while its update lands, named <c>.old-&lt;folder&gt;</c>
+    /// inside staging (same volume, so the move is a rename and never half done).</summary>
+    public const string OldCopyPrefix = ".old-";
+
+    public IReadOnlyList<string> ApplyPending()
     {
         if (!Directory.Exists(stagingDirectory))
-            return;
+            return [];
+
+        var notes = new List<string>();
+
+        // A start that died between moving a copy aside and finishing leaves it here.
+        SweepOldCopies(notes);
 
         var installed = MapInstalled();
 
@@ -36,19 +45,90 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
             if (name.StartsWith('.') || !Guid.TryParse(name, out var id))
                 continue;
 
+            Install(staged, id, installed.GetValueOrDefault(id, []), notes);
+        }
+
+        return notes;
+    }
+
+    /// <summary>Moves every old copy aside, moves the update in, and only then deletes the old copies;
+    /// if anything fails before the update is in, the old copies go back where they were.</summary>
+    private void Install(string staged, Guid id, List<string> installedCopies, List<string> notes)
+    {
+        // Every copy, not just the first: an id spread across hand-named folders would otherwise
+        // outlive the install meant to replace it, showing as a duplicate on the Plugins page.
+        var inTheWay = installedCopies.Where(Directory.Exists).ToList();
+
+        var target = Path.Combine(pluginsDirectory, id.ToString());
+
+        var movedAside = new List<(string From, string To)>();
+
+        try
+        {
+            foreach (var directory in inTheWay)
+            {
+                var aside = OldCopyPath(Path.GetFileName(directory));
+                ScratchDirectory.TryDelete(aside);
+                Directory.Move(directory, aside);
+                movedAside.Add((directory, aside));
+            }
+
+            Directory.Move(staged, target);
+        }
+        catch (Exception ex)
+        {
+            foreach (var (from, to) in movedAside)
+            {
+                try
+                {
+                    Directory.Move(to, from);
+                }
+                catch (Exception)
+                {
+                    // Left in staging; the next start's sweep puts it back.
+                }
+            }
+
+            SetAside(staged, ex.Message);
+            return;
+        }
+
+        foreach (var (_, aside) in movedAside)
+        {
+            // A file still held (Windows) keeps part of it; the next start's sweep tries again.
+            ScratchDirectory.TryDelete(aside);
+            if (Directory.Exists(aside))
+                notes.Add($"Could not delete all of the replaced copy of plugin {id} yet; it will be tried again next start");
+        }
+    }
+
+    private string OldCopyPath(string pluginFolderName)
+        => Path.Combine(stagingDirectory, OldCopyPrefix + pluginFolderName);
+
+    /// <summary>A copy still set aside is put back when its plugin is installed nowhere (the start that
+    /// moved it never finished) and its folder is free; otherwise it is deleted.</summary>
+    private void SweepOldCopies(List<string> notes)
+    {
+        foreach (var aside in Directory.GetDirectories(stagingDirectory, OldCopyPrefix + "*"))
+        {
+            var folder = Path.GetFileName(aside)[OldCopyPrefix.Length..];
+
             try
             {
-                // Every copy, not just the first: an id spread across hand-named folders would otherwise
-                // outlive the install meant to replace it, showing as a duplicate on the Plugins page.
-                foreach (var directory in installed.GetValueOrDefault(id, []))
-                    DeleteInstalled(Path.GetFileName(directory));
-
-                Directory.Move(staged, Path.Combine(pluginsDirectory, id.ToString()));
+                if (IdOf(aside) is { } id && !MapInstalled().ContainsKey(id)
+                    && InstalledPath(folder) is { } original && !Path.Exists(original))
+                {
+                    Directory.Move(aside, original);
+                    notes.Add($"Put plugin folder '{folder}' back: the update meant to replace it never finished");
+                    continue;
+                }
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                SetAside(staged, ex.Message);
+                // Falls through to deleting it.
             }
+
+            ScratchDirectory.TryDelete(aside);
         }
     }
 

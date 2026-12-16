@@ -9,15 +9,20 @@ internal sealed class PluginInitializer : IPluginInitializer
 {
     private readonly ILogger<PluginInitializer> _logger;
     private readonly IEnumerable<LoadedPlugin> _plugins;
+    private readonly PluginStagingReport? _stagingReport;
 
-    public PluginInitializer(ILogger<PluginInitializer> logger, IEnumerable<LoadedPlugin> plugins)
+    public PluginInitializer(ILogger<PluginInitializer> logger, IEnumerable<LoadedPlugin> plugins, PluginStagingReport? stagingReport = null)
     {
         _logger = logger;
         _plugins = plugins;
+        _stagingReport = stagingReport;
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
+        foreach (var note in _stagingReport?.Notes ?? [])
+            _logger.LogWarning("{Note}", note);
+
         foreach (var plugin in _plugins)
         {
             try

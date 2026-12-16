@@ -16,6 +16,14 @@ public class PluginStagingAreaTests : IDisposable
 
     public void Dispose()
     {
+        // A test may leave a folder read-only to stand in for a held file.
+        if (!OperatingSystem.IsWindows())
+        {
+            foreach (var directory in Directory.EnumerateDirectories(_root.FullName, "*", SearchOption.AllDirectories))
+                try { File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+                catch (Exception) { }
+        }
+
         try { _root.Delete(recursive: true); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
@@ -147,6 +155,69 @@ public class PluginStagingAreaTests : IDisposable
 
         Assert.True(Directory.Exists(failed));
         Assert.False(Directory.Exists(Path.Combine(PluginsDir, PluginId.ToString())));
+    }
+
+    /// <summary>An update whose move fails must leave the plugin as it was, not uninstalled.</summary>
+    [Fact]
+    public void ApplyPending_UpdateThatCannotBeMovedIn_PutsTheOldCopyBack()
+    {
+        WriteInstalled("Spotify", PluginId, "1.0.0");
+        WriteStaged(PluginId, "1.1.0");
+        File.WriteAllText(Path.Combine(PluginsDir, PluginId.ToString()), string.Empty); // blocks the move
+
+        Area().ApplyPending();
+
+        Assert.Equal("1.0.0", ReadVersion(Path.Combine(PluginsDir, "Spotify")));
+        Assert.True(Directory.Exists(Path.Combine(StagingDir, PluginId + PluginPaths.FailureSuffix)));
+        Assert.Empty(OldCopies());
+    }
+
+    /// <summary>An old copy that can't be fully deleted (a file held open on Windows) no longer costs
+    /// the update: it is moved aside whole first, and only the moved-aside copy is cleared.</summary>
+    [Fact]
+    public void ApplyPending_OldCopyThatCannotBeFullyDeleted_StillUpdates()
+    {
+        // A read-only folder stands in for the held file; Windows refuses the move aside itself instead.
+        if (OperatingSystem.IsWindows()) return;
+
+        var old = Path.Combine(PluginsDir, PluginId.ToString());
+        WriteInstalled(PluginId.ToString(), PluginId, "1.0.0");
+        File.WriteAllText(Path.Combine(old, "Test.dll"), "entry");
+        var held = Directory.CreateDirectory(Path.Combine(old, "zz-held")).FullName;
+        File.WriteAllText(Path.Combine(held, "native.dylib"), "x");
+        File.SetUnixFileMode(held, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        WriteStaged(PluginId, "1.1.0");
+
+        Area().ApplyPending();
+
+        Assert.Equal("1.1.0", ReadVersion(old));
+        Assert.False(Directory.Exists(Path.Combine(StagingDir, PluginId + PluginPaths.FailureSuffix)));
+        Assert.Equal([old], Directory.GetDirectories(PluginsDir));
+    }
+
+    /// <summary>A copy moved aside by a start that died before finishing is put back if the plugin
+    /// is not installed anywhere, and cleared if it is.</summary>
+    [Fact]
+    public void ApplyPending_CopyMovedAsideByAnUnfinishedStart_IsPutBackWhenNothingReplacedIt()
+    {
+        WriteManifest(Path.Combine(StagingDir, PluginStagingArea.OldCopyPrefix + "Spotify"), PluginId, "1.0.0");
+
+        Area().ApplyPending();
+
+        Assert.Equal("1.0.0", ReadVersion(Path.Combine(PluginsDir, "Spotify")));
+        Assert.Empty(OldCopies());
+    }
+
+    [Fact]
+    public void ApplyPending_CopyMovedAsideByAnEarlierStart_IsClearedOnceThePluginIsInstalled()
+    {
+        WriteInstalled(PluginId.ToString(), PluginId, "1.1.0");
+        WriteManifest(Path.Combine(StagingDir, PluginStagingArea.OldCopyPrefix + "Spotify"), PluginId, "1.0.0");
+
+        Area().ApplyPending();
+
+        Assert.False(Directory.Exists(Path.Combine(PluginsDir, "Spotify")));
+        Assert.Empty(OldCopies());
     }
 
     [Fact]
@@ -310,6 +381,11 @@ public class PluginStagingAreaTests : IDisposable
     }
 
     private PluginStagingArea Area() => new(PluginsDir, StagingDir);
+
+    private string[] OldCopies()
+        => Directory.Exists(StagingDir)
+            ? Directory.GetDirectories(StagingDir, PluginStagingArea.OldCopyPrefix + "*")
+            : [];
 
     private void WriteStaged(Guid id, string version)
         => WriteManifest(Path.Combine(StagingDir, id.ToString()), id, version);
