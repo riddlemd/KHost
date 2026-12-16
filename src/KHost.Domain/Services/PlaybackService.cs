@@ -60,6 +60,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         public TimeSpan RenderTimeout { get; set; } = TimeSpan.FromMinutes(1);
     }
 
+    /// <summary>The longest each step before a song reaches the screen may take (the plugin's play
+    /// check, the audio tracks check, the lyrics read, the short version plan, the screen's load)
+    /// before that song's load fails.</summary>
+    /// <remarks>A song never plays without what a step was asked for, so a step that never answers
+    /// fails the one song with an error naming it, rather than holding every later load and Play.
+    /// The encode has its own, longer limit (<see cref="ServiceOptions.RenderTimeout"/>).</remarks>
+    internal static readonly TimeSpan PreLoadTimeout = TimeSpan.FromSeconds(30);
+
     private readonly IMessageBroker _broker;
 
     // Serializes every path that builds a stream for the display or parks it: load, ad, session
@@ -335,7 +343,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             // Checked against the backing track it loaded with: one fetched again may differ, and
             // the old cuts would land in the wrong places.
-            var plan = pageMixes ? await plans.ReadForAsync(media, load.Stems) : plans.Read(media.Id);
+            var plan = pageMixes
+                ? await WithinPreLoadTimeoutAsync(media, "the short version plan", token => plans.ReadForAsync(media, load.Stems, token))
+                : plans.Read(media.Id);
 
             if (plan is null)
             {
@@ -424,7 +434,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         // A plugin can gate its own rendered content, refusing it without a live account; it is
         // refused like a non-Ready row, and the gate's reason is flashed since nothing else would say why.
-        var gate = await _mediaGate.EvaluateAsync(MediaAction.Play, media);
+        var gate = await WithinPreLoadTimeoutAsync(media, "the plugin's play check",
+            token => _mediaGate.EvaluateAsync(MediaAction.Play, media, token));
         if (!gate.Allowed)
         {
             Logger.LogInformation("Load refused: media {MediaId} is gated ({Reason})", media.Id, gate.Reason);
@@ -465,14 +476,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
             // would otherwise keep whatever its tracks were called at import.
-            _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
+            _sound.TakeTracks(performance, await WithinPreLoadTimeoutAsync(media, "the audio tracks check",
+                token => _audioTracks.ReadTracksAsync(media.FilePath, token)));
 
             // Remembered for the file rather than the turn, and read before anything is rendered.
             await _sound.TakeSongVolumeAsync(media);
 
             // Only when wanted: reading the words is a second parse of the song beside the screen's.
             _lastWordRead = LastWordWanted;
-            _lastWordEnd = _lastWordRead ? await LastWordEndAsync(media) : null;
+            _lastWordEnd = _lastWordRead ? await LastWordEndAsync(media, boundedForLoad: true) : null;
 
             _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
             _sessionActivity.SetTag("media_id", media.Id);
@@ -839,16 +851,47 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>Where the song's last sung word ends, from the words the screen is given.</summary>
     /// <remarks>Null, so the outro runs to the end, when the song has no timed words or they cannot
     /// be read: a song is never cut short on a guess.</remarks>
-    private async Task<TimeSpan?> LastWordEndAsync(Media media)
+    /// <param name="boundedForLoad">Read for a load: words that never come within
+    /// <see cref="PreLoadTimeout"/> fail the load rather than playing the song without them.</param>
+    private async Task<TimeSpan?> LastWordEndAsync(Media media, bool boundedForLoad = false)
     {
         try
         {
-            return OutroStop.LastWordEnd(await _timedLyrics.GetTimedLyricsAsync(media.FilePath));
+            var words = boundedForLoad
+                ? await WithinPreLoadTimeoutAsync(media, "the lyrics", token => _timedLyrics.GetTimedLyricsAsync(media.FilePath, token))
+                : await _timedLyrics.GetTimedLyricsAsync(media.FilePath);
+
+            return OutroStop.LastWordEnd(words);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not KHostException)
         {
             Logger.LogWarning(ex, "Could not read the words of '{Title}'; its outro will not be cut short", media.Title);
             return null;
+        }
+    }
+
+    /// <summary>Runs one step of a song's load, failing the load when the step has not answered
+    /// within <see cref="PreLoadTimeout"/>.</summary>
+    /// <remarks>Waited on as well as told: a plugin may ignore the token. What the step answers late is
+    /// dropped; the song is refused, never played without it.</remarks>
+    /// <exception cref="KHostException">The step did not answer in time.</exception>
+    private async Task<T> WithinPreLoadTimeoutAsync<T>(Media media, string step, Func<CancellationToken, Task<T>> run)
+    {
+        using var deadline = new CancellationTokenSource(PreLoadTimeout, _time);
+
+        try
+        {
+            return await run(deadline.Token).WaitAsync(deadline.Token);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            var seconds = (int)PreLoadTimeout.TotalSeconds;
+            Logger.LogWarning("Load failed: {Step} for '{Title}' didn't answer within {Seconds} seconds", step, media.Title, seconds);
+
+            throw new KHostException(
+                $"Couldn't load “{media.Title}”: {step} didn't answer within {seconds} seconds.",
+                "Try again, or pick another song. If it keeps happening, check the drive or the plugin the song comes from.",
+                "KH-LOAD-TIMEOUT");
         }
     }
 
@@ -1174,7 +1217,14 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             var load = await BuildLoadAsync(media, TimeSpan.Zero);
             await TakeShortVersionAsync(media, load);
-            await LoadOntoDisplayAsync(load);
+
+            // Bounded, since this holds the reload lock and the start lock: a display that never
+            // answers the load fails the song rather than every later load and Play.
+            await WithinPreLoadTimeoutAsync(media, "the screen", async _ =>
+            {
+                await LoadOntoDisplayAsync(load);
+                return true;
+            });
 
             // A key, tempo or mix change made while the song was opening found no stream to
             // rebuild, and the one just opened was built from the sound before it.

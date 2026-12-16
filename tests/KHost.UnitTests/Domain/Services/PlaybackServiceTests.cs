@@ -419,6 +419,125 @@ public class PlaybackServiceTests : IDisposable
         Assert.Same(next, _service.CurrentPerformance);
     }
 
+    /// <summary>A step before the song reaches the screen that never answers (ffprobe on a share that
+    /// stopped answering, a plugin's play check, a lyric provider) fails that one song with an error
+    /// naming the song and the step, leaves nothing loaded, and the next song still loads and plays.</summary>
+    [Theory]
+    [InlineData("gate", "the plugin's play check")]
+    [InlineData("tracks", "the audio tracks check")]
+    [InlineData("lyrics", "the lyrics")]
+    [InlineData("plan", "the short version plan")]
+    [InlineData("display", "the screen")]
+    public async Task LoadAsync_APreLoadStepThatNeverAnswers_FailsThatSongAndTheNextOneStillPlays(string step, string named)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<T> Never<T>() { reached.TrySetResult(); return new TaskCompletionSource<T>().Task; }
+
+        var (performance, media) = step == "plan" ? ShortTurn() : CreatePerformance();
+        media.Title = "Total Eclipse";
+        switch (step)
+        {
+            case "gate":
+                _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<PlaybackGateResult>());
+                break;
+            case "tracks":
+                _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<IReadOnlyList<AudioTrack>>());
+                break;
+            case "lyrics":
+                _venue!.Settings.OutroStopSeconds = 3;
+                _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<TimedLyrics?>());
+                break;
+            case "plan":
+                _shortPlans.ReadForAsync(Arg.Any<Media>(), Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<ShortPlan?>());
+                break;
+            case "display":
+                ConnectScreens(0);
+                _display.ConnectedDeviceId.Returns("Living Room TV");
+                _display.LoadAsync(Arg.Any<DisplayLoad>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => (Task)Never<bool>());
+                break;
+        }
+
+        var load = _service.LoadAsync(performance, media);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("KH-LOAD-TIMEOUT", error.ReferenceCode);
+        Assert.Equal($"Couldn't load “Total Eclipse”: {named} didn't answer within 30 seconds.", error.WhatHappened);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.True(_logger.HasEntry(LogLevel.Warning, "Total Eclipse"));
+
+        // Everything answers again, as it would for the next song.
+        _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>()).Returns(PlaybackGateResult.Ok);
+        _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((IReadOnlyList<AudioTrack>)[]);
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TimedLyrics?)null);
+        _shortPlans.ReadForAsync(Arg.Any<Media>(), Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns((ShortPlan?)null);
+        _display.LoadAsync(Arg.Any<DisplayLoad>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+
+        var (next, nextMedia) = CreateNextPerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>Through the console's own start (Play Next, a singer's play button): the host sees
+    /// the error, and the next press is not ignored as "still starting".</summary>
+    [Fact]
+    public async Task ConsoleStart_ThePreLoadTimesOut_ShowsTheErrorAndTheNextPressStillPlays()
+    {
+        var dialogs = Substitute.For<KHost.UserInterface.Services.IDialogService>();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _venue!.Settings.OutroStopSeconds = 3;
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { reached.TrySetResult(); return new TaskCompletionSource<TimedLyrics?>().Task; });
+        var (performance, media) = CreatePerformance();
+
+        var start = KHost.UserInterface.Services.PlaybackStarts.LoadAndPlayAsync(
+            _service, dialogs, performance, media, () => Task.CompletedTask, NullLogger.Instance);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout + TimeSpan.FromSeconds(1));
+        await start.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await dialogs.Received(1).ShowErrorAsync(
+            Arg.Is<KHostException>(e => e.ReferenceCode == "KH-LOAD-TIMEOUT"),
+            Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>());
+
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TimedLyrics?)null);
+        var (next, nextMedia) = CreateNextPerformance();
+        await KHost.UserInterface.Services.PlaybackStarts.LoadAndPlayAsync(
+            _service, dialogs, next, nextMedia, () => Task.CompletedTask, NullLogger.Instance)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>A song that simply has no timed words (MP3+G, a video) is not a step that failed to
+    /// answer: with the outro stop on it still loads and plays, and runs its outro out.</summary>
+    [Fact]
+    public async Task LoadAsync_ASongWithNoTimedLyrics_StillPlaysWithTheOutroStopOn()
+    {
+        var service = MakeService(TimeSpan.Zero, outroStopSeconds: 3);
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromSeconds(60);
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TimedLyrics?)null);
+
+        await service.LoadAsync(performance, media).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await PlayToAsync(service, TimeSpan.FromSeconds(30)).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(performance, service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
     [Fact]
     public async Task LoadAsync_AfterAFailedLoad_TheNextLoadStillWorks()
     {
