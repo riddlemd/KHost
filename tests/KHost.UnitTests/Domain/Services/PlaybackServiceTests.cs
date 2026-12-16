@@ -488,6 +488,96 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(PlaybackState.Playing, _service.State);
     }
 
+    /// <summary>The pre-load steps share one budget, not one each: two steps that each take most of
+    /// it fail the load on the second, which the error names, as soon as the budget runs out.</summary>
+    [Fact]
+    public async Task LoadAsync_TwoSlowPreLoadSteps_ShareOneBudgetAndTheSecondIsNamed()
+    {
+        var (gateReached, answerGate, tracksReached, _) = SlowGateAndTracks();
+        var (performance, media) = CreatePerformance();
+        media.Title = "Total Eclipse";
+
+        var load = _service.LoadAsync(performance, media);
+        await gateReached.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout * 0.6);
+        answerGate();
+        await tracksReached.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout * 0.4 + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("KH-LOAD-TIMEOUT", error.ReferenceCode);
+        Assert.Equal("Couldn't load “Total Eclipse”: the audio tracks check didn't answer within 30 seconds.", error.WhatHappened);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+
+        // Undone like any failed load, so the next song still loads and plays.
+        _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((IReadOnlyList<AudioTrack>)[]);
+        var (next, nextMedia) = CreateNextPerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>Slow steps that together stay inside the budget still load, and every load starts
+    /// with the whole budget again rather than what the last one left.</summary>
+    [Fact]
+    public async Task LoadAsync_SlowStepsInsideTheBudget_LoadAndTheNextLoadGetsAFreshBudget()
+    {
+        for (var turn = 0; turn < 2; turn++)
+        {
+            var (gateReached, answerGate, tracksReached, answerTracks) = SlowGateAndTracks();
+            var (performance, media) = turn == 0 ? CreatePerformance() : CreateNextPerformance();
+
+            var load = _service.LoadAsync(performance, media);
+            await gateReached.WaitAsync(TimeSpan.FromSeconds(5));
+            _clock.Advance(PlaybackService.PreLoadTimeout * 0.6);
+            answerGate();
+            await tracksReached.WaitAsync(TimeSpan.FromSeconds(5));
+            _clock.Advance(PlaybackService.PreLoadTimeout * 0.3);
+            answerTracks();
+
+            await load.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Same(performance, _service.CurrentPerformance);
+        }
+    }
+
+    /// <summary>The plugin's play check and the audio tracks check, each held until the test answers it.</summary>
+    private (Task GateReached, Action AnswerGate, Task TracksReached, Action AnswerTracks) SlowGateAndTracks()
+    {
+        var gateReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<PlaybackGateResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tracksReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tracks = new TaskCompletionSource<IReadOnlyList<AudioTrack>>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { gateReached.TrySetResult(); return gate.Task; });
+        _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { tracksReached.TrySetResult(); return tracks.Task; });
+
+        return (gateReached.Task, () => gate.SetResult(PlaybackGateResult.Ok),
+            tracksReached.Task, () => tracks.SetResult([]));
+    }
+
+    /// <summary>An ad's load onto the screen has a budget of its own, so a display that never answers
+    /// fails the ad rather than holding the next song behind it.</summary>
+    [Fact]
+    public async Task PlayAdAsync_TheScreenNeverAnswersTheLoad_FailsTheAdWithinTheBudget()
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConnectScreens(0);
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        _display.LoadAsync(Arg.Any<DisplayLoad>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { reached.TrySetResult(); return new TaskCompletionSource().Task; });
+
+        var ad = _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(), Duration = TimeSpan.FromSeconds(30) });
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => ad.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("Couldn't load “Happy Hour”: the screen didn't answer within 30 seconds.", error.WhatHappened);
+        Assert.False(_service.IsPlayingAd);
+    }
+
     /// <summary>Through the console's own start (Play Next, a singer's play button): the host sees
     /// the error, and the next press is not ignored as "still starting".</summary>
     [Fact]
