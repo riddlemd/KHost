@@ -41,6 +41,12 @@ jobs:
       - run: npm test
         working-directory: src/KHost.LocalScreen/screen-ui-tests
 
+      # The release scripts in build/ (the VirusTotal step); Python is on every runner.
+      - run: python3 -m unittest build/test_virustotal.py
+        if: runner.os != 'Windows'
+      - run: python -m unittest build/test_virustotal.py
+        if: runner.os == 'Windows'
+
       # Redirected like the README says, so the test step below finds the same output.
       - run: dotnet build KHost.slnx "-p:BaseOutputPath=./obj/_build"
 
