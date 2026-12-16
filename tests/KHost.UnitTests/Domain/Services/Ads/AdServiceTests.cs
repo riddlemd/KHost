@@ -3,8 +3,9 @@ using KHost.Abstractions.Services;
 using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using KHost.Common.Media;
 
 namespace KHost.UnitTests.Domain.Services.Ads;
@@ -48,7 +49,7 @@ public class AdServiceTests : IDisposable
 
         _service = new AdService(
             NullLogger<AdService>.Instance, _playback, _pools, _media, _venues, _performances, _clock,
-            Options.Create(_options), _broker, _forecast);
+            new TestOptionsMonitor<AdService.ServiceOptions>(_options), _broker, _forecast);
     }
 
     public void Dispose()
@@ -256,6 +257,41 @@ public class AdServiceTests : IDisposable
         var ad = await _service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id });
 
         Assert.Equal(TimeSpan.FromSeconds(30), ad!.Duration);
+    }
+
+    /// <summary>App Settings says "takes effect on save": a save rewrites the overlay and reloads
+    /// configuration, and the very next still must run for the new default, not the startup one.</summary>
+    /// <remarks>Built through the real options wiring: mutating the object Options.Create wraps
+    /// cannot tell a live read from a startup copy.</remarks>
+    [Fact]
+    public async Task ComposeAsync_TheDefaultIsSavedAfterStartup_TheNextStillUsesIt()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        config["Ads:DefaultDuration"] = "00:00:10";
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        services.AddOptions<AdService.ServiceOptions>().BindConfiguration(AdService.ServiceOptions.SectionName);
+        services.AddSingleton<Microsoft.Extensions.Logging.ILogger<AdService>>(NullLogger<AdService>.Instance);
+        services.AddSingleton(_playback);
+        services.AddSingleton(_pools);
+        services.AddSingleton(_media);
+        services.AddSingleton(_venues);
+        services.AddSingleton(_performances);
+        services.AddSingleton<TimeProvider>(_clock);
+        services.AddSingleton<KHost.Abstractions.Messaging.IMessageBroker>(_broker);
+        services.AddSingleton(new AdGapForecast());
+        services.AddSingleton<AdService>();
+        await using var provider = services.BuildServiceProvider();
+        var service = provider.GetRequiredService<AdService>();
+
+        var still = Library("card.png", "PNG", null);
+        Assert.Equal(TimeSpan.FromSeconds(10), (await service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id }))!.Duration);
+
+        config["Ads:DefaultDuration"] = "00:00:30";
+        config.Reload();
+
+        Assert.Equal(TimeSpan.FromSeconds(30), (await service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id }))!.Duration);
     }
 
     /// <summary>A video answers for itself whatever the default says.</summary>

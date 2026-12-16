@@ -28,7 +28,7 @@ public class AdService : BaseService, IAdService, IDisposable
     private readonly IVenuesService _venues;
     private readonly IPerformanceService _performances;
     private readonly TimeProvider _time;
-    private readonly ServiceOptions _options;
+    private readonly IOptionsMonitor<ServiceOptions> _options;
 
     public AdService(
         ILogger<AdService> logger,
@@ -38,7 +38,7 @@ public class AdService : BaseService, IAdService, IDisposable
         IVenuesService venues,
         IPerformanceService performances,
         TimeProvider time,
-        IOptions<ServiceOptions> options,
+        IOptionsMonitor<ServiceOptions> options,
         IMessageBroker broker,
         AdGapForecast? forecast = null)
         : base(logger)
@@ -50,7 +50,9 @@ public class AdService : BaseService, IAdService, IDisposable
         _venues = venues;
         _performances = performances;
         _time = time;
-        _options = options.Value;
+
+        // Kept as the monitor, read per ad: App Settings says the default takes effect on save.
+        _options = options;
 
         _playback.PerformanceEnded += OnPerformanceEnded;
         forecast?.AnswerWith(IsDueAfterSongAsync);
@@ -308,6 +310,6 @@ public class AdService : BaseService, IAdService, IDisposable
         if (audio?.Duration is { } audioLength)
             return audioLength - audioStart;
 
-        return _options.DefaultDuration;
+        return _options.CurrentValue.DefaultDuration;
     }
 }
