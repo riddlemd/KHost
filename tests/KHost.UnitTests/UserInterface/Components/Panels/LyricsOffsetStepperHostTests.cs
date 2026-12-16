@@ -53,6 +53,7 @@ public class LyricsOffsetStepperHostTests : BunitContext
         Services.AddSingleton<IVenuesService>(_venues);
         Services.AddSingleton<IMessageBroker>(_broker);
         Services.AddScoped<KHost.UserInterface.Services.SelectedVenueChanges>();
+        Services.AddSingleton<IHostsService>(_hosts);
     }
 
     [Fact]

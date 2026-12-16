@@ -1,8 +1,9 @@
+@inherits VenueShortcutBase
 @using KHost.Abstractions.Models
 @using KHost.UserInterface.Models
 @* Its own element around the menu, so the bar's look for it reaches inside DropdownMenu. *@
 <span class="kh-break-music-during-song">
-@if (!_hasVenue)
+@if (!HasVenue)
 {
     @* Nowhere to keep it without a venue: the same button, greyed out, with no menu behind it. *@
     <div class="kh-dropdown">
@@ -24,7 +25,7 @@ else
             {
                 var picked = choice == _choice;
                 <button type="button" class="kh-dropdown__item @(picked ? "kh-dropdown__item--selected" : "")"
-                        disabled="@_saving" @onclick="() => PickAsync(choice)">
+                        disabled="@Saving" @onclick="() => PickAsync(choice)">
                     <span class="kh-dropdown__check">@if (picked) { <Icon Name="check2" /> }</span>
                     <Icon Name="@IconOf(choice)" />
                     @BreakMusicDuringSongChoices.Label(choice)

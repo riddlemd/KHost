@@ -33,6 +33,8 @@ public class ColorBlindLyricsToggleTests : BunitContext
         Services.AddSingleton(_flash);
         Services.AddSingleton<IMessageBroker>(_broker);
         Services.AddScoped<KHost.UserInterface.Services.SelectedVenueChanges>();
+        // No host picked: a save goes to the venue.
+        Services.AddSingleton(Substitute.For<KHost.Domain.Services.Hosts.IHostsService>());
     }
 
     [Theory]

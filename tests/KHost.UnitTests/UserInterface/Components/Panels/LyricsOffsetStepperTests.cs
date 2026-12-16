@@ -54,6 +54,8 @@ public class LyricsOffsetStepperTests : BunitContext
         Services.AddSingleton(_venues);
         Services.AddSingleton<IMessageBroker>(_broker);
         Services.AddScoped<KHost.UserInterface.Services.SelectedVenueChanges>();
+        // No host picked: a save goes to the venue.
+        Services.AddSingleton(Substitute.For<KHost.Domain.Services.Hosts.IHostsService>());
     }
 
     private IRenderedComponent<LyricsOffsetStepper> RenderStepper(bool songHasTimedLyrics = true)
@@ -116,6 +118,33 @@ public class LyricsOffsetStepperTests : BunitContext
 
         Assert.Equal(30, SavedOffset);
         Assert.Equal("+30 ms", cut.Find(Value).TextContent.Trim());
+    }
+
+    /// <summary>The first click's save announces itself while the second waits its turn: that reading
+    /// is older than what the host clicked to, and must not pull the value back.</summary>
+    [Fact]
+    public async Task AReadingArrivingMidBurst_DoesNotPullTheValueBack()
+    {
+        var hold = new TaskCompletionSource();
+        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(call =>
+        {
+            _venue = call.Arg<Venue>();
+            return hold.Task;
+        });
+        var cut = RenderStepper();
+
+        var first = cut.Find(Later).ClickAsync(new());
+        var second = cut.Find(Later).ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.Equal("+20 ms", cut.Find(Value).TextContent.Trim()), TimeSpan.FromSeconds(5));
+
+        // The first save stored +10 and says so.
+        await _broker.PublishAsync(new SelectedVenueChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+        await Services.GetRequiredService<SelectedVenueChanges>().LastRefresh.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("+20 ms", cut.Find(Value).TextContent.Trim());
+
+        hold.SetResult();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(20, SavedOffset);
     }
 
     [Theory]
