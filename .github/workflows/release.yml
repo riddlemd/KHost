@@ -58,6 +58,9 @@ jobs:
       - run: npm test
         working-directory: src/KHost.LocalScreen/screen-ui-tests
 
+      # The VirusTotal step's script, before anything is built or published.
+      - run: python -m unittest build/test_virustotal.py
+
       # The same gate as CI: a release never ships a red build.
       - run: dotnet build KHost.slnx "-p:BaseOutputPath=./obj/_build"
 
@@ -110,3 +113,19 @@ jobs:
           gh release edit $tag --repo '${{ github.repository }}' --notes-file notes.md
           if ($LASTEXITCODE -ne 0) { throw 'setting release notes failed' }
           gh release view $tag --repo '${{ github.repository }}' --json assets --jq '.assets[].name'
+
+      # The two Windows files on VirusTotal, linked under the download table. The Mac files join the same line
+      # when they are uploaded from a Mac (build/virustotal.py, run by hand there). Without the VT_API_KEY secret
+      # this only prints a notice. A detection doesn't stop the release, which is already published: the notes
+      # give the count and the run ends red, so someone checks the reports for a false positive.
+      - name: VirusTotal
+        shell: pwsh
+        timeout-minutes: 75
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          python build/virustotal.py --tag 'v${{ steps.version.outputs.version }}' --repo '${{ github.repository }}' `
+            --file "Windows installer=$env:FEED/KHost.App-win-Setup.exe" `
+            --file "Windows portable=$env:FEED/KHost.App-win-Portable.zip"
+          exit $LASTEXITCODE
