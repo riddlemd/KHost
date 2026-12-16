@@ -74,7 +74,7 @@ function page() {
         setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
         reportError: () => {}, a, b, leadIn,
         visualiser: { active: false, freeze() {} },
-        screenChrome: { songDrawing() {} },
+        screenChrome: { drawn: 0, songDrawing() { this.drawn++; } },
     });
     vm.runInContext(`
         ${constant('HANDOVER_TIMEOUT_MS')}
@@ -179,4 +179,36 @@ test('onLoad_ANewSongOverAStoppedPlayer_WaitsForPlay', () => {
     context.onLoad({ type: 'load', url: AD });
     context.onLoad({ type: 'load', url: SONG });
     assert.equal(a.plays + b.plays, 0);
+});
+
+// A play with nothing loaded on the main channel (a plugin's pause and play during a still ad, which
+// has no stream): nothing is there to draw, so the still stays up rather than leaving the room black.
+test('onPlay_NothingLoaded_LeavesThePictureUp', () => {
+    const { context } = page();
+
+    context.onPlay();
+
+    assert.equal(context.screenChrome.drawn, 0);
+});
+
+// Control: a song loaded and played takes the screen.
+test('onPlay_AfterALoad_TakesTheScreen', () => {
+    const { context, leadIn } = page();
+    leadIn.armed = false;
+
+    context.onLoad({ type: 'load', url: SONG });
+    context.onPlay();
+
+    assert.equal(context.screenChrome.drawn, 1);
+});
+
+// Control: a stem song has no stream of its own, and takes the screen as one.
+test('onPlay_AStemSong_TakesTheScreen', () => {
+    const { context, leadIn } = page();
+    leadIn.armed = false;
+    vm.runInContext('stemMixer = { volume: 1, currentTime: 0, play() { return Promise.resolve(); } };', context);
+
+    context.onPlay();
+
+    assert.equal(context.screenChrome.drawn, 1);
 });

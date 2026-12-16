@@ -846,7 +846,9 @@ function onPlay() {
     playbackGeneration++;
     hostStopped = false;
     showWords();
-    screenChrome.songDrawing();
+    // Only over something loaded: a play with no stream or mix on the main channel (a plugin's pause
+    // and play during a still ad) has nothing to draw, and taking the picture down left the room black.
+    if (current.hls || stemMixer) screenChrome.songDrawing();
     // A fade leaves these mid-ramp. Left alone during a handover: the incoming player is
     // deliberately silent and invisible until it has sound to give.
     if (!incoming) reveal(current.el);
