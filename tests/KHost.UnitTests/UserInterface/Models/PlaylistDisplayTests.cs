@@ -13,6 +13,8 @@ public class PlaylistDisplayTests
     [InlineData(AdTriggerMode.EveryNPerformances, 2, "Every 2 songs")]
     [InlineData(AdTriggerMode.EveryNMinutes, 1, "Every minute")]
     [InlineData(AdTriggerMode.EveryNMinutes, 15, "Every 15 minutes")]
+    // It fires once, as the last queued song ends; "whenever nobody is queued" promised more.
+    [InlineData(AdTriggerMode.OnIdle, 0, "After the last queued song")]
     public void DescribeTrigger_ReadsAsEnglish(AdTriggerMode mode, int interval, string expected)
         => Assert.Equal(expected, Trigger(mode, interval));
 }

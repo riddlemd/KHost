@@ -298,6 +298,18 @@ public class EditPlaylistDialogTests : BunitContext
         Assert.Empty(rendered.FindAll("#playlist-interval"));
     }
 
+    /// <summary>The idle trigger fires once, as the last queued song ends; "whenever nobody is
+    /// queued" read as ads all through an empty room.</summary>
+    [Fact]
+    public void TheIdleTrigger_ReadsAfterTheLastQueuedSong()
+    {
+        var rendered = RenderDialog(new MediaPool { Name = "Spots" }, PoolPurpose.Ads);
+
+        var option = rendered.FindAll("#playlist-trigger option")
+            .Single(o => o.GetAttribute("value") == nameof(AdTriggerMode.OnIdle));
+        Assert.Equal("After the last queued song", option.TextContent.Trim());
+    }
+
     [Fact]
     public void TheIntervalField_IsShown_ForAnEveryNTrigger()
     {

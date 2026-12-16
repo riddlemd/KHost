@@ -26,7 +26,7 @@ public static class PlaylistDisplay
     {
         AdTriggerMode.EveryNPerformances => Every(pool.AdTriggerInterval, "song"),
         AdTriggerMode.EveryNMinutes => Every(pool.AdTriggerInterval, "minute"),
-        AdTriggerMode.OnIdle => "When nobody is queued",
+        AdTriggerMode.OnIdle => "After the last queued song",
         _ => "Only when asked",
     };
 
