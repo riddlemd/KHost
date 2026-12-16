@@ -1,9 +1,13 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.DataAccess.Repositories;
+using KHost.Domain.Services.Hosts;
 using KHost.Domain.Services.MediaPools;
 using KHost.Domain.Services.Messaging;
+using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.Domain.Services.MediaPools;
@@ -16,6 +20,12 @@ public class MediaPoolServiceTests
     private readonly List<Venue> _venueRows = [];
     private readonly MediaPoolService _service;
 
+    // The hosts' own settings, as the real HostsService keeps them, over a stored-text dictionary.
+    private readonly IUserGroupsRepository _groups = Substitute.For<IUserGroupsRepository>();
+    private readonly IHostSettingsRepository _hostSettings = Substitute.For<IHostSettingsRepository>();
+    private readonly List<KHostUser> _hostRows = [];
+    private readonly Dictionary<Guid, string> _storedOverrides = [];
+
     public MediaPoolServiceTests()
     {
         _repository.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>())
@@ -24,8 +34,27 @@ public class MediaPoolServiceTests
         _venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>())
             .Returns(_ => Task.FromResult(new PaginatedResult<Venue> { Items = [.. _venueRows] }));
 
+        _groups.GetAllUsersInGroupAsync(HostsGroup.Id).Returns(_ => Task.FromResult<IReadOnlyList<KHostUser>>([.. _hostRows]));
+        _hostSettings.ReadOverridesAsync(Arg.Any<Guid>()).Returns(call => Task.FromResult(_storedOverrides.GetValueOrDefault(call.Arg<Guid>())));
+        _hostSettings.SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<string>())
+            .Returns(call => { _storedOverrides[call.ArgAt<Guid>(0)] = call.ArgAt<string>(1); return Task.CompletedTask; });
+
         _service = new MediaPoolService(NullLogger<MediaPoolService>.Instance, _repository,
             _venues, _broker, random: new Random(1));
+    }
+
+    private MediaPoolService WithHosts(out HostsService hosts)
+    {
+        hosts = new HostsService(_groups, _hostSettings, Substitute.For<ICacheService>(), _broker, NullLogger<HostsService>.Instance);
+        return new MediaPoolService(NullLogger<MediaPoolService>.Instance, _repository, _venues, _broker, hosts: hosts);
+    }
+
+    private KHostUser HostWith(string overrides)
+    {
+        var host = new KHostUser { Id = Guid.NewGuid(), Name = $"Host {_hostRows.Count}" };
+        _hostRows.Add(host);
+        _storedOverrides[host.Id] = overrides;
+        return host;
     }
 
     private static MediaPool Pool(Guid id, params MediaPoolEntry[] entries) => new()
@@ -220,5 +249,99 @@ public class MediaPoolServiceTests
 
         Assert.Equal(poolId, venue.Settings.AdPoolId);
         await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+    }
+
+    // A host's own pick of the deleted playlist would hide the venue's playlist whenever that host
+    // is picked (no ads, no megaphone): it is released, so they follow the venue again.
+    [Fact]
+    public async Task DeleteAsync_APlaylistAHostRunsAdsFrom_ReleasesTheirPick()
+    {
+        var poolId = Guid.NewGuid();
+        _repository.DeleteAsync(poolId).Returns(Task.FromResult(true));
+        var mike = HostWith($$"""{"AdPoolId":"{{poolId}}","LyricsOffsetMilliseconds":-80}""");
+        var service = WithHosts(out var hosts);
+
+        await service.DeleteAsync(poolId);
+
+        Assert.Equal(["LyricsOffsetMilliseconds"], (await hosts.ReadOverridesAsync(mike.Id)).Select(pair => pair.Key));
+    }
+
+    [Fact]
+    public async Task DeleteAsync_APlaylistAHostPlaysBetweenSingers_ReleasesTheirPick()
+    {
+        var poolId = Guid.NewGuid();
+        _repository.DeleteAsync(poolId).Returns(Task.FromResult(true));
+        var mike = HostWith($$"""{"BreakMusicPoolId":"{{poolId}}"}""");
+        var service = WithHosts(out var hosts);
+
+        await service.DeleteAsync(poolId);
+
+        Assert.Empty(await hosts.ReadOverridesAsync(mike.Id));
+    }
+
+    // The selected host's change reaches every reader of the venue at once.
+    [Fact]
+    public async Task DeleteAsync_ThePickedHostsPlaylist_TheVenueIsReadAgain()
+    {
+        var poolId = Guid.NewGuid();
+        _repository.DeleteAsync(poolId).Returns(Task.FromResult(true));
+        var mike = HostWith($$"""{"AdPoolId":"{{poolId}}"}""");
+        var service = WithHosts(out var hosts);
+        await hosts.SelectHostAsync(mike.Id);
+        var announced = 0;
+        using var subscription = _broker.Subscribe<SelectedVenueChanged>(_ => announced++);
+
+        await service.DeleteAsync(poolId);
+
+        Assert.Equal(1, announced);
+        Assert.Empty(hosts.Selected!.Overrides);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_AHostNamingAnotherPlaylistOrNone_IsLeftAlone()
+    {
+        var poolId = Guid.NewGuid();
+        _repository.DeleteAsync(poolId).Returns(Task.FromResult(true));
+        HostWith($$"""{"AdPoolId":"{{Guid.NewGuid()}}","BreakMusicPoolId":null}""");
+        HostWith("""{"LyricsOffsetMilliseconds":-80}""");
+        var service = WithHosts(out _);
+
+        await service.DeleteAsync(poolId);
+
+        await _hostSettings.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<string>());
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ARefusedDelete_LeavesHostsAlone()
+    {
+        var poolId = Guid.NewGuid();
+        _repository.DeleteAsync(poolId).Returns(Task.FromResult(false));
+        HostWith($$"""{"AdPoolId":"{{poolId}}"}""");
+        var service = WithHosts(out _);
+
+        Assert.False(await service.DeleteAsync(poolId));
+
+        await _hostSettings.DidNotReceive().SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<string>());
+    }
+
+    // The hosts service is an optional constructor argument (as on VenuesService): the container
+    // must still hand it over, or the release above never runs in the app.
+    [Fact]
+    public async Task TheContainer_GivesTheServiceTheHosts()
+    {
+        var hosts = Substitute.For<IHostsService>();
+        hosts.ReadHostsAsync().Returns(Task.FromResult<IReadOnlyList<KHostUser>>([]));
+        var poolId = Guid.NewGuid();
+        _repository.DeleteAsync(poolId).Returns(Task.FromResult(true));
+
+        using var provider = new ServiceCollection()
+            .AddSingleton(_repository).AddSingleton(_venues).AddSingleton<IMessageBroker>(_broker).AddSingleton(hosts)
+            .AddSingleton<ILogger<MediaPoolService>>(NullLogger<MediaPoolService>.Instance)
+            .AddSingleton<IMediaPoolService, MediaPoolService>()
+            .BuildServiceProvider();
+
+        await provider.GetRequiredService<IMediaPoolService>().DeleteAsync(poolId);
+
+        await hosts.Received(1).ReadHostsAsync();
     }
 }
