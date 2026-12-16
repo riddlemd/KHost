@@ -79,12 +79,14 @@ public partial class BreakMusicBar : IDisposable
         }
     }
 
-    /// <summary>A loaded song is the only cause this can name without the provider's own reason;
-    /// the rest look identical here.</summary>
+    /// <summary>A loaded song or an ad are the only causes this can name without the provider's own
+    /// reason; the rest look identical here.</summary>
     private void WarnItDidNotStart(string? reason)
     {
         var message = Playback.CurrentPerformance is not null
             ? "Break music did not start: a song is loaded. It comes back on its own after the song."
+            : Playback.IsPlayingAd
+                ? "Break music did not start: an ad is playing."
             : reason is not null
                 ? $"Break music did not start: {reason}"
                 : ReferenceEquals(BreakMusic.ActiveProvider, BreakMusic.LibraryProvider)
@@ -103,8 +105,14 @@ public partial class BreakMusicBar : IDisposable
         await BreakMusic.SkipAsync();
 
         // Skipping is refused over a singer too, and silently doing nothing reads as a dead button.
-        if (Playback.CurrentPerformance is not null && ReferenceEquals(before, BreakMusic.CurrentTrack))
+        // An ad with sound takes the room the same way; a silent one leaves the bed playing, and a
+        // skip under it works.
+        if (!ReferenceEquals(before, BreakMusic.CurrentTrack)) return;
+
+        if (Playback.CurrentPerformance is not null)
             Flash.Show("Break music did not skip: a song is loaded.", FlashType.Warning);
+        else if (Playback.IsPlayingAd && BreakMusic.State != BreakMusicState.Playing)
+            Flash.Show("Break music did not skip: an ad is playing.", FlashType.Warning);
     }
 
     private async Task PlayAdAsync()

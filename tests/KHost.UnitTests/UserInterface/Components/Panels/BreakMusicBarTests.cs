@@ -380,6 +380,54 @@ public class BreakMusicBarTests : BunitContext
         _flash.Received(1).Show(Arg.Is<string>(m => m.Contains("did not skip")), FlashType.Warning);
     }
 
+    // An ad with sound takes the room as a song does, and the bed refuses Play and Skip until it
+    // ends; the playlist-and-screen advice sent a host looking for a fault that wasn't there.
+    [Fact]
+    public void PlayButton_WhileAnAdPlays_SaysAnAdIsPlaying()
+    {
+        _breakMusic.StartAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+        _playback.IsPlayingAd.Returns(true);
+
+        Render().Find("[title='Play break music']").Click();
+
+        _flash.Received(1).Show("Break music did not start: an ad is playing.", FlashType.Warning);
+    }
+
+    [Fact]
+    public void PlayButton_WhenPausedAndAnAdPlays_SaysAnAdIsPlaying()
+    {
+        _breakMusic.State.Returns(BreakMusicState.Paused);
+        _playback.IsPlayingAd.Returns(true);
+
+        Render().Find("[title='Play break music']").Click();
+
+        _flash.Received(1).Show("Break music did not start: an ad is playing.", FlashType.Warning);
+    }
+
+    [Fact]
+    public void SkipButton_WhileAnAdTakesTheRoom_SaysItDidNotSkip()
+    {
+        _breakMusic.State.Returns(BreakMusicState.Suspended);
+        _playback.IsPlayingAd.Returns(true);
+
+        Render().Find("[title='Skip to the next track']").Click();
+
+        _flash.Received(1).Show("Break music did not skip: an ad is playing.", FlashType.Warning);
+    }
+
+    /// <summary>A silent still leaves the bed playing under it, and a skip there works: a provider
+    /// that names no track would otherwise read as refused.</summary>
+    [Fact]
+    public void SkipButton_UnderASilentAd_SaysNothing()
+    {
+        _breakMusic.State.Returns(BreakMusicState.Playing);
+        _playback.IsPlayingAd.Returns(true);
+
+        Render().Find("[title='Skip to the next track']").Click();
+
+        _flash.DidNotReceive().Show(Arg.Any<string>(), Arg.Any<FlashType>());
+    }
+
     [Fact]
     public void AdButton_WhenNothingPlays_SaysSo()
     {
