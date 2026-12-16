@@ -1,3 +1,4 @@
+using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.DataAccess.Repositories;
@@ -103,5 +104,46 @@ public class MediaServiceDeleteTests
         await Service().DeleteAsync(_mediaId);
 
         Assert.Equal(["dequeued", "deleted"], order);
+    }
+
+    // Its playlist lines went with it (the picture's foreign key) or lost their voiceover (the
+    // repository's tidy-up): an open manager page and AdService have to hear about it.
+    [Fact]
+    public async Task DeleteAsync_MediaInAPlaylist_AnnouncesMediaPoolsChanged()
+    {
+        QueuedOn();
+        _repository.IsInAnyPlaylistAsync(_mediaId).Returns(true);
+        var raised = 0;
+        using var subscription = _broker.Subscribe<MediaPoolsChanged>(_ => raised++);
+
+        Assert.True(await Service().DeleteAsync(_mediaId));
+
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_MediaInNoPlaylist_LeavesPlaylistsQuiet()
+    {
+        QueuedOn();
+        var raised = 0;
+        using var subscription = _broker.Subscribe<MediaPoolsChanged>(_ => raised++);
+
+        Assert.True(await Service().DeleteAsync(_mediaId));
+
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_NothingDeleted_LeavesPlaylistsQuiet()
+    {
+        QueuedOn();
+        _repository.IsInAnyPlaylistAsync(_mediaId).Returns(true);
+        _repository.DeleteAsync(_mediaId).Returns(false);
+        var raised = 0;
+        using var subscription = _broker.Subscribe<MediaPoolsChanged>(_ => raised++);
+
+        Assert.False(await Service().DeleteAsync(_mediaId));
+
+        Assert.Equal(0, raised);
     }
 }

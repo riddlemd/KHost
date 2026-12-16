@@ -61,4 +61,7 @@ public interface IMediaRepository : IRepository<Media>, ISearchable<Media, Media
     /// <summary>Rows a provider marked <see cref="Media.IsEphemeral"/> or <see cref="Media.IsSingleUse"/>,
     /// of any status.</summary>
     Task<IReadOnlyList<Media>> ReadWithFileLifetimeAsync();
+
+    /// <summary>Whether a playlist line uses this row, as its picture or clip or as its voiceover.</summary>
+    Task<bool> IsInAnyPlaylistAsync(Guid mediaId);
 }
