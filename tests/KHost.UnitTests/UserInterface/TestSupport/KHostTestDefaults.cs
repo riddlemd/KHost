@@ -127,6 +127,9 @@ internal static class KHostTestDefaults
         // The real clock, as the host registers it; a fixture timing something registers a fake after this.
         context.Services.AddSingleton(TimeProvider.System);
 
+        // The real shared queue read, over whatever IPerformanceService the fixture registers.
+        context.Services.AddScoped<KHost.UserInterface.Services.IQueuedPerformances, KHost.UserInterface.Services.QueuedPerformances>();
+
         return services;
     }
 }

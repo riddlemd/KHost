@@ -18,6 +18,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
+    // The queue as read once per change for this window, shared with the other panels.
+    [Inject] private IQueuedPerformances QueuedPerformances { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private IUsersService UsersService { get; set; } = default!;
     [Inject] private IUserGroupsService UserGroupsService { get; set; } = default!;
@@ -357,7 +359,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         var performances = _performances;
         if (parts.HasFlag(Stale.Queue))
         {
-            performances = (await PerformanceService.ReadQueuedAsync()).Where(p => p.SingerId == user.Id).ToList();
+            performances = (await QueuedPerformances.ReadAsync()).Where(p => p.SingerId == user.Id).ToList();
             parts |= Stale.Media;
         }
 

@@ -16,7 +16,8 @@ public partial class MediaSearchPanel : IDisposable
 {
     [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
-    [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
+    // The queue as read once per change for this window, shared with the other panels.
+    [Inject] private IQueuedPerformances QueuedPerformances { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IControlState ControlState { get; set; } = default!;
     [Inject] private IVenuesService Venues { get; set; } = default!;
@@ -398,7 +399,7 @@ public partial class MediaSearchPanel : IDisposable
     private async Task UpdateQueuedMediaAsync()
     {
         var singerNames = SingerQueueService.Users.ToDictionary(user => user.Id, user => user.Name);
-        var queued = await PerformanceService.ReadQueuedAsync();
+        var queued = await QueuedPerformances.ReadAsync();
 
         _queuedBySinger = queued
             .Where(performance => singerNames.ContainsKey(performance.SingerId))

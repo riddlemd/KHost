@@ -20,6 +20,8 @@ internal static class ServiceCollectionExtensions
         services.AddScoped<IControlState, ControlState>();
         // Per circuit too: one read of the selected venue per change for every panel in the window.
         services.AddScoped<SelectedVenueChanges>();
+        // Per console window too: its panels share one queue read per change.
+        services.AddScoped<IQueuedPerformances, QueuedPerformances>();
         // Also by its own type: VenueBreakMusicModeMigration needs members kept off the interface.
         services.AddSingleton<AppSettingsService>();
         services.AddSingleton<IAppSettingsService>(sp => sp.GetRequiredService<AppSettingsService>());
