@@ -5584,6 +5584,38 @@ public class PlaybackServiceTests : IDisposable
         Assert.True(_service.IsPlayingAd);
     }
 
+    // The first ad's sound took the room from the bed. A silent still that replaces it has nothing to
+    // hear, and a silent still runs over the bed: without this the room sat silent until it ended.
+    [Fact]
+    public async Task PlayAdAsync_ASilentStillOverAnAdWithSound_BringsTheBedBack()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) });
+        var before = Restores();
+
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) }));
+
+        Assert.Equal(before + 1, Restores());
+        Assert.True(_service.IsPlayingAd);
+    }
+
+    // Nothing was taken from the bed, or the new ad takes it again: no restore in between.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task PlayAdAsync_OverAnAd_OnlyASilentOneAfterSoundBringsTheBedBack(bool firstHasSound, bool secondHasSound)
+    {
+        AdPlayback Ad(bool sound) => sound
+            ? new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) }
+            : new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) };
+
+        await _service.PlayAdAsync(Ad(firstHasSound));
+        var before = Restores();
+
+        Assert.True(await _service.PlayAdAsync(Ad(secondHasSound)));
+
+        Assert.Equal(before, Restores());
+    }
+
     // A host who needs the next singer up cannot be held by a fifteen-second card, so a load cuts
     // whatever ad is running rather than being refused behind it.
     [Fact]

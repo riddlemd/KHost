@@ -650,8 +650,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         // An ad over an ad replaces it. The first ad's own audio is on the background channel, which
         // only this hands back; left alone it plays on under the new ad and its stream is never closed.
+        var replacedHadSound = false;
+
         if (_ads.Current is { } replaced)
         {
+            replacedHadSound = replaced.HasOwnAudio();
+
             await _ads.CancelAsync();
 
             // A video is handed over by the next video's own load, but a still or a sound-only ad
@@ -672,6 +676,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             await bed.SuspendForBackgroundAudioAsync();
         else if (ad.HasOwnAudio())
             await _breakMusic.SuspendAsync();
+
+        // The ad this one replaced took the room from the bed; a silent one gives it back now
+        // rather than leaving the room with nothing to hear until it ends.
+        else if (replacedHadSound)
+            await RestoreBedAsync();
 
         CurrentMedia = ad.Visual;
         _ads.Current = ad;
