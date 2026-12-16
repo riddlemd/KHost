@@ -57,6 +57,9 @@ public class PluginInstallerService : BaseService, IPluginInstallerService
 
     public PluginStagingState Staged() => _staging.Read();
 
+    /// <summary>How long the download may receive nothing before it fails; shorter in tests.</summary>
+    internal TimeSpan StallTimeout { get; set; } = DownloadStall.Timeout;
+
     public async Task<PluginInstallInfo> InstallAsync(PluginCatalogEntry entry, PluginCatalogRelease release)
     {
         var info = new PluginInstallInfo
@@ -189,7 +192,9 @@ public class PluginInstallerService : BaseService, IPluginInstallerService
         long written = 0;
         int read;
 
-        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+        var host = new Uri(release.Url).Host;
+
+        while ((read = await DownloadStall.ReadAsync(source, buffer, host, StallTimeout, cancellationToken)) > 0)
         {
             written += read;
 

@@ -109,6 +109,9 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
         return Update(status => status with { FFmpeg = checks[0], FFprobe = checks[1], HasChecked = true });
     }
 
+    /// <summary>How long the download may receive nothing before it fails; shorter in tests.</summary>
+    internal TimeSpan StallTimeout { get; set; } = DownloadStall.Timeout;
+
     public async Task<FFmpegStatus> InstallAsync(CancellationToken cancellationToken = default)
     {
         if (!await _installLock.WaitAsync(0, CancellationToken.None))
@@ -286,7 +289,7 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
         long written = 0;
         int read;
 
-        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+        while ((read = await DownloadStall.ReadAsync(source, buffer, uri.Host, StallTimeout, cancellationToken)) > 0)
         {
             written += read;
 

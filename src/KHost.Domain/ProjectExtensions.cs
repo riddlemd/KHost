@@ -95,7 +95,8 @@ namespace KHost.Domain
 
             serviceCollection.AddHttpClient(PluginInstallerService.HttpClientName, http =>
             {
-                // No overall timeout: it would cap the whole download, not the time between bytes.
+                // No overall timeout: it would cap the whole download. The time between bytes is
+                // limited by DownloadStall as the body is read.
                 http.Timeout = Timeout.InfiniteTimeSpan;
                 http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             });

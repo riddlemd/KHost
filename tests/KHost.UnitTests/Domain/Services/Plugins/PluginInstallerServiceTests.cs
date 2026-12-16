@@ -43,6 +43,20 @@ public class PluginInstallerServiceTests : IDisposable
         Assert.Equal([PluginId], service.Staged().Installs);
     }
 
+    /// <summary>A link that goes silent without closing fails the install with a plain line rather
+    /// than waiting for the host to notice and press Cancel.</summary>
+    [Fact]
+    public async Task InstallAsync_DownloadGoesSilentMidBody_FailsWithAPlainLine()
+    {
+        var service = BuildService([], replacing: new GoesSilentHandler());
+        service.StallTimeout = TimeSpan.FromMilliseconds(200);
+
+        var result = await service.InstallAsync(Entry(), Release(Sha256([1]))).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PluginInstallState.Failed, result.State);
+        Assert.Equal("The download from example.test stopped sending data, so it was stopped. Check this computer is online, then try again.", result.Error);
+    }
+
     [Fact]
     public async Task InstallAsync_GoodPayload_AnnouncesTheChange()
     {
@@ -423,9 +437,10 @@ public class PluginInstallerServiceTests : IDisposable
     }
 
     private PluginInstallerService BuildService(
-        byte[] payload, HttpStatusCode status = HttpStatusCode.OK, SemaphoreSlim? gate = null, Exception? failure = null)
+        byte[] payload, HttpStatusCode status = HttpStatusCode.OK, SemaphoreSlim? gate = null, Exception? failure = null,
+        HttpMessageHandler? replacing = null)
     {
-        var handler = new StubHandler(status, payload, gate, failure);
+        var handler = replacing ?? new StubHandler(status, payload, gate, failure);
         var factory = Substitute.For<IHttpClientFactory>();
 
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(handler, disposeHandler: false));
