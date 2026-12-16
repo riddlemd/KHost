@@ -25,15 +25,12 @@ public partial class DropdownMenu : IAsyncDisposable
 
     private ElementReference _rootRef;
     private ElementReference _menuRef;
-    private IJSObjectReference? _module;
+    private DropdownMenuScript? _script;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "/js/dropdown-menu.js");
-
-        if (_open && _module is not null)
-            await _module.InvokeVoidAsync("positionMenu", _rootRef, _menuRef);
+        if (_open)
+            await (_script ??= new DropdownMenuScript(JS)).PositionMenuAsync(_rootRef, _menuRef);
     }
 
     public void Close()
@@ -62,14 +59,7 @@ public partial class DropdownMenu : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        try
-        {
-            if (_module is not null)
-                await _module.DisposeAsync();
-        }
-        catch
-        {
-            // Circuit already gone; nothing to release.
-        }
+        if (_script is not null)
+            await _script.DisposeAsync();
     }
 }

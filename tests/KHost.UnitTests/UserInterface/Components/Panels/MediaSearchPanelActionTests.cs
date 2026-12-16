@@ -90,6 +90,22 @@ public class MediaSearchPanelActionTests : BunitContext
         await _search.Received(1).SearchAsync("neon moon");
     }
 
+    /// <summary>A results table draws a split button per row: none of them loads the menu script
+    /// until its menu opens.</summary>
+    [Fact]
+    public void TwentyResults_LoadNoMenuScript_UntilAMenuOpens()
+    {
+        var action = Action("Enqueue", _ => Task.CompletedTask);
+        _search.SearchAsync("neon moon").Returns([.. Enumerable.Range(0, 20).Select(_ => Entity(action))]);
+        var panel = Render<MediaSearchPanel>();
+
+        panel.Find("input[data-kh-shortcut='media-search']").Input("neon moon");
+        panel.Find("input[data-kh-shortcut='media-search']").KeyDown(Key.Enter);
+
+        panel.WaitForAssertion(() => Assert.Equal(20, panel.FindAll(".kh-table__cell--actions").Count), TimeSpan.FromSeconds(5));
+        Assert.Equal(0, JSInterop.Invocations.Count(i => i.Identifier == "import" && Equals(i.Arguments.FirstOrDefault(), "/js/dropdown-menu.js")));
+    }
+
     private static MediaProviderAction Action(
         string displayName, Func<MediaSearchEntity, Task> perform, bool refreshesResults = false)
         => new()
