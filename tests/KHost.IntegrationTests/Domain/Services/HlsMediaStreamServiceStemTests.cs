@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using KHost.Abstractions.Models;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
+using KHost.Tests.Shared;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.IntegrationTests.Domain.Services;
@@ -96,7 +97,7 @@ public partial class HlsMediaStreamServiceStemTests : IDisposable
         var url = levels.Begin(inputs);
         var track = await levels.ReadAsync(url[(url.LastIndexOf('/') + 1)..]);
 
-        var frames = SongLevels.Decode(track) ?? throw new InvalidOperationException("no levels were read");
+        var frames = SongLevelsTrack.Decode(track) ?? throw new InvalidOperationException("no levels were read");
         Assert.InRange(frames.Length, 119, 122);
         Assert.Contains(frames, frame => frame[0].Any(level => level > 200));
 
