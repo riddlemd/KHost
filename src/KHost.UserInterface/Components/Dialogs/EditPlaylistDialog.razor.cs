@@ -35,6 +35,11 @@ public partial class EditPlaylistDialog
 
     private Guid _id = Guid.NewGuid();
     private string _name = "";
+
+    // Set by a Save refused for want of a name, so the field says why until one is typed.
+    private bool _saveTried;
+    private bool NameMissing => _saveTried && string.IsNullOrWhiteSpace(_name);
+
     private PoolSelectionMode _selectionMode = PoolSelectionMode.Shuffle;
     private int _noRepeatCount = 3;
     private AdTriggerMode _adTrigger = AdTriggerMode.HostOnly;
@@ -68,6 +73,7 @@ public partial class EditPlaylistDialog
         if (IsOpen && !_prevIsOpen)
         {
             _isNew = Pool is null;
+            _saveTried = false;
 
             _id = Pool?.Id ?? Guid.NewGuid();
             _name = Pool?.Name ?? "";
@@ -352,7 +358,10 @@ public partial class EditPlaylistDialog
     private async Task SaveAsync()
     {
         if (string.IsNullOrWhiteSpace(_name))
+        {
+            _saveTried = true;
             return;
+        }
 
         for (var i = 0; i < _entries.Count; i++)
         {

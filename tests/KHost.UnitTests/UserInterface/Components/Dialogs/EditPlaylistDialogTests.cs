@@ -532,6 +532,37 @@ public class EditPlaylistDialogTests : BunitContext
         Assert.Null(saved);
     }
 
+    /// <summary>Save stayed live and did nothing, with no word why: a host who began with the
+    /// entries saw a dead button. The field says so, as the other edit dialogs' names do.</summary>
+    [Fact]
+    public void Save_WithNoName_FlagsTheNameField_UntilOneIsTyped()
+    {
+        var rendered = RenderDialog(new MediaPool { Name = "  " }, PoolPurpose.Ads);
+        Assert.Empty(rendered.FindAll(".validation-message"));
+
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal("Name is required.", rendered.Find(".kh-venue-settings__field .validation-message").TextContent.Trim());
+        Assert.Contains("invalid", rendered.Find("#playlist-name").ClassList);
+
+        rendered.Find("#playlist-name").Change("Spots");
+
+        Assert.Empty(rendered.FindAll(".validation-message"));
+        Assert.DoesNotContain("invalid", rendered.Find("#playlist-name").ClassList);
+    }
+
+    [Fact]
+    public void Save_WithNoName_ThenReopened_StartsClean()
+    {
+        var rendered = RenderDialog(new MediaPool { Name = "" }, PoolPurpose.Ads);
+        rendered.Find(".kh-button--primary").Click();
+
+        rendered.Render(parameters => parameters.Add(p => p.IsOpen, false));
+        rendered.Render(parameters => parameters.Add(p => p.IsOpen, true));
+
+        Assert.Empty(rendered.FindAll(".validation-message"));
+    }
+
     // The page owns the purpose, so the dialog saves whatever it was opened for.
     [Fact]
     public void Save_ReportsThePurposeThePageOpenedItFor()

@@ -9,7 +9,11 @@
         <div class="kh-venue-settings__section kh-venue-settings__section--head">
             <div class="kh-venue-settings__field">
                 <label for="playlist-name" class="kh-form-label">Name</label>
-                <input id="playlist-name" class="kh-form-control" autocomplete="off" @bind="_name" />
+                <input id="playlist-name" class="kh-form-control @(NameMissing ? "invalid" : "")" autocomplete="off" @bind="_name" />
+                @if (NameMissing)
+                {
+                    <div class="validation-message">Name is required.</div>
+                }
             </div>
 
             <div class="kh-venue-settings__row">
