@@ -179,6 +179,9 @@ public class EditPlaylistDialogVoiceoverTests : BunitContext
     [InlineData("0", null)]
     [InlineData("", null)]
     [InlineData("25", 19.0)]
+    // The spot needs some voice left to play: at least a second of the clip.
+    [InlineData("19.5", 19.0)]
+    [InlineData("20", 19.0)]
     public void SoundFrom_IsSavedAndHeldInsideTheClip(string typed, double? expectedSeconds)
     {
         MediaPool? saved = null;
@@ -189,6 +192,34 @@ public class EditPlaylistDialogVoiceoverTests : BunitContext
 
         var entry = Assert.Single(saved!.Entries);
         Assert.Equal(expectedSeconds is { } s ? TimeSpan.FromSeconds(s) : null, entry.AudioStart);
+    }
+
+    /// <summary>A line stored before (or a clip replaced by a shorter one) can hold a start at or
+    /// past the clip's end, which AdService refuses and the turn is lost. Save holds it inside.</summary>
+    [Fact]
+    public void Save_AStoredStartPastTheClipsEnd_IsHeldInsideTheClip()
+    {
+        MediaPool? saved = null;
+        var dialog = RenderDialog(PoolPurpose.Ads, pool => saved = pool,
+            Entry(mediaId: _still.Id, audioMediaId: _voice.Id, audioStart: TimeSpan.FromSeconds(40)));
+
+        Save(dialog);
+
+        Assert.Equal(TimeSpan.FromSeconds(19), Assert.Single(saved!.Entries).AudioStart);
+    }
+
+    /// <summary>With the clip's length unknown there is nothing to hold it to.</summary>
+    [Fact]
+    public void Save_AStartWithTheClipsLengthUnknown_IsKept()
+    {
+        MediaPool? saved = null;
+        _voice.Duration = null;
+        var dialog = RenderDialog(PoolPurpose.Ads, pool => saved = pool,
+            Entry(mediaId: _still.Id, audioMediaId: _voice.Id, audioStart: TimeSpan.FromSeconds(40)));
+
+        Save(dialog);
+
+        Assert.Equal(TimeSpan.FromSeconds(40), Assert.Single(saved!.Entries).AudioStart);
     }
 
     /// <summary>The field speaks with a point on every machine, so a German one must not read

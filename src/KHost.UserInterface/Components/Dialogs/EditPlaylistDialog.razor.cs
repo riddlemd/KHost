@@ -199,18 +199,26 @@ public partial class EditPlaylistDialog
     {
         var entry = _entries[index];
 
-        if (!TryReadSeconds(value, out var seconds))
+        entry.AudioStart = TryReadSeconds(value, out var seconds)
+            ? HeldInsideTheClip(entry, TimeSpan.FromSeconds(seconds))
+            : null;
+    }
+
+    /// <summary>At least a second of the voiceover left to play when its length is known; a start
+    /// at or past its end is refused by AdService and the spot's turn is lost.</summary>
+    private TimeSpan? HeldInsideTheClip(MediaPoolEntry entry, TimeSpan? start)
+    {
+        if (start is not { } at)
+            return null;
+
+        if (VoiceoverOf(entry)?.Duration is { } length)
         {
-            entry.AudioStart = null;
-            return;
+            var latest = length > TimeSpan.FromSeconds(1) ? length - TimeSpan.FromSeconds(1) : TimeSpan.Zero;
+            if (at > latest)
+                at = latest;
         }
 
-        var start = TimeSpan.FromSeconds(seconds);
-
-        if (VoiceoverOf(entry)?.Duration is { } length && start >= length)
-            start = length > TimeSpan.FromSeconds(1) ? length - TimeSpan.FromSeconds(1) : TimeSpan.Zero;
-
-        entry.AudioStart = start > TimeSpan.Zero ? start : null;
+        return at > TimeSpan.Zero ? at : null;
     }
 
     private async Task<IReadOnlyList<Media>> SearchVoiceoversAsync(string term)
@@ -353,6 +361,9 @@ public partial class EditPlaylistDialog
             // An older line may carry one; a video runs its own length whatever it says.
             if (Purpose == PoolPurpose.Ads && IsVideo(_entries[i]))
                 _entries[i].Duration = null;
+
+            // A line stored before, or whose clip was replaced by a shorter one.
+            _entries[i].AudioStart = HeldInsideTheClip(_entries[i], _entries[i].AudioStart);
         }
 
         await OnSave.InvokeAsync(new MediaPool
