@@ -29,8 +29,8 @@ public interface IAdService
     Task InitializeAsync(CancellationToken cancellationToken = default);
 
     /// <summary>The host's button: plays now regardless of trigger; refused over a performance.</summary>
-    /// <returns>False when the venue has no ad playlist, the playlist holds nothing playable, the
-    /// entry does not resolve, or playback refused it (a performance is loaded, no display is
-    /// connected, or the media is not Ready).</returns>
+    /// <returns>False when the venue has no ad playlist, nothing in it could play (every line
+    /// missing, not Ready, without a length, or failing to open), or playback refused (a performance
+    /// is loaded or loading, or no display is connected).</returns>
     Task<bool> PlayNowAsync(CancellationToken cancellationToken = default);
 }
