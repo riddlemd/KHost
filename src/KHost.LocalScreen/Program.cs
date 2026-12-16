@@ -143,8 +143,8 @@ internal static class Program
             {
                 var root = document.RootElement;
 
-                // A second 'ready' is a fresh page: reloaded (View → Reload on a Mac), or loaded
-                // again after its renderer died. It holds nothing that was drawn on it.
+                // A second 'ready' is a fresh page, loaded again after its renderer died (the
+                // screen has no Reload in its menu). It holds nothing that was drawn on it.
                 if (root.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
                     && type.GetString() == "ready")
                 {
@@ -161,7 +161,7 @@ internal static class Program
 
         app.Ready += (_, _) =>
         {
-            AppMenu.Apply(AppIcon.CurrentPlatform);
+            ScreenMenu.Apply(AppIcon.CurrentPlatform);
             var page = WritePlayerPage();
 
             window = new BrowserWindow(new BrowserWindowOptions
