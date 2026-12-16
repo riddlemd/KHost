@@ -26,8 +26,8 @@
                 @if (PlaybackService.IsPlayingAd)
                 {
                     <Icon Name="megaphone" Class="kh-now-playing__empty-icon" />
-                    <span class="kh-now-playing__empty-text kh-now-playing__ad">
-                        Ad playing@(PlaybackService.CurrentMedia is { } ad ? $": {ad.Title}" : "")
+                    <span class="kh-now-playing__empty-text kh-now-playing__ad" title="@AdLine">
+                        @AdLine
                     </span>
                 }
                 else
@@ -54,7 +54,7 @@
                         }
                         else
                         {
-                            <Icon Name="megaphone" /> @("Announce Next Singer")
+                            <Icon Name="megaphone" /> <span class="kh-now-playing__announce-label">Announce Next Singer</span>
                         }
                     </button>
 

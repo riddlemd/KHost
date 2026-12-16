@@ -66,6 +66,8 @@ public class NowPlayingPanelAdStopTests : BunitContext
 
         // The ad line is still there, and the stop sits at the end of its row like the song's does.
         Assert.Contains("Ad playing: Happy Hour", cut.Find(".kh-now-playing__empty-text").TextContent);
+        // Cut to three lines beside the buttons when long; the hover keeps the whole name.
+        Assert.Equal("Ad playing: Happy Hour", cut.Find(".kh-now-playing__ad").GetAttribute("title"));
         Assert.Single(cut.FindAll(".kh-now-playing__empty > .kh-now-playing__controls " + StopSelector));
     }
 

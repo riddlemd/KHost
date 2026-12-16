@@ -80,7 +80,8 @@
         min-width: 0;
     }
 
-    &__play-next-label {
+    &__play-next-label,
+    &__announce-label {
         @include truncate.one-line;
     }
 
@@ -93,6 +94,14 @@
     &__empty-text {
         color: var(--kh-text-muted);
         font-size: 0.8rem;
+    }
+
+    // An ad's name gives way to the buttons beside it (the Stop among them): it takes what they
+    // leave, never under a few words' width, and a long one stops at three lines inside the card.
+    &__ad {
+        flex: 1 1 0;
+        min-width: 5rem;
+        @include truncate.lines(3);
     }
 
     &__top-row {
