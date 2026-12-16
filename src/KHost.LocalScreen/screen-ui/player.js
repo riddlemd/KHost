@@ -265,10 +265,15 @@ function hlsErrorHandler(instance) {
 }
 
 /// Points the song's player at `url`, paused: the host follows every load with its own play.
-function load(url, pixelated) {
+/// `reopened` is the host's reload: the same program opened again (a key, tempo or mix change, a
+/// play during a stop's fade), which is the only load handed over while the old stream plays on.
+function load(url, pixelated, reopened) {
     // Nothing to hand over from: a stopped or unstarted player takes the stream directly, which
-    // is the path every fresh song uses and the one that has always worked.
-    if (!current.hls || current.el.paused || current.el.readyState < 3) {
+    // is the path every fresh song uses and the one that has always worked. A new program (a song
+    // after a video ad) takes it too, over whatever is playing: it comes in stopped and waits for
+    // the host's play, where a handover would autoplay it under a lead-in's countdown, or for a
+    // load the host never follows with a play.
+    if (!reopened || !current.hls || current.el.paused || current.el.readyState < 3) {
         setPixelated(current.el, pixelated);
         reveal(current.el);
 
@@ -746,7 +751,7 @@ function onLoad(message) {
     }
 
     detachStems();
-    load(message.url, message.pixelated === true);
+    load(message.url, message.pixelated === true, message.reload === true);
 }
 
 function onVisualiser(message) {
