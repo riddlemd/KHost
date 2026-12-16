@@ -57,3 +57,81 @@
         <InputCheckbox id="venue-color-blind-lyrics" class="kh-form-check-input" @bind-Value="Model.ColorBlindFriendlyLyrics" />
     </label>
 </VenueSettingsSection>
+
+<VenueSettingsSection Title="Word filter">
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
+            Replace words in the lyrics<HostOverrideTag Field="@nameof(EditVenueModel.LyricWordFilterEnabled)" />
+            <span class="kh-note">
+                Swaps the words listed here wherever timed lyrics show, on the screen and in burned-in
+                words. The list starts with common slurs; add any word you'd rather the room didn't read.
+            </span>
+        </span>
+        <InputCheckbox id="venue-lyric-word-filter" class="kh-form-check-input" @bind-Value="Model.LyricWordFilterEnabled" />
+    </label>
+
+    @if (Model.LyricWordFilterEnabled)
+    {
+        <div class="kh-venue-settings__field kh-venue-word-filter">
+            <label for="venue-word-filter-new" class="kh-form-label">Words to replace<HostOverrideTag Field="@nameof(EditVenueModel.LyricWordReplacements)" /></label>
+
+            @if (Model.LyricWordReplacements.Count > 0)
+            {
+                <table class="kh-table kh-venue-word-filter__table">
+                    <thead>
+                        <tr>
+                            <th>Word</th>
+                            <th>Shown instead</th>
+                            <th class="kh-venue-word-filter__col--actions"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.LyricWordReplacements.Count; i++)
+                        {
+                            var index = i;
+                            var row = Model.LyricWordReplacements[index];
+
+                            <tr @key="row">
+                                <td>
+                                    <InputText class="kh-form-control" @bind-Value="row.Word" aria-label="@($"Word {index + 1}")"
+                                               placeholder="word" />
+                                </td>
+                                <td>
+                                    <InputText class="kh-form-control" @bind-Value="row.Replacement" aria-label="@($"Shown instead of word {index + 1}")"
+                                               placeholder="@MaskFor(row.Word)" />
+                                </td>
+                                <td class="kh-table__cell--actions">
+                                    <button class="kh-button--icon-minimal kh-button--icon-danger" type="button" title="Remove"
+                                            aria-label="@($"Remove word {index + 1}")" @onclick="() => RemoveWord(index)">
+                                        <Icon Name="x-lg" />
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+            else
+            {
+                <p class="kh-venue-word-filter__empty">No words listed: nothing is replaced.</p>
+            }
+
+            <div class="kh-venue-word-filter__actions">
+                <button id="venue-word-filter-new" class="kh-button kh-button--secondary" type="button" @onclick="AddWord">
+                    <Icon Name="plus-lg" /> Add a word
+                </button>
+                <button class="kh-button kh-button--secondary" type="button" @onclick="RestoreBuiltIn">
+                    <Icon Name="arrow-counterclockwise" /> Restore the built-in list
+                </button>
+            </div>
+
+            <ValidationMessage For="() => Model.LyricWordReplacements" />
+            <p class="kh-note">
+                A word matches whole, whatever its case or accents, and also when written with stretched
+                letters or look-alikes (<code>daaamn</code>, <code>d4mn</code>) or as a plural. Start or end
+                it with <code>*</code> to take any start or ending too: <code>damn*</code> finds
+                <code>damned</code>. Leave "Shown instead" blank to mask the word with <code>*</code>.
+            </p>
+        </div>
+    }
+</VenueSettingsSection>

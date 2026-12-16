@@ -701,6 +701,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int?>("LyricProgressSize");
 
+                            b1.Property<bool>("LyricWordFilterEnabled");
+
                             b1.Property<int>("LyricsOffsetMilliseconds");
 
                             b1.Property<string>("LyricsOutlineColor");
@@ -836,6 +838,41 @@ namespace KHost.DataAccess.Migrations
                             b1.WithOwner()
                                 .HasForeignKey("VenueId");
 
+                            b1.OwnsOne("KHost.Abstractions.Models.LyricWordReplacements", "LyricWordReplacements", b2 =>
+                                {
+                                    b2.Property<Guid>("VenueSettingsVenueId");
+
+                                    b2.HasKey("VenueSettingsVenueId");
+
+                                    b2.ToTable("Venues");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("VenueSettingsVenueId");
+
+                                    b2.OwnsMany("KHost.Abstractions.Models.LyricWordReplacement", "Words", b3 =>
+                                        {
+                                            b3.Property<Guid>("LyricWordReplacementsVenueSettingsVenueId");
+
+                                            b3.Property<int>("__synthesizedOrdinal")
+                                                .ValueGeneratedOnAddOrUpdate();
+
+                                            b3.Property<string>("Replacement")
+                                                .IsRequired();
+
+                                            b3.Property<string>("Word")
+                                                .IsRequired();
+
+                                            b3.HasKey("LyricWordReplacementsVenueSettingsVenueId", "__synthesizedOrdinal");
+
+                                            b3.ToTable("Venues");
+
+                                            b3.WithOwner()
+                                                .HasForeignKey("LyricWordReplacementsVenueSettingsVenueId");
+                                        });
+
+                                    b2.Navigation("Words");
+                                });
+
                             b1.OwnsOne("KHost.Abstractions.Models.QueueRotation.QueueRotationConfig", "QueueRotation", b2 =>
                                 {
                                     b2.Property<Guid>("VenueSettingsVenueId");
@@ -917,6 +954,8 @@ namespace KHost.DataAccess.Migrations
 
                                     b2.Navigation("Items");
                                 });
+
+                            b1.Navigation("LyricWordReplacements");
 
                             b1.Navigation("QueueRotation");
 

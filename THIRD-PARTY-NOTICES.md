@@ -100,6 +100,15 @@ Note that the upstream project publishes no official reusable library — the co
 vendored rather than referenced for that reason. A third-party NuGet repackaging of it
 exists but adds a maintenance-fee EULA on top of the MIT source; KHost does not use it.
 
+### Word filter's built-in list
+
+The words `LyricWordFilter` (`src/KHost.Domain/Services/LyricWordFilter.cs`) offers a
+venue that has never saved its own list were picked from the racial, religious and LGBTQ
+entries of [dsojevic/profanity-list](https://github.com/dsojevic/profanity-list)
+(`en.json`), MIT, © 2021 David Sojevic. KHost keeps only single words whose common use is
+the slur, leaving out phrases and words with an everyday meaning; no other part of the list
+is used.
+
 ---
 
 ## 1b. Sound board clips distributed with KHost

@@ -95,6 +95,16 @@ public class Venue : RepositoryModel
         /// <remarks>A change reaches the song already up.</remarks>
         public bool ColorBlindFriendlyLyrics { get; set; }
 
+        /// <summary>Replaces the words in <see cref="LyricWordReplacements"/> in timed lyrics at this
+        /// venue, on the screen and in burned-in words alike. Off when unset.</summary>
+        /// <remarks>A change reaches the song already up.</remarks>
+        public bool LyricWordFilterEnabled { get; set; }
+
+        /// <summary>The words this venue replaces while <see cref="LyricWordFilterEnabled"/> is on. Null
+        /// for a venue that has never saved its own list: it uses the host's built-in list of slurs, so
+        /// a later version's additions reach it too.</summary>
+        public LyricWordReplacements? LyricWordReplacements { get; set; }
+
         /// <summary>Which shape the console's key, tempo and vocal controls take at this venue (Now
         /// Playing and Edit Performance). Sliders when unset.</summary>
         /// <remarks>Presentation only. A number naming no style is kept, and draws sliders.</remarks>
@@ -420,14 +430,16 @@ public class Venue : RepositoryModel
         /// <summary>The words under a QR code, on its frame. Null takes the theme's shadow.</summary>
         public string? QrCodeCaptionColor { get; set; }
 
-        /// <summary>An independent copy, including its own <see cref="QueueRotation"/> and
-        /// <see cref="ScreenLayout"/>; changing one never affects the other.</summary>
+        /// <summary>An independent copy, including its own <see cref="QueueRotation"/>,
+        /// <see cref="ScreenLayout"/> and <see cref="LyricWordReplacements"/>; changing one never affects
+        /// the other.</summary>
         public VenueSettings Clone()
         {
             var clone = (VenueSettings)MemberwiseClone();
 
             clone.QueueRotation = QueueRotation?.Clone();
             clone.ScreenLayout = ScreenLayout?.Clone();
+            clone.LyricWordReplacements = LyricWordReplacements?.Clone();
 
             return clone;
         }
