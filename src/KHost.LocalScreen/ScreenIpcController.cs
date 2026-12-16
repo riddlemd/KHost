@@ -20,6 +20,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 
     private readonly Lock _hostLostLock = new();
     private Timer? _hostLostTimer;
+    private long _hostLostCountdown;
     private bool _hostLost;
 
     /// <summary>The page says a song or a bed ended once, and the host advances on nothing else. An
@@ -110,16 +111,33 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         lock (_hostLostLock)
         {
             _hostLostTimer?.Dispose();
-            _hostLostTimer = new Timer(_ => SetHostLost(true), null, HostLostGrace, Timeout.InfiniteTimeSpan);
+            var countdown = ++_hostLostCountdown;
+            _hostLostTimer = new Timer(_ => HostLostCountdownElapsed(countdown), null, HostLostGrace, Timeout.InfiniteTimeSpan);
         }
     }
 
+    /// <summary>The countdown now running, so a tick can tell whether it is still the current one.</summary>
+    internal long HostLostCountdown
+    {
+        get { lock (_hostLostLock) return _hostLostCountdown; }
+    }
+
+    /// <summary>A countdown ran out. Disposing a timer does not stop a tick it has already
+    /// dispatched, so one that lands after the link came back (or after a newer countdown began)
+    /// does nothing.</summary>
+    internal void HostLostCountdownElapsed(long countdown) => SetHostLost(true, countdown);
+
     /// <summary>The host is this screen's clock and its only stop button.</summary>
     /// <remarks>Losing it pauses the song rather than leaving it running where nobody can reach it.</remarks>
-    private void SetHostLost(bool lost)
+    /// <param name="countdown">Set when a countdown's tick asks: it acts only if still current.</param>
+    private void SetHostLost(bool lost, long? countdown = null)
     {
         lock (_hostLostLock)
         {
+            if (countdown is { } asked && asked != _hostLostCountdown) return;
+
+            // Any decision retires the countdown in flight.
+            _hostLostCountdown++;
             _hostLostTimer?.Dispose();
             _hostLostTimer = null;
 

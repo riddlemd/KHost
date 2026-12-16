@@ -68,6 +68,44 @@ public class ScreenIpcControllerHostLostTests : IAsyncDisposable
     }
 
     [Fact]
+    public void TheCountdownRunningOut_SaysTheHostIsLost()
+    {
+        Transition(ScreenClientState.Connected, ScreenClientState.Reconnecting);
+
+        _controller.HostLostCountdownElapsed(_controller.HostLostCountdown);
+
+        Assert.Contains(_sentToPage, m => m.Contains("hostLost") && m.Contains("true"));
+    }
+
+    [Fact]
+    public void ACountdownTickLandingJustAfterTheReconnect_LeavesTheScreenAlone()
+    {
+        // Disposing a timer does not stop a tick it has already dispatched: one landing just after
+        // the link came back used to cover a connected screen with "Lost the host" for the night.
+        Transition(ScreenClientState.Connected, ScreenClientState.Reconnecting);
+        var countdown = _controller.HostLostCountdown;
+        Transition(ScreenClientState.Reconnecting, ScreenClientState.Connected);
+
+        _controller.HostLostCountdownElapsed(countdown);
+
+        Assert.DoesNotContain(_sentToPage, m => m.Contains("hostLost"));
+        Assert.DoesNotContain(_sentToPage, m => m.Contains("\"pause\""));
+    }
+
+    [Fact]
+    public void AnEarlierCountdownsTick_DoesNotCutTheNextOneShort()
+    {
+        Transition(ScreenClientState.Connected, ScreenClientState.Reconnecting);
+        var first = _controller.HostLostCountdown;
+        Transition(ScreenClientState.Reconnecting, ScreenClientState.Connected);
+        Transition(ScreenClientState.Connected, ScreenClientState.Reconnecting);
+
+        _controller.HostLostCountdownElapsed(first);
+
+        Assert.DoesNotContain(_sentToPage, m => m.Contains("hostLost"));
+    }
+
+    [Fact]
     public void RepeatedLosses_OnlyTellThePageOnce()
     {
         Transition(ScreenClientState.Connected, ScreenClientState.Disconnected);
