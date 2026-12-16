@@ -30,7 +30,7 @@ public class PlaybackServiceTests : IDisposable
     private readonly IScreenServer _screenServer = Substitute.For<IScreenServer>();
     private readonly IMediaStreamService _mediaStreams = Substitute.For<IMediaStreamService>();
     private readonly IDisplayProvider _display = Substitute.For<IDisplayProvider>();
-    private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
+    private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService, KHost.Domain.Services.BreakMusic.IYieldsTheBackgroundChannel>();
     private readonly IMediaService _mediaService = Substitute.For<IMediaService>();
     private readonly IAudioTrackService _audioTracks = Substitute.For<IAudioTrackService>();
     private readonly IMediaGateService _mediaGate = Substitute.For<IMediaGateService>();
@@ -4549,6 +4549,24 @@ public class PlaybackServiceTests : IDisposable
         await _breakMusic.Received(1).SuspendAsync(Arg.Any<CancellationToken>());
     }
 
+    // A voiceover loads into the background channel the library bed plays on (#24).
+    [Fact]
+    public async Task PlayAdAsync_AVoiceover_AsksTheBedToGiveUpTheBackgroundChannel()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) });
+
+        await ((KHost.Domain.Services.BreakMusic.IYieldsTheBackgroundChannel)_breakMusic).Received(1).SuspendForBackgroundAudioAsync(Arg.Any<CancellationToken>());
+        await _breakMusic.DidNotReceive().SuspendAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PlayAdAsync_AVideoAd_LeavesTheBackgroundChannelToTheBed()
+    {
+        await _service.PlayAdAsync(CreateAd());
+
+        await ((KHost.Domain.Services.BreakMusic.IYieldsTheBackgroundChannel)_breakMusic).DidNotReceive().SuspendForBackgroundAudioAsync(Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task PlayAdAsync_AStill_RunsOnTheHostClockAndEnds()
     {
@@ -4905,7 +4923,7 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.True(await WaitForBroadcastAsync<ShowImageCommand>());
         await _screenServer.Received().BroadcastCommandAsync(Arg.Any<LoadBackgroundCommand>());
-        await _breakMusic.Received(1).SuspendAsync(Arg.Any<CancellationToken>());
+        await ((KHost.Domain.Services.BreakMusic.IYieldsTheBackgroundChannel)_breakMusic).Received(1).SuspendForBackgroundAudioAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

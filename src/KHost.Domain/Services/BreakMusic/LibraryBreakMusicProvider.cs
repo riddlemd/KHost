@@ -11,7 +11,7 @@ namespace KHost.Domain.Services.BreakMusic;
 
 /// <summary>Break music from the host's library, sent to whatever the song is coming out of.</summary>
 /// <remarks>It rides the second audio channel, which carries no timeline of its own.</remarks>
-public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IDisposable
+public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlaysOnTheBackgroundChannel, IDisposable
 {
     /// <summary>How many picks in a row may be passed over, as not Ready or as not opening, before the
     /// bed gives up.</summary>

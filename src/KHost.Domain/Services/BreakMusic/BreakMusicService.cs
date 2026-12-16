@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 
 namespace KHost.Domain.Services.BreakMusic;
 
-public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
+public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBackgroundChannel, IDisposable
 {
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly IMessageBroker _broker;
@@ -246,8 +246,18 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
         return true;
     }
 
-    public async Task SuspendAsync(CancellationToken cancellationToken = default)
+    public Task SuspendAsync(CancellationToken cancellationToken = default)
+        => SuspendCoreAsync(backgroundChannelWanted: false, cancellationToken);
+
+    public Task SuspendForBackgroundAudioAsync(CancellationToken cancellationToken = default)
+        => SuspendCoreAsync(backgroundChannelWanted: true, cancellationToken);
+
+    private async Task SuspendCoreAsync(bool backgroundChannelWanted, CancellationToken cancellationToken)
     {
+        // A bed on the channel the newcomer loads into can't be kept playing silent: the channel
+        // keeps its mute for the next source, so the newcomer would play at nothing.
+        var mustStop = backgroundChannelWanted && _activeProvider is IPlaysOnTheBackgroundChannel;
+
         // Before the provider check: whether anything is playing has no bearing on whether a
         // singer now has the room, and StartAsync has to refuse either way.
         _roomTaken = true;
@@ -260,7 +270,18 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
             // A second suspend (an ad in the gap after a song) would read the provider this service
             // stopped as Paused, and Restore would then leave the bed off for the rest of the night.
             if (State == BreakMusicState.Suspended)
-                return Suspension.None;
+            {
+                // Muted for the song that just ended, and the voiceover now loads into that channel.
+                if (!(mustStop && _muted))
+                    return Suspension.None;
+
+                _muted = false;
+                if (await TryStopForSongAsync(provider, cancellationToken))
+                    return Suspension.Suspended;
+
+                State = BreakMusicState.Stopped;
+                return Suspension.WouldNotStop;
+            }
 
             // Asked before deciding: a provider driving another app can start, stop or pause
             // without this service hearing about it. Only what it cannot tell falls back to the
@@ -272,7 +293,8 @@ public class BreakMusicService : BaseService, IBreakMusicService, IDisposable
             if (State != BreakMusicState.Playing)
                 return Suspension.None;
 
-            _muted = await DuringSongAsync() == BreakMusicDuringSong.KeepPlayingSilent
+            _muted = !mustStop
+                && await DuringSongAsync() == BreakMusicDuringSong.KeepPlayingSilent
                 && await TryMuteAsync(provider, cancellationToken);
 
             if (!_muted && !await TryStopForSongAsync(provider, cancellationToken))

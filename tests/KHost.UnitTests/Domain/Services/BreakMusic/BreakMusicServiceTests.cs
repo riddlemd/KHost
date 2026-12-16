@@ -722,6 +722,103 @@ public class BreakMusicServiceTests : IDisposable
         Assert.Equal(BreakMusicState.Paused, _service.State);
     }
 
+    // --- an ad's voiceover on the background channel (#24) ---
+
+    // The library bed and a voiceover share the screen's one background element, which keeps its
+    // mute for the next source: a muted bed would take the voiceover down to nothing with it.
+    private (BreakMusicService Service, IBreakMusicProvider Provider) OnTheBackgroundChannel()
+    {
+        var provider = Substitute.For<IBreakMusicProvider, IPlaysOnTheBackgroundChannel>();
+        provider.SourceName.Returns(nameof(LibraryBreakMusicProvider));
+        provider.DisplayName.Returns("Jukebox");
+        provider.StartAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
+        provider.MuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));
+
+        return (new BreakMusicService(NullLogger<BreakMusicService>.Instance, [provider], _options, _broker, _venues, _flash), provider);
+    }
+
+    [Fact]
+    public async Task SuspendForBackgroundAudio_KeepPlayingSilent_ABedOnTheChannel_IsStoppedNotMuted()
+    {
+        VenueChooses(BreakMusicDuringSong.KeepPlayingSilent);
+        var (service, provider) = OnTheBackgroundChannel();
+        using var _ = service;
+        await service.InitializeAsync();
+        await service.StartAsync();
+
+        await service.SuspendForBackgroundAudioAsync();
+
+        await provider.DidNotReceive().MuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await provider.Received(1).StopAsync(Fade, Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Suspended, service.State);
+    }
+
+    [Fact]
+    public async Task SuspendForBackgroundAudio_KeepPlayingSilent_ABedPlayingElsewhere_IsStillMuted()
+    {
+        // Spotify or YouTube Music play in another app, so a voiceover on the screen is heard anyway.
+        Silent();
+        await PlayingAsync();
+
+        await _service.SuspendForBackgroundAudioAsync();
+
+        await _provider.Received(1).MuteAsync(Fade, Arg.Any<CancellationToken>());
+        await _provider.DidNotReceive().StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SuspendForBackgroundAudio_ABedAlreadyMutedForTheSong_IsStopped()
+    {
+        // An ad in the gap after a song: the bed is still muted from the song when the voiceover loads.
+        VenueChooses(BreakMusicDuringSong.KeepPlayingSilent);
+        var (service, provider) = OnTheBackgroundChannel();
+        using var _ = service;
+        await service.InitializeAsync();
+        await service.StartAsync();
+        await service.SuspendAsync();
+        await provider.Received(1).MuteAsync(Fade, Arg.Any<CancellationToken>());
+
+        await service.SuspendForBackgroundAudioAsync();
+
+        await provider.Received(1).StopAsync(Fade, Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Suspended, service.State);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_AfterTheVoiceover_StartsTheBedRatherThanUnmutingAStoppedChannel()
+    {
+        VenueChooses(BreakMusicDuringSong.KeepPlayingSilent);
+        var (service, provider) = OnTheBackgroundChannel();
+        using var _ = service;
+        await service.InitializeAsync();
+        await service.StartAsync();
+        await service.SuspendAsync();
+        await service.SuspendForBackgroundAudioAsync();
+        provider.ClearReceivedCalls();
+
+        await service.RestoreAsync();
+
+        await provider.DidNotReceive().UnmuteAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
+        await provider.Received(1).StartAsync(Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Playing, service.State);
+    }
+
+    [Fact]
+    public async Task SuspendForBackgroundAudio_APausedBed_IsLeftPaused()
+    {
+        VenueChooses(BreakMusicDuringSong.KeepPlayingSilent);
+        var (service, provider) = OnTheBackgroundChannel();
+        using var _ = service;
+        await service.InitializeAsync();
+        await service.StartAsync();
+        await service.PauseAsync();
+
+        await service.SuspendForBackgroundAudioAsync();
+
+        await provider.DidNotReceive().StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
+        Assert.Equal(BreakMusicState.Paused, service.State);
+    }
+
     [Fact]
     public async Task RestoreAsync_AfterAMute_BringsItBackUpWhereItGotTo()
     {
