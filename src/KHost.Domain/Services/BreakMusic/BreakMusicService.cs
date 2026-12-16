@@ -279,6 +279,10 @@ public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBack
                 if (await TryStopForSongAsync(provider, cancellationToken))
                     return Suspension.Suspended;
 
+                // The stop would have put the channel's level back; it failed, and the channel keeps
+                // its mute for the voiceover loading next, which would then play at nothing.
+                await TryPutTheLevelBackAsync(provider, cancellationToken);
+
                 State = BreakMusicState.Stopped;
                 return Suspension.WouldNotStop;
             }
@@ -330,6 +334,20 @@ public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBack
     }
 
     private enum Suspension { None, Suspended, WouldNotStop }
+
+    /// <summary>Caller holds the lock. At once, not over the fade: the voiceover follows. Never
+    /// throws: the ad loads behind this.</summary>
+    private async Task TryPutTheLevelBackAsync(IBreakMusicProvider provider, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await provider.UnmuteAsync(TimeSpan.Zero, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "{Provider} could not put the background channel's level back; the voiceover may be silent", provider.SourceName);
+        }
+    }
 
     /// <summary>Caller holds the lock. Never throws: the ad loads behind this.</summary>
     private async Task TryYieldWhilePausedAsync(IPlaysOnTheBackgroundChannel provider, CancellationToken cancellationToken)
