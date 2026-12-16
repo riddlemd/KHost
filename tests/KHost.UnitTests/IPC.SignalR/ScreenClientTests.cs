@@ -30,7 +30,7 @@ public sealed class ScreenClientTests : IAsyncLifetime
     private WebApplication? _app;
     private string _url = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -53,7 +53,7 @@ public sealed class ScreenClientTests : IAsyncLifetime
         _url = $"{address}/ipc/screen";
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_app is not null) await _app.DisposeAsync();
     }

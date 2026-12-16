@@ -66,7 +66,7 @@ public AppSettingsServiceRoundTripTests()
         => typeof(AppSettings).GetProperty(property)!.GetValue(settings)?.ToString();
 
     private static IEnumerable<KeyValuePair<string, string?>> EveryPath()
-        => Paths.Select(row => new KeyValuePair<string, string?>((string)row[0], (string)row[1]));
+        => Paths.Select(row => new KeyValuePair<string, string?>(row.Data.Item1, row.Data.Item2));
 
     [Theory]
     [MemberData(nameof(Paths))]
@@ -105,7 +105,7 @@ public AppSettingsServiceRoundTripTests()
     [Fact]
     public void EveryEditableProperty_HasAPathRow()
     {
-        var covered = Paths.Select(row => (string)row[2]).Order();
+        var covered = Paths.Select(row => row.Data.Item3).Order();
         var editable = typeof(AppSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.CanWrite)
             .Select(p => p.Name)
@@ -122,7 +122,7 @@ public AppSettingsServiceRoundTripTests()
         var defaults = new AppSettings();
 
         foreach (var row in Paths)
-            Assert.NotEqual(Read(defaults, (string)row[2]), (string)row[3]);
+            Assert.NotEqual(Read(defaults, row.Data.Item3), row.Data.Item4);
     }
 
     [Fact]

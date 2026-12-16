@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using FFMpegCore;
 using KHost.Abstractions.Models;
 using KHost.Common.Plugins;
@@ -79,11 +80,12 @@ public sealed class FFmpegInstallTests : IDisposable
 [CollectionDefinition(nameof(FFmpegInstallCollection), DisableParallelization = true)]
 public sealed class FFmpegInstallCollection;
 
-/// <summary>xUnit 2 cannot skip at runtime, so the decision is made in the constructor.</summary>
+/// <summary>Skips the whole test, decided once when the attribute is built.</summary>
 /// <remarks>Skipped with the rest of the environment tests, which is how an offline run opts out.</remarks>
 public sealed class RequiresPinnedFFmpegBuildFactAttribute : FactAttribute
 {
-    public RequiresPinnedFFmpegBuildFactAttribute()
+    public RequiresPinnedFFmpegBuildFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("KHOST_SKIP_ENVIRONMENT_TESTS") is { Length: > 0 })
             Skip = "KHOST_SKIP_ENVIRONMENT_TESTS is set; this test downloads FFmpeg";

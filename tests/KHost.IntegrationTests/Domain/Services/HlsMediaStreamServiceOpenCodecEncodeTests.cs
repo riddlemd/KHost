@@ -33,10 +33,10 @@ public sealed class HlsMediaStreamServiceOpenCodecEncodeTests : IDisposable
             new NoH264());
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task OpenAsync_DisplayWithNoH264_CutsVp9AndOpusInTwoSecondFmp4Segments()
     {
-        Skip.IfNot(await EncodesOpenCodecsAsync(), "ffmpeg is missing, or lacks libvpx-vp9 or libopus");
+        Assert.SkipUnless(await EncodesOpenCodecsAsync(), "ffmpeg is missing, or lacks libvpx-vp9 or libopus");
 
         var session = await _service.OpenAsync(await CreateSampleAsync(seconds: 6));
         var playlist = await WaitForCompletePlaylistAsync(session.Id);

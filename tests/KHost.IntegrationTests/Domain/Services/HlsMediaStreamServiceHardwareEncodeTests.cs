@@ -42,13 +42,13 @@ public abstract class HlsMediaStreamServiceHardwareEncodeTests : IDisposable
     /// segments each opening on its only keyframe, which is what lets a player start on any of them.</summary>
     /// <remarks>Gated on starting, not on the probe: broken keyframe arguments make the probe reject
     /// the encoder, which would read as "not supported" on every machine instead of failing.</remarks>
-    [SkippableFact]
+    [Fact]
     public async Task OpenAsync_WhereSupported_CutsTwoSecondSegmentsOpeningOnKeyframes()
     {
-        Skip.IfNot(FfmpegIsInstalled(), "ffmpeg is not installed");
+        Assert.SkipUnless(FfmpegIsInstalled(), "ffmpeg is not installed");
 
         var (opens, whyNot) = await OpensHereAsync();
-        Skip.IfNot(opens, $"{Encoder.Codec} is not supported on this machine: {whyNot}");
+        Assert.SkipUnless(opens, $"{Encoder.Codec} is not supported on this machine: {whyNot}");
 
         var probeLog = new RecordingLogger();
         var probe = new VideoEncoderSelector(
@@ -89,11 +89,11 @@ public abstract class HlsMediaStreamServiceHardwareEncodeTests : IDisposable
 
     /// <summary>An encoder that cannot open costs the song nothing: it plays on libx264, and the
     /// encoder is reported so the next song does not try it again.</summary>
-    [SkippableFact]
+    [Fact]
     public async Task OpenAsync_WhereItCannotStart_PlaysOnSoftwareAndIsReported()
     {
-        Skip.IfNot(FfmpegIsInstalled(), "ffmpeg is not installed");
-        Skip.If((await OpensHereAsync()).Opens,
+        Assert.SkipUnless(FfmpegIsInstalled(), "ffmpeg is not installed");
+        Assert.SkipWhen((await OpensHereAsync()).Opens,
             $"{Encoder.Codec} works on this machine, so it cannot stand in for an encoder that fails");
 
         _selector.Answer = Encoder;
@@ -107,13 +107,13 @@ public abstract class HlsMediaStreamServiceHardwareEncodeTests : IDisposable
 
     /// <summary>Words burned in through the RGBA pipe come out on the hardware encoder with the
     /// segments still on the clock, and the stream decodes.</summary>
-    [SkippableFact]
+    [Fact]
     public async Task OpenBurningInAsync_WhereSupported_KeepsTheSegmentsOnTheClockAndDecodes()
     {
-        Skip.IfNot(FfmpegIsInstalled(), "ffmpeg is not installed");
+        Assert.SkipUnless(FfmpegIsInstalled(), "ffmpeg is not installed");
 
         var (opens, whyNot) = await OpensHereAsync();
-        Skip.IfNot(opens, $"{Encoder.Codec} is not supported on this machine: {whyNot}");
+        Assert.SkipUnless(opens, $"{Encoder.Codec} is not supported on this machine: {whyNot}");
 
         _selector.Answer = Encoder;
         var source = await CreateSampleAsync(seconds: 8);
@@ -135,13 +135,13 @@ public abstract class HlsMediaStreamServiceHardwareEncodeTests : IDisposable
     /// where it stopped; the display's URL never changes.</summary>
     /// <remarks>Burned in over black, so the run ends with the painted frames: a continuation that
     /// painted from the song's start would run long.</remarks>
-    [SkippableFact]
+    [Fact]
     public async Task OpenBurningInAsync_HardwareDiesMidSong_CarriesOnInSoftwareInTheSamePlaylist()
     {
-        Skip.IfNot(FfmpegIsInstalled(), "ffmpeg is not installed");
+        Assert.SkipUnless(FfmpegIsInstalled(), "ffmpeg is not installed");
 
         var (opens, whyNot) = await OpensHereAsync();
-        Skip.IfNot(opens, $"{Encoder.Codec} is not supported on this machine: {whyNot}");
+        Assert.SkipUnless(opens, $"{Encoder.Codec} is not supported on this machine: {whyNot}");
 
         const int seconds = 90;
         _selector.Answer = Encoder;
