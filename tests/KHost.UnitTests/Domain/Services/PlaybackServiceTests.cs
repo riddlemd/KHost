@@ -6144,6 +6144,101 @@ public class PlaybackServiceTests : IDisposable
             await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<LoadMediaCommand>());
     }
 
+    // --- a video ad runs to its own end ---
+
+    /// <summary>An entry shorter than its video no longer cuts it: the video runs on past the entry's
+    /// ten seconds, and ends with the video, on the screen's own end.</summary>
+    [Fact]
+    public async Task AVideoAd_TheEntryShorterThanTheVideo_RunsToTheVideosEnd()
+    {
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(TimeSpan.FromSeconds(30)), Duration = TimeSpan.FromSeconds(10) }));
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        RaiseScreenReport(position: TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+        Assert.True(_service.IsPlayingAd);
+
+        _clock.Advance(TimeSpan.FromSeconds(19));
+        RaiseScreenEnded();
+        await ConclusionsAsync();
+        Assert.False(_service.IsPlayingAd);
+    }
+
+    /// <summary>With a display that never reports, the clock is the fallback, and it runs the video
+    /// to the video's own length rather than the entry's.</summary>
+    [Fact]
+    public async Task AVideoAd_NothingReports_TheClockEndsItAtTheVideosLength()
+    {
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(TimeSpan.FromSeconds(30)), Duration = TimeSpan.FromSeconds(10) }));
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+        Assert.True(_service.IsPlayingAd);
+
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        await _service.TickAsync();
+        Assert.False(_service.IsPlayingAd);
+    }
+
+    /// <summary>An entry longer than its video never holds a finished video up: on a display that
+    /// reports no end, the clock ends it at the video's length, not the entry's.</summary>
+    [Fact]
+    public async Task AVideoAd_TheEntryLongerThanTheVideo_EndsAtTheVideosEnd()
+    {
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(TimeSpan.FromSeconds(10)), Duration = TimeSpan.FromSeconds(30) }));
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+
+        Assert.False(_service.IsPlayingAd);
+    }
+
+    /// <summary>A video's own length is what it runs for, so an entry that gave it none is no reason to refuse it.</summary>
+    [Fact]
+    public async Task AVideoAd_TheEntryGaveNoDuration_IsStillPlayed()
+    {
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(TimeSpan.FromSeconds(20)), Duration = TimeSpan.Zero }));
+        Assert.True(_service.IsPlayingAd);
+    }
+
+    /// <summary>A separate voiceover longer than its video is cut when the video ends (the video's
+    /// end is the ad's end).</summary>
+    [Fact]
+    public async Task AVideoAd_AVoiceoverLongerThanTheVideo_IsCutWhenTheVideoEnds()
+    {
+        Assert.True(await _service.PlayAdAsync(new AdPlayback
+        {
+            Visual = CreateAd(TimeSpan.FromSeconds(10)), Audio = CreateAudio(TimeSpan.FromSeconds(30)), Duration = TimeSpan.FromSeconds(30),
+        }));
+        _screenServer.ClearReceivedCalls();
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+
+        Assert.False(_service.IsPlayingAd);
+        await _screenServer.Received().BroadcastCommandAsync(Arg.Any<StopBackgroundCommand>());
+    }
+
+    /// <summary>A still, with or without a voiceover, keeps the entry's duration over any file's.</summary>
+    [Theory]
+    [InlineData("still")]
+    [InlineData("still+voiceover")]
+    [InlineData("sound only")]
+    public async Task AnAdThatIsNotAVideo_RunsForTheEntrysDuration(string kind)
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        var shape = AdOfKind(kind);
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = shape.Visual, Audio = shape.Audio, Duration = TimeSpan.FromSeconds(20) }));
+
+        _clock.Advance(TimeSpan.FromSeconds(19));
+        await _service.TickAsync();
+        Assert.True(_service.IsPlayingAd);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await _service.TickAsync();
+        Assert.False(_service.IsPlayingAd);
+    }
+
     [Fact]
     public async Task PlayAdAsync_WithNothingToShowOrPlay_IsRefused()
     {
