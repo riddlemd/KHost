@@ -20,8 +20,11 @@ registerComponent('venue-logo', {
         const url = (content && content.imageUrl) || null;
         if (!url) return false;
 
-        if (image.getAttribute('src') !== url) {
+        // The host's URL is fixed per picture, so a load that failed once (a share not mounted yet)
+        // is tried again whenever the host sends it again, rather than hidden for the night.
+        if (image.getAttribute('src') !== url || image.hidden) {
             image.hidden = false;
+            // Set even when unchanged: setting src always starts a new load.
             image.setAttribute('src', url);
         }
         return true;
