@@ -531,6 +531,11 @@ let playbackGeneration = 0;
 // knows whether the host has moved on since the play it is retrying.
 let transportMoves = 0;
 
+// From the host's stop until its next play. The element runs on under the stop's fade, but
+// it is no longer the program: the host may already have put the next one up (a still replacing a
+// video ad), and a report of the old element playing, or of its end, would be taken as the new one's.
+let hostStopped = false;
+
 /// How long a refused play waits before its one retry: long enough for a stalled audio output or a
 /// stream still opening to come right, short enough that the room hardly notices.
 const PLAY_RETRY_MS = 1000;
@@ -839,6 +844,7 @@ function onScreenComponent(message) {
 function onPlay() {
     transportMoves++;
     playbackGeneration++;
+    hostStopped = false;
     showWords();
     screenChrome.songDrawing();
     // A fade leaves these mid-ramp. Left alone during a handover: the incoming player is
@@ -873,6 +879,7 @@ function onPause() {
 
 function onStop(message) {
     transportMoves++;
+    hostStopped = true;
     // Paused rather than dropped: a play superseding the fade picks it back up, and a
     // fade that completes cancels it with everything else.
     leadIn.pause();
@@ -1004,8 +1011,9 @@ videos.forEach((v) => {
     v.addEventListener('playing', () => { if (v === current.el && !stemMixer) retapVisualiser(); });
     // Only from the player the room is hearing: the outgoing one runs out during a handover, and
     // that would retire the singer on the strength of a stream nobody is listening to any more.
+    // Nor from one the host has stopped, running out under the stop's fade.
     v.addEventListener('ended', () => {
-        if (v === current.el) send({ type: 'ended', position: v.currentTime, sampledAtEpochMs: Date.now() });
+        if (v === current.el && !hostStopped) send({ type: 'ended', position: v.currentTime, sampledAtEpochMs: Date.now() });
     });
     v.addEventListener('error', () => {
         if (v !== current.el) return;
@@ -1067,7 +1075,8 @@ const watchForWake = createWakeWatch((asleepMs) => {
 let stemEndReported = null;
 
 function reportStemEnd() {
-    if (!stemMixer) return;
+    // A mix the host has stopped is fading out, not running to its end.
+    if (!stemMixer || hostStopped) return;
 
     if (!stemMixer.ended) {
         if (stemEndReported === stemMixer) stemEndReported = null;
@@ -1092,13 +1101,15 @@ function reportState() {
     const player = target();
 
     // A hold is the song at zero, playing: the host's playhead sits at the start rather than
-    // running on through the hold and jumping back when the song starts.
-    const holding = leadIn.active;
+    // running on through the hold and jumping back when the song starts. Stopped, nothing is held.
+    const holding = leadIn.active && !hostStopped;
 
     send({
         type: 'state',
         position: holding ? 0 : Number.isFinite(player.currentTime) ? player.currentTime : 0,
-        playing: holding ? !leadIn.paused : !player.paused && !player.ended && player.readyState > 2,
+        // Stopped by the host, the element fading out is not playing whatever it is still doing.
+        playing: hostStopped ? false
+            : holding ? !leadIn.paused : !player.paused && !player.ended && player.readyState > 2,
         // Said outright rather than left to the zero: the host freezes its clock on it.
         holding,
         // Sample time, not send time: guessed latency would bias the host's playhead forever.
