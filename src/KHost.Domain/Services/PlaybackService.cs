@@ -70,6 +70,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// own, longer limit (<see cref="ServiceOptions.RenderTimeout"/>) and is not counted.</remarks>
     internal static readonly TimeSpan PreLoadTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long a singer's song on a local screen may go without the screen saying it is
+    /// playing before the song is stopped.</summary>
+    /// <remarks>The screen reports every second while its page is alive, and sends nothing once the
+    /// page has died or hung; without this the console ran the song on over a dead screen.</remarks>
+    internal static readonly TimeSpan SilentScreenLimit = TimeSpan.FromSeconds(5);
+
     private readonly IMessageBroker _broker;
 
     // Serializes every path that builds a stream for the display or parks it: load, ad, session
@@ -1519,6 +1525,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // The display carrying the song defines its clock; a report from any other is stale.
         if (!_link.IsCarrying(sender)) return;
 
+        _clock.HeardFromScreen();
         _clock.FollowReport(status);
     }
 
@@ -1530,8 +1537,21 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (State != PlaybackState.Playing) return;
         if (!_link.IsCarrying(sender)) return;
 
+        _clock.HeardFromScreen();
         _clock.Hold(status);
     }
+
+    /// <summary>Whether a singer's song on a local screen has had no word from the screen for
+    /// <see cref="SilentScreenLimit"/> while it should be playing: the screen's page died or hung.</summary>
+    /// <remarks>Only a local screen reports every second while it is alive, so only a song a screen
+    /// carries is watched; a receiver reports when its player changes, which may be never. The
+    /// silence is taken last, since taking it stops the watch for this song. Paused or stopping, the
+    /// clock is stopped, and the clock answers no.</remarks>
+    private bool HasTheScreenGoneSilent()
+        => CurrentPerformance is not null
+            && !IsPlayingAd
+            && _link.CarryingIsScreen()
+            && _clock.TryTakeScreenSilence(SilentScreenLimit);
 
     /// <summary>The display played the song out: concluded here as well as on the clock, whichever
     /// comes first, since a stream that stops short of the media's duration never runs the clock out.
@@ -1627,6 +1647,27 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (HasPlaybackEnded())
         {
             await ConcludeAsync(generation, "the clock reached the media's duration");
+            return;
+        }
+
+        if (HasTheScreenGoneSilent())
+        {
+            Logger.LogWarning("The screen has sent no playback report for {Seconds}s while '{Title}' played (its page crashed or hung); stopping the song",
+                SilentScreenLimit.TotalSeconds, CurrentMedia?.Title);
+            _flash.Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+
+            // The host's own Stop, off the tick as the outro stop is: it waits out its fade.
+            DeferConclusion(async () =>
+            {
+                try
+                {
+                    await StopAsync();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Failed to stop the song after losing the screen");
+                }
+            });
             return;
         }
 

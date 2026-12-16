@@ -3693,6 +3693,257 @@ public class PlaybackServiceTests : IDisposable
         await stop;
     }
 
+    // --- a screen that goes silent mid-song ---
+
+    /// <summary>Moves the host's clock on by <paramref name="by"/>, the screen reporting the song
+    /// playing at each second when <paramref name="screenReports"/> is set, and runs a tick after each.</summary>
+    /// <remarks>The clock's own timer ticks inside each advance, before that second's report, so a
+    /// quiet stretch of N seconds here reaches N + 1 seconds without a report.</remarks>
+    private async Task RunSongAsync(TimeSpan by, bool screenReports, PlaybackService? service = null)
+    {
+        service ??= _service;
+        for (var elapsed = TimeSpan.Zero; elapsed < by; elapsed += TimeSpan.FromSeconds(1))
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            if (screenReports) RaiseScreenReport(position: service.Position);
+            await service.TickAsync();
+        }
+
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    private void AssertNotStoppedForSilence(Performance performance)
+    {
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        Assert.Same(performance, _service.CurrentPerformance);
+        _flash.DidNotReceive().Show(Arg.Is<string>(s => s.Contains("Lost the screen")), Arg.Any<FlashType>());
+    }
+
+    /// <summary>A normal night: the screen reports every second through a long song, which plays on.</summary>
+    [Fact]
+    public async Task ScreenSilence_AScreenReportingEverySecond_NeverStopsALongSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+
+        await RunSongAsync(TimeSpan.FromMinutes(10), screenReports: true);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A screen page that died stops reporting; the song is stopped the way Stop does it
+    /// (dequeued, break music back), the host is told, and it is not started again.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenStopsReporting_StopsTheSongAfterTheLimit()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        var ended = 0;
+        _service.PerformanceEnded += (_, _) => ended++;
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: true);
+
+        _clock.Advance(PlaybackService.SilentScreenLimit - TimeSpan.FromSeconds(0.5));
+        await _service.TickAsync();
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        AssertNotStoppedForSilence(performance);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await _service.TickAsync();
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(1, ended);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+        await _breakMusic.Received().RestoreAsync(Arg.Any<CancellationToken>());
+        _flash.Received(1).Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+        Assert.True(_logger.HasEntry(LogLevel.Warning, "no playback report"));
+
+        // Never brought back: a screen reporting again later finds nothing to resume.
+        RaiseScreenReport(position: TimeSpan.FromSeconds(40));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+    }
+
+    /// <summary>A paused song has nothing for the screen to report; neither the pause nor the first
+    /// seconds after Play again count as silence.</summary>
+    [Fact]
+    public async Task ScreenSilence_APause_DoesNotStopTheSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+
+        await _service.PauseAsync();
+        await RunSongAsync(TimeSpan.FromMinutes(2), screenReports: false);
+        Assert.Equal(PlaybackState.Paused, _service.State);
+
+        await _service.PlayAsync();
+        await RunSongAsync(PlaybackService.SilentScreenLimit - TimeSpan.FromSeconds(2), screenReports: false);
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: true);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A page that reloads (a crash brought back) is quiet for a few seconds; reporting again
+    /// inside the limit keeps the song.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenReportsAgainBeforeTheLimit_KeepsTheSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+
+        for (var gap = 0; gap < 3; gap++)
+        {
+            await RunSongAsync(PlaybackService.SilentScreenLimit - TimeSpan.FromSeconds(2), screenReports: false);
+            await RunSongAsync(TimeSpan.FromSeconds(2), screenReports: true);
+        }
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>The screen holding the song before its first words reports the hold every second:
+    /// that is the page alive, not silence.</summary>
+    [Fact]
+    public async Task ScreenSilence_ALongLeadInHold_DoesNotStopTheSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+
+        for (var second = 0; second < 20; second++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            RaiseScreenReport(isHolding: true);
+            await _service.TickAsync();
+        }
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A page that dies while holding the lead-in goes quiet like any other, and the song stops.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenGoesQuietDuringTheLeadInHold_StopsTheSong()
+    {
+        await PlayingAsync(TimeSpan.FromHours(1));
+        for (var second = 0; second < 3; second++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            RaiseScreenReport(isHolding: true);
+            await _service.TickAsync();
+        }
+
+        await RunSongAsync(PlaybackService.SilentScreenLimit + TimeSpan.FromSeconds(1), screenReports: false);
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        _flash.Received(1).Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+    }
+
+    /// <summary>Ticks landing before the stop has run (it runs off the tick) stop the song once and
+    /// tell the host once.</summary>
+    [Fact]
+    public async Task ScreenSilence_TicksBeforeTheStopRuns_StopTheSongOnce()
+    {
+        await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+        var held = new List<Func<Task>>();
+        _service.DeferConclusion = work => { lock (held) held.Add(work); };
+
+        for (var tick = 0; tick < 4; tick++)
+        {
+            _clock.Advance(PlaybackService.SilentScreenLimit);
+            await _service.TickAsync();
+        }
+
+        Func<Task>[] stops;
+        lock (held) stops = [.. held];
+        Assert.Single(stops);
+        _flash.Received(1).Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+        await stops[0]().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+    }
+
+    /// <summary>After Play the screen has the start wait's own limit to answer, not this one.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenSlowToAnswerPlay_IsLeftToTheStartWait()
+    {
+        var service = MakeService(TimeSpan.Zero, displayStartTimeout: TimeSpan.FromSeconds(15));
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromHours(1);
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true, service);
+
+        await service.PauseAsync();
+        await service.PlayAsync();
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: false, service);
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true, service);
+
+        Assert.Equal(PlaybackState.Playing, service.State);
+        Assert.Same(performance, service.CurrentPerformance);
+        service.Dispose();
+    }
+
+    /// <summary>Each song is watched only once its own screen has reported on it: what the last song's
+    /// screen said carries nothing over.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheNextSong_StartsUnwatched()
+    {
+        await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+        await _service.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        var (next, nextMedia) = CreateNextPerformance();
+        nextMedia.Duration = TimeSpan.FromHours(1);
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: false);
+
+        AssertNotStoppedForSilence(next);
+    }
+
+    /// <summary>A song moved from the screen to a receiver mid-song is no longer watched, though the
+    /// screen had been reporting on it.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheSongMovesToAReceiver_IsNoLongerWatched()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        ConnectScreens(0);
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: false);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A receiver reports only when its player changes, never every second, so it is not
+    /// watched: a song on it plays on through a long quiet stretch.</summary>
+    [Fact]
+    public async Task ScreenSilence_AReceiverThatGoesQuiet_IsNotWatched()
+    {
+        ConnectScreens(0);
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+
+        _display.PlaybackStatusChanged += Raise.Event<EventHandler<DisplayPlaybackStatus>>(_display,
+            new DisplayPlaybackStatus { Position = TimeSpan.FromSeconds(1), IsPlaying = true, SampledAtUtc = Now });
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: false);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>An ad is nobody's song: one whose screen goes quiet runs out on the clock as before.</summary>
+    [Fact]
+    public async Task ScreenSilence_AnAdOnAQuietScreen_IsNotStopped()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(TimeSpan.FromMinutes(1)), Duration = TimeSpan.FromMinutes(1) });
+        RaiseScreenReport(position: TimeSpan.FromSeconds(1));
+
+        await RunSongAsync(TimeSpan.FromSeconds(20), screenReports: false);
+
+        Assert.True(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        _flash.DidNotReceive().Show(Arg.Is<string>(s => s.Contains("Lost the screen")), Arg.Any<FlashType>());
+    }
+
     // --- the display's own end, and a lead-in hold ---
 
     /// <summary>A song the screen says it finished, reported well after the play that started it.</summary>

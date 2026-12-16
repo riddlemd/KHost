@@ -63,6 +63,21 @@ internal sealed class DisplayLink
     public bool IsCarrying(object? sender)
         => ConnectedDisplay.Find(All)?.Provider is { } carrying && ReferenceEquals(sender, carrying);
 
+    /// <summary>Whether the display carrying the song is a local screen; a provider that throws
+    /// reading it counts as no.</summary>
+    public bool CarryingIsScreen()
+    {
+        try
+        {
+            return ConnectedDisplay.Find(All)?.Provider is LocalScreenDisplayProvider;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to read the connected displays");
+            return false;
+        }
+    }
+
     /// <summary>Whether the display carrying the song can ride it down rather than cut it.</summary>
     /// <remarks>A device that has not listed itself yet is taken to fade: over-waiting is a pause
     /// nobody hears, while under-waiting cuts a song off mid-word.</remarks>

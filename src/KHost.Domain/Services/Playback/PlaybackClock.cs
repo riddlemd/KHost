@@ -54,6 +54,11 @@ internal sealed class PlaybackClock
     // Whether this wait has already asked the display to play again: once per play.
     private bool _askedAgain;
 
+    // Whether the carrying display has reported on this song (so it is watched for going quiet), and
+    // when it last did. A display that never reports is left to the start wait above.
+    private bool _screenReporting;
+    private DateTime _screenLastHeardUtc;
+
     /// <param name="displayStartTimeout">Read per use: the App Settings page writes it live.</param>
     /// <param name="rate">Song seconds per wall-clock second of the open stream.</param>
     /// <param name="tick">Run on each timer tick, never two at once.</param>
@@ -108,6 +113,7 @@ internal sealed class PlaybackClock
             _concluding = false;
             _holding = false;
             _awaitingDisplaySince = null;
+            _screenReporting = false;
         }
     }
 
@@ -151,6 +157,35 @@ internal sealed class PlaybackClock
             _holding = false;
             Position = status.Position + ((now - status.SampledAtUtc) * _rate());
             _lastTick = now;
+        }
+    }
+
+    /// <summary>The display carrying the song said it is playing or holding the song: alive.</summary>
+    public void HeardFromScreen()
+    {
+        lock (_lock)
+        {
+            _screenReporting = true;
+            _screenLastHeardUtc = UtcNow;
+        }
+    }
+
+    /// <summary>Whether a screen that was reporting on the running song has said nothing for
+    /// <paramref name="limit"/>; true once, after which the song is no longer watched.</summary>
+    /// <remarks>Counted from the last report or the last load, seek or play, whichever is later, so
+    /// a pause and the moment after Play again are never silence. Not while waiting for the screen
+    /// to answer a play: that wait has its own limit.</remarks>
+    public bool TryTakeScreenSilence(TimeSpan limit)
+    {
+        lock (_lock)
+        {
+            if (!_screenReporting || _timer is null || _awaitingDisplaySince is not null) return false;
+
+            var since = _screenLastHeardUtc > _transportMovedAtUtc ? _screenLastHeardUtc : _transportMovedAtUtc;
+            if (UtcNow - since < limit) return false;
+
+            _screenReporting = false;
+            return true;
         }
     }
 
