@@ -107,8 +107,17 @@ function createIntroCard(layer, clock) {
         if (!card.hidden) layout();
     }
 
+    let frameFailed = false;
+
+    /// Asks for the next frame whatever this one does: a throw that left a stale frame id behind
+    /// kept every later set() from starting the loop, and later cards stayed up over their words.
     function loop() {
-        tick();
+        try {
+            tick();
+        } catch (e) {
+            if (!frameFailed) console.error(`intro card frame: ${(e && e.stack) || e}`);
+            frameFailed = true;
+        }
         frame = firstPageAt === null ? 0 : requestAnimationFrame(loop);
     }
 

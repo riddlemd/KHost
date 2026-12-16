@@ -502,3 +502,50 @@ test('createScreenLayout_UpNext_SitsOutTheNextSingerCard', () => {
     layout.setNextSingerCard(false);
     assert.deepEqual(shape(rows.top), ['↔', 'up-next']);
 });
+
+/// A layout whose one test component throws from `placed` while `throws` is set, its frames held
+/// for the test to run one at a time, and console.error caught.
+function layoutWithABadFrame() {
+    const screen = loadScreen();
+    const dom = createFakeDom();
+    const frames = [];
+    const errors = [];
+    screen.console = { ...console, error: (...args) => errors.push(args.join(' ')) };
+    const bad = { throws: false };
+    screen.registerComponent('zz-bad-frame', {
+        create: (doc) => doc.createElement('div'),
+        update: () => true,
+        moments: ['between', 'singing'],
+        placed() { if (bad.throws) throw new Error('one bad frame'); },
+    });
+    let t = null;
+    const layout = screen.createScreenLayout({
+        doc: dom.doc, root: dom.withId('screen-layout'), rows: { top: dom.element(), bottom: dom.element() },
+        wordsLayer: dom.withId('lyric-outro'), clock: () => t,
+        requestFrame: (f) => { frames.push(f); return frames.length; }, ResizeObserverType: null,
+    });
+    layout.setLayout({ items: [{ key: 'zz-bad-frame', row: 'top', order: 0, size: 'medium', moments: ['singing'] }] });
+    layout.setContent('zz-bad-frame', { any: 1 });
+    layout.setWords({ firstPageAt: 10, outroFrom: 100 });
+    return { layout, frames, errors, bad, setClock(at) { t = at; }, runFrame: () => frames.shift()() };
+}
+
+/// The clock-driven changes (intro to words, words to outro, a song ending) are seen only by the
+/// frame loop: one throw inside a frame used to end it for the night.
+test('createScreenLayout_AFrameThatThrows_KeepsTheLoopGoingAndSaysSoOnce', () => {
+    const { layout, frames, errors, bad, setClock, runFrame } = layoutWithABadFrame();
+
+    bad.throws = true;
+    setClock(20);                          // the song starts: Between -> Singing, seen only by a frame
+    runFrame();
+    setClock(null);                        // the song ends, and that frame throws too
+    runFrame();
+    assert.equal(frames.length, 1, 'the next frame is still asked for');
+    assert.equal(errors.length, 1, 'logged once, not every frame');
+    assert.match(errors[0], /one bad frame/);
+
+    bad.throws = false;
+    setClock(20);                          // the next song starts
+    runFrame();
+    assert.equal(layout.moment, 'singing', 'the loop still follows the clock');
+});

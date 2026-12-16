@@ -331,8 +331,17 @@ function createScreenLayout({
         if (placedListener) placedListener(moment);
     }
 
+    let frameFailed = false;
+
+    /// Asks for the next frame whatever this one does: the clock-driven changes are seen only here,
+    /// so one throw must not end them for the night. Said once, not every frame.
     function loop() {
-        tick();
+        try {
+            tick();
+        } catch (e) {
+            if (!frameFailed) console.error(`screen layout frame: ${(e && e.stack) || e}`);
+            frameFailed = true;
+        }
         requestFrame(loop);
     }
 
