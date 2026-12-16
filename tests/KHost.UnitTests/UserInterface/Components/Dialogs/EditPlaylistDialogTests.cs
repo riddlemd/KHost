@@ -154,12 +154,65 @@ public class EditPlaylistDialogTests : BunitContext
     [Fact]
     public void DurationValue_TheEntrySaysHowLong_ShowsThatRatherThanThePlaceholder()
     {
-        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
-        var entry = new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(7) };
+        var still = Media("card.png", "PNG", null);
+        var entry = new MediaPoolEntry { MediaId = still.Id, Duration = TimeSpan.FromSeconds(7) };
 
         var rendered = RenderDialog(WithEntry(entry), PoolPurpose.Ads);
 
         Assert.Equal("7", rendered.Find(".kh-playlist-dialog__duration").GetAttribute("value"));
+    }
+
+    /// <summary>A video ad always runs to its own end: a Duration would neither cut it short nor
+    /// hold it past its last frame, so the box is there (the column lines up) but can't be typed in.</summary>
+    [Fact]
+    public void AVideoEntry_HasItsDurationDisabled_WithAHoverSayingWhy()
+    {
+        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
+
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = video.Id }), PoolPurpose.Ads);
+
+        var box = rendered.Find(".kh-playlist-dialog__duration");
+        Assert.True(box.HasAttribute("disabled"));
+        Assert.Equal("A video runs its own length", box.Closest(".kh-hint")!.QuerySelector(".kh-hint__text")!.TextContent.Trim());
+    }
+
+    /// <summary>An older line may carry one from before; it would mean nothing, so it isn't kept.</summary>
+    [Fact]
+    public void Save_AVideoEntry_StoresNoDuration()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(7) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.Null(rendered.Find(".kh-playlist-dialog__duration").GetAttribute("value"));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Null(Assert.Single(saved!.Entries).Duration);
+    }
+
+    [Fact]
+    public void AStillOrSoundOnlyEntry_KeepsItsDuration()
+    {
+        MediaPool? saved = null;
+        var still = Media("card.png", "PNG", null);
+        var sound = Media("voice.mp3", "MP3", TimeSpan.FromSeconds(30));
+        var rendered = RenderDialog(new MediaPool
+        {
+            Name = "Spots",
+            Purpose = PoolPurpose.Ads,
+            Entries =
+            [
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = still.Id, Duration = TimeSpan.FromSeconds(12) },
+                new MediaPoolEntry { Id = Guid.NewGuid(), AudioMediaId = sound.Id, Position = 1, Duration = TimeSpan.FromSeconds(8) },
+            ],
+        }, PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.All(rendered.FindAll(".kh-playlist-dialog__duration"), box => Assert.False(box.HasAttribute("disabled")));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal([TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(8)], saved!.Entries.Select(e => e.Duration));
     }
 
     /// <summary>Registers the row so the dialog can read its format and length back by id.</summary>

@@ -176,6 +176,10 @@ public partial class EditPlaylistDialog
     private bool IsStill(MediaPoolEntry entry)
         => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && MediaFormats.IsImage(media.Format);
 
+    /// <summary>A video ad always runs to its own end, so its line takes no Duration.</summary>
+    private bool IsVideo(MediaPoolEntry entry)
+        => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && !MediaFormats.IsImage(media.Format);
+
     private Media? VoiceoverOf(MediaPoolEntry entry)
         => entry.AudioMediaId is { } id && _media.TryGetValue(id, out var media) ? media : null;
 
@@ -343,7 +347,13 @@ public partial class EditPlaylistDialog
             return;
 
         for (var i = 0; i < _entries.Count; i++)
+        {
             _entries[i].Position = i;
+
+            // An older line may carry one; a video runs its own length whatever it says.
+            if (Purpose == PoolPurpose.Ads && IsVideo(_entries[i]))
+                _entries[i].Duration = null;
+        }
 
         await OnSave.InvokeAsync(new MediaPool
         {

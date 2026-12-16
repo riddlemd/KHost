@@ -135,11 +135,22 @@
                                 @if (Purpose == PoolPurpose.Ads)
                                 {
                                     <td>
-                                        <input type="number" class="kh-form-control kh-playlist-dialog__duration"
-                                               min="@MinAdDurationSeconds" max="@MaxAdDurationSeconds" step="1"
-                                               placeholder="@DescribeDefaultDuration(entry)"
-                                               value="@FieldSeconds(entry.Duration)"
-                                               @onchange="e => SetEntryDuration(index, e.Value?.ToString())" />
+                                        @if (IsVideo(entry))
+                                        {
+                                            @* A video always runs to its own end; the placeholder shows how long that is. *@
+                                            <Hint Text="A video runs its own length">
+                                                <input type="number" class="kh-form-control kh-playlist-dialog__duration"
+                                                       disabled placeholder="@DescribeDefaultDuration(entry)" />
+                                            </Hint>
+                                        }
+                                        else
+                                        {
+                                            <input type="number" class="kh-form-control kh-playlist-dialog__duration"
+                                                   min="@MinAdDurationSeconds" max="@MaxAdDurationSeconds" step="1"
+                                                   placeholder="@DescribeDefaultDuration(entry)"
+                                                   value="@FieldSeconds(entry.Duration)"
+                                                   @onchange="e => SetEntryDuration(index, e.Value?.ToString())" />
+                                        }
                                     </td>
                                 }
 
