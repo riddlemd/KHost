@@ -310,6 +310,26 @@ internal sealed class ScreenClient : IScreenClient, IAsyncDisposable
             connection, nameof(ScreenHub.ReceiveStateAsync), ScreenIpcSerializer.SerializeState(state), requiresRegistration: true);
     }
 
+    /// <summary>Registers again on the live link; see <see cref="IScreenClient.RegisterAgainAsync"/>.</summary>
+    /// <remarks>The same registration a reconnect sends, on the same session: the host replaces the
+    /// screen in place and raises its ScreenConnected. A refusal aborts the link, which the reconnect
+    /// loop then wins back.</remarks>
+    public async Task<bool> RegisterAgainAsync()
+    {
+        if (_connection is null || State != ScreenClientState.Connected) return false;
+
+        try
+        {
+            await SendRegisterAsync().WaitAsync(SessionTimeout);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not register {ScreenId} again on the live link", ScreenId);
+            return false;
+        }
+    }
+
     /// <summary>Opens <paramref name="connection"/> and registers on it, throwing when the host refuses.</summary>
     private async Task StartSessionAsync(HubConnection connection, CancellationToken cancellationToken)
     {

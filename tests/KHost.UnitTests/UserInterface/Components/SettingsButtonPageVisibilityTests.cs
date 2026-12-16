@@ -15,10 +15,11 @@ public class SettingsButtonPageVisibilityTests : BunitContext
 {
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
+    private readonly KHost.Abstractions.Messaging.IMessageBroker _broker;
 
     public SettingsButtonPageVisibilityTests()
     {
-        this.AddKHostTestDefaults();
+        _broker = this.AddKHostTestDefaults().Broker;
 
         _venues.ReadAllAsync(Arg.Any<int>(), Arg.Any<int>()).Returns(new PaginatedResult<Venue>());
 
@@ -82,6 +83,28 @@ public class SettingsButtonPageVisibilityTests : BunitContext
         Assert.DoesNotContain(items, i => i.TextContent.Contains("Tips Manager"));
         // A page every venue has is still there, so this is not an empty menu passing by accident.
         Assert.Contains(items, i => i.TextContent.Contains("Users Manager"));
+    }
+
+    /// <summary>Break music switching to the library's own playlists (or away) brings the page in or
+    /// out on its own; that answer is in memory, so the menu reads no venue or host for it. Break
+    /// music announces every new track, pause and stop.</summary>
+    [Fact]
+    public async Task BreakMusicManager_FollowsABreakMusicChange_WithoutReadingVenuesOrHosts()
+    {
+        ArrangeVenue(tipping: true);
+        ArrangeBreakMusic(activeIsLibrary: false);
+        var menu = Render<SettingsButton>();
+        menu.Find(".kh-dropdown__trigger").Click();
+        var hosts = Services.GetRequiredService<KHost.Domain.Services.Hosts.IHostsService>();
+        _venues.ClearReceivedCalls();
+        hosts.ClearReceivedCalls();
+
+        ArrangeBreakMusic(activeIsLibrary: true);
+        await _broker.PublishAsync(new KHost.Abstractions.Messaging.Messages.BreakMusicChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+
+        menu.WaitForAssertion(() => Assert.Contains(menu.FindAll(".kh-dropdown__item"), i => i.TextContent.Contains("Break Music Manager")), TimeSpan.FromSeconds(5));
+        Assert.Empty(_venues.ReceivedCalls());
+        await hosts.DidNotReceive().ReadHostsAsync();
     }
 
     private void ArrangeVenue(bool tipping)

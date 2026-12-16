@@ -15,7 +15,6 @@ namespace KHost.Secrets;
 /// </remarks>
 public sealed class FileSecretStore : ISecretStore
 {
-    private const UnixFileMode OwnerOnlyFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode OwnerOnlyFolder = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
     private readonly string _root;
@@ -53,7 +52,7 @@ public sealed class FileSecretStore : ISecretStore
             var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
             try
             {
-                using (var file = CreateOwnerOnly(temporary))
+                using (var file = OwnerOnlyFiles.Create(temporary))
                 {
                     var bytes = Encoding.UTF8.GetBytes(secret);
                     file.Write(bytes);
@@ -101,13 +100,5 @@ public sealed class FileSecretStore : ISecretStore
         Directory.CreateDirectory(_root, OwnerOnlyFolder);
         // A folder made before this ran, or by hand, is tightened too.
         File.SetUnixFileMode(_root, OwnerOnlyFolder);
-    }
-
-    private static FileStream CreateOwnerOnly(string path)
-    {
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = OwnerOnlyFile;
-
-        return new FileStream(path, options);
     }
 }

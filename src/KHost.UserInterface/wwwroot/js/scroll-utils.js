@@ -30,17 +30,6 @@ window.showVenueErrors = function(selector) {
     });
 };
 
-// The venue dialog: a new area starts from its top; a section's jump brings its title to the top.
-window.scrollToTop = function(selector) {
-    const element = document.querySelector(selector);
-    if (element) element.scrollTop = 0;
-};
-
-window.scrollToStart = function(selector) {
-    const element = document.querySelector(selector);
-    if (element) element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
-
 // A note cut short in a two-column settings row shows its whole text on hover. Set as the pointer
 // arrives rather than in markup, so the wording lives once and only a truncated note gets one.
 document.addEventListener('mouseover', function(event) {

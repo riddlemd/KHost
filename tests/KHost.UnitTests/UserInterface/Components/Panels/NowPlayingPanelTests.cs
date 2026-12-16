@@ -225,6 +225,22 @@ public class NowPlayingPanelTests : BunitContext
         Assert.Contains("kh-now-playing__lane-span--themed", span.ClassName);
     }
 
+    /// <summary>The bar still seeks without its lanes, but the log says why they are missing.</summary>
+    [Fact]
+    public void Lanes_AFailedRead_IsLoggedWithItsCause()
+    {
+        var logs = this.RecordLogs();
+        var failure = new IOException("the words file is locked");
+        var media = Song("locked.mp4");
+        _lyrics.GetTimedLyricsAsync(media.FilePath, Arg.Any<CancellationToken>()).Returns(Task.FromException<TimedLyrics?>(failure));
+        Load(Performance(), media);
+
+        var cut = Render<NowPlayingPanel>();
+
+        cut.WaitForAssertion(() => Assert.Contains(logs.For(failure), entry => entry.Level == Microsoft.Extensions.Logging.LogLevel.Warning), TimeSpan.FromSeconds(5));
+        Assert.Empty(cut.FindAll(".kh-now-playing__lane-span"));
+    }
+
     [Fact]
     public void Lanes_PlayedWash_CoversTheSongUpToThePlayhead()
     {

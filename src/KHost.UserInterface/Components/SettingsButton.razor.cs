@@ -110,7 +110,9 @@ public partial class SettingsButton : IAsyncDisposable
         // A sweep finding a receiver, or a screen arriving, changes what this row says without
         // anyone touching the menu.
         _subscriptions.Add(Broker.Subscribe<DisplaysChanged>(message => QueueRedraw()));
-        _subscriptions.Add(Broker.Subscribe<BreakMusicChanged>(_ => QueueRebuild()));
+        // Announced for every new track, pause and stop: only whether the library's playlists run
+        // matters here, and that is in memory, so the pages are filtered again without a re-read.
+        _subscriptions.Add(Broker.Subscribe<BreakMusicChanged>(_ => QueueRefilter()));
         _subscriptions.Add(Broker.Subscribe<ThemesChanged>(_ => QueueRedraw()));
 
         await RebuildAsync();
@@ -121,6 +123,12 @@ public partial class SettingsButton : IAsyncDisposable
     // reads inside RebuildAsync land on the renderer thread, not the broker's.
     private void QueueRebuild() => InvokeAsync(RebuildAsync).LogFailures(Logger);
 
+    private void QueueRefilter() => InvokeAsync(() =>
+    {
+        _groups = Grouped();
+        StateHasChanged();
+    }).LogFailures(Logger);
+
     // Announced off the render thread. Themes and displays change no page's visibility, so they
     // need only a redraw, not a re-read of venues.
     private void QueueRedraw() => _ = InvokeAsync(StateHasChanged);
@@ -130,7 +138,7 @@ public partial class SettingsButton : IAsyncDisposable
     {
         await RefreshVenuesAsync();
 
-        _groups = [.. VisiblePages().GroupBy(page => page.Group)];
+        _groups = Grouped();
 
         await InvokeAsync(StateHasChanged);
     }
@@ -218,12 +226,12 @@ public partial class SettingsButton : IAsyncDisposable
     /// <remarks>Takes the live display rather than reading <see cref="LiveDisplay"/> itself, so the
     /// markup can compute it once per render and hand it to both this and the flyout's own check
     /// instead of walking <see cref="Displays"/> twice.</remarks>
-    private static string DisplayValueFor(IDisplayProvider? live)
+    private string DisplayValueFor(IDisplayProvider? live)
         => live is null ? "None" : DeviceOf(live)?.Name ?? live.Name;
 
-    private static DisplayDevice? DeviceOf(IDisplayProvider display)
+    private DisplayDevice? DeviceOf(IDisplayProvider display)
     {
-        var devices = DisplayFlyout.DevicesOf(display);
+        var devices = DisplayFlyout.DevicesOf(display, Logger);
         return devices.FirstOrDefault(device => device.Id == display.ConnectedDeviceId)
             ?? devices.FirstOrDefault(device => device.IsConnected);
     }
@@ -267,6 +275,8 @@ public partial class SettingsButton : IAsyncDisposable
         _openSection = null;
         _menu?.Close();
     }
+
+    private List<IGrouping<string, SettingsPage>> Grouped() => [.. VisiblePages().GroupBy(page => page.Group)];
 
     private List<SettingsPage> VisiblePages()
         => [.. _allPages.Where(page => page.Applies?.Invoke(this) ?? true)];

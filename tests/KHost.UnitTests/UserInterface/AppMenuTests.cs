@@ -5,9 +5,13 @@ using Riftway;
 namespace KHost.UnitTests.UserInterface;
 
 /// <summary>Covers the source both executables compile; LocalScreen's copy differs only by namespace.
-/// Riftway's application menu is process-wide, so each test puts back what it found.</summary>
+/// Riftway's application menu is process-wide, so each test puts back what it found, and every test that sets
+/// it runs in one collection, one at a time.</summary>
+[Collection(Collection)]
 public sealed class AppMenuTests : IDisposable
 {
+    internal const string Collection = "Application menu";
+
     private readonly Menu? _before = Menu.GetApplicationMenu();
 
     public void Dispose() => Menu.SetApplicationMenu(_before);

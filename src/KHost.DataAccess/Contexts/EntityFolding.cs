@@ -1,3 +1,4 @@
+using System.Text;
 using KHost.Abstractions.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -23,6 +24,7 @@ internal static class EntityFolding
     internal const string NotesFolded = "NotesFolded";
     internal const string TitleFolded = "TitleFolded";
     internal const string ArtistFolded = "ArtistFolded";
+    internal const string FilePathFolded = "FilePathFolded";
 
     /// <summary>Transliterates to ASCII and lowercases: "Björk" to "bjork".</summary>
     /// <remarks>Accents and non-Latin scripts both reduce to something a host can type.</remarks>
@@ -32,6 +34,28 @@ internal static class EntityFolding
     /// <summary><see cref="Fold"/> with stylised spellings resolved first; media only.</summary>
     /// <remarks>A roster singer called "P!nk" is a different person from "Pink".</remarks>
     internal static string FoldMedia(string? value) => Fold(StylisedSpelling.ResolveToPlainSpelling(value));
+
+    /// <summary>A file path in the one case <see cref="StringComparison.OrdinalIgnoreCase"/> compares
+    /// in: two paths fold alike exactly when that comparison calls them equal.</summary>
+    /// <remarks>Stored on every platform, so the column means the same wherever the database goes;
+    /// only macOS and Windows look paths up by it, since Linux paths are case-sensitive.</remarks>
+    internal static string FoldPath(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+
+        var upper = value.ToUpperInvariant();
+        if (string.Equals(value, upper, StringComparison.OrdinalIgnoreCase)) return upper;
+
+        // A few characters uppercase to one the comparison keeps apart (ſ to S), so those stay as they are.
+        var folded = new StringBuilder(value.Length);
+        foreach (var rune in value.EnumerateRunes())
+        {
+            var up = Rune.ToUpperInvariant(rune);
+            folded.Append(string.Equals(rune.ToString(), up.ToString(), StringComparison.OrdinalIgnoreCase) ? up : rune);
+        }
+
+        return folded.ToString();
+    }
 
     internal static void Apply(ChangeTracker changeTracker)
     {
@@ -46,6 +70,7 @@ internal static class EntityFolding
                     Refold(entry, SearchFolded, () => FoldMedia($"{media.Title} {media.Artist}"), nameof(Media.Title), nameof(Media.Artist));
                     Refold(entry, TitleFolded, () => FoldMedia(media.Title), nameof(Media.Title));
                     Refold(entry, ArtistFolded, () => FoldMedia(media.Artist), nameof(Media.Artist));
+                    Refold(entry, FilePathFolded, () => FoldPath(media.FilePath), nameof(Media.FilePath));
                     break;
 
                 case KHostUser user:

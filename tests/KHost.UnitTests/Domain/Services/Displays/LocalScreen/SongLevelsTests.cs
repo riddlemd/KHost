@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using KHost.Abstractions.Models;
 using KHost.Domain.Services.Displays.LocalScreen;
+using KHost.Tests.Shared;
 
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 
@@ -170,7 +171,7 @@ public class SongLevelsTests : IDisposable
         }
 
         // Dribbled a few odd bytes at a time: a read that ends mid-sample must not shift the rest.
-        var frames = SongLevels.Decode(await SongLevels.AnalyseAsync(new DribbleStream(pcm, 7)))!;
+        var frames = SongLevelsTrack.Decode(await SongLevels.AnalyseAsync(new DribbleStream(pcm, 7)))!;
 
         Assert.Equal(60, frames.Length);
         Assert.All(frames[2..28], frame =>
@@ -186,7 +187,7 @@ public class SongLevelsTests : IDisposable
     [Fact]
     public async Task AnalyseAsync_ShortOfOneWindow_StillReadsAFrame()
     {
-        var frames = SongLevels.Decode(await SongLevels.AnalyseAsync(new MemoryStream(new byte[100 * 4])))!;
+        var frames = SongLevelsTrack.Decode(await SongLevels.AnalyseAsync(new MemoryStream(new byte[100 * 4])))!;
 
         Assert.Single(frames);
     }
@@ -206,7 +207,7 @@ public class SongLevelsTests : IDisposable
         Assert.Equal(2u, BinaryPrimitives.ReadUInt32LittleEndian(track.AsSpan(8)));
         Assert.Equal(SongLevels.HeaderLength + 2 * 2 * bands, track.Length);
 
-        var frames = SongLevels.Decode(track)!;
+        var frames = SongLevelsTrack.Decode(track)!;
         Assert.All(frames[0][0], level => Assert.Equal(215, level));   // 10dB under: 255 - 40
         Assert.All(frames[0][1], level => Assert.Equal(175, level));   // 20dB under
         Assert.All(frames[1][0], level => Assert.Equal(255, level));
@@ -220,7 +221,7 @@ public class SongLevelsTests : IDisposable
         var loud = Enumerable.Repeat(0.0, bands).ToArray();
         loud[0] = -60;   // hiss, never within 40dB of the song
 
-        var frames = SongLevels.Decode(SongLevels.Encode([[loud, loud]]))!;
+        var frames = SongLevelsTrack.Decode(SongLevels.Encode([[loud, loud]]))!;
 
         Assert.Equal(175, frames[0][0][0]);   // 20dB under the 40dB floor it is measured against
         Assert.Equal(255, frames[0][0][1]);
@@ -245,12 +246,12 @@ public class SongLevelsTests : IDisposable
         var badMagic = (byte[])track.Clone(); badMagic[0] = (byte)'X';
         var badVersion = (byte[])track.Clone(); badVersion[4] = 9;
 
-        Assert.Null(SongLevels.Decode(badMagic));
-        Assert.Null(SongLevels.Decode(badVersion));
-        Assert.Null(SongLevels.Decode(track[..^1]));
-        Assert.Null(SongLevels.Decode([.. track, 0]));
-        Assert.Null(SongLevels.Decode(track[..5]));
-        Assert.NotNull(SongLevels.Decode(track));
+        Assert.Null(SongLevelsTrack.Decode(badMagic));
+        Assert.Null(SongLevelsTrack.Decode(badVersion));
+        Assert.Null(SongLevelsTrack.Decode(track[..^1]));
+        Assert.Null(SongLevelsTrack.Decode([.. track, 0]));
+        Assert.Null(SongLevelsTrack.Decode(track[..5]));
+        Assert.NotNull(SongLevelsTrack.Decode(track));
     }
 
     public void Dispose()

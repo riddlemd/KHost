@@ -18,14 +18,10 @@ public partial class Dialog
 
     [Parameter] public bool IsOpen { get; set; }
 
-    /// <summary>Esc closes it as the header X does (or runs <see cref="OnEscape"/>). On for every
-    /// dialog; an open ComboBox menu or other popup takes its own Esc first (shortcuts.js).</summary>
-    /// <remarks>A click outside the dialog does the same when App Settings → Interface turns it
-    /// on (<see cref="AppSettings.CloseDialogsOnOutsideClick"/>), so a dialog Esc cannot close is not
-    /// closed by a click either.</remarks>
-    [Parameter] public bool CloseOnEscape { get; set; } = true;
-
     /// <summary>What Esc does instead of closing: an edit dialog asks before dropping changes.</summary>
+    /// <remarks>Esc closes every dialog as the header X does (or runs this); an open ComboBox menu or
+    /// other popup takes its own Esc first (shortcuts.js). A click outside the dialog does the same
+    /// when App Settings → Interface turns it on (<see cref="AppSettings.CloseDialogsOnOutsideClick"/>).</remarks>
     [Parameter] public EventCallback OnEscape { get; set; }
     [Parameter] public string Class { get; set; } = "";
 
@@ -40,7 +36,7 @@ public partial class Dialog
 
     /// <summary>Read as the dialog is drawn: a change saved in App Settings applies to the next dialog opened.</summary>
     private bool ClosesOnOutsideClick
-        => CloseOnEscape && Services.GetService<IAppSettingsService>() is { Current: { CloseDialogsOnOutsideClick: true } };
+        => Services.GetService<IAppSettingsService>() is { Current: { CloseDialogsOnOutsideClick: true } };
 
     public async Task CloseAsync()
     {

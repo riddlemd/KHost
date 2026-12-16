@@ -60,6 +60,22 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         public TimeSpan RenderTimeout { get; set; } = TimeSpan.FromMinutes(1);
     }
 
+    /// <summary>The time one load's steps before the song reaches the screen share between them
+    /// (the plugin's play check, the audio tracks check, the lyrics read, the short version plan,
+    /// the screen's load) before that song's load fails.</summary>
+    /// <remarks>One budget per load, each step getting what the ones before it left, so a load can
+    /// never wait this long once per step. A song never plays without what a step was asked for,
+    /// so the step that runs it out fails the one song with an error naming it, rather than
+    /// holding every later load and Play. An ad's load has a budget of its own. The encode has its
+    /// own, longer limit (<see cref="ServiceOptions.RenderTimeout"/>) and is not counted.</remarks>
+    internal static readonly TimeSpan PreLoadTimeout = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long a singer's song on a local screen may go without the screen saying it is
+    /// playing before the song is stopped.</summary>
+    /// <remarks>The screen reports every second while its page is alive, and sends nothing once the
+    /// page has died or hung; without this the console ran the song on over a dead screen.</remarks>
+    internal static readonly TimeSpan SilentScreenLimit = TimeSpan.FromSeconds(5);
+
     private readonly IMessageBroker _broker;
 
     // Serializes every path that builds a stream for the display or parks it: load, ad, session
@@ -323,7 +339,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <remarks>Only where the page mixes the stems itself — the written key and tempo on KHost's
     /// own screen — since that is where the jumps are made. A plan with every switch off still
     /// loads as pieces, so a cut switched back on mid-song can still be honoured.</remarks>
-    private async Task TakeShortVersionAsync(Media media, DisplayLoad load)
+    private async Task TakeShortVersionAsync(Media media, DisplayLoad load, PreLoadBudget budget)
     {
         if (_shortPlayback is null) return;
 
@@ -335,7 +351,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             // Checked against the backing track it loaded with: one fetched again may differ, and
             // the old cuts would land in the wrong places.
-            var plan = pageMixes ? await plans.ReadForAsync(media, load.Stems) : plans.Read(media.Id);
+            var plan = pageMixes
+                ? await WithinPreLoadTimeoutAsync(budget, media, "the short version plan", token => plans.ReadForAsync(media, load.Stems, token))
+                : plans.Read(media.Id);
 
             if (plan is null)
             {
@@ -424,7 +442,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         // A plugin can gate its own rendered content, refusing it without a live account; it is
         // refused like a non-Ready row, and the gate's reason is flashed since nothing else would say why.
-        var gate = await _mediaGate.EvaluateAsync(MediaAction.Play, media);
+        // Started with the load: every step below draws on it.
+        var budget = new PreLoadBudget(PreLoadTimeout, _time);
+
+        var gate = await WithinPreLoadTimeoutAsync(budget, media, "the plugin's play check",
+            token => _mediaGate.EvaluateAsync(MediaAction.Play, media, token));
         if (!gate.Allowed)
         {
             Logger.LogInformation("Load refused: media {MediaId} is gated ({Reason})", media.Id, gate.Reason);
@@ -465,14 +487,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
             // Probed rather than stored: the answer costs one ffprobe, and a file replaced on disk
             // would otherwise keep whatever its tracks were called at import.
-            _sound.TakeTracks(performance, await _audioTracks.ReadTracksAsync(media.FilePath));
+            _sound.TakeTracks(performance, await WithinPreLoadTimeoutAsync(budget, media, "the audio tracks check",
+                token => _audioTracks.ReadTracksAsync(media.FilePath, token)));
 
             // Remembered for the file rather than the turn, and read before anything is rendered.
             await _sound.TakeSongVolumeAsync(media);
 
             // Only when wanted: reading the words is a second parse of the song beside the screen's.
             _lastWordRead = LastWordWanted;
-            _lastWordEnd = _lastWordRead ? await LastWordEndAsync(media) : null;
+            _lastWordEnd = _lastWordRead ? await LastWordEndAsync(media, budget) : null;
 
             _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
             _sessionActivity.SetTag("media_id", media.Id);
@@ -483,7 +506,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             Logger.LogInformation("Loading media '{Title}' for performance {PerformanceId}", media.Title, performance.Id);
 
             // A display that draws the words loads them itself, inside this call.
-            await LoadFromStartAsync(media);
+            await LoadFromStartAsync(media, budget);
         }
         catch
         {
@@ -596,7 +619,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         try
         {
             if (playsOnMainChannel)
-                await LoadFromStartAsync(ad.Visual!);
+                await LoadFromStartAsync(ad.Visual!, new PreLoadBudget(PreLoadTimeout, _time));
 
             if (ad.Audio is { } audio)
                 await _ads.PlayAudioAsync(audio, ad.AudioStart);
@@ -790,6 +813,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             if (ReferenceEquals(media, CurrentMedia))
                 _lastWordEnd = lastWord;
         }
+        else if (!LastWordWanted)
+        {
+            // Nothing re-reads it while both are off, so the words read before this change are
+            // stale: switched back on later this song, they are read again.
+            _lastWordRead = false;
+        }
 
         if (!_link.DescribeTarget().BurnLyrics) return;
 
@@ -833,16 +862,48 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>Where the song's last sung word ends, from the words the screen is given.</summary>
     /// <remarks>Null, so the outro runs to the end, when the song has no timed words or they cannot
     /// be read: a song is never cut short on a guess.</remarks>
-    private async Task<TimeSpan?> LastWordEndAsync(Media media)
+    /// <param name="budget">Read for a load: words that do not come within what is left of the
+    /// load's budget fail the load rather than playing the song without them.</param>
+    private async Task<TimeSpan?> LastWordEndAsync(Media media, PreLoadBudget? budget = null)
     {
         try
         {
-            return OutroStop.LastWordEnd(await _timedLyrics.GetTimedLyricsAsync(media.FilePath));
+            var words = budget is not null
+                ? await WithinPreLoadTimeoutAsync(budget, media, "the lyrics", token => _timedLyrics.GetTimedLyricsAsync(media.FilePath, token))
+                : await _timedLyrics.GetTimedLyricsAsync(media.FilePath);
+
+            return OutroStop.LastWordEnd(words);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not KHostException)
         {
             Logger.LogWarning(ex, "Could not read the words of '{Title}'; its outro will not be cut short", media.Title);
             return null;
+        }
+    }
+
+    /// <summary>Runs one step of a song's load, failing the load when the step has not answered
+    /// within what is left of the load's <paramref name="budget"/>.</summary>
+    /// <remarks>Waited on as well as told: a plugin may ignore the token. What the step answers late is
+    /// dropped; the song is refused, never played without it.</remarks>
+    /// <exception cref="KHostException">The step did not answer in time.</exception>
+    private async Task<T> WithinPreLoadTimeoutAsync<T>(PreLoadBudget budget, Media media, string step, Func<CancellationToken, Task<T>> run)
+    {
+        using var deadline = new CancellationTokenSource(budget.Left, _time);
+        using var charge = budget.Step();
+
+        try
+        {
+            return await run(deadline.Token).WaitAsync(deadline.Token);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            var seconds = (int)budget.Length.TotalSeconds;
+            Logger.LogWarning("Load failed: {Step} for '{Title}' didn't answer within {Seconds} seconds", step, media.Title, seconds);
+
+            throw new KHostException(
+                $"Couldn't load “{media.Title}”: {step} didn't answer within {seconds} seconds.",
+                "Try again, or pick another song. If it keeps happening, check the drive or the plugin the song comes from.",
+                "KH-LOAD-TIMEOUT");
         }
     }
 
@@ -1157,7 +1218,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     }
 
     /// <summary>Opens <paramref name="media"/> at its start and hands it to the display.</summary>
-    private async Task LoadFromStartAsync(Media media)
+    /// <param name="budget">What the load's steps have left; the screen's load is the last of them.</param>
+    private async Task LoadFromStartAsync(Media media, PreLoadBudget budget)
     {
         // A rebuild past its settle may be mid-build: each retires what it replaces, and the one
         // finishing last would otherwise leave the room on the other's song.
@@ -1167,8 +1229,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             var changes = _sound.Changes;
 
             var load = await BuildLoadAsync(media, TimeSpan.Zero);
-            await TakeShortVersionAsync(media, load);
-            await LoadOntoDisplayAsync(load);
+            await TakeShortVersionAsync(media, load, budget);
+
+            // Bounded, since this holds the reload lock and the start lock: a display that never
+            // answers the load fails the song rather than every later load and Play.
+            await WithinPreLoadTimeoutAsync(budget, media, "the screen", async _ =>
+            {
+                await LoadOntoDisplayAsync(load);
+                return true;
+            });
 
             // A key, tempo or mix change made while the song was opening found no stream to
             // rebuild, and the one just opened was built from the sound before it.
@@ -1456,6 +1525,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         // The display carrying the song defines its clock; a report from any other is stale.
         if (!_link.IsCarrying(sender)) return;
 
+        _clock.HeardFromScreen();
         _clock.FollowReport(status);
     }
 
@@ -1467,8 +1537,21 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (State != PlaybackState.Playing) return;
         if (!_link.IsCarrying(sender)) return;
 
+        _clock.HeardFromScreen();
         _clock.Hold(status);
     }
+
+    /// <summary>Whether a singer's song on a local screen has had no word from the screen for
+    /// <see cref="SilentScreenLimit"/> while it should be playing: the screen's page died or hung.</summary>
+    /// <remarks>Only a local screen reports every second while it is alive, so only a song a screen
+    /// carries is watched; a receiver reports when its player changes, which may be never. The
+    /// silence is taken last, since taking it stops the watch for this song. Paused or stopping, the
+    /// clock is stopped, and the clock answers no.</remarks>
+    private bool HasTheScreenGoneSilent()
+        => CurrentPerformance is not null
+            && !IsPlayingAd
+            && _link.CarryingIsScreen()
+            && _clock.TryTakeScreenSilence(SilentScreenLimit);
 
     /// <summary>The display played the song out: concluded here as well as on the clock, whichever
     /// comes first, since a stream that stops short of the media's duration never runs the clock out.
@@ -1564,6 +1647,27 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (HasPlaybackEnded())
         {
             await ConcludeAsync(generation, "the clock reached the media's duration");
+            return;
+        }
+
+        if (HasTheScreenGoneSilent())
+        {
+            Logger.LogWarning("The screen has sent no playback report for {Seconds}s while '{Title}' played (its page crashed or hung); stopping the song",
+                SilentScreenLimit.TotalSeconds, CurrentMedia?.Title);
+            _flash.Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+
+            // The host's own Stop, off the tick as the outro stop is: it waits out its fade.
+            DeferConclusion(async () =>
+            {
+                try
+                {
+                    await StopAsync();
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError(ex, "Failed to stop the song after losing the screen");
+                }
+            });
             return;
         }
 

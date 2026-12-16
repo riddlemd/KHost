@@ -108,7 +108,10 @@ public class AppSettingsPageLayoutTests : BunitContext
 
         Assert.Equal(["system"], page.FindAll(".kh-app-settings__area--active").Select(a => a.GetAttribute("data-area")));
         Assert.Null(page.Find($"{AreaButton}[data-area='console']").GetAttribute("aria-current"));
-        JSInterop.VerifyInvoke("scrollToTop");
+        // settings-search.js lands it (from the top, or at its matches while searching).
+        var landing = JSInterop.VerifyInvoke("KHostSettingsSearch.showArea").Arguments;
+        Assert.Equal(".kh-shell", landing[0]);
+        Assert.Equal("system", page.Find(landing[1]!.ToString()!).GetAttribute("data-area"));
     }
 
     /// <summary>Under the area shown, its panels, each a jump; one-panel areas list none.</summary>
@@ -122,7 +125,7 @@ public class AppSettingsPageLayoutTests : BunitContext
         Assert.Equal(["Screens", "Video", "Break music", "Ads"], jumps.Select(j => j.TextContent.Trim()));
 
         jumps.Single(j => j.TextContent.Trim() == "Break music").Click();
-        var target = JSInterop.VerifyInvoke("scrollToStart").Arguments.Single()!.ToString()!;
+        var target = JSInterop.VerifyInvoke("KHostSettingsSearch.jumpTo").Arguments.Single()!.ToString()!;
         Assert.Equal("Break music", page.Find(target).QuerySelector(".kh-card__title")!.TextContent.Trim());
 
         page.Find($"{AreaButton}[data-area='venues']").Click();

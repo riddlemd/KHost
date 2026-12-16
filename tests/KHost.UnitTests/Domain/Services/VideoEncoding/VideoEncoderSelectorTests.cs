@@ -42,6 +42,20 @@ public class VideoEncoderSelectorTests
         Assert.True(_logger.Has(LogLevel.Information, "h264_amf: works"));
     }
 
+    /// <summary>The test encode turns ffmpeg's keyboard handling off, like the song encodes: started
+    /// from a terminal, it would otherwise read keys meant for the shell.</summary>
+    [Fact]
+    public async Task SelectAsync_TheTestEncode_IgnoresTheKeyboard()
+    {
+        _runner.Listed("h264_qsv");
+        _runner.Outcomes["h264_qsv"] = Outcome.Works;
+
+        await Selector(Windows).SelectAsync(VideoEncoderPreference.Auto);
+
+        var probe = Assert.Single(_runner.ProbeArguments);
+        Assert.StartsWith("-hide_banner -nostdin -loglevel error ", probe);
+    }
+
     [Fact]
     public async Task SelectAsync_SkipsAnEncoderThisBuildDoesNotList_WithoutRunningIt()
     {
@@ -355,6 +369,9 @@ public class VideoEncoderSelectorTests
 
         public List<string> RanWith { get; } = [];
 
+        /// <summary>Each test encode's command line, in the order they ran.</summary>
+        public List<string> ProbeArguments { get; } = [];
+
         public string? Locate() => Located;
 
         public void Listed(params string[] codecs)
@@ -379,6 +396,7 @@ public class VideoEncoderSelectorTests
 
             var codec = arguments.Split(' ').SkipWhile(a => a != "-c:v").Skip(1).First();
             lock (Probed) Probed.Add(codec);
+            lock (ProbeArguments) ProbeArguments.Add(arguments);
 
             if (ProbeTimeouts-- > 0) return new FfmpegRun(-1, "", "timed out after 20s", TimedOut: true);
 

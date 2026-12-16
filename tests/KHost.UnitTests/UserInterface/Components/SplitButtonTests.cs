@@ -11,9 +11,40 @@ public class SplitButtonTests : BunitContext
     private const string ToggleSelector = ".kh-split-btn__toggle";
     private const string PrimarySelector = ".kh-split-btn__primary";
 
+    private readonly BunitJSModuleInterop _menuScript;
+
     public SplitButtonTests()
-        // The component imports its positioning module on first render.
-        => JSInterop.Mode = JSRuntimeMode.Loose;
+    {
+        // The component imports its positioning module when its menu first opens.
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        _menuScript = JSInterop.SetupModule("/js/dropdown-menu.js");
+        _menuScript.Mode = JSRuntimeMode.Loose;
+    }
+
+    private int MenuScriptImports()
+        => JSInterop.Invocations.Count(i => i.Identifier == "import" && Equals(i.Arguments.FirstOrDefault(), "/js/dropdown-menu.js"));
+
+    /// <summary>A results table draws one per row: a closed menu loads nothing.</summary>
+    [Fact]
+    public void AClosedMenu_LoadsNoMenuScript()
+    {
+        RenderWith(Items("Edit"));
+
+        Assert.Equal(0, MenuScriptImports());
+    }
+
+    [Fact]
+    public void OpeningTheMenu_LoadsTheMenuScriptOnce_AndPlacesTheMenuEachTime()
+    {
+        var button = RenderWith(Items("Edit", "Delete"));
+
+        button.Find(ToggleSelector).Click();
+        button.Find(ToggleSelector).Click();
+        button.Find(ToggleSelector).Click();
+
+        Assert.Equal(1, MenuScriptImports());
+        Assert.Equal(2, _menuScript.Invocations.Count(i => i.Identifier == "positionMenu"));
+    }
 
     private IRenderedComponent<SplitButton> RenderWith(RenderFragment? buttons)
         => Render<SplitButton>(parameters => parameters

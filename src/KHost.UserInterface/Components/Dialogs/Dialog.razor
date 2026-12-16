@@ -3,10 +3,7 @@
         @* Esc is matched in shortcuts.js, which clicks the top dialog's target: no key handler here,
            so typing in a dialog never crosses the circuit. A click on the dimmed area around the
            dialog clicks the same target, when App Settings turns that on. *@
-        @if (CloseOnEscape)
-        {
-            <button type="button" hidden tabindex="-1" data-kh-escape @onclick="EscapeAsync"></button>
-        }
+        <button type="button" hidden tabindex="-1" data-kh-escape @onclick="EscapeAsync"></button>
         <div class="@(_rootClassName)__header">
             <span>@Header</span>
             <button class="@(_rootClassName)__close-btn kh-button--icon-minimal" @onclick="CloseAsync" type="button"><Icon Name="x-lg" /></button>

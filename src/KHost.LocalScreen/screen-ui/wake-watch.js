@@ -10,13 +10,16 @@
 const WAKE_SLEEP_GAP_MS = 10000;
 
 /// A tick this late on both clocks counts too, in case an engine's performance.now() counts sleep.
-/// Throttling cannot reach it while a song plays: a page playing audio is not throttled.
+/// Throttling cannot reach it while a song plays: a page playing audio is not throttled. A hidden,
+/// silent page's timers are woken only once a minute, so this rule is not applied while the page
+/// is hidden; the sleep rule above still is.
 const WAKE_STALL_GAP_MS = 60000;
 
 /// Returns a tick to call from a timer that already runs; `onWake(asleepMs)` fires once per wake.
 function createWakeWatch(onWake, clocks = {}) {
     const wallNow = clocks.wallNow ?? (() => Date.now());
     const monoNow = clocks.monoNow ?? (() => performance.now());
+    const hidden = clocks.hidden ?? (() => document.hidden === true);
 
     let lastWall = wallNow();
     let lastMono = monoNow();
@@ -30,6 +33,6 @@ function createWakeWatch(onWake, clocks = {}) {
         lastWall = wall;
         lastMono = mono;
 
-        if (wallGap - monoGap > WAKE_SLEEP_GAP_MS || monoGap > WAKE_STALL_GAP_MS) onWake(wallGap);
+        if (wallGap - monoGap > WAKE_SLEEP_GAP_MS || (monoGap > WAKE_STALL_GAP_MS && !hidden())) onWake(wallGap);
     };
 }

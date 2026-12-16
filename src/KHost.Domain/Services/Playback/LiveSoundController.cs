@@ -31,6 +31,13 @@ internal sealed class LiveSoundController
     // Interlocked only: counts every change the stream has to be rebuilt for.
     private int _changes;
 
+    /// <summary>Makes each settle's cancellation source; a seam so a test can watch who disposes it.</summary>
+    internal Func<CancellationTokenSource> NewSettle { get; init; } = () => new CancellationTokenSource();
+
+    /// <summary>The settle started last, done once it has rebuilt or been called off and tidied up.</summary>
+    /// <remarks>Kept so a test can wait for it instead of guessing how long it takes.</remarks>
+    internal Task Settling { get; private set; } = Task.CompletedTask;
+
     /// <param name="settleDelay">Read per use: the App Settings page writes it live.</param>
     /// <param name="performance">The row a change is recorded on; null for an ad.</param>
     /// <param name="rendition">What the displays are playing, if anything.</param>
@@ -143,7 +150,13 @@ internal sealed class LiveSoundController
 
     /// <summary>Cancelled rather than left to fire: it would otherwise reopen an encode for the
     /// song that has just been torn down.</summary>
-    public void CancelPendingRebuild() => Interlocked.Exchange(ref _rebuildSettle, null)?.Cancel();
+    /// <remarks>Taken out, so it is this call's to dispose (see <see cref="ScheduleRebuild"/>).</remarks>
+    public void CancelPendingRebuild()
+    {
+        var pending = Interlocked.Exchange(ref _rebuildSettle, null);
+        pending?.Cancel();
+        pending?.Dispose();
+    }
 
     public async Task SetPitchAsync(int semitones)
     {
@@ -251,14 +264,14 @@ internal sealed class LiveSoundController
     /// <summary>Rebuilds the stream once the settle runs out, a later call restarting it.</summary>
     public void ScheduleRebuild()
     {
-        var settle = new CancellationTokenSource();
+        var settle = NewSettle();
         var superseded = Interlocked.Exchange(ref _rebuildSettle, settle);
         superseded?.Cancel();
         superseded?.Dispose();
 
         var token = settle.Token;
 
-        _ = Task.Run(async () =>
+        Settling = Task.Run(async () =>
         {
             try
             {
@@ -271,8 +284,11 @@ internal sealed class LiveSoundController
             }
             finally
             {
-                Interlocked.CompareExchange(ref _rebuildSettle, null, settle);
-                settle.Dispose();
+                // Disposed only by whoever takes it out: a change or a stop that swapped it out
+                // first cancels and disposes it itself, and disposing it here as well could land
+                // between their swap and their cancel, which would then throw.
+                if (ReferenceEquals(Interlocked.CompareExchange(ref _rebuildSettle, null, settle), settle))
+                    settle.Dispose();
             }
         }, CancellationToken.None);
     }

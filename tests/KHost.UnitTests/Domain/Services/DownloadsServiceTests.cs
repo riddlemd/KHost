@@ -55,6 +55,43 @@ public class DownloadsServiceTests
         Assert.Equal(first, second);
     }
 
+    /// <summary>A provider asking for an in-flight download's handle just as it finishes may be handed
+    /// the finishing download's token; reading it must never throw into the provider's import call,
+    /// so settling leaves the source undisposed (it holds no timer, so there is nothing to free).</summary>
+    [Theory]
+    [InlineData(DownloadState.Completed)]
+    [InlineData(DownloadState.Failed)]
+    [InlineData(DownloadState.Cancelled)]
+    public void ATokenHandedOutAsTheDownloadSettles_StaysReadable(DownloadState state)
+    {
+        var token = _service.Register(_mediaId, "Title", "Artist", "Source");
+
+        _service.Settle(_mediaId, state);
+
+        Assert.Null(Record.Exception(() => token.WaitHandle));
+    }
+
+    [Fact]
+    public async Task ATokenHandedOutAsTheDownloadIsCancelled_StaysReadable()
+    {
+        var token = _service.Register(_mediaId, "Title", "Artist", "Source");
+
+        await _service.CancelAsync(_mediaId);
+
+        Assert.True(token.IsCancellationRequested);
+        Assert.Null(Record.Exception(() => token.WaitHandle));
+    }
+
+    [Fact]
+    public void ATokenHandedOutAsEveryDownloadIsCancelled_StaysReadable()
+    {
+        var token = _service.Register(_mediaId, "Title", "Artist", "Source");
+
+        _service.CancelAll();
+
+        Assert.Null(Record.Exception(() => token.WaitHandle));
+    }
+
     [Fact]
     public void TokenForInFlight_NothingRegistered_RegistersFromTheGivenMetadata()
     {

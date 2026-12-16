@@ -19,11 +19,13 @@ public class HostsServiceTests : IDisposable
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly List<KHostUser> _members = [];
     private readonly Dictionary<Guid, string> _stored = [];
+    private TaskCompletionSource<IReadOnlyList<KHostUser>>? _heldGroupRead;
     private readonly HostsService _service;
 
     public HostsServiceTests()
     {
-        _groups.GetAllUsersInGroupAsync(HostsGroup.Id).Returns(_ => Task.FromResult<IReadOnlyList<KHostUser>>([.. _members]));
+        _groups.GetAllUsersInGroupAsync(HostsGroup.Id).Returns(_ =>
+            _heldGroupRead is { } held ? held.Task : Task.FromResult<IReadOnlyList<KHostUser>>([.. _members]));
         _settings.ReadOverridesAsync(Arg.Any<Guid>()).Returns(call => Task.FromResult(_stored.GetValueOrDefault(call.Arg<Guid>())));
         _settings.SaveOverridesAsync(Arg.Any<Guid>(), Arg.Any<string>())
             .Returns(call => { _stored[call.ArgAt<Guid>(0)] = call.ArgAt<string>(1); return Task.CompletedTask; });
@@ -136,6 +138,27 @@ public class HostsServiceTests : IDisposable
         await _service.RefreshSelectionAsync();
 
         Assert.Null(_service.SelectedHostId);
+    }
+
+    /// <summary>The removal's re-read is slow; a host picked meanwhile is a fresh choice and stays.</summary>
+    [Fact]
+    public async Task AHostPickedWhileARemovedHostIsBeingReRead_StaysSelected()
+    {
+        var anna = AddHost("Anna");
+        var mike = AddHost("Mike");
+        await _service.SelectHostAsync(anna.Id);
+        _members.Remove(anna);
+
+        var held = _heldGroupRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var refresh = _service.RefreshSelectionAsync();
+        _heldGroupRead = null;
+        await _service.SelectHostAsync(mike.Id).WaitAsync(TimeSpan.FromSeconds(5));
+
+        held.SetResult([mike]);
+        await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(mike.Id, _service.SelectedHostId);
+        await _cache.DidNotReceive().SaveAsync("selected-host", (Guid?)null);
     }
 
     [Fact]

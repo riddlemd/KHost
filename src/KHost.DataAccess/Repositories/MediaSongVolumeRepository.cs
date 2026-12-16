@@ -32,24 +32,21 @@ internal sealed class MediaSongVolumeRepository : IMediaSongVolumeRepository
     {
         using var context = await _contextFactory.CreateDbContextAsync();
 
-        // Tracked, unlike the context's default: an untracked load would make the save write nothing.
-        var row = await context.Set<MediaSongVolume>().AsTracking().FirstOrDefaultAsync(v => v.MediaId == mediaId);
-
+        // One statement each, never read-then-write: two quick slider commits would otherwise both
+        // read "no row" and the second insert would fail on the key, or a "back to 100%" would miss
+        // the row the first commit was still writing.
         if (volume is not { } level)
         {
-            if (row is null) return;
-            context.Remove(row);
-        }
-        else if (row is null)
-        {
-            context.Set<MediaSongVolume>().Add(new MediaSongVolume { MediaId = mediaId, Volume = level });
+            await context.Set<MediaSongVolume>().Where(v => v.MediaId == mediaId).ExecuteDeleteAsync();
         }
         else
         {
-            row.Volume = level;
+            await context.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO "MediaSongVolumes" ("MediaId", "Volume") VALUES ({mediaId}, {level})
+                ON CONFLICT ("MediaId") DO UPDATE SET "Volume" = excluded."Volume"
+                """);
         }
-
-        await context.SaveChangesAsync();
 
         _logger.LogDebug("Saved song volume {Volume} for media {MediaId}", volume, mediaId);
     }

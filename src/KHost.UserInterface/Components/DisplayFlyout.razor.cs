@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Services;
@@ -49,16 +50,30 @@ public partial class DisplayFlyout
     internal IEnumerable<(IDisplayProvider Provider, DisplayDevice Device)> AvailableDisplays()
     {
         foreach (var provider in Displays)
-            foreach (var device in DevicesOf(provider))
+            foreach (var device in DevicesOf(provider, Logger))
                 yield return (provider, device);
     }
 
+    // The providers whose last device read threw, so a failing plugin is logged once, not at every
+    // redraw of the menu, and again if it recovers and fails later.
+    private static readonly ConditionalWeakTable<IDisplayProvider, object> _failing = [];
+
     /// <summary>A provider's devices, or none when it throws: one mid-sweep can, and one bad plugin
     /// must not empty the list or break the menu that reads it.</summary>
-    internal static IReadOnlyList<DisplayDevice> DevicesOf(IDisplayProvider provider)
+    internal static IReadOnlyList<DisplayDevice> DevicesOf(IDisplayProvider provider, ILogger logger)
     {
-        try { return provider.Devices; }
-        catch { return []; }
+        try
+        {
+            var devices = provider.Devices;
+            _failing.Remove(provider);
+            return devices;
+        }
+        catch (Exception ex)
+        {
+            if (_failing.TryAdd(provider, provider))
+                logger.LogWarning(ex, "Display plugin {Display} could not list its devices", provider.Name);
+            return [];
+        }
     }
 
     private async Task SelectAsync(IDisplayProvider provider, DisplayDevice device)

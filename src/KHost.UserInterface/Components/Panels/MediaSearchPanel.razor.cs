@@ -16,10 +16,12 @@ public partial class MediaSearchPanel : IDisposable
 {
     [Inject] private IMediaSearchService MediaSearchService { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
-    [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
+    // The queue as read once per change for this window, shared with the other panels.
+    [Inject] private IQueuedPerformances QueuedPerformances { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private IControlState ControlState { get; set; } = default!;
     [Inject] private IVenuesService Venues { get; set; } = default!;
+    [Inject] private SelectedVenueChanges VenueChanges { get; set; } = default!;
     [Inject] private ICacheService CacheService { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IFlashService Flash { get; set; } = default!;
@@ -86,9 +88,9 @@ public partial class MediaSearchPanel : IDisposable
         _subscriptions.Add(Broker.Subscribe<PerformancesChanged>(_ => OnStateChanged()));
         // Another venue or host picked, or the venue saved: whether a pick is remembered follows it.
         // Nothing drawn changes, so no redraw.
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(ReadDefaultSearchModeAsync)));
+        _subscriptions.Add(VenueChanges.Subscribe(venue => InvokeAsync(() => ShowDefaultSearchMode(venue)).LogFailures(Logger)));
 
-        await ReadDefaultSearchModeAsync();
+        ShowDefaultSearchMode(await Venues.ReadSelectedVenueAsync());
         await SeedSearchModeAsync();
 
         // Without this the badges stay empty until some unrelated state change fires.
@@ -100,8 +102,8 @@ public partial class MediaSearchPanel : IDisposable
     /// or one that never chose, is Local.</summary>
     private string _defaultSearchMode = SearchModes.Local;
 
-    private async Task ReadDefaultSearchModeAsync()
-        => _defaultSearchMode = SearchModes.OrDefault((await Venues.ReadSelectedVenueAsync())?.Settings.DefaultSearchMode);
+    private void ShowDefaultSearchMode(Venue? venue)
+        => _defaultSearchMode = SearchModes.OrDefault(venue?.Settings.DefaultSearchMode);
 
     /// <summary>Starts the panel in the venue's configured mode, or — with "Remember" — in
     /// whatever mode was last picked on this machine.</summary>
@@ -397,7 +399,7 @@ public partial class MediaSearchPanel : IDisposable
     private async Task UpdateQueuedMediaAsync()
     {
         var singerNames = SingerQueueService.Users.ToDictionary(user => user.Id, user => user.Name);
-        var queued = await PerformanceService.ReadQueuedAsync();
+        var queued = await QueuedPerformances.ReadAsync();
 
         _queuedBySinger = queued
             .Where(performance => singerNames.ContainsKey(performance.SingerId))

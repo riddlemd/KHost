@@ -91,6 +91,11 @@ internal class DefaultContext : DbContext
                 .IsRequired()
                 .HasMaxLength(255);
 
+            // Folding keeps a path's length, so it fits wherever FilePath does.
+            entity.Property<string>(EntityFolding.FilePathFolded)
+                .IsRequired()
+                .HasMaxLength(500);
+
             entity.Property(e => e.SampledHash)
                 .HasMaxLength(64);
 
@@ -100,6 +105,8 @@ internal class DefaultContext : DbContext
             // No index on Title or Artist: every sort and search reads the folded columns. Nor one
             // on Type alone: the two indexes below lead with it, so they serve a filter on type too.
             entity.HasIndex(e => e.FilePath).IsUnique();
+            // Not unique: a library built on Linux may hold Song.mp4 and song.mp4 as two files.
+            entity.HasIndex(EntityFolding.FilePathFolded);
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.DateAdded);
 

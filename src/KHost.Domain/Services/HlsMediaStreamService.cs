@@ -787,6 +787,10 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         finally { _lock.Release(); }
     }
 
+    /// <summary>Where a closed session's teardown runs: off the caller's thread.</summary>
+    /// <remarks>A seam so a test can hold the teardown back and see the close return to its caller first.</remarks>
+    internal Func<Action, Task> RunTeardown { get; set; } = work => Task.Run(work);
+
     public async Task CloseAsync(string sessionId)
     {
         Session? session;
@@ -799,9 +803,17 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         finally { _lock.Release(); }
 
         Logger.LogInformation("Closing stream {SessionId}", sessionId);
-        session!.Dispose();
 
-        if (session.AdoptedSessionId is { } adopted) await CloseAsync(adopted);
+        // Off the caller's thread: a host's Stop arrives on the console's, and killing ffmpeg,
+        // waiting out the word painter (at most PainterStopTimeout) and deleting the folder would
+        // stall the console meanwhile. Still awaited, so the folder is gone once this returns.
+        await RunTeardown(session!.Dispose).ConfigureAwait(false);
+
+        if (!session.PainterStoppedInTime)
+            Logger.LogWarning("The words painter for stream {SessionId} didn't stop within {Seconds} seconds; closed it anyway",
+                sessionId, Session.PainterStopTimeout.TotalSeconds);
+
+        if (session.AdoptedSessionId is { } adopted) await CloseAsync(adopted).ConfigureAwait(false);
     }
 
     public async Task CloseAllAsync()
@@ -866,7 +878,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
     private sealed class Session(string id, string directory, Process? process) : IDisposable
     {
         /// <summary>How long teardown waits for the painters once ffmpeg is gone.</summary>
-        private static readonly TimeSpan PainterStopTimeout = TimeSpan.FromSeconds(2);
+        public static readonly TimeSpan PainterStopTimeout = TimeSpan.FromSeconds(2);
 
         private readonly CancellationTokenSource _painting = new();
         private readonly TaskCompletionSource<bool> _served = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -906,6 +918,9 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
             }
         }
 
+        /// <summary>False once a stop gave up waiting for the painters.</summary>
+        public bool PainterStoppedInTime { get; private set; } = true;
+
         public void SettleServed(bool served) => _served.TrySetResult(served);
 
         /// <summary>Feeds ffmpeg the painted words until the song ends or the session closes.</summary>
@@ -943,7 +958,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
                 process.Dispose();
             }
 
-            try { _painter?.Wait(PainterStopTimeout); }
+            try { PainterStoppedInTime = _painter?.Wait(PainterStopTimeout) ?? true; }
             catch { /* its fault is already logged */ }
 
             _painting.Dispose();

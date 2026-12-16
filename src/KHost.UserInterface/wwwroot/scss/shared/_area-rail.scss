@@ -1,0 +1,65 @@
+// The left-hand menu of areas and the jump list under the open one, shared by Edit Venue and App
+// Settings. Mixins only, so a scoped stylesheet can @use this without repeating any rule; each page
+// includes them under its own BEM names and keeps its own rail box and narrow-window layout.
+
+// One area's button: icon, name and any count in a row; the open area is marked by aria-current.
+@mixin area-button {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.45rem 0.6rem;
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-align: left;
+    color: var(--kh-text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--kh-radius);
+    cursor: pointer;
+
+    &:hover {
+        color: var(--kh-text);
+    }
+
+    &[aria-current="true"] {
+        color: var(--kh-text);
+        background: var(--kh-primary-subtle);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kh-success);
+        outline-offset: -2px;
+    }
+}
+
+// The open area's sections, listed under its button.
+@mixin jumps {
+    display: flex;
+    flex-direction: column;
+    margin: 2px 0 0.5rem;
+}
+
+// One section in that list, indented under the area's name.
+@mixin jump {
+    padding: 0.2rem 0.6rem 0.2rem 2.1rem;
+    font: inherit;
+    font-size: 0.8rem;
+    text-align: left;
+    color: var(--kh-text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    cursor: pointer;
+
+    &:hover {
+        color: var(--kh-text);
+        background: var(--kh-bg-card);
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kh-success);
+        outline-offset: -2px;
+    }
+}

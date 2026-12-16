@@ -38,12 +38,23 @@ public sealed class HlsSessionSweeperTests : IDisposable
     }
 
     [Fact]
-    public void Sweep_AFolderWhoseOwnerIsRunning_IsKept_HoweverOld()
+    public void Sweep_AFolderWhoseOwnerIsRunning_WrittenWithinADay_IsKept()
     {
-        var session = Session(owner: LiveOwner, age: TimeSpan.FromDays(3));
+        var session = Session(owner: LiveOwner, age: HlsSessionSweeper.OwnedMaxAge - TimeSpan.FromMinutes(1));
 
         Assert.Empty(Sweep());
         Assert.True(Directory.Exists(session));
+    }
+
+    /// <summary>A crash leftover whose old process number now belongs to another running process:
+    /// a live encode keeps writing its folder, so one untouched for over a day is no one's.</summary>
+    [Fact]
+    public void Sweep_AFolderWhoseOwnerNumberIsRunning_UntouchedForOverADay_IsDeleted()
+    {
+        var session = Session(owner: LiveOwner, age: HlsSessionSweeper.OwnedMaxAge + TimeSpan.FromMinutes(1));
+
+        Assert.Equal([Path.GetFileName(session)], Sweep());
+        Assert.False(Directory.Exists(session));
     }
 
     [Fact]

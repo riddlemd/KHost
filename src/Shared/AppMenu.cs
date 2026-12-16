@@ -14,7 +14,7 @@ namespace KHost.UserInterface;
 /// one. On Windows and Linux that menu is a bar inside each window: across the top of the karaoke screen,
 /// and on the console with a View menu that reloads the page mid-show. KHost draws its own menus, so there
 /// it has none. On macOS the menu is the bar at the top of the display and carries Copy, Paste and Quit, so
-/// the default stays.</remarks>
+/// the default stays (the screen's copy minus View → Reload: ScreenMenu in KHost.LocalScreen).</remarks>
 internal static class AppMenu
 {
     internal static bool KeepsDefaultMenu(OSPlatform platform) => platform == OSPlatform.OSX;

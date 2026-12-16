@@ -284,8 +284,10 @@ public sealed class ShortModePlansTests : IDisposable
         });
 
         plans.Request(_media);
-        plans.Request(other);
+        // The second song is asked for only once the first holds the work: both requests start
+        // their own task, and either could otherwise take the work (and the hung renderer) first.
         for (var i = 0; i < 500 && !_renderers.ReceivedCalls().Any(); i++) await Task.Delay(10);
+        plans.Request(other);
         clock.Advance(ShortModePlans.WorkDeadline);
         await otherDone.Task.WaitAsync(TimeSpan.FromSeconds(30));
 

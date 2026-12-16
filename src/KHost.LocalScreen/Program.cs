@@ -75,7 +75,9 @@ internal static class Program
             left, top, width, height, stored?.FullScreen ?? false, stored?.Maximised ?? false);
 
         // Every screen is its own process, and two on one profile would fight over Chromium's lock on it.
-        app.SetPath("userData", ProfileDirectory(screenId));
+        var profile = ProfileDirectory(screenId);
+        ScreenTemp.CreateFolder(profile);
+        app.SetPath("userData", profile);
         // Songs start on a command from the host, never on a click in this window.
         app.CommandLine.AppendSwitch("autoplay-policy", "no-user-gesture-required");
         // The screen keeps no logins or secrets (a throwaway profile per run), so Chromium needs no Keychain key for
@@ -108,7 +110,7 @@ internal static class Program
                     () => _ipc!.LastRefusalReason, logger, serverUri, Task.Delay, _closing.Token);
                 // Position keeps the host's playhead live between commands, which only report
                 // on completion; the resync keeps those reports' stamps honest as clocks drift.
-                _ = RepeatAsync(TimeSpan.FromSeconds(1), () => _ipc!.SendCurrentStateAsync(), logger, _closing.Token);
+                _ = RepeatAsync(TimeSpan.FromSeconds(1), () => _ipc!.SendPeriodicStateAsync(), logger, _closing.Token);
                 _ = RepeatAsync(TimeSpan.FromMinutes(5), () => _ipc!.ResyncClockAsync(), logger, _closing.Token);
 
                 // Before full screen, and here rather than at construction because both need a
@@ -140,6 +142,18 @@ internal static class Program
             using (document)
             {
                 var root = document.RootElement;
+
+                // A second 'ready' is a fresh page, loaded again after its renderer died (the
+                // screen has no Reload in its menu). It holds nothing that was drawn on it.
+                if (root.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String
+                    && type.GetString() == "ready")
+                {
+                    logger.LogWarning("The screen page loaded again; asking the host to draw everything again");
+                    _chrome!.PublishState();
+                    _ = _ipc!.RedrawPageAsync();
+                    return;
+                }
+
                 if (!player.HandleBrowserMessage(root, message) && !_chrome!.Handle(root))
                     HandleWindowMessage(window!, root, logger);
             }
@@ -147,7 +161,7 @@ internal static class Program
 
         app.Ready += (_, _) =>
         {
-            AppMenu.Apply(AppIcon.CurrentPlatform);
+            ScreenMenu.Apply(AppIcon.CurrentPlatform);
             var page = WritePlayerPage();
 
             window = new BrowserWindow(new BrowserWindowOptions
@@ -180,6 +194,30 @@ internal static class Program
 
             _screenWindow = new RiftwayScreenWindow(window);
             _chrome = new WindowChrome(_screenWindow, logger);
+
+            // A renderer that dies (out of memory, a GPU fault) leaves the window blank and silent;
+            // the page is loaded again, and its 'ready' has the host draw everything on it again.
+            var crashReloads = new PageCrashReloads(TimeProvider.System);
+            window.WebContents.RenderProcessGone += (_, e) =>
+            {
+                player.ForgetPageState();
+
+                if (crashReloads.TryTake())
+                {
+                    logger.LogError("The screen page's renderer ended ({Reason}, exit code {ExitCode}); loading the page again",
+                        e.Reason, e.ExitCode);
+                    window.WebContents.Reload();
+                }
+                else
+                {
+                    logger.LogError(
+                        "The screen page's renderer ended ({Reason}, exit code {ExitCode}), more than {Max} times in a minute; " +
+                        "leaving it closed. Reopen the screen from the host",
+                        e.Reason, e.ExitCode, PageCrashReloads.MaxPerMinute);
+                }
+            };
+            window.WebContents.Unresponsive += (_, _) => logger.LogWarning("The screen page has stopped answering");
+            window.WebContents.Responsive += (_, _) => logger.LogInformation("The screen page is answering again");
 
             MacDockIcon.TrySet(logger);
 
@@ -215,7 +253,7 @@ internal static class Program
     internal static string ProfileDirectory(string screenId)
     {
         var safe = string.Concat(screenId.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
-        return Path.Combine(Path.GetTempPath(), "khost-screen", "profiles", safe);
+        return Path.Combine(ScreenTemp.Current, "profiles", safe);
     }
 
     /// <summary>Moves a remembered window onto the monitors there are now; see <see cref="MonitorSpace.Fit"/>
@@ -274,11 +312,11 @@ internal static class Program
     /// <summary>Writes the built page and its preload beside the screen's own temp state and answers their paths.</summary>
     internal static (string Page, string Preload) WritePlayerPage()
     {
-        var root = Path.Combine(Path.GetTempPath(), "khost-screen");
+        var root = ScreenTemp.Current;
         var directory = Path.Combine(root, Environment.ProcessId.ToString());
 
         SweepAbandonedPages(root);
-        Directory.CreateDirectory(directory);
+        ScreenTemp.CreateFolder(directory);
 
         var path = Path.Combine(directory, "player.html");
         File.WriteAllText(path, ScreenPage.Build(ScreenPageMode.Screen));

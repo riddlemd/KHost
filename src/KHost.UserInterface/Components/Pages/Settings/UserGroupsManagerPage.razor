@@ -5,78 +5,46 @@
 
 <PageTitle>KHost: Manage User Groups</PageTitle>
 
-<div class="kh-app__body">
-    <div class="kh-settings-page">
-        <div class="kh-card">
-            <div class="kh-card__header">
-                <span class="kh-card__title"><Icon Name="people-fill" /> User Groups Manager</span>
-                <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
-                    <Icon Name="plus-lg" /> Add Group
-                </button>
-            </div>
-            <div class="kh-card__body">
-                <form class="kh-panel__form-row" @onsubmit:preventDefault>
-                    <input type="text" class="kh-form-control kh-panel__form-grow" placeholder="Search Groups..."
-                            autocomplete="off" @bind="_search.Query" @bind:event="oninput" @onchange="_search.SearchChangedAsync" />
-                </form>
-            </div>
-            <div class="kh-card__body">
-                @if (_search.Result?.Items.Count == 0)
+<ManagerPage Search="_search" Title="User Groups Manager" TitleIcon="people-fill"
+             SearchPlaceholder="Search Groups..."
+             EmptyIcon="people" EmptyText="No Groups yet. Add one using the button above to get started."
+             NoMatchText="No Groups match your search.">
+    <HeaderActions>
+        <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
+            <Icon Name="plus-lg" /> Add Group
+        </button>
+    </HeaderActions>
+    <Table>
+        <table class="kh-table">
+            <thead>
+                <tr>
+                    <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("name")'>
+                        Name @if (_search.SortColumn == "name") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
+                    </th>
+                    <th>Description</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var group in _search.Result!.Items)
                 {
-                    <div class="kh-panel--empty kh-panel--empty-lg">
-                        @if (string.IsNullOrWhiteSpace(_search.Query))
-                        {
-                            <Icon Name="people" />
-                            <span>No Groups yet. Add one using the button above to get started.</span>
-                        }
-                        else
-                        {
-                            <Icon Name="search" />
-                            <span>No Groups match your search.</span>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <table class="kh-table">
-                        <thead>
-                            <tr>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("name")'>
-                                    Name @if (_search.SortColumn == "name") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
-                                </th>
-                                <th>Description</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var group in _search.Result!.Items)
+                    <tr>
+                        <td class="kh-table__cell--fill">@group.Name</td>
+                        <td class="kh-table__cell--fill">@group.Description</td>
+                        <td class="kh-table__cell--actions">
+                            <button class="kh-user-groups-manager__edit-btn kh-button--icon-minimal" title="Edit Group" @onclick="() => OpenEditDialogAsync(group)">
+                                <Icon Name="pencil" />
+                            </button>
+                            @if (!RepositoryModels.IsBuiltIn(group.Id))
                             {
-                                <tr>
-                                    <td class="kh-table__cell--fill">@group.Name</td>
-                                    <td class="kh-table__cell--fill">@group.Description</td>
-                                    <td class="kh-table__cell--actions">
-                                        <button class="kh-user-groups-manager__edit-btn kh-button--icon-minimal" title="Edit Group" @onclick="() => OpenEditDialogAsync(group)">
-                                            <Icon Name="pencil" />
-                                        </button>
-                                        @if (!RepositoryModels.IsBuiltIn(group.Id))
-                                        {
-                                            <button class="kh-user-groups-manager__delete-btn kh-button--icon-minimal" title="Delete Group" @onclick="@(async () => await StartDeleteAsync(group))">
-                                                <Icon Name="trash" />
-                                            </button>
-                                        }
-                                    </td>
-                                </tr>
+                                <button class="kh-user-groups-manager__delete-btn kh-button--icon-minimal" title="Delete Group" @onclick="@(async () => await StartDeleteAsync(group))">
+                                    <Icon Name="trash" />
+                                </button>
                             }
-                        </tbody>
-                    </table>
-
-                    <Pagination
-                        CurrentPage="_search.Page"
-                        TotalPages="@(_search.Result?.TotalPages ?? 0)"
-                        OnPreviousPage="_search.PreviousAsync"
-                        OnNextPage="_search.NextAsync" />
+                        </td>
+                    </tr>
                 }
-            </div>
-        </div>
-    </div>
-</div>
+            </tbody>
+        </table>
+    </Table>
+</ManagerPage>

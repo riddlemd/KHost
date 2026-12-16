@@ -139,6 +139,30 @@ public class BreakMusicBarSettingsTests : BunitContext
         Assert.False(_venue.Settings.CrossfadeIntoBreakMusic);
     }
 
+    /// <summary>Greyed out until its save is done, and a reading arriving meanwhile does not show
+    /// over the click.</summary>
+    [Fact]
+    public async Task Crossfade_WhileSaving_IsGreyedOut_AndKeepsWhatWasClicked()
+    {
+        var hold = new TaskCompletionSource();
+        _venues.UpdateAsync(Arg.Any<Venue>()).Returns(_ => hold.Task);
+        var cut = Render<SingerBreakCrossfadeToggle>();
+
+        var click = cut.Find(Crossfade).ClickAsync(new());
+        cut.WaitForAssertion(() => Assert.True(cut.Find(Crossfade).HasAttribute("disabled")), TimeSpan.FromSeconds(5));
+
+        // Edit Venue meanwhile turns it on and announces it.
+        _venue!.Settings.CrossfadeIntoBreakMusic = true;
+        await _broker.PublishAsync(new SelectedVenueChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+        await Services.GetRequiredService<KHost.UserInterface.Services.SelectedVenueChanges>().LastRefresh.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("false", cut.Find(Crossfade).GetAttribute("aria-pressed"));
+
+        hold.SetResult();
+        await click.WaitAsync(TimeSpan.FromSeconds(5));
+        cut.WaitForAssertion(() => Assert.False(cut.Find(Crossfade).HasAttribute("disabled")), TimeSpan.FromSeconds(5));
+        Assert.Equal("true", cut.Find(Crossfade).GetAttribute("aria-pressed"));
+    }
+
     [Fact]
     public void Crossfade_FollowsAChangeMadeElsewhere()
     {

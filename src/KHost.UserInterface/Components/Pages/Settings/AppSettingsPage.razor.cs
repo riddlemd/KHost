@@ -45,15 +45,17 @@ public partial class AppSettingsPage : IDisposable
     // The area shown.
     private string _area = "console";
 
+    // settings-search.js lands them: with a search on, an area button goes to that area's matches,
+    // and a jump to a panel the search hid clears the search first.
     private async Task ShowAreaAsync(string key)
     {
         _area = key;
         // The page scrolls as a whole, in the shell around settings pages.
-        await JS.InvokeVoidAsync("scrollToTop", ".kh-shell");
+        await JS.InvokeVoidAsync("KHostSettingsSearch.showArea", ".kh-shell", $".kh-app-settings__area[data-area='{key}']");
     }
 
     private Task JumpToAsync(string panel)
-        => JS.InvokeVoidAsync("scrollToStart", "#" + PanelId(panel)).AsTask();
+        => JS.InvokeVoidAsync("KHostSettingsSearch.jumpTo", "#" + PanelId(panel)).AsTask();
 
     /// <summary>A panel's element id, from its title.</summary>
     internal static string PanelId(string title)

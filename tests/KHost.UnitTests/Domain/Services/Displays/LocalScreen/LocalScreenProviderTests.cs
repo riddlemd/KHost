@@ -276,8 +276,24 @@ public class LocalScreenProviderTests
     {
         var screens = Substitute.For<IScreenServer>();
         screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
-        var killed = new List<int>();
-        var provider = AskingProvider(screens, killed);
+        // Time only the waiting, never the kills: killing a process tree can take most of a second on
+        // a loaded machine, which made a whole-call stopwatch fail with nothing wrong.
+        var clock = Stopwatch.StartNew();
+        var killsStartedAt = new List<TimeSpan>();
+        var provider = new LocalScreenProvider(
+            Options.Create(new LocalScreenProvider.ServiceOptions()),
+            new NoOpKeyStore(),
+            NullLogger<LocalScreenProvider>.Instance,
+            screens)
+        {
+            AskTimeout = Ask,
+            QuitGrace = Grace,
+            Kill = process =>
+            {
+                killsStartedAt.Add(clock.Elapsed);
+                process.Kill(entireProcessTree: true);
+            },
+        };
         var pids = new List<int>();
         for (var i = 1; i <= 3; i++)
         {
@@ -286,13 +302,14 @@ public class LocalScreenProviderTests
             provider.Track($"Screen {i}", screen);
         }
 
-        var clock = Stopwatch.StartNew();
+        clock.Restart();
         provider.CloseSpawnedScreens();
-        clock.Stop();
 
         foreach (var pid in pids) AssertGone(pid);
-        Assert.Equal(3, killed.Count);
-        Assert.True(clock.Elapsed < Grace * 2, $"took {clock.Elapsed}: the screens waited one after another");
+        Assert.Equal(3, killsStartedAt.Count);
+        // Every wait happens before the first kill: one shared grace puts it at about one grace,
+        // screens waiting one after another at three.
+        Assert.InRange(killsStartedAt[0], Grace * 0.9, Grace * 2);
     }
 
     [Fact]

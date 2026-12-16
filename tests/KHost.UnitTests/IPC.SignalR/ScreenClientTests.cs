@@ -30,7 +30,7 @@ public sealed class ScreenClientTests : IAsyncLifetime
     private WebApplication? _app;
     private string _url = "";
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -53,7 +53,7 @@ public sealed class ScreenClientTests : IAsyncLifetime
         _url = $"{address}/ipc/screen";
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (_app is not null) await _app.DisposeAsync();
     }
@@ -266,6 +266,37 @@ public sealed class ScreenClientTests : IAsyncLifetime
         await using var client = new ScreenClient(NullLoggerFactory.Instance);
 
         Assert.False(await client.SendStateAsync(PlaybackState()));
+    }
+
+    /// <summary>A screen page that loaded again (reloaded, or brought back after its renderer died)
+    /// holds nothing the host drew; registering again on the live link has the host send it all.</summary>
+    [Fact]
+    public async Task RegisterAgainAsync_OnALiveLink_HasTheHostTreatTheScreenAsJustJoined()
+    {
+        var key = RandomNumberGenerator.GetBytes(32);
+        _keys.Set("Screen 1", key);
+
+        await using var client = new ScreenClient(NullLoggerFactory.Instance);
+        await client.ConnectAsync(_url, "Screen 1", authKey: key);
+        var server = _app!.Services.GetRequiredService<ScreenServerService>();
+        var connectionId = (await server.GetConnectedScreensAsync().SingleAsync()).ConnectionId;
+        var joined = new List<string?>();
+        server.ScreenConnected += (_, e) => joined.Add(e.Connection.ConnectionId);
+
+        Assert.True(await client.RegisterAgainAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Equal([connectionId], joined);
+        Assert.Equal(ScreenClientState.Connected, client.State);
+        Assert.True(await client.SendStateAsync(PlaybackState()), "reports still reach the host afterwards");
+        Assert.Empty(_callback!.StateSeqs().Refused);
+    }
+
+    [Fact]
+    public async Task RegisterAgainAsync_BeforeAnyConnection_SaysItDidNothing()
+    {
+        await using var client = new ScreenClient(NullLoggerFactory.Instance);
+
+        Assert.False(await client.RegisterAgainAsync().WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     /// <summary>A hub-side Abort closes without allowing SignalR's own reconnect, which used to leave

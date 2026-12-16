@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using KHost.Secrets;
 
 namespace KHost.IntegrationTests.Secrets;
@@ -74,10 +75,11 @@ public class MacOsSecretStoreTests : IDisposable
     }
 }
 
-/// <summary>xUnit 2 cannot skip at runtime, so the decision is made in the constructor.</summary>
+/// <summary>Skips the whole test, decided once when the attribute is built.</summary>
 public sealed class RequiresKeychainFactAttribute : FactAttribute
 {
-    public RequiresKeychainFactAttribute()
+    public RequiresKeychainFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (!OperatingSystem.IsMacOS())
             Skip = "the keychain store is macOS only";

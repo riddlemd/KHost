@@ -98,6 +98,10 @@ internal static class KHostTestDefaults
         // testing venues registers its own.
         context.Services.AddSingleton(Substitute.For<IVenuesService>());
 
+        // The real per-window share of the selected venue's reading, over whichever venues service
+        // the fixture registers.
+        context.Services.AddScoped<SelectedVenueChanges>();
+
         // No media provider loaded: Edit Venue's Default search mode lists only "Remember". A fixture
         // testing search registers its own.
         var search = Substitute.For<IMediaSearchService>();
@@ -122,6 +126,9 @@ internal static class KHostTestDefaults
 
         // The real clock, as the host registers it; a fixture timing something registers a fake after this.
         context.Services.AddSingleton(TimeProvider.System);
+
+        // The real shared queue read, over whatever IPerformanceService the fixture registers.
+        context.Services.AddScoped<KHost.UserInterface.Services.IQueuedPerformances, KHost.UserInterface.Services.QueuedPerformances>();
 
         return services;
     }

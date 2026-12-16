@@ -14,12 +14,16 @@ internal sealed class ScreenIpcController : IAsyncDisposable
     // Serialized so a load settles before a following Play, rather than racing on the page.
     private readonly SemaphoreSlim _commandGate = new(1, 1);
 
+    /// <summary>Set as the screen closes; see <see cref="OnCommandReceived"/>.</summary>
+    private bool _disposed;
+
     /// <summary>Long enough to ride out the first couple of automatic reconnect attempts.</summary>
     /// <remarks>Those recover in seconds; blanking on every blip is worse than a short wait.</remarks>
     private static readonly TimeSpan HostLostGrace = TimeSpan.FromSeconds(5);
 
     private readonly Lock _hostLostLock = new();
     private Timer? _hostLostTimer;
+    private long _hostLostCountdown;
     private bool _hostLost;
 
     /// <summary>The page says a song or a bed ended once, and the host advances on nothing else. An
@@ -110,16 +114,33 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         lock (_hostLostLock)
         {
             _hostLostTimer?.Dispose();
-            _hostLostTimer = new Timer(_ => SetHostLost(true), null, HostLostGrace, Timeout.InfiniteTimeSpan);
+            var countdown = ++_hostLostCountdown;
+            _hostLostTimer = new Timer(_ => HostLostCountdownElapsed(countdown), null, HostLostGrace, Timeout.InfiniteTimeSpan);
         }
     }
 
+    /// <summary>The countdown now running, so a tick can tell whether it is still the current one.</summary>
+    internal long HostLostCountdown
+    {
+        get { lock (_hostLostLock) return _hostLostCountdown; }
+    }
+
+    /// <summary>A countdown ran out. Disposing a timer does not stop a tick it has already
+    /// dispatched, so one that lands after the link came back (or after a newer countdown began)
+    /// does nothing.</summary>
+    internal void HostLostCountdownElapsed(long countdown) => SetHostLost(true, countdown);
+
     /// <summary>The host is this screen's clock and its only stop button.</summary>
     /// <remarks>Losing it pauses the song rather than leaving it running where nobody can reach it.</remarks>
-    private void SetHostLost(bool lost)
+    /// <param name="countdown">Set when a countdown's tick asks: it acts only if still current.</param>
+    private void SetHostLost(bool lost, long? countdown = null)
     {
         lock (_hostLostLock)
         {
+            if (countdown is { } asked && asked != _hostLostCountdown) return;
+
+            // Any decision retires the countdown in flight.
+            _hostLostCountdown++;
             _hostLostTimer?.Dispose();
             _hostLostTimer = null;
 
@@ -135,8 +156,19 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         await _commandGate.WaitAsync();
         try
         {
+            // The window has closed: a command that waited out the close has nothing left to drive.
+            if (Volatile.Read(ref _disposed))
+            {
+                _logger.LogDebug("{Type} arrived as the screen closed; dropped", e.Command.GetType().Name);
+                return;
+            }
+
             _logger.LogInformation("Command received: {CommandType}", e.Command.GetType().Name);
             await ExecuteCommandAsync(e.Command);
+        }
+        catch (ObjectDisposedException ex) when (Volatile.Read(ref _disposed))
+        {
+            _logger.LogDebug(ex, "{Type} was cut short by the screen closing", e.Command.GetType().Name);
         }
         catch (Exception ex) { _logger.LogError(ex, "Error executing {Type}", e.Command.GetType().Name); }
         finally { _commandGate.Release(); }
@@ -323,6 +355,66 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         return false;
     }
 
+    /// <summary>Ticks of the 1 s report without a page sample before the page counts as silent.</summary>
+    private const int SilentPageTicks = 3;
+
+    // Touched only by the 1 s report, whose ticks run one after another.
+    private long _pageReportsAtLastTick;
+    private int _silentTicks;
+
+    /// <summary>The 1 s report: the page's latest sample, sent only when the page has reported since
+    /// the last tick. A page that has gone silent (its renderer crashed or hung) would otherwise have
+    /// its last sample repeated, which the host works forward as a song still playing.</summary>
+    public async Task SendPeriodicStateAsync()
+    {
+        var reports = _player.PageReports;
+
+        if (reports == _pageReportsAtLastTick)
+        {
+            if (++_silentTicks == SilentPageTicks)
+                _logger.LogWarning(
+                    "The screen page has sent no playback report for {Seconds}s (crashed, hung or hidden); its last one is not repeated to the host",
+                    SilentPageTicks);
+            return;
+        }
+
+        if (_silentTicks >= SilentPageTicks)
+            _logger.LogInformation("The screen page is reporting again");
+
+        _silentTicks = 0;
+        _pageReportsAtLastTick = reports;
+        await SendCurrentStateAsync();
+    }
+
+    /// <summary>The page loaded again (a reload, or brought back after its renderer died) and holds
+    /// nothing that was drawn on it, so the host is asked to draw everything again.</summary>
+    /// <remarks>Detached by its caller, so nothing may escape.</remarks>
+    public async Task RedrawPageAsync()
+    {
+        // The new page plays nothing until the host says so; the old page's last sample is not its.
+        _player.ForgetPageState();
+
+        bool lost;
+        lock (_hostLostLock) lost = _hostLost;
+
+        // Nothing to register on; the host draws everything when the link comes back.
+        if (lost)
+        {
+            _player.SetHostLost(true);
+            return;
+        }
+
+        try
+        {
+            if (!await _client.RegisterAgainAsync())
+                _logger.LogInformation("The host draws the page again once the link to it is back");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not ask the host to draw the page again");
+        }
+    }
+
     public async Task SendCurrentStateAsync()
     {
         var state = CurrentState(hasEnded: false);
@@ -352,6 +444,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        Volatile.Write(ref _disposed, true);
         _client.CommandReceived -= OnCommandReceived;
         _client.StateChanged -= OnClientStateChanged;
 
@@ -365,7 +458,10 @@ internal sealed class ScreenIpcController : IAsyncDisposable
         _player.BackgroundEnded -= OnBackgroundEnded;
         await _client.DisconnectAsync();
         if (_client is IAsyncDisposable disposable) await disposable.DisposeAsync();
-        _commandGate.Dispose();
+        // _commandGate is left undisposed on purpose: a command still inside it, or queued behind
+        // it, releases it after this, and an async void throwing ObjectDisposedException ends the
+        // process instead of letting it exit cleanly. A SemaphoreSlim whose wait handle is never
+        // read holds nothing that needs disposing.
         _pendingGate.Dispose();
     }
 }

@@ -16,6 +16,8 @@ public partial class SongControls : IDisposable
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private IVenuesService Venues { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private SelectedVenueChanges VenueChanges { get; set; } = default!;
+    [Inject] private ILogger<SongControls> Logger { get; set; } = default!;
     [Inject] private IShortPlayback ShortPlayback { get; set; } = default!;
     [Inject] private ISongVolumeControl SongVolume { get; set; } = default!;
 
@@ -57,17 +59,17 @@ public partial class SongControls : IDisposable
         _subscriptions.Add(Broker.Subscribe<ShortPlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
 
         // Another venue or host picked, or a venue saved (Edit Venue): its shape from now on.
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => InvokeAsync(async () =>
+        _subscriptions.Add(VenueChanges.Subscribe(venue => InvokeAsync(() =>
         {
-            await ReadStyleAsync();
+            ShowStyle(venue);
             StateHasChanged();
-        })));
+        }).LogFailures(Logger)));
 
-        await ReadStyleAsync();
+        ShowStyle(await Venues.ReadSelectedVenueAsync());
     }
 
-    private async Task ReadStyleAsync()
-        => _style = (await Venues.ReadSelectedVenueAsync())?.Settings.SongControlStyle ?? SongControlStyle.Sliders;
+    private void ShowStyle(Venue? venue)
+        => _style = venue?.Settings.SongControlStyle ?? SongControlStyle.Sliders;
 
     private void SyncFromService()
     {

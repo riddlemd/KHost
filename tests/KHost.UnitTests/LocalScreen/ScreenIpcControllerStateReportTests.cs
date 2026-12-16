@@ -66,4 +66,38 @@ public class ScreenIpcControllerStateReportTests : IAsyncDisposable
 
         Assert.Empty(_sentToHost);
     }
+
+    private void PageReports(double position, bool playing)
+        => _player.HandleBrowserMessage(
+            $$"""{"type":"state","position":{{position}},"playing":{{(playing ? "true" : "false")}},"sampledAtEpochMs":{{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}}}""");
+
+    /// <summary>The page reports four times a second. One that has gone silent (its renderer crashed
+    /// or hung) used to have its last "playing" sample repeated every second, which the host works
+    /// forward as a song still playing over a dead screen.</summary>
+    [Fact]
+    public async Task ThePeriodicReport_DoesNotRepeatTheLastSampleOfASilentPage()
+    {
+        PageReports(10, playing: true);
+        await _controller.SendPeriodicStateAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        for (var tick = 0; tick < 5; tick++)
+            await _controller.SendPeriodicStateAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        var sent = Assert.IsType<ScreenPlaybackState>(Assert.Single(_sentToHost));
+        Assert.True(sent.IsPlaying);
+        Assert.Equal(TimeSpan.FromSeconds(10), sent.Position);
+    }
+
+    [Fact]
+    public async Task ThePeriodicReport_SendsThePagesNextSampleOnceItSpeaksAgain()
+    {
+        PageReports(10, playing: true);
+        await _controller.SendPeriodicStateAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await _controller.SendPeriodicStateAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        PageReports(0, playing: false);
+        await _controller.SendPeriodicStateAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal([true, false], _sentToHost.Cast<ScreenPlaybackState>().Select(s => s.IsPlaying));
+    }
 }

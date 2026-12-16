@@ -6,87 +6,55 @@
 
 <PageTitle>KHost: Manage Tips</PageTitle>
 
-<div class="kh-app__body">
-    <div class="kh-settings-page">
-        <div class="kh-card">
-            <div class="kh-card__header">
-                <span class="kh-card__title"><Icon Name="coin" /> Tips Manager</span>
-                <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
-                    <Icon Name="plus-lg" /> Add Tip
-                </button>
-            </div>
-            <div class="kh-card__body">
-                <form class="kh-panel__form-row" @onsubmit:preventDefault>
-                    <input type="text" class="kh-form-control kh-panel__form-grow" placeholder="Search tips by notes..."
-                            autocomplete="off" @bind="_search.Query" @bind:event="oninput" @onchange="_search.SearchChangedAsync" />
-                </form>
-            </div>
-            <div class="kh-card__body">
-                @if (_search.Result?.Items.Count == 0)
+<ManagerPage Search="_search" Title="Tips Manager" TitleIcon="coin"
+             SearchPlaceholder="Search tips by notes..."
+             EmptyIcon="coin" EmptyText="No tips recorded yet. Add one using the button above to get started."
+             NoMatchText="No tips match your search.">
+    <HeaderActions>
+        <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
+            <Icon Name="plus-lg" /> Add Tip
+        </button>
+    </HeaderActions>
+    <Table>
+        <table class="kh-table">
+            <thead>
+                <tr>
+                    <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("createdDate")'>
+                        Date @if (_search.SortColumn == "createdDate") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
+                    </th>
+                    <th>Singer</th>
+                    <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("amount")'>
+                        Amount @if (_search.SortColumn == "amount") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
+                    </th>
+                    <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("paymentMethod")'>
+                        Payment Method @if (_search.SortColumn == "paymentMethod") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
+                    </th>
+                    <th>Venue</th>
+                    <th>Notes</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var tip in _search.Result!.Items)
                 {
-                    <div class="kh-panel--empty kh-panel--empty-lg">
-                        @if (string.IsNullOrWhiteSpace(_search.Query))
-                        {
-                            <Icon Name="coin" />
-                            <span>No tips recorded yet. Add one using the button above to get started.</span>
-                        }
-                        else
-                        {
-                            <Icon Name="search" />
-                            <span>No tips match your search.</span>
-                        }
-                    </div>
+                    <tr>
+                        <td>@tip.CreatedDate.ToLocalTime().ToString("MM/dd/yyyy HH:mm")</td>
+                        <td>@GetSingerName(tip.UserId)</td>
+                        <td>@tip.AmountInCents.CentsToCurrencyString()</td>
+                        <td>@tip.PaymentMethod</td>
+                        <td>@GetVenueName(tip.VenueId)</td>
+                        <td class="kh-table__cell--fill">@tip.Notes</td>
+                        <td class="kh-table__cell--actions">
+                            <button class="kh-tips-manager__edit-btn kh-button--icon-minimal" @onclick="() => OpenEditDialogAsync(tip)" type="button">
+                                <Icon Name="pencil" />
+                            </button>
+                            <button class="kh-tips-manager__delete-btn kh-button--icon-minimal" @onclick="@(async () => await StartDeleteAsync(tip))" type="button">
+                                <Icon Name="trash" />
+                            </button>
+                        </td>
+                    </tr>
                 }
-                else
-                {
-                    <table class="kh-table">
-                        <thead>
-                            <tr>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("createdDate")'>
-                                    Date @if (_search.SortColumn == "createdDate") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
-                                </th>
-                                <th>Singer</th>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("amount")'>
-                                    Amount @if (_search.SortColumn == "amount") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
-                                </th>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("paymentMethod")'>
-                                    Payment Method @if (_search.SortColumn == "paymentMethod") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
-                                </th>
-                                <th>Venue</th>
-                                <th>Notes</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var tip in _search.Result!.Items)
-                            {
-                                <tr>
-                                    <td>@tip.CreatedDate.ToLocalTime().ToString("MM/dd/yyyy HH:mm")</td>
-                                    <td>@GetSingerName(tip.UserId)</td>
-                                    <td>@tip.AmountInCents.CentsToCurrencyString()</td>
-                                    <td>@tip.PaymentMethod</td>
-                                    <td>@GetVenueName(tip.VenueId)</td>
-                                    <td class="kh-table__cell--fill">@tip.Notes</td>
-                                    <td class="kh-table__cell--actions">
-                                        <button class="kh-tips-manager__edit-btn kh-button--icon-minimal" @onclick="() => OpenEditDialogAsync(tip)" type="button">
-                                            <Icon Name="pencil" />
-                                        </button>
-                                        <button class="kh-tips-manager__delete-btn kh-button--icon-minimal" @onclick="@(async () => await StartDeleteAsync(tip))" type="button">
-                                            <Icon Name="trash" />
-                                        </button>
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-
-                    <Pagination
-                        CurrentPage="_search.Page"
-                        TotalPages="@(_search.Result?.TotalPages ?? 0)"
-                        OnPreviousPage="_search.PreviousAsync"
-                        OnNextPage="_search.NextAsync" />
-                }
-            </div>
-        </div>
-    </div>
-</div>
+            </tbody>
+        </table>
+    </Table>
+</ManagerPage>

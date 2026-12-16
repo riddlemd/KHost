@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using KHost.IPC.SignalR.Contracts;
+using KHost.Secrets;
 using Microsoft.Extensions.Logging;
 using KHost.Common.Storage;
 
@@ -39,7 +40,7 @@ public sealed class FileScreenKeyStore : IScreenKeyStore
         var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
-            using (var file = CreateOwnerOnly(temporary))
+            using (var file = OwnerOnlyFiles.Create(temporary))
                 file.Write(Encoding.ASCII.GetBytes(Convert.ToBase64String(RandomNumberGenerator.GetBytes(KeyBytes))));
 
             File.Move(temporary, path, overwrite: true);
@@ -80,14 +81,6 @@ public sealed class FileScreenKeyStore : IScreenKeyStore
         {
             _logger.LogWarning(ex, "Could not remove screen key for '{ScreenId}'", screenId);
         }
-    }
-
-    private static FileStream CreateOwnerOnly(string path)
-    {
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-
-        return new FileStream(path, options);
     }
 
     private string PathFor(string screenId)

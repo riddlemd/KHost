@@ -27,6 +27,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
     [Inject] private ITimedLyricsService LyricsService { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
+    [Inject] private SelectedVenueChanges VenueChanges { get; set; } = default!;
     [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
     [Inject] private KHost.Domain.Services.ShortMode.IShortPlayback ShortPlayback { get; set; } = default!;
 
@@ -145,8 +146,12 @@ public partial class NowPlayingPanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<SingerQueueChanged>(_ => RequestPlayNext()));
         _subscriptions.Add(Broker.Subscribe<PerformancesChanged>(_ => RequestPlayNext()));
         _subscriptions.Add(Broker.Subscribe<MediaLibraryChanged>(_ => RequestPlayNext()));
-        // Skip's distance is the venue's.
-        _subscriptions.Add(Broker.Subscribe<SelectedVenueChanged>(_ => RequestPlayNext()));
+        // Skip's distance is the venue's; who is next is not.
+        _subscriptions.Add(VenueChanges.Subscribe(venue => InvokeAsync(() =>
+        {
+            _skipPlaces = venue?.Settings.SkipSingerPlaces ?? 0;
+            StateHasChanged();
+        }).LogFailures(Logger)));
 
         // The card can come down without this panel's button: another circuit, or the screen
         // drawing over it.
@@ -312,7 +317,12 @@ public partial class NowPlayingPanel : IAsyncDisposable
         TimedLyrics? lyrics;
         try { lyrics = await LyricsService.GetTimedLyricsAsync(media.FilePath); }
         // Nothing awaits this; a failure only costs the lanes, and the plain bar still seeks.
-        catch (Exception) { return; }
+        catch (Exception ex)
+        {
+            if (ex is not OperationCanceledException)
+                Logger.LogWarning(ex, "The lyric lanes for {FilePath} could not be read", media.FilePath);
+            return;
+        }
 
         // A newer song may have started while this one was being read.
         if (_lanesMediaId != media.Id) return;

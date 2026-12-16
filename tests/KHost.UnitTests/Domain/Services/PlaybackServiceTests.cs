@@ -419,6 +419,215 @@ public class PlaybackServiceTests : IDisposable
         Assert.Same(next, _service.CurrentPerformance);
     }
 
+    /// <summary>A step before the song reaches the screen that never answers (ffprobe on a share that
+    /// stopped answering, a plugin's play check, a lyric provider) fails that one song with an error
+    /// naming the song and the step, leaves nothing loaded, and the next song still loads and plays.</summary>
+    [Theory]
+    [InlineData("gate", "the plugin's play check")]
+    [InlineData("tracks", "the audio tracks check")]
+    [InlineData("lyrics", "the lyrics")]
+    [InlineData("plan", "the short version plan")]
+    [InlineData("display", "the screen")]
+    public async Task LoadAsync_APreLoadStepThatNeverAnswers_FailsThatSongAndTheNextOneStillPlays(string step, string named)
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<T> Never<T>() { reached.TrySetResult(); return new TaskCompletionSource<T>().Task; }
+
+        var (performance, media) = step == "plan" ? ShortTurn() : CreatePerformance();
+        media.Title = "Total Eclipse";
+        switch (step)
+        {
+            case "gate":
+                _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<PlaybackGateResult>());
+                break;
+            case "tracks":
+                _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<IReadOnlyList<AudioTrack>>());
+                break;
+            case "lyrics":
+                _venue!.Settings.OutroStopSeconds = 3;
+                _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<TimedLyrics?>());
+                break;
+            case "plan":
+                _shortPlans.ReadForAsync(Arg.Any<Media>(), Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => Never<ShortPlan?>());
+                break;
+            case "display":
+                ConnectScreens(0);
+                _display.ConnectedDeviceId.Returns("Living Room TV");
+                _display.LoadAsync(Arg.Any<DisplayLoad>(), Arg.Any<CancellationToken>())
+                    .Returns(_ => (Task)Never<bool>());
+                break;
+        }
+
+        var load = _service.LoadAsync(performance, media);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("KH-LOAD-TIMEOUT", error.ReferenceCode);
+        Assert.Equal($"Couldn't load “Total Eclipse”: {named} didn't answer within 30 seconds.", error.WhatHappened);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.True(_logger.HasEntry(LogLevel.Warning, "Total Eclipse"));
+
+        // Everything answers again, as it would for the next song.
+        _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>()).Returns(PlaybackGateResult.Ok);
+        _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((IReadOnlyList<AudioTrack>)[]);
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TimedLyrics?)null);
+        _shortPlans.ReadForAsync(Arg.Any<Media>(), Arg.Any<IReadOnlyList<StemSource>>(), Arg.Any<CancellationToken>()).Returns((ShortPlan?)null);
+        _display.LoadAsync(Arg.Any<DisplayLoad>(), Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+
+        var (next, nextMedia) = CreateNextPerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>The pre-load steps share one budget, not one each: two steps that each take most of
+    /// it fail the load on the second, which the error names, as soon as the budget runs out.</summary>
+    [Fact]
+    public async Task LoadAsync_TwoSlowPreLoadSteps_ShareOneBudgetAndTheSecondIsNamed()
+    {
+        var (gateReached, answerGate, tracksReached, _) = SlowGateAndTracks();
+        var (performance, media) = CreatePerformance();
+        media.Title = "Total Eclipse";
+
+        var load = _service.LoadAsync(performance, media);
+        await gateReached.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout * 0.6);
+        answerGate();
+        await tracksReached.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout * 0.4 + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => load.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("KH-LOAD-TIMEOUT", error.ReferenceCode);
+        Assert.Equal("Couldn't load “Total Eclipse”: the audio tracks check didn't answer within 30 seconds.", error.WhatHappened);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+
+        // Undone like any failed load, so the next song still loads and plays.
+        _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((IReadOnlyList<AudioTrack>)[]);
+        var (next, nextMedia) = CreateNextPerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>Slow steps that together stay inside the budget still load, and every load starts
+    /// with the whole budget again rather than what the last one left.</summary>
+    [Fact]
+    public async Task LoadAsync_SlowStepsInsideTheBudget_LoadAndTheNextLoadGetsAFreshBudget()
+    {
+        for (var turn = 0; turn < 2; turn++)
+        {
+            var (gateReached, answerGate, tracksReached, answerTracks) = SlowGateAndTracks();
+            var (performance, media) = turn == 0 ? CreatePerformance() : CreateNextPerformance();
+
+            var load = _service.LoadAsync(performance, media);
+            await gateReached.WaitAsync(TimeSpan.FromSeconds(5));
+            _clock.Advance(PlaybackService.PreLoadTimeout * 0.6);
+            answerGate();
+            await tracksReached.WaitAsync(TimeSpan.FromSeconds(5));
+            _clock.Advance(PlaybackService.PreLoadTimeout * 0.3);
+            answerTracks();
+
+            await load.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Same(performance, _service.CurrentPerformance);
+        }
+    }
+
+    /// <summary>The plugin's play check and the audio tracks check, each held until the test answers it.</summary>
+    private (Task GateReached, Action AnswerGate, Task TracksReached, Action AnswerTracks) SlowGateAndTracks()
+    {
+        var gateReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource<PlaybackGateResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tracksReached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tracks = new TaskCompletionSource<IReadOnlyList<AudioTrack>>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { gateReached.TrySetResult(); return gate.Task; });
+        _audioTracks.ReadTracksAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { tracksReached.TrySetResult(); return tracks.Task; });
+
+        return (gateReached.Task, () => gate.SetResult(PlaybackGateResult.Ok),
+            tracksReached.Task, () => tracks.SetResult([]));
+    }
+
+    /// <summary>An ad's load onto the screen has a budget of its own, so a display that never answers
+    /// fails the ad rather than holding the next song behind it.</summary>
+    [Fact]
+    public async Task PlayAdAsync_TheScreenNeverAnswersTheLoad_FailsTheAdWithinTheBudget()
+    {
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConnectScreens(0);
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        _display.LoadAsync(Arg.Any<DisplayLoad>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { reached.TrySetResult(); return new TaskCompletionSource().Task; });
+
+        var ad = _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(), Duration = TimeSpan.FromSeconds(30) });
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => ad.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("Couldn't load “Happy Hour”: the screen didn't answer within 30 seconds.", error.WhatHappened);
+        Assert.False(_service.IsPlayingAd);
+    }
+
+    /// <summary>Through the console's own start (Play Next, a singer's play button): the host sees
+    /// the error, and the next press is not ignored as "still starting".</summary>
+    [Fact]
+    public async Task ConsoleStart_ThePreLoadTimesOut_ShowsTheErrorAndTheNextPressStillPlays()
+    {
+        var dialogs = Substitute.For<KHost.UserInterface.Services.IDialogService>();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _venue!.Settings.OutroStopSeconds = 3;
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ => { reached.TrySetResult(); return new TaskCompletionSource<TimedLyrics?>().Task; });
+        var (performance, media) = CreatePerformance();
+
+        var start = KHost.UserInterface.Services.PlaybackStarts.LoadAndPlayAsync(
+            _service, dialogs, performance, media, () => Task.CompletedTask, NullLogger.Instance);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        _clock.Advance(PlaybackService.PreLoadTimeout + TimeSpan.FromSeconds(1));
+        await start.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await dialogs.Received(1).ShowErrorAsync(
+            Arg.Is<KHostException>(e => e.ReferenceCode == "KH-LOAD-TIMEOUT"),
+            Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>());
+
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TimedLyrics?)null);
+        var (next, nextMedia) = CreateNextPerformance();
+        await KHost.UserInterface.Services.PlaybackStarts.LoadAndPlayAsync(
+            _service, dialogs, next, nextMedia, () => Task.CompletedTask, NullLogger.Instance)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+    }
+
+    /// <summary>A song that simply has no timed words (MP3+G, a video) is not a step that failed to
+    /// answer: with the outro stop on it still loads and plays, and runs its outro out.</summary>
+    [Fact]
+    public async Task LoadAsync_ASongWithNoTimedLyrics_StillPlaysWithTheOutroStopOn()
+    {
+        var service = MakeService(TimeSpan.Zero, outroStopSeconds: 3);
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromSeconds(60);
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TimedLyrics?)null);
+
+        await service.LoadAsync(performance, media).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await PlayToAsync(service, TimeSpan.FromSeconds(30)).WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(performance, service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Playing, service.State);
+    }
+
     [Fact]
     public async Task LoadAsync_AfterAFailedLoad_TheNextLoadStillWorks()
     {
@@ -3484,6 +3693,257 @@ public class PlaybackServiceTests : IDisposable
         await stop;
     }
 
+    // --- a screen that goes silent mid-song ---
+
+    /// <summary>Moves the host's clock on by <paramref name="by"/>, the screen reporting the song
+    /// playing at each second when <paramref name="screenReports"/> is set, and runs a tick after each.</summary>
+    /// <remarks>The clock's own timer ticks inside each advance, before that second's report, so a
+    /// quiet stretch of N seconds here reaches N + 1 seconds without a report.</remarks>
+    private async Task RunSongAsync(TimeSpan by, bool screenReports, PlaybackService? service = null)
+    {
+        service ??= _service;
+        for (var elapsed = TimeSpan.Zero; elapsed < by; elapsed += TimeSpan.FromSeconds(1))
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            if (screenReports) RaiseScreenReport(position: service.Position);
+            await service.TickAsync();
+        }
+
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    private void AssertNotStoppedForSilence(Performance performance)
+    {
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        Assert.Same(performance, _service.CurrentPerformance);
+        _flash.DidNotReceive().Show(Arg.Is<string>(s => s.Contains("Lost the screen")), Arg.Any<FlashType>());
+    }
+
+    /// <summary>A normal night: the screen reports every second through a long song, which plays on.</summary>
+    [Fact]
+    public async Task ScreenSilence_AScreenReportingEverySecond_NeverStopsALongSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+
+        await RunSongAsync(TimeSpan.FromMinutes(10), screenReports: true);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A screen page that died stops reporting; the song is stopped the way Stop does it
+    /// (dequeued, break music back), the host is told, and it is not started again.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenStopsReporting_StopsTheSongAfterTheLimit()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        var ended = 0;
+        _service.PerformanceEnded += (_, _) => ended++;
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: true);
+
+        _clock.Advance(PlaybackService.SilentScreenLimit - TimeSpan.FromSeconds(0.5));
+        await _service.TickAsync();
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        AssertNotStoppedForSilence(performance);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await _service.TickAsync();
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(1, ended);
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+        await _breakMusic.Received().RestoreAsync(Arg.Any<CancellationToken>());
+        _flash.Received(1).Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+        Assert.True(_logger.HasEntry(LogLevel.Warning, "no playback report"));
+
+        // Never brought back: a screen reporting again later finds nothing to resume.
+        RaiseScreenReport(position: TimeSpan.FromSeconds(40));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+        Assert.Null(_service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+    }
+
+    /// <summary>A paused song has nothing for the screen to report; neither the pause nor the first
+    /// seconds after Play again count as silence.</summary>
+    [Fact]
+    public async Task ScreenSilence_APause_DoesNotStopTheSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+
+        await _service.PauseAsync();
+        await RunSongAsync(TimeSpan.FromMinutes(2), screenReports: false);
+        Assert.Equal(PlaybackState.Paused, _service.State);
+
+        await _service.PlayAsync();
+        await RunSongAsync(PlaybackService.SilentScreenLimit - TimeSpan.FromSeconds(2), screenReports: false);
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: true);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A page that reloads (a crash brought back) is quiet for a few seconds; reporting again
+    /// inside the limit keeps the song.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenReportsAgainBeforeTheLimit_KeepsTheSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+
+        for (var gap = 0; gap < 3; gap++)
+        {
+            await RunSongAsync(PlaybackService.SilentScreenLimit - TimeSpan.FromSeconds(2), screenReports: false);
+            await RunSongAsync(TimeSpan.FromSeconds(2), screenReports: true);
+        }
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>The screen holding the song before its first words reports the hold every second:
+    /// that is the page alive, not silence.</summary>
+    [Fact]
+    public async Task ScreenSilence_ALongLeadInHold_DoesNotStopTheSong()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+
+        for (var second = 0; second < 20; second++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            RaiseScreenReport(isHolding: true);
+            await _service.TickAsync();
+        }
+        await ConclusionsAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A page that dies while holding the lead-in goes quiet like any other, and the song stops.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenGoesQuietDuringTheLeadInHold_StopsTheSong()
+    {
+        await PlayingAsync(TimeSpan.FromHours(1));
+        for (var second = 0; second < 3; second++)
+        {
+            _clock.Advance(TimeSpan.FromSeconds(1));
+            RaiseScreenReport(isHolding: true);
+            await _service.TickAsync();
+        }
+
+        await RunSongAsync(PlaybackService.SilentScreenLimit + TimeSpan.FromSeconds(1), screenReports: false);
+
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        _flash.Received(1).Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+    }
+
+    /// <summary>Ticks landing before the stop has run (it runs off the tick) stop the song once and
+    /// tell the host once.</summary>
+    [Fact]
+    public async Task ScreenSilence_TicksBeforeTheStopRuns_StopTheSongOnce()
+    {
+        await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+        var held = new List<Func<Task>>();
+        _service.DeferConclusion = work => { lock (held) held.Add(work); };
+
+        for (var tick = 0; tick < 4; tick++)
+        {
+            _clock.Advance(PlaybackService.SilentScreenLimit);
+            await _service.TickAsync();
+        }
+
+        Func<Task>[] stops;
+        lock (held) stops = [.. held];
+        Assert.Single(stops);
+        _flash.Received(1).Show("Lost the screen, so the song was stopped.", FlashType.Warning);
+        await stops[0]().WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+    }
+
+    /// <summary>After Play the screen has the start wait's own limit to answer, not this one.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheScreenSlowToAnswerPlay_IsLeftToTheStartWait()
+    {
+        var service = MakeService(TimeSpan.Zero, displayStartTimeout: TimeSpan.FromSeconds(15));
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromHours(1);
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true, service);
+
+        await service.PauseAsync();
+        await service.PlayAsync();
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: false, service);
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true, service);
+
+        Assert.Equal(PlaybackState.Playing, service.State);
+        Assert.Same(performance, service.CurrentPerformance);
+        service.Dispose();
+    }
+
+    /// <summary>Each song is watched only once its own screen has reported on it: what the last song's
+    /// screen said carries nothing over.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheNextSong_StartsUnwatched()
+    {
+        await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+        await _service.StopAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        var (next, nextMedia) = CreateNextPerformance();
+        nextMedia.Duration = TimeSpan.FromHours(1);
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: false);
+
+        AssertNotStoppedForSilence(next);
+    }
+
+    /// <summary>A song moved from the screen to a receiver mid-song is no longer watched, though the
+    /// screen had been reporting on it.</summary>
+    [Fact]
+    public async Task ScreenSilence_TheSongMovesToAReceiver_IsNoLongerWatched()
+    {
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+        await RunSongAsync(TimeSpan.FromSeconds(10), screenReports: true);
+
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        ConnectScreens(0);
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: false);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>A receiver reports only when its player changes, never every second, so it is not
+    /// watched: a song on it plays on through a long quiet stretch.</summary>
+    [Fact]
+    public async Task ScreenSilence_AReceiverThatGoesQuiet_IsNotWatched()
+    {
+        ConnectScreens(0);
+        _display.ConnectedDeviceId.Returns("Living Room TV");
+        var (performance, _) = await PlayingAsync(TimeSpan.FromHours(1));
+
+        _display.PlaybackStatusChanged += Raise.Event<EventHandler<DisplayPlaybackStatus>>(_display,
+            new DisplayPlaybackStatus { Position = TimeSpan.FromSeconds(1), IsPlaying = true, SampledAtUtc = Now });
+        await RunSongAsync(TimeSpan.FromSeconds(30), screenReports: false);
+
+        AssertNotStoppedForSilence(performance);
+    }
+
+    /// <summary>An ad is nobody's song: one whose screen goes quiet runs out on the clock as before.</summary>
+    [Fact]
+    public async Task ScreenSilence_AnAdOnAQuietScreen_IsNotStopped()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Visual = CreateAd(TimeSpan.FromMinutes(1)), Duration = TimeSpan.FromMinutes(1) });
+        RaiseScreenReport(position: TimeSpan.FromSeconds(1));
+
+        await RunSongAsync(TimeSpan.FromSeconds(20), screenReports: false);
+
+        Assert.True(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        _flash.DidNotReceive().Show(Arg.Is<string>(s => s.Contains("Lost the screen")), Arg.Any<FlashType>());
+    }
+
     // --- the display's own end, and a lead-in hold ---
 
     /// <summary>A song the screen says it finished, reported well after the play that started it.</summary>
@@ -6416,6 +6876,31 @@ public class PlaybackServiceTests : IDisposable
         await PlayToAsync(service, TimeSpan.FromSeconds(12.9));
         Assert.Equal(PlaybackState.Playing, service.State);
         await PlayToAsync(service, TimeSpan.FromSeconds(13));
+        Assert.Equal(PlaybackState.Stopped, service.State);
+    }
+
+    /// <summary>Switched off, the lyrics offset moved while off, then switched back on: the words are
+    /// read again, so the stop goes by where the room now sees the last word, not where it was.</summary>
+    [Fact]
+    public async Task OutroStop_OffThenOffsetMovedThenOnAgain_GoesByTheNewLastWord()
+    {
+        var service = MakeService(TimeSpan.Zero, outroStopSeconds: 3);
+        var (performance, media) = SongWhoseWordsEndAtTen();
+        await service.LoadAsync(performance, media).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.PlayAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await PlayToAsync(service, TimeSpan.FromSeconds(5)).WaitAsync(TimeSpan.FromSeconds(5));
+
+        await VenueOutroStopAsync(0);
+        _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(WordsEndingAt(12));
+        await _broker.PublishAsync(new TimedLyricsSettingsChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+        await VenueOutroStopAsync(3);
+        await PlayToAsync(service, TimeSpan.FromSeconds(6)).WaitAsync(TimeSpan.FromSeconds(5));
+        await service.LastWordReading.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // The words now end at 12 s, so the stop belongs at 15 s, not at the old 13 s.
+        await PlayToAsync(service, TimeSpan.FromSeconds(14.9)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(PlaybackState.Playing, service.State);
+        await PlayToAsync(service, TimeSpan.FromSeconds(15)).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(PlaybackState.Stopped, service.State);
     }
 

@@ -685,4 +685,149 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         await _venues.Received(1).UpdateAsync(_bar);
         Assert.Equal("{}", (await File.ReadAllTextAsync(OverlayPath)).Replace(" ", "").Replace("\n", "").Replace("\r", ""));
     }
+
+    // --- Night ends at (Show section) ---
+
+    [Fact]
+    public async Task RunAsync_GivesEveryVenueTheCutOffAppSettingsHeld_ThenForgetsIt()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Show": { "NightEndsAt": "06:00" }, "Playback": { "LeadInGraceSeconds": 5 } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(new TimeOnly(6, 0), _bar.Settings.NightEndsAt);
+        Assert.Equal(new TimeOnly(6, 0), _club.Settings.NightEndsAt);
+        await _venues.Received(1).UpdateAsync(_bar);
+        await _venues.Received(1).UpdateAsync(_club);
+
+        Assert.Null(_configuration!["Show:NightEndsAt"]);
+        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+        Assert.DoesNotContain("\"Show\"", await File.ReadAllTextAsync(OverlayPath));
+    }
+
+    /// <summary>Once only: with the key gone, a venue's own later choice is never written over.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnCutOff()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Show": { "NightEndsAt": "06:00" } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.NightEndsAt = new TimeOnly(2, 0);
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(new TimeOnly(2, 0), _bar.Settings.NightEndsAt);
+    }
+
+    /// <summary>4:00 am is what a venue naming no cut-off already counts from, and a hand-edited
+    /// value naming no time read as 4:00 am: neither is written onto a venue.</summary>
+    [Theory]
+    [InlineData("04:00")]
+    [InlineData("late")]
+    public async Task RunAsync_TheDefaultOrAnUnreadableCutOff_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Show": { "NightEndsAt": "{{saved}}" } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_configuration!["Show:NightEndsAt"]);
+    }
+
+    /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheCutOffForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Show": { "NightEndsAt": "06:00" } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        Assert.Contains("06:00", await File.ReadAllTextAsync(OverlayPath));
+    }
+
+    // --- Lyrics offset ---
+
+    [Fact]
+    public async Task RunAsync_GivesEveryVenueTheOffsetAppSettingsHeld_ThenForgetsIt()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LyricsOffsetMilliseconds": -120, "LeadInGraceSeconds": 5 } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(-120, _bar.Settings.LyricsOffsetMilliseconds);
+        Assert.Equal(-120, _club.Settings.LyricsOffsetMilliseconds);
+        await _venues.Received(1).UpdateAsync(_bar);
+        await _venues.Received(1).UpdateAsync(_club);
+
+        Assert.Null(_configuration!["Playback:LyricsOffsetMilliseconds"]);
+        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+    }
+
+    /// <summary>Once only: with the key gone, a venue's own later offset is never written over.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnOffset()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LyricsOffsetMilliseconds": -120 } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.LyricsOffsetMilliseconds = 30;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal(30, _bar.Settings.LyricsOffsetMilliseconds);
+    }
+
+    /// <summary>The offset is held as it was honoured: one past the limit was the limit to every song.</summary>
+    [Fact]
+    public async Task RunAsync_AnOffsetPastTheLimit_IsCarriedAsTheLimit()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LyricsOffsetMilliseconds": 9000 } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal(2000, _bar.Settings.LyricsOffsetMilliseconds);
+    }
+
+    /// <summary>None, or a value naming no number (which read as none), is what a venue already has.</summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("\"soon\"")]
+    public async Task RunAsync_NoOffsetOrAnUnreadableOne_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "LyricsOffsetMilliseconds": {{saved}} } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_configuration!["Playback:LyricsOffsetMilliseconds"]);
+    }
+
+    /// <summary>A venue that will not save leaves the key where it is, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheOffsetForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LyricsOffsetMilliseconds": -120 } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        Assert.Contains("-120", await File.ReadAllTextAsync(OverlayPath));
+    }
+
+    /// <summary>The cut-off and the offset found beside a playback setting reach each venue in one save.</summary>
+    [Fact]
+    public async Task RunAsync_TheCutOffAndOffsetBesideAPlaybackSetting_AreSavedOncePerVenue()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Show": { "NightEndsAt": "06:00" }, "Playback": { "LyricsOffsetMilliseconds": -120, "OutroStopSeconds": 3 } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal((new TimeOnly(6, 0), -120, 3),
+            (_bar.Settings.NightEndsAt, _bar.Settings.LyricsOffsetMilliseconds, _bar.Settings.OutroStopSeconds));
+        await _venues.Received(1).UpdateAsync(_bar);
+        Assert.Equal("{}", (await File.ReadAllTextAsync(OverlayPath)).Replace(" ", "").Replace("\n", "").Replace("\r", ""));
+    }
 }

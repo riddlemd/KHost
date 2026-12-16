@@ -95,7 +95,8 @@ namespace KHost.Domain
 
             serviceCollection.AddHttpClient(PluginInstallerService.HttpClientName, http =>
             {
-                // No overall timeout: it would cap the whole download, not the time between bytes.
+                // No overall timeout: it would cap the whole download. The time between bytes is
+                // limited by DownloadStall as the body is read.
                 http.Timeout = Timeout.InfiniteTimeSpan;
                 http.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent);
             });
@@ -301,7 +302,8 @@ namespace KHost.Domain
         {
             // Before Discover, so a payload staged by the last run is a plugin this one can see. Its own
             // instance: the singleton does not exist yet, and staging keeps no state outside the folder.
-            new PluginStagingArea(PluginPaths.Plugins, PluginPaths.Staging).ApplyPending();
+            var staged = new PluginStagingArea(PluginPaths.Plugins, PluginPaths.Staging).ApplyPending();
+            serviceCollection.AddSingleton(new PluginStagingReport(staged));
 
             var state = PluginLoader.ReadState(PluginPaths.Cache);
             var plugins = PluginLoader.Discover(PluginPaths.Plugins, state);

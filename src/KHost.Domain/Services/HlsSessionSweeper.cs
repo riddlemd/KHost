@@ -12,10 +12,16 @@ internal static class HlsSessionSweeper
     /// still being encoded, whose writes keep the folder's time fresh.</summary>
     internal static readonly TimeSpan UnownedMaxAge = TimeSpan.FromHours(1);
 
+    /// <summary>For a folder whose owner's process number is running: a crash leftover whose number
+    /// another process has since taken, once nothing has written it for this long (a live encode
+    /// keeps the folder's time fresh).</summary>
+    internal static readonly TimeSpan OwnedMaxAge = TimeSpan.FromDays(1);
+
     internal static void WriteOwner(string sessionDirectory)
         => File.WriteAllText(Path.Combine(sessionDirectory, OwnerFileName), Environment.ProcessId.ToString());
 
     /// <summary>Deletes every session folder under <paramref name="root"/> whose owner is not running,
+    /// whose owner's number is running but that has not been written for <see cref="OwnedMaxAge"/>,
     /// or that has no owner and has not been written for <see cref="UnownedMaxAge"/>.</summary>
     /// <returns>The folder names deleted.</returns>
     internal static IReadOnlyList<string> Sweep(string root, DateTime nowUtc, Func<int, bool> isRunning)
@@ -76,8 +82,10 @@ internal static class HlsSessionSweeper
             try { text = File.ReadAllText(owner.FullName); }
             catch (IOException) { return false; }
 
+            // Process numbers are reused (quickly on Windows, and by boot daemons after a restart), so a
+            // running owner keeps its folder only while the folder is still being written.
             if (int.TryParse(text.Trim(), out var processId))
-                return !isRunning(processId);
+                return !isRunning(processId) || nowUtc - folder.LastWriteTimeUtc > OwnedMaxAge;
         }
 
         return nowUtc - folder.LastWriteTimeUtc > UnownedMaxAge;

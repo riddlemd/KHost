@@ -13,6 +13,7 @@ public partial class HomePage : IAsyncDisposable
     [Inject] private IMediaService MediaService { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
+    [Inject] private ILogger<HomePage> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -40,8 +41,14 @@ public partial class HomePage : IAsyncDisposable
 
                 _handle = await _module.InvokeAsync<IJSObjectReference>("init");
             }
-            catch
+            catch (Exception ex) when (ex is JSDisconnectedException or OperationCanceledException)
             {
+                // The page went away before the script arrived; there is nothing to resize.
+            }
+            catch (Exception ex)
+            {
+                // The dashboard works without it, at the panels' default sizes.
+                Logger.LogWarning(ex, "Panel resizing is off: its script could not be loaded");
             }
 
             await InvokeAsync(StateHasChanged);

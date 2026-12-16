@@ -1,4 +1,5 @@
 using KHost.Domain.Services.Messaging;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using KHost.Abstractions.Models.Plugins;
 using KHost.Domain.Services.Plugins;
@@ -49,6 +50,27 @@ public class PluginInitializerTests
         plugin.Context!.AddWarning("installed the slow way");
 
         Assert.Contains("installed the slow way", loaded.Discovered.Warnings);
+    }
+
+    /// <summary>Staging runs before there is a logger, so what it cleared is logged here.</summary>
+    [Fact]
+    public async Task InitializeAsync_LogsWhatStagingClearedAtStart()
+    {
+        var logger = new RecordingLogger();
+        var report = new PluginStagingReport(["Cleared leftover files in the plugins folder 'x' (no manifest) so the plugin could install"]);
+
+        await new PluginInitializer(logger, [], report).InitializeAsync();
+
+        Assert.Equal(["Cleared leftover files in the plugins folder 'x' (no manifest) so the plugin could install"], logger.Lines);
+    }
+
+    private sealed class RecordingLogger : ILogger<PluginInitializer>
+    {
+        public List<string> Lines { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            => Lines.Add(formatter(state, exception));
     }
 
     private static PluginInitializer Initializer(params LoadedPlugin[] plugins)

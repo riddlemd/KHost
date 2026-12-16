@@ -301,6 +301,24 @@ test('venueLogo_Image_IsTheVenuesAndHidesWhenItWillNotLoad', () => {
     assert.equal(draw(null), false);
 });
 
+test('venueLogo_FailedOnce_TheSamePictureSentAgain_IsTriedAgain', () => {
+    const { element, draw } = component('venue-logo', { refresh: () => {} });
+    const url = 'http://127.0.0.1:5251/image/7';
+    let loads = 0;
+    const setAttribute = element.setAttribute.bind(element);
+    element.setAttribute = (name, value) => { if (name === 'src') loads++; setAttribute(name, value); };
+
+    draw({ imageUrl: url });
+    element.dispatch('error');             // one failed load: a share not mounted yet, the host busy
+    assert.equal(element.hidden, true);
+
+    draw({ imageUrl: url });               // the host redraws the venue: same picture, same URL
+    assert.deepEqual([element.hidden, loads, element.getAttribute('src')], [false, 2, url], 'loaded again, not hidden for the night');
+
+    draw({ imageUrl: url });
+    assert.equal(loads, 2, 'a logo that loaded is not fetched again on every redraw');
+});
+
 test('lyricProgress_Component_DrawsTheHostsProgressIntoTheElementTheLayoutGives', () => {
     const dom = createFakeDom();
     const words = dom.element();

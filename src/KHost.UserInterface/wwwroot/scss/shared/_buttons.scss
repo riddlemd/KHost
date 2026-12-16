@@ -94,19 +94,6 @@
             opacity: 0.3;
         }
     }
-    &--icon-sm {
-        width: 26px;
-        height: 26px;
-        padding: 0;
-        flex-shrink: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-
-        i {
-            font-size: 10px;
-        }
-    }
     &--icon-minimal {
         background: none;
         border: none;
@@ -137,20 +124,6 @@
 
     &--off {
         filter: saturate(0);
-    }
-    &--icon-info {
-        background: none;
-        border: none;
-        color: var(--kh-info);
-        padding: 0;
-        width: 26px;
-        height: 26px;
-        flex-shrink: 0;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        transition: color var(--kh-transition);
     }
     &--icon-danger {
         background: none;
@@ -198,9 +171,5 @@
             background: var(--kh-danger-bright);
             border-color: var(--kh-danger);
         }
-    }
-
-    &--back-to-queue {
-        margin-left: auto;
     }
 }

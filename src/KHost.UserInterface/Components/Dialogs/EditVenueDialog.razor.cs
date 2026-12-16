@@ -72,14 +72,16 @@ public partial class EditVenueDialog : IAsyncDisposable
     // With a host picked: how many of the host's own settings each area holds.
     private readonly Dictionary<string, int> _areaCounts = [];
 
+    // settings-search.js lands them: with a search on, an area button goes to that area's matches,
+    // and a jump to a section the search hid clears the search first.
     private async Task ShowAreaAsync(string key)
     {
         _area = key;
-        await JS.InvokeVoidAsync("scrollToTop", $".{_rootClassName}__pane");
+        await JS.InvokeVoidAsync("KHostSettingsSearch.showArea", $".{_rootClassName}__pane", $".kh-venue-area[data-area='{key}']");
     }
 
     private Task JumpToAsync(string section)
-        => JS.InvokeVoidAsync("scrollToStart", "#" + VenueSettingsSection.IdFor(section)).AsTask();
+        => JS.InvokeVoidAsync("KHostSettingsSearch.jumpTo", "#" + VenueSettingsSection.IdFor(section)).AsTask();
 
     private void AreaCountChanged(string key, int count)
     {
@@ -120,7 +122,7 @@ public partial class EditVenueDialog : IAsyncDisposable
             EditContext = new EditContext(_model);
             _overrides = new HostOverrideContext(host.Name, host.Keys, () => _model,
                 Tidied(EditVenueModel.From(WithHostSettings(venue, host), defaults)),
-                () => Tidied(EditVenueModel.From(venue, defaults)), StateHasChanged);
+                () => Tidied(EditVenueModel.From(venue, defaults)), DroppedAsync);
         }
 
         // Read when the dialog opens, not held, since a new playlist would be missing.
@@ -128,6 +130,16 @@ public partial class EditVenueDialog : IAsyncDisposable
     }
 
     protected override void OnInvalidSubmit() => _revealErrors = true;
+
+    /// <summary>After ↩ Venue's: redraw, and when the layout went back to the venue's while the draft
+    /// shows on the room's screen, put the venue's layout there too, as any layout edit would.</summary>
+    private async Task DroppedAsync(string field)
+    {
+        StateHasChanged();
+
+        if (field == nameof(EditVenueModel.Layout) && _showingDraft && Venue is { } venue)
+            await Drafts.ShowAsync(venue.Id, _model.Layout.Copy());
+    }
 
     /// <summary>The split Save's main half (and Enter, and Esc's Save): with a host picked, theirs.</summary>
     protected override Task SaveAsync() => _overrides is null ? SaveVenueAsync(_model) : SaveForHostAsync();

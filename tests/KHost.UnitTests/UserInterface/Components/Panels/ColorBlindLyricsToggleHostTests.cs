@@ -45,6 +45,8 @@ public class ColorBlindLyricsToggleHostTests : BunitContext
         Services.AddSingleton(Substitute.For<IFlashService>());
         Services.AddSingleton<IVenuesService>(venues);
         Services.AddSingleton<IMessageBroker>(_broker);
+        Services.AddScoped<KHost.UserInterface.Services.SelectedVenueChanges>();
+        Services.AddSingleton<IHostsService>(_hosts);
     }
 
     [Fact]

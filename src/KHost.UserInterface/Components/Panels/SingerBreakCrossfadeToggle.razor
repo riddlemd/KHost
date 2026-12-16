@@ -1,9 +1,10 @@
+@inherits VenueShortcutBase
 <button type="button"
         class="kh-button--icon-minimal kh-singer-break-crossfade @(_on ? "kh-singer-break-crossfade--on" : "")"
         title="@Title"
         aria-label="Singer break crossfade"
         aria-pressed="@(_on ? "true" : "false")"
-        disabled="@(_saving || !_hasVenue)"
+        disabled="@(Saving || !HasVenue)"
         @onclick="ToggleAsync">
     @* Volume wedges: the singer's song ramping down (faint) while break music ramps up under it.
        Bootstrap Icons has no crossfade glyph, so it is drawn in the icon font's own 16-unit box. *@

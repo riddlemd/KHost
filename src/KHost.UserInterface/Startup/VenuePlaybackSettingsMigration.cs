@@ -1,7 +1,9 @@
 using System.Globalization;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Chronography;
 using KHost.Common.Media;
+using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Models;
@@ -9,16 +11,18 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Startup;
 
-/// <summary>Gives every venue the App Settings that moved to the venue (stop fade, stop after the last
-/// lyric, the break music fade, default backing vocals volume, color-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
+/// <summary>Gives every venue the App Settings that moved to the venue ("Night ends at", the lyrics
+/// offset, stop fade, stop after the last lyric, the break music fade, default backing vocals volume,
+/// color-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
 /// estimate rounding, the singer changeover modifier and the default search mode), as App Settings
 /// held them, so an install from before the move sounds, looks and works as it always did.</summary>
-/// <remarks>Runs after the venue is restored. Once only: each old key is taken out of App Settings
+/// <remarks>Runs after the venue is restored and before anything counts a night. Once only: each old key is taken out of App Settings
 /// when every venue has its value, so a venue's own later choice is never written over; a venue that
 /// will not save leaves every key for the next start. A value equal to what a venue that never chose
 /// already gets, or one that could not be read, is dropped without touching a venue.</remarks>
 internal sealed class VenuePlaybackSettingsMigration
 {
+    private const string ShowSection = "Show";
     private const string PlaybackSection = "Playback";
     private const string ConsoleSection = "Console";
     private const string SearchSection = "Search";
@@ -28,6 +32,8 @@ internal sealed class VenuePlaybackSettingsMigration
     /// a venue's settings (null when the venue already does what it said).</summary>
     private static readonly IReadOnlyList<(string Section, string Key, Func<string, Action<Venue.VenueSettings>?> Read)> Moved =
     [
+        (ShowSection, "NightEndsAt", ReadNightEndsAt),
+        (PlaybackSection, "LyricsOffsetMilliseconds", ReadLyricsOffset),
         (PlaybackSection, "StopFadeDuration", ReadStopFade),
         (PlaybackSection, "OutroStopSeconds", ReadOutroStop),
         (PlaybackSection, "OutroStopLastSeconds", ReadOutroStopLast),
@@ -82,6 +88,22 @@ internal sealed class VenuePlaybackSettingsMigration
         // Last, so a venue that would not save leaves them for the next start.
         foreach (var moved in saved)
             await _appSettings.RemoveRetiredAsync(moved.Section, moved.Key);
+    }
+
+    // As the clock read it: 4:00 am, or a value naming no time (which read as 4:00 am), is what a venue
+    // naming no cut-off already counts from.
+    private static Action<Venue.VenueSettings>? ReadNightEndsAt(string saved)
+    {
+        var endsAt = ShowNightClock.ReadNightEndsAt(saved);
+        return endsAt == ShowNight.DefaultEndsAt ? null : settings => settings.NightEndsAt = endsAt;
+    }
+
+    // As every song honoured it: one past the limit was the limit; none, or a value naming no number
+    // (which read as none), is what a venue already has.
+    private static Action<Venue.VenueSettings>? ReadLyricsOffset(string saved)
+    {
+        var offset = int.TryParse(saved, out var milliseconds) ? LyricsOffset.ClampMilliseconds(milliseconds) : 0;
+        return offset == 0 ? null : settings => settings.LyricsOffsetMilliseconds = offset;
     }
 
     // As the stop honoured it: a time that reads, held within what is honoured; below zero was no fade.

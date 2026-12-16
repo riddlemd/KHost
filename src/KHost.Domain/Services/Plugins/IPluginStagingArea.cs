@@ -15,9 +15,11 @@ public interface IPluginStagingArea
     /// <summary>Moves staged payloads into <c>plugins/</c>; a failure is set aside, not retried.</summary>
     /// <remarks>Run once at startup, before any plugin is discovered. Removals apply first, so a
     /// removal and a reinstall of one id amount to an update; an install replaces every folder
-    /// carrying its id. Never throws: a failed install is set aside with its reason, and a removal
-    /// that fails is tried again next start.</remarks>
-    void ApplyPending();
+    /// carrying its id, moving them aside first and putting them back if the update can't go in.
+    /// Never throws: a failed install is set aside with its reason, and a removal that fails is
+    /// tried again next start. Returns plain-English notes for the log (it runs before there is a
+    /// logger): leftovers it cleared, copies it put back.</remarks>
+    IReadOnlyList<string> ApplyPending();
 
     /// <summary>Scratch space for one install's download and extraction, on the same volume as
     /// staging so the move into it never crosses a filesystem.</summary>

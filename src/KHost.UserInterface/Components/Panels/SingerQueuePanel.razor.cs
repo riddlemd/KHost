@@ -18,6 +18,8 @@ public partial class SingerQueuePanel : IAsyncDisposable
 {
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
+    // The queue as read once per change for this window, shared with the other panels.
+    [Inject] private IQueuedPerformances QueuedPerformances { get; set; } = default!;
     [Inject] private IShowNightClock ShowNight { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
@@ -358,7 +360,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     private async Task RefreshPerformanceCountsAsync()
     {
-        var queued = await PerformanceService.ReadQueuedAsync();
+        var queued = await QueuedPerformances.ReadAsync();
         var bySinger = queued.GroupBy(p => p.SingerId).ToDictionary(g => g.Key, g => g.ToList());
 
         _performanceCounts.Clear();

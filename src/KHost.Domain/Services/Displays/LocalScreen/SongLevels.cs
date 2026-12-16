@@ -50,7 +50,7 @@ public static class SongLevels
     /// than stretched to full: normalised on its own, a band holding only hiss would draw as loud.</summary>
     internal const double QuietBandDecibels = 40;
 
-    private static readonly byte[] Magic = "KHLV"u8.ToArray();
+    internal static readonly byte[] Magic = "KHLV"u8.ToArray();
 
     /// <summary>Hop between frames, in samples.</summary>
     private static int Hop => SampleRate / FramesPerSecond;
@@ -202,31 +202,6 @@ public static class SongLevels
 
         var steps = Math.Round((decibels - reference + RangeDecibels) * 4);
         return (byte)Math.Clamp(steps, 0, 255);
-    }
-
-    /// <summary>The track's frames as [frame][channel][band] bytes; null for anything that is not one.</summary>
-    public static byte[][][]? Decode(ReadOnlySpan<byte> track)
-    {
-        if (track.Length < HeaderLength || !track[..4].SequenceEqual(Magic) || track[4] != Version) return null;
-
-        int bands = track[6], channels = track[7];
-        var count = BinaryPrimitives.ReadUInt32LittleEndian(track[8..]);
-        if (bands == 0 || channels == 0 || track.Length != HeaderLength + (long)count * bands * channels) return null;
-
-        var frames = new byte[count][][];
-        var at = HeaderLength;
-
-        for (var frame = 0; frame < count; frame++)
-        {
-            frames[frame] = new byte[channels][];
-            for (var channel = 0; channel < channels; channel++)
-            {
-                frames[frame][channel] = track.Slice(at, bands).ToArray();
-                at += bands;
-            }
-        }
-
-        return frames;
     }
 
     /// <summary>Band power per window, a window every <see cref="Hop"/> samples from the first.</summary>

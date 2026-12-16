@@ -281,6 +281,38 @@ public sealed class FFmpegServiceTests : IDisposable
             status.Install.Error);
     }
 
+    private const string WentSilent = "The download from builds.example stopped sending data, so it was stopped. Check this computer is online, then try again.";
+
+    /// <summary>A link that goes silent without closing must not leave the install at "Downloading"
+    /// for ever: the setup screens give no way to cancel it.</summary>
+    [Fact]
+    public async Task InstallAsync_DownloadGoesSilentMidBody_FailsWithAPlainLine()
+    {
+        var zip = Zip(("pkg/bin/ffmpeg", "runs:9.0"), ("pkg/bin/ffprobe", "runs:9.0"));
+        using var service = Service(build: Build(zip), handler: () => new GoesSilentHandler());
+        service.StallTimeout = TimeSpan.FromMilliseconds(200);
+
+        var status = await service.InstallAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(FFmpegInstallState.Failed, status.Install.State);
+        Assert.Equal(WentSilent, status.Install.Error);
+    }
+
+    [Fact]
+    public async Task InstallAsync_AfterADownloadWentSilent_CanBeTriedAgain()
+    {
+        var zip = Zip(("pkg/bin/ffmpeg", "runs:9.0"), ("pkg/bin/ffprobe", "runs:9.0"));
+        var handler = new GoesSilentHandler();
+        using var service = Service(build: Build(zip), handler: () => handler);
+        service.StallTimeout = TimeSpan.FromMilliseconds(200);
+
+        await service.InstallAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        var again = await service.InstallAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(2, handler.Requests);
+        Assert.Equal(WentSilent, again.Install.Error);
+    }
+
     [Fact]
     public async Task InstallAsync_CallerCancels_SaysItWasCancelled()
     {

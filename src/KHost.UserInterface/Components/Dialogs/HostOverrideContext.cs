@@ -22,23 +22,24 @@ public sealed class HostOverrideContext
     private readonly HashSet<string> _dropped = new(StringComparer.Ordinal);
     private readonly Func<EditVenueModel> _hostView;
     private readonly Func<EditVenueModel> _venueView;
-    private readonly Action _changed;
+    private readonly Func<string, Task> _afterDrop;
 
     /// <param name="hostName">Tonight's host, as the tags name them.</param>
     /// <param name="savedKeys">The settings the host overrides as saved.</param>
     /// <param name="hostView">The form's model: the venue with the host's settings on.</param>
     /// <param name="opened">A second, separate model of the same, kept as the dialog opened.</param>
     /// <param name="venueView">A fresh model of the venue's own settings, for "↩ Venue's".</param>
-    /// <param name="changed">Called after a drop, so the dialog redraws.</param>
+    /// <param name="dropped">Called with the field after a drop, so the dialog redraws (and, for the
+    /// layout, puts it on the room's screen when the draft shows there).</param>
     public HostOverrideContext(string hostName, IEnumerable<string> savedKeys, Func<EditVenueModel> hostView,
-        EditVenueModel opened, Func<EditVenueModel> venueView, Action changed)
+        EditVenueModel opened, Func<EditVenueModel> venueView, Func<string, Task> dropped)
     {
         HostName = hostName;
         _saved = new HashSet<string>(savedKeys, StringComparer.Ordinal);
         _hostView = hostView;
         Opened = opened;
         _venueView = venueView;
-        _changed = changed;
+        _afterDrop = dropped;
     }
 
     public string HostName { get; }
@@ -68,10 +69,10 @@ public sealed class HostOverrideContext
     public bool KeepsSaved(string key) => _saved.Contains(key) && !_dropped.Contains(key);
 
     /// <summary>"↩ Venue's": the field follows the venue again, showing the venue's own value.</summary>
-    public void Drop(string field)
+    public Task DropAsync(string field)
     {
         if (EditVenueModel.SettingsKeyOf(field) is not { } key || Property(field) is not { } property)
-            return;
+            return Task.CompletedTask;
 
         _dropped.Add(key);
 
@@ -79,7 +80,7 @@ public sealed class HostOverrideContext
         property.SetValue(HostView, property.GetValue(_venueView()));
         property.SetValue(Opened, property.GetValue(_venueView()));
 
-        _changed();
+        return _afterDrop(field);
     }
 
     private bool Changed(string field)

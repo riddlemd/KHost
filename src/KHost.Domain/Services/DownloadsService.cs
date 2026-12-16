@@ -85,7 +85,9 @@ public class DownloadsService : IDownloadsService
         if (state == DownloadState.Downloading) return;
         if (!_active.TryRemove(mediaId, out var entry)) return;
 
-        entry.Cts.Dispose();
+        // Not disposed, here or in the cancels: TokenForInFlight may have just read this entry, and
+        // a disposed source's Token throws into the provider's import call. It holds no timer, so
+        // nothing is leaked by leaving it to the collector.
         AddToRecent(entry.Info with { State = state, Reason = reason, SettledUtc = DateTime.UtcNow });
         RaiseStateChanged();
     }
@@ -124,7 +126,6 @@ public class DownloadsService : IDownloadsService
         if (_active.TryRemove(mediaId, out var entry))
         {
             entry.Cts.Cancel();
-            entry.Cts.Dispose();
             AddToRecent(entry.Info with { State = DownloadState.Cancelled, SettledUtc = DateTime.UtcNow });
             RaiseStateChanged();
         }
@@ -142,7 +143,6 @@ public class DownloadsService : IDownloadsService
             if (!_active.TryRemove(id, out var entry)) continue;
 
             entry.Cts.Cancel();
-            entry.Cts.Dispose();
             AddToRecent(entry.Info with { State = DownloadState.Cancelled, SettledUtc = DateTime.UtcNow });
             any = true;
         }

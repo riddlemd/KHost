@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
+using KHost.Tests.Shared;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.IntegrationTests.Domain.Services.Displays.LocalScreen;
@@ -102,7 +103,7 @@ public class SongLevelsServiceTests : IDisposable
         var track = await _service.ReadAsync(url[(url.LastIndexOf('/') + 1)..]);
         Assert.NotNull(track);
 
-        return SongLevels.Decode(track) ?? throw new InvalidOperationException("not a levels track");
+        return SongLevelsTrack.Decode(track) ?? throw new InvalidOperationException("not a levels track");
     }
 
     private async Task<string> ToneAsync(string name, string expression)

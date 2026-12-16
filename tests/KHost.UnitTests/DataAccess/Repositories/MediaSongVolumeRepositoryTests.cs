@@ -1,7 +1,9 @@
+using System.Data.Common;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -11,6 +13,7 @@ namespace KHost.UnitTests.DataAccess.Repositories;
 public class MediaSongVolumeRepositoryTests : IDisposable
 {
     private readonly string _dbPath = TempSqliteFile.NewPath("khost-song-volume");
+    private readonly HoldReadsUntilBothRan _gate = new();
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly MediaSongVolumeRepository _repository;
     private readonly Guid _mediaId;
@@ -20,7 +23,8 @@ public class MediaSongVolumeRepositoryTests : IDisposable
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
             options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
-                   .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+                   .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
+                   .AddInterceptors(_gate));
 
         _factory = services.BuildServiceProvider().GetRequiredService<IDbContextFactory<DefaultContext>>();
 
@@ -77,5 +81,43 @@ public class MediaSongVolumeRepositoryTests : IDisposable
         }
 
         Assert.Null(await _repository.ReadAsync(_mediaId));
+    }
+
+    /// <summary>Two quick slider commits on a song with no level saved yet: neither may fail on the key,
+    /// and one of the two levels is kept.</summary>
+    [Fact]
+    public async Task TwoFirstSavesAtOnce_BothSucceed()
+    {
+        _gate.Armed = true;
+        var first = _repository.SaveAsync(_mediaId, 140);
+        var second = _repository.SaveAsync(_mediaId, 60);
+
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(20));
+
+        _gate.Armed = false;
+        Assert.Contains(await _repository.ReadAsync(_mediaId), new int?[] { 140, 60 });
+    }
+
+    /// <summary>Holds each read of the levels table until two have run, so two saves that read first
+    /// both see "no row" (the window a read-then-write save would collide in).</summary>
+    private sealed class HoldReadsUntilBothRan : DbCommandInterceptor
+    {
+        private int _reads;
+        private readonly TaskCompletionSource _both = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public volatile bool Armed;
+
+        public override async ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            if (Armed && command.CommandText.Contains("MediaSongVolumes", StringComparison.Ordinal)
+                && command.CommandText.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Interlocked.Increment(ref _reads) == 2)
+                    _both.TrySetResult();
+                await _both.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken);
+            }
+
+            return result;
+        }
     }
 }

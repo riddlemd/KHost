@@ -12,6 +12,9 @@
 // Rows are hidden with an attribute Blazor does not own (data-kh-search-hidden), so a re-render
 // leaves it alone, and a change to the page while searching (a section filling in, a host picked)
 // runs the search again. Highlights use the CSS Custom Highlight API, which adds nothing to the page.
+//
+// The area buttons and jump links down the left land through here too (showArea, jumpTo), since
+// where they land depends on what the search left showing.
 (function (root) {
     'use strict';
 
@@ -102,6 +105,23 @@
         if (!result) return '';
         if (!result.shown) return `No settings match “${String(query).trim()}”`;
         return `${result.shown} setting${result.shown === 1 ? '' : 's'} in ${result.sectionCount} section${result.sectionCount === 1 ? '' : 's'}`;
+    }
+
+    // ---- Moving around while searching (pure; console-settings-search.test.js) ----
+    // A search shows every area with a match, under its title, so the rail can't just show the area
+    // picked and scroll to the top; and a section the search hid has no box to scroll to.
+
+    /// Where an area button lands: 'top' of the area shown alone (no search), the 'area' (its title,
+    /// its first match under it) among the others while searching, or 'clear' the search first when
+    /// it left nothing in that area, then its top.
+    function areaLanding(searching, areaShown) {
+        if (!searching) return 'top';
+        return areaShown ? 'area' : 'clear';
+    }
+
+    /// Where a jump link lands: the 'section', or 'clear' the search first when it hid that section.
+    function jumpLanding(searching, sectionShown) {
+        return searching && !sectionShown ? 'clear' : 'section';
     }
 
     // ---- The page ----
@@ -213,7 +233,7 @@
 
         const owns = (el) => ownedBy(box, el);
 
-        const controller = { ranges: [] };
+        const controller = { ranges: [], box, clear: () => clearSearch() };
         controllers.add(controller);
 
         function restore(sections) {
@@ -341,5 +361,35 @@
         };
     }
 
-    root.KHostSettingsSearch = { attach, filter, summary, stem, normalize, ownedBy };
+    /// Whether a search is filtering the settings el sits in.
+    function searchingAround(el) {
+        return !!el.closest(`[${SEARCHING}]`);
+    }
+
+    /// Empties the search whose settings hold el (the one in its dialog, or the page's).
+    function clearAround(el) {
+        for (const c of controllers)
+            if (c.box.isConnected && ownedBy(c.box, el)) c.clear();
+    }
+
+    /// An area button (Blazor has just picked the area): see areaLanding.
+    function showArea(scrollerSelector, areaSelector) {
+        const doc = root.document;
+        const scroller = doc.querySelector(scrollerSelector);
+        const area = doc.querySelector(areaSelector);
+        const landing = area ? areaLanding(searchingAround(area), !area.hasAttribute(HIDDEN)) : 'top';
+        if (landing === 'clear') clearAround(area);
+        if (landing === 'area') area.scrollIntoView({ block: 'start' });
+        else if (scroller) scroller.scrollTop = 0;
+    }
+
+    /// A jump link: see jumpLanding. The section's title comes to the top.
+    function jumpTo(selector) {
+        const section = root.document.querySelector(selector);
+        if (!section) return;
+        if (jumpLanding(searchingAround(section), !section.closest(`[${HIDDEN}]`)) === 'clear') clearAround(section);
+        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    root.KHostSettingsSearch = { attach, filter, summary, stem, normalize, ownedBy, areaLanding, jumpLanding, showArea, jumpTo };
 })(typeof window !== 'undefined' ? window : globalThis);

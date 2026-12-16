@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO.Compression;
+using System.Runtime.CompilerServices;
 using KHost.Domain.Services;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -564,10 +565,11 @@ public class HlsMediaStreamServiceEncodeTests : IDisposable
     }
 }
 
-/// <summary>xUnit 2 cannot skip at runtime, so the decision is made in the constructor.</summary>
+/// <summary>Skips the whole test, decided once when the attribute is built.</summary>
 public sealed class RequiresFfmpegFactAttribute : FactAttribute
 {
-    public RequiresFfmpegFactAttribute()
+    public RequiresFfmpegFactAttribute([CallerFilePath] string? sourceFilePath = null, [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (!FfmpegIsInstalled.Value)
             Skip = "ffmpeg is not installed";

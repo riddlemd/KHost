@@ -578,6 +578,33 @@ public class HlsMediaStreamServiceTests : IDisposable
         Assert.Null(_service.ResolveArtifact(session.Id, "lead.ogg"));
     }
 
+    /// <summary>A host's Stop closes the song's stream on the console's own thread: the teardown
+    /// (killing ffmpeg, waiting for the word painter, deleting the folder) runs elsewhere, so the
+    /// console never stalls on it, while the close still waits for it to finish.</summary>
+    [Fact]
+    public async Task CloseAsync_TearsTheSessionDownOffTheCallersThread()
+    {
+        var session = await OpenEmptySessionAsync();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _service.RunTeardown = async work =>
+        {
+            await release.Task;
+            work();
+        };
+
+        var close = _service.CloseAsync(session.Id);
+
+        // Back with the caller before any teardown, and no longer served.
+        Assert.False(close.IsCompleted);
+        Assert.True(Directory.Exists(session.WorkingDirectory));
+        Assert.Null(_service.ResolveArtifact(session.Id, "stream.m3u8"));
+
+        release.SetResult();
+        await close.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(Directory.Exists(session.WorkingDirectory));
+    }
+
     [Fact]
     public void BuildArtifactUrl_IsTheMediaRouteUnderTheBaseAddress()
         => Assert.Equal("http://host:5251/media/abc/seg_00001.ts", _service.BuildArtifactUrl("abc", "seg_00001.ts"));

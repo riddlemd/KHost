@@ -4,90 +4,58 @@
 
 <PageTitle>KHost: Manage Venues</PageTitle>
 
-<div class="kh-app__body">
-    <div class="kh-settings-page">
-        <div class="kh-card">
-            <div class="kh-card__header">
-                <span class="kh-card__title"><Icon Name="geo-alt-fill" /> Venues Manager</span>
-                <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
-                    <Icon Name="plus-lg" /> Add Venue
-                </button>
-            </div>
-            <div class="kh-card__body">
-                <form class="kh-panel__form-row" @onsubmit:preventDefault>
-                    <input type="text" class="kh-form-control kh-panel__form-grow" placeholder="Search venues..."
-                            autocomplete="off" @bind="_search.Query" @bind:event="oninput" @onchange="_search.SearchChangedAsync" />
-                </form>
-            </div>
-            <div class="kh-card__body">
-                @if (_search.Result?.Items.Count == 0)
+<ManagerPage Search="_search" Title="Venues Manager" TitleIcon="geo-alt-fill"
+             SearchPlaceholder="Search venues..."
+             EmptyIcon="geo-alt" EmptyText="No venues yet. Add one using the button above to get started."
+             NoMatchText="No venues match your search.">
+    <HeaderActions>
+        <button class="kh-button kh-button--primary" @onclick="OpenAddDialogAsync" type="button">
+            <Icon Name="plus-lg" /> Add Venue
+        </button>
+    </HeaderActions>
+    <Table>
+        <table class="kh-table">
+            <thead>
+                <tr>
+                    <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("name")'>
+                        Name @if (_search.SortColumn == "name") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
+                    </th>
+                    <th>Notes</th>
+                    <th class="kh-table__col--sortable kh-table__cell--centered" @onclick='() => _search.SortByAsync("enabled")'>
+                        Enabled @if (_search.SortColumn == "enabled") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
+                    </th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var venue in _search.Result!.Items)
                 {
-                    <div class="kh-panel--empty kh-panel--empty-lg">
-                        @if (string.IsNullOrWhiteSpace(_search.Query))
-                        {
-                            <Icon Name="geo-alt" />
-                            <span>No venues yet. Add one using the button above to get started.</span>
-                        }
-                        else
-                        {
-                            <Icon Name="search" />
-                            <span>No venues match your search.</span>
-                        }
-                    </div>
-                }
-                else
-                {
-                    <table class="kh-table">
-                        <thead>
-                            <tr>
-                                <th class="kh-table__col--sortable" @onclick='() => _search.SortByAsync("name")'>
-                                    Name @if (_search.SortColumn == "name") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
-                                </th>
-                                <th>Notes</th>
-                                <th class="kh-table__col--sortable kh-table__cell--centered" @onclick='() => _search.SortByAsync("enabled")'>
-                                    Enabled @if (_search.SortColumn == "enabled") { <Icon Name="@(_search.Descending ? "sort-down" : "sort-up")" class="kh-table__sort-indicator" /> }
-                                </th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var venue in _search.Result!.Items)
-                            {
-                                <tr>
-                                    <td class="kh-table__cell--fill">@venue.Name</td>
-                                    <td>@venue.Notes</td>
-                                    <td class="kh-table__cell--centered">
-                                        <Icon Name="@(venue.Enabled ? "check" : "x")" />
-                                    </td>
-                                    <td>
-                                        <button class="kh-venues-manager__edit-btn kh-button--icon-minimal" @onclick="() => OpenEditDialogAsync(venue)" type="button">
-                                            <Icon Name="pencil" />
-                                        </button>
-                                        <button class="kh-venues-manager__clone-btn kh-button--icon-minimal" title="Clone this venue" @onclick="() => CloneAsync(venue)" type="button">
-                                            <Icon Name="copy" />
-                                        </button>
-                                        @{
-                                            var isSelectedVenue = VenuesService.SelectedVenueId == venue.Id;
-                                        }
-                                        <button class="kh-venues-manager__delete-btn kh-button--icon-minimal"
-                                                title="@(isSelectedVenue ? "Switch to another venue before deleting this one" : "Delete Venue")"
-                                                disabled="@isSelectedVenue"
-                                                @onclick="@(async () => await StartDeleteAsync(venue))" type="button">
-                                            <Icon Name="trash" />
-                                        </button>
-                                    </td>
-                                </tr>
+                    <tr>
+                        <td class="kh-table__cell--fill">@venue.Name</td>
+                        <td>@venue.Notes</td>
+                        <td class="kh-table__cell--centered">
+                            <Icon Name="@(venue.Enabled ? "check" : "x")" />
+                        </td>
+                        <td>
+                            <button class="kh-venues-manager__edit-btn kh-button--icon-minimal" @onclick="() => OpenEditDialogAsync(venue)" type="button">
+                                <Icon Name="pencil" />
+                            </button>
+                            <button class="kh-venues-manager__clone-btn kh-button--icon-minimal" title="Clone this venue" @onclick="() => CloneAsync(venue)" type="button">
+                                <Icon Name="copy" />
+                            </button>
+                            @{
+                                var isSelectedVenue = VenuesService.SelectedVenueId == venue.Id;
                             }
-                        </tbody>
-                    </table>
-
-                    <Pagination
-                        CurrentPage="_search.Page"
-                        TotalPages="@(_search.Result?.TotalPages ?? 0)"
-                        OnPreviousPage="_search.PreviousAsync"
-                        OnNextPage="_search.NextAsync" />
+                            <button class="kh-venues-manager__delete-btn kh-button--icon-minimal"
+                                    title="@(isSelectedVenue ? "Switch to another venue before deleting this one" : "Delete Venue")"
+                                    disabled="@isSelectedVenue"
+                                    @onclick="@(async () => await StartDeleteAsync(venue))" type="button">
+                                <Icon Name="trash" />
+                            </button>
+                        </td>
+                    </tr>
                 }
-            </div>
-        </div>
-    </div>
-</div>
+            </tbody>
+        </table>
+    </Table>
+</ManagerPage>

@@ -78,21 +78,42 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
 
     /// <summary>Moves a row whose file was removed back into Downloading, with its Downloads entry, so
     /// its provider can fetch it again and settle it as for any import.</summary>
-    /// <remarks>Only a <see cref="MediaStatus.NotDownloaded"/> row moves; any other gets the ticket
-    /// <see cref="BeginImportAsync"/> would hand it.</remarks>
-    internal async Task<ImportTicket> BeginRefetchAsync(Media media)
+    /// <remarks>Only a row still <see cref="MediaStatus.NotDownloaded"/> when read again under the import
+    /// lock moves; any other (including one a second caller holds a stale copy of) gets the ticket of
+    /// the download already under way, and <c>Started</c> false so no second fetch begins.</remarks>
+    internal async Task<(ImportTicket Ticket, bool Started)> TryBeginRefetchAsync(Media media)
     {
-        if (media.Status != MediaStatus.NotDownloaded)
-            return new ImportTicket { MediaId = media.Id, Cancellation = media.Status.IsAcquiring()
+        await _importLock.WaitAsync();
+        try
+        {
+            return await BeginRefetchLockedAsync(media);
+        }
+        finally
+        {
+            _importLock.Release();
+        }
+    }
+
+    internal async Task<ImportTicket> BeginRefetchAsync(Media media) => (await TryBeginRefetchAsync(media)).Ticket;
+
+    private async Task<(ImportTicket Ticket, bool Started)> BeginRefetchLockedAsync(Media media)
+    {
+        // Two queueings of one song each read the row before either moved it (a double tap): read
+        // again here, under the lock, the store says whether the other already did.
+        var current = await _mediaService.ReadAsync(media.Id) ?? media;
+
+        if (current.Status != MediaStatus.NotDownloaded)
+            return (new ImportTicket { MediaId = media.Id, Cancellation = current.Status.IsAcquiring()
                 ? _downloadsService.TokenForInFlight(media.Id, media.Title, media.Artist, media.Source)
-                : CancellationToken.None };
+                : CancellationToken.None }, false);
 
         media.Status = MediaStatus.Downloading;
+        current.Status = MediaStatus.Downloading;
         _refetching[media.Id] = 0;
         var token = _downloadsService.Register(media.Id, media.Title, media.Artist, media.Source);
-        await _mediaService.UpdateAsync(media);
+        await _mediaService.UpdateAsync(current);
 
-        return new ImportTicket { MediaId = media.Id, Cancellation = token };
+        return (new ImportTicket { MediaId = media.Id, Cancellation = token }, true);
     }
 
     public Task ReportDownloadProgressAsync(Guid mediaId, double fraction)
@@ -199,7 +220,7 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
         {
             // A provider fetching a removed file through its usual path gets the same row back, in flight.
             if (existing.Status == MediaStatus.NotDownloaded)
-                return await BeginRefetchAsync(existing);
+                return (await BeginRefetchLockedAsync(existing)).Ticket;
 
             return new ImportTicket { MediaId = existing.Id, Cancellation = TokenFor(existing, request) };
         }
