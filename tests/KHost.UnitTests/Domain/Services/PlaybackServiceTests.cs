@@ -6005,6 +6005,65 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(PlaybackState.Stopped, _service.State);
     }
 
+    // --- the host stops an ad ---
+
+    /// <summary>Stop pressed on an ad (the console's Stop, the ordinary StopAsync) fades it over the
+    /// venue's Stop fade, its voiceover with it, and then does exactly what follows a finished ad:
+    /// break music back, no dequeue or rotation, and the console told so the auto announce runs.</summary>
+    [Theory]
+    [InlineData("still")]
+    [InlineData("still+voiceover")]
+    [InlineData("video")]
+    [InlineData("sound only")]
+    public async Task StopAsync_AnAd_FadesOutThenEndsAsAFinishedAdDoes(string kind)
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        var fade = TimeSpan.FromMilliseconds(300);
+        var service = MakeService(fade);
+        var ad = AdOfKind(kind);
+        Assert.True(await service.PlayAdAsync(ad));
+        _breakMusic.ClearReceivedCalls();
+        _screenServer.ClearReceivedCalls();
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
+
+        await StopThroughFadeAsync(service, fade);
+
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Is<StopCommand>(c => c.FadeDuration == fade));
+        if (ad.Audio is not null)
+            await _screenServer.Received(1).BroadcastCommandAsync(Arg.Is<StopBackgroundCommand>(c => c.FadeDuration == fade));
+
+        Assert.False(service.IsPlayingAd);
+        Assert.Null(service.CurrentMedia);
+        Assert.IsType<PlaybackProgram.Idle>(service.CurrentProgram);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+        await _performanceService.DidNotReceive().DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
+        await _queueService.DidNotReceive().RotateQueueAsync(Arg.Any<Guid>());
+        Assert.True(announced > 0, "the console was never told the ad ended");
+    }
+
+    /// <summary>A Stop landing while an ad is still starting (its voiceover or video opening) leaves
+    /// it to its start, which ends it on its own: stopped there, the start carried on into an ad
+    /// with nothing left to end it.</summary>
+    [Fact]
+    public async Task StopAsync_WhileAnAdIsStillStarting_LeavesTheAdToRunOut()
+    {
+        var opening = HoldTheStreamOpening("/media/voiceover.mp3");
+        var ad = _service.PlayAdAsync(AdOfKind("sound only"));
+        await WaitUntilAsync(() => StreamOpenedFor("/media/voiceover.mp3"));
+
+        await _service.StopAsync();
+
+        opening.SetResult(VoiceoverSession());
+        Assert.True(await ad.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+    }
+
     [Fact]
     public async Task PlayAdAsync_WithNothingToShowOrPlay_IsRefused()
     {

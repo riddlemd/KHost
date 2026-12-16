@@ -1007,6 +1007,12 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (State == PlaybackState.Stopping)
             return;
 
+        // An ad still starting (its voiceover or video opening) is left to its start, which has an
+        // end of its own for every outcome; stopped from here, the start carried on into an ad that
+        // nothing would ever end. The console offers Stop on an ad only once it is playing.
+        if (IsPlayingAd && State == PlaybackState.Stopped)
+            return;
+
         // Screens can only fade while frames are flowing, so a paused stop is instant on the
         // screen: showing "Fading out…" here would just stall the UI over a blanked screen.
         var fade = State == PlaybackState.Playing ? VenueStopFade : TimeSpan.Zero;
@@ -1037,6 +1043,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         try
         {
             await _link.SendAsync(display => display.StopAsync(fade));
+
+            // An ad's voiceover is on the background channel, which that stop leaves alone: it fades
+            // out with the picture, and its stream is closed once the stop has finished.
+            if (fade > TimeSpan.Zero && _ads.Current is { Audio: not null })
+                await _link.SendAsync(display => display.StopBackgroundAsync(fade));
 
             if (fade > TimeSpan.Zero)
                 await Task.Delay(fade, _time);
