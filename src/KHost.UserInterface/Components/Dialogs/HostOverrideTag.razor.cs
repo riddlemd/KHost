@@ -48,9 +48,12 @@ public partial class HostOverrideTag : IDisposable
 
     private string Signature() => $"{Shown}";
 
-    private void Drop()
+    private async Task DropAsync()
     {
+        if (Context is not { } context)
+            return;
+
         foreach (var field in Fields)
-            Context?.Drop(field);
+            await context.DropAsync(field);
     }
 }

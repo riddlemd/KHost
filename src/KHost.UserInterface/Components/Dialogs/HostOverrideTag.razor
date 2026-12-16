@@ -6,6 +6,6 @@
           data-host-field="@string.Join(" ", Fields)" @onclick:preventDefault @onclick:stopPropagation>
         @* The way back alone: it already says this value isn't the venue's, so no badge beside it. *@
         <button type="button" class="kh-host-tag__drop" title="@($"{context.HostName}'s own value: drop it and follow the venue again")"
-                @onclick="Drop">&#8617; Venue's</button>
+                @onclick="DropAsync">&#8617; Venue's</button>
     </span>
 }

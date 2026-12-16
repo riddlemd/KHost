@@ -3,7 +3,9 @@ using Bunit;
 using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Display;
 using KHost.Domain.Services;
+using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.Hosts;
 using KHost.Domain.Services.QrCodes;
 using KHost.UserInterface.Components.Dialogs;
@@ -28,6 +30,7 @@ public class EditVenueDialogHostTests : BunitContext
     private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
     private readonly Guid _mike = Guid.NewGuid();
     private readonly List<Venue?> _saves = [];
+    private readonly IScreenLayoutDraftService _drafts;
 
     private Venue _venue = new()
     {
@@ -40,7 +43,7 @@ public class EditVenueDialogHostTests : BunitContext
         this.AddKHostTestDefaults(dialogs: _dialogs);
 
         Services.AddAppSettings();
-        Services.AddScreenLayoutDrafts();
+        _drafts = Services.AddScreenLayoutDrafts();
 
         var mediaPools = Substitute.For<IMediaPoolService>();
         mediaPools.ListsPools();
@@ -455,6 +458,68 @@ public class EditVenueDialogHostTests : BunitContext
         Assert.Empty(stored!);
         Assert.Equal(40, Assert.IsType<Venue>(Assert.Single(_saves)).Settings.LyricsOffsetMilliseconds);
     }
+
+    /// <summary>With the draft on the room's screen, ↩ Venue's on the layout sends the venue's
+    /// layout there too, so the room shows what the dialog now shows.</summary>
+    [Fact]
+    public void DroppingTheLayout_WhileTheDraftShows_PutsTheVenuesLayoutOnTheScreen()
+    {
+        var venueLayout = ScreenLayouts.Resolve(_venue.Settings);
+        var venueSlot = venueLayout.Find(ScreenItem.VenueLogo).Slot;
+        var hostSlot = venueSlot == ScreenSlot.Top ? ScreenSlot.Bottom : ScreenSlot.Top;
+        var hostLayout = venueLayout.Copy();
+        hostLayout.Find(ScreenItem.VenueLogo).Slot = hostSlot;
+        ScreenLayouts.Tidy(hostLayout);
+        PickMike(VenueSettingsOverrides.Pick(new Venue.VenueSettings { ScreenLayout = hostLayout }, ["ScreenLayout"]));
+        var cut = Render();
+        cut.Find("#venue-screen-layout-draft").Change(true);
+        Assert.Equal(hostSlot, Assert.Single(DraftsShown()).Find(ScreenItem.VenueLogo).Slot);
+
+        cut.Find("[data-host-field='Layout'] .kh-host-tag__drop").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, DraftsShown().Count), TimeSpan.FromSeconds(5));
+        Assert.Equal(venueSlot, DraftsShown()[^1].Find(ScreenItem.VenueLogo).Slot);
+    }
+
+    /// <summary>With the draft shown, a drop of another row sends nothing new to the room's screen.</summary>
+    [Fact]
+    public void DroppingAnotherRow_WhileTheDraftShows_SendsNothingNewToTheScreen()
+    {
+        PickMikeWithALayout();
+        var cut = Render();
+        cut.Find("#venue-screen-layout-draft").Change(true);
+
+        cut.Find("[data-host-field='LyricsOffsetMilliseconds'] .kh-host-tag__drop").Click();
+
+        Assert.Single(DraftsShown());
+    }
+
+    /// <summary>With no draft shown, dropping the layout leaves the room's screen alone.</summary>
+    [Fact]
+    public void DroppingTheLayout_WithNoDraftShown_SendsNothingToTheScreen()
+    {
+        PickMikeWithALayout();
+        var cut = Render();
+
+        cut.Find("[data-host-field='Layout'] .kh-host-tag__drop").Click();
+
+        Assert.Empty(cut.FindAll("[data-host-field='Layout']"));
+        Assert.Empty(DraftsShown());
+    }
+
+    /// <summary>Mike keeps his own layout (no venue logo) and lyrics offset.</summary>
+    private void PickMikeWithALayout()
+    {
+        var hostLayout = ScreenLayouts.Resolve(_venue.Settings).Copy();
+        hostLayout.Find(ScreenItem.VenueLogo).Slot = ScreenSlot.Off;
+        PickMike(VenueSettingsOverrides.Pick(new Venue.VenueSettings { ScreenLayout = hostLayout, LyricsOffsetMilliseconds = -80 },
+            ["ScreenLayout", "LyricsOffsetMilliseconds"]));
+    }
+
+    private List<ScreenLayout> DraftsShown()
+        => [.. _drafts.ReceivedCalls()
+            .Where(c => c.GetMethodInfo().Name == nameof(IScreenLayoutDraftService.ShowAsync))
+            .Select(c => (ScreenLayout)c.GetArguments()[1]!)];
 
     /// <summary>The screen layout is one setting: a host's layout marks the whole section.</summary>
     [Fact]
