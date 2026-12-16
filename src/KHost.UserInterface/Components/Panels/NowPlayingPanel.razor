@@ -75,6 +75,21 @@
                         <Icon Name="play-fill" /> <span class="kh-now-playing__play-next-label">@PlayNextLabel</span>
                     </button>
                 </div>
+
+                @* The song's Stop, at the end of the row as the song's sits, so Ctrl/Cmd+Backspace
+                   reaches it too. No Pause or seek: an ad is stopped or left to run. *@
+                @if (PlaybackService.IsPlayingAd)
+                {
+                    var adStopping = PlaybackService.State == PlaybackState.Stopping;
+                    <div class="kh-now-playing__controls">
+                        <button class="kh-now-playing__btn--stop" @onclick="StopAdAsync"
+                                title="@(adStopping ? "Fading out…" : "Stop the ad (Ctrl+Backspace)")"
+                                data-kh-shortcut="stop"
+                                disabled="@(PlaybackService.State is PlaybackState.Stopped or PlaybackState.Stopping)">
+                            <Icon Name="stop-fill" />
+                        </button>
+                    </div>
+                }
             </div>
         }
         else

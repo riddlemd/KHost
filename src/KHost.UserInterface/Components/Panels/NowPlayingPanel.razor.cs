@@ -227,6 +227,10 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     private Task StopAsync() => JustStarted() ? Task.CompletedTask : PlaybackService.StopAsync();
 
+    /// <summary>The ordinary stop: the venue's Stop fade, then what follows a finished ad. The
+    /// start lock is a song's (a double click on Play next landing on Stop); an ad has none.</summary>
+    private Task StopAdAsync() => PlaybackService.StopAsync();
+
     private async Task PlayAsync()
     {
         if (JustStarted()) return;
