@@ -195,6 +195,36 @@ public class PluginStagingAreaTests : IDisposable
         Assert.Equal([old], Directory.GetDirectories(PluginsDir));
     }
 
+    /// <summary>A folder at plugins/&lt;id&gt; with no manifest is what a failed delete leaves: leftovers,
+    /// cleared so the install can land.</summary>
+    [Fact]
+    public void ApplyPending_LeftoverFolderWithNoManifestWhereThePluginGoes_IsClearedAndTheInstallLands()
+    {
+        var leftover = Directory.CreateDirectory(Path.Combine(PluginsDir, PluginId.ToString())).FullName;
+        File.WriteAllText(Path.Combine(leftover, "native.dylib"), "x");
+        WriteStaged(PluginId, "1.1.0");
+
+        var notes = Area().ApplyPending();
+
+        Assert.Equal("1.1.0", ReadVersion(leftover));
+        Assert.False(File.Exists(Path.Combine(leftover, "native.dylib")));
+        Assert.Contains(notes, n => n.Contains(PluginId.ToString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ApplyPending_LeftoverFolderWithNoManifest_DoesNotCostAWorkingCopyElsewhere()
+    {
+        WriteInstalled("Spotify", PluginId, "1.0.0");
+        Directory.CreateDirectory(Path.Combine(PluginsDir, PluginId.ToString()));
+        WriteStaged(PluginId, "1.1.0");
+
+        Area().ApplyPending();
+
+        Assert.Equal("1.1.0", ReadVersion(Path.Combine(PluginsDir, PluginId.ToString())));
+        Assert.False(Directory.Exists(Path.Combine(PluginsDir, "Spotify")));
+        Assert.Empty(OldCopies());
+    }
+
     /// <summary>A copy moved aside by a start that died before finishing is put back if the plugin
     /// is not installed anywhere, and cleared if it is.</summary>
     [Fact]

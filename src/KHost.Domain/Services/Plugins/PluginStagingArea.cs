@@ -59,7 +59,14 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
         // outlive the install meant to replace it, showing as a duplicate on the Plugins page.
         var inTheWay = installedCopies.Where(Directory.Exists).ToList();
 
+        // A folder where the update goes with no readable manifest is what a failed delete leaves.
+        // Nothing else ever claims it, so it is leftovers, not a plugin: clear it with the old copies.
         var target = Path.Combine(pluginsDirectory, id.ToString());
+        if (Directory.Exists(target) && !inTheWay.Contains(target) && IdOf(target) is null)
+        {
+            inTheWay.Add(target);
+            notes.Add($"Cleared leftover files in the plugins folder '{id}' (no manifest) so the plugin could install");
+        }
 
         var movedAside = new List<(string From, string To)>();
 
