@@ -72,14 +72,16 @@ public partial class EditVenueDialog : IAsyncDisposable
     // With a host picked: how many of the host's own settings each area holds.
     private readonly Dictionary<string, int> _areaCounts = [];
 
+    // settings-search.js lands them: with a search on, an area button goes to that area's matches,
+    // and a jump to a section the search hid clears the search first.
     private async Task ShowAreaAsync(string key)
     {
         _area = key;
-        await JS.InvokeVoidAsync("scrollToTop", $".{_rootClassName}__pane");
+        await JS.InvokeVoidAsync("KHostSettingsSearch.showArea", $".{_rootClassName}__pane", $".kh-venue-area[data-area='{key}']");
     }
 
     private Task JumpToAsync(string section)
-        => JS.InvokeVoidAsync("scrollToStart", "#" + VenueSettingsSection.IdFor(section)).AsTask();
+        => JS.InvokeVoidAsync("KHostSettingsSearch.jumpTo", "#" + VenueSettingsSection.IdFor(section)).AsTask();
 
     private void AreaCountChanged(string key, int count)
     {

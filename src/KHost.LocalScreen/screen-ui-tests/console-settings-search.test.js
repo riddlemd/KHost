@@ -170,3 +170,29 @@ test('on a page with no dialog (App Settings), everything on it is the search\'s
 
     assert.equal(search.ownedBy(box, panel), true);
 });
+
+// ---- Moving around while searching: the area buttons and jump links down the left ----
+// The rule is pinned here; that the page then lands there (a hidden section has no box to scroll
+// to until the search is cleared) only a browser shows.
+
+test('with no search, an area button shows the area from its top', () => {
+    assert.equal(search.areaLanding(false, true), 'top');
+    assert.equal(search.areaLanding(false, false), 'top');
+});
+
+test('while searching, an area button goes to that area\'s first match, under its title', () => {
+    assert.equal(search.areaLanding(true, true), 'area');
+});
+
+test('while searching, an area with no match clears the search, then shows it from its top', () => {
+    assert.equal(search.areaLanding(true, false), 'clear');
+});
+
+test('a jump to a section the search left showing goes straight there', () => {
+    assert.equal(search.jumpLanding(true, true), 'section');
+    assert.equal(search.jumpLanding(false, true), 'section');
+});
+
+test('a jump to a section the search hid clears the search first, then goes there', () => {
+    assert.equal(search.jumpLanding(true, false), 'clear');
+});

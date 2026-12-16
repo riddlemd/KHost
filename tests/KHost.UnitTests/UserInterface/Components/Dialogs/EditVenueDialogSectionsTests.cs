@@ -92,7 +92,10 @@ public class EditVenueDialogSectionsTests : BunitContext
 
         Assert.Equal(["queue"], cut.FindAll(".kh-venue-area--active").Select(a => a.GetAttribute("data-area")));
         Assert.Null(cut.Find($"{AreaButton}[data-area='venue']").GetAttribute("aria-current"));
-        JSInterop.VerifyInvoke("scrollToTop");
+        // settings-search.js lands it (from the top, or at its matches while searching).
+        var landing = JSInterop.VerifyInvoke("KHostSettingsSearch.showArea").Arguments;
+        Assert.Equal(".kh-venue-edit-dialog__pane", landing[0]);
+        Assert.Equal("queue", cut.Find(landing[1]!.ToString()!).GetAttribute("data-area"));
     }
 
     /// <summary>Under the area shown, its sections: one click to any of them.</summary>
@@ -107,7 +110,7 @@ public class EditVenueDialogSectionsTests : BunitContext
             jumps.Select(j => j.TextContent.Trim()));
 
         jumps.Single(j => j.TextContent.Trim() == "Marquee").Click();
-        var target = JSInterop.VerifyInvoke("scrollToStart").Arguments.Single()!.ToString()!;
+        var target = JSInterop.VerifyInvoke("KHostSettingsSearch.jumpTo").Arguments.Single()!.ToString()!;
         Assert.Equal("Marquee", TitleText(cut.Find(target).QuerySelector(".kh-venue-settings__section-title")!));
     }
 
