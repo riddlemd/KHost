@@ -11,7 +11,8 @@ namespace KHost.UserInterface.Components.Panels;
 /// <summary>The selected venue's lyrics offset in the Now Playing header, tuned 10 ms a click while a
 /// song plays, shown only when App Settings turns it on, a venue is selected and the song has timed
 /// words.</summary>
-/// <remarks>Saved on the venue, where Edit Venue keeps it, so the two never disagree.
+/// <remarks>Read from the venue as it is in effect, so it agrees with Edit Venue; saved to tonight's
+/// host when one is picked, else the venue (the venues service's rule for a save of that reading).
 /// Clicks are not held back for their saves: each moves the value at once, and the saves run one at
 /// a time with whatever value is newest, so a burst ends on the last click.</remarks>
 public partial class LyricsOffsetStepper : IDisposable

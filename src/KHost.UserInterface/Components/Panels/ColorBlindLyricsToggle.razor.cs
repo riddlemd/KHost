@@ -7,10 +7,10 @@ using Microsoft.AspNetCore.Components;
 namespace KHost.UserInterface.Components.Panels;
 
 /// <summary>The selected venue's color-blind friendly lyrics, one click from the song.</summary>
-/// <remarks>Read from and saved on the venue as it is in effect (<see cref="IVenuesService.ReadSelectedVenueAsync"/>),
-/// where Edit Venue keeps it, so the two never disagree: the venues service saves the value to
-/// tonight's host when they keep their own, else to the venue. A second console follows on the
-/// announcement a save leads to. With no venue there is nowhere to keep it, so the button is greyed out.</remarks>
+/// <remarks>Read from the venue as it is in effect (<see cref="IVenuesService.ReadSelectedVenueAsync"/>),
+/// so it agrees with Edit Venue; saved to tonight's host when one is picked, else the venue (the
+/// venues service's rule for a save of that reading). A second console follows on the announcement
+/// a save leads to. With no venue there is nowhere to keep it, so the button is greyed out.</remarks>
 public partial class ColorBlindLyricsToggle : IDisposable
 {
     [Inject] private IVenuesService Venues { get; set; } = default!;
