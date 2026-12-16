@@ -71,6 +71,61 @@ public class MediaLifetimeServiceTests : IDisposable
         Assert.Equal(media.Id, ticket.MediaId);
     }
 
+    /// <summary>Two queueings of one removed song (a remote's double tap) each read the row before
+    /// either moved it: the song is fetched once, and Downloads' Cancel stops that one fetch.</summary>
+    [Fact]
+    public async Task RefetchAsync_TwoCallersHoldingTheSameWaitingRow_FetchItOnce()
+    {
+        var stored = Row(MediaStatus.NotDownloaded, file: false, ephemeral: true);
+        var seenByFirst = Copy(stored);
+        var seenBySecond = Copy(stored);
+        var tickets = new List<ImportTicket>();
+        var started = new TaskCompletionSource();
+        var never = new TaskCompletionSource();
+        var refetcher = Refetcher(claims: true, run: (_, ticket) =>
+        {
+            lock (tickets) tickets.Add(ticket);
+            started.TrySetResult();
+            return never.Task;
+        });
+        var service = Service();
+
+        Assert.True(await service.RefetchAsync(seenByFirst));
+        var firstFetch = service.LastFetch;
+        Assert.True(await service.RefetchAsync(seenBySecond));
+
+        Assert.Same(firstFetch, service.LastFetch);
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await refetcher.Received(1).RefetchAsync(Arg.Any<Media>(), Arg.Any<ImportTicket>());
+
+        await _downloads.CancelAsync(stored.Id);
+        Assert.True(tickets.Single().Cancellation.IsCancellationRequested);
+        never.TrySetResult();
+    }
+
+    /// <summary>A row read as waiting that is already arriving when it is moved (its provider's own
+    /// import got there first) starts nothing more, and the song may still be queued.</summary>
+    [Fact]
+    public async Task RefetchAsync_ARowAlreadyArrivingWhenReadAgain_StartsNoSecondFetch()
+    {
+        var stored = Row(MediaStatus.Downloading, file: false, ephemeral: true);
+        var stale = Copy(stored);
+        stale.Status = MediaStatus.NotDownloaded;
+        var refetcher = Refetcher(claims: true);
+        var service = Service();
+
+        Assert.True(await service.RefetchAsync(stale));
+
+        Assert.Same(Task.CompletedTask, service.LastFetch);
+        await refetcher.DidNotReceive().RefetchAsync(Arg.Any<Media>(), Arg.Any<ImportTicket>());
+    }
+
+    private static Media Copy(Media media) => new()
+    {
+        Id = media.Id, FilePath = media.FilePath, Title = media.Title, Source = media.Source,
+        Status = media.Status, IsEphemeral = media.IsEphemeral, IsSingleUse = media.IsSingleUse,
+    };
+
     [Fact]
     public async Task RefetchAsync_NoProviderCanFetchIt_LeavesTheRowWaiting()
     {

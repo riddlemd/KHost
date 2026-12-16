@@ -28,16 +28,24 @@ public sealed class MediaLifetimeService : IMediaLifetimeService
         _refetchers = refetchers;
     }
 
+    /// <summary>The fetch the last <see cref="RefetchAsync"/> started, for tests to await.</summary>
+    internal Task LastFetch { get; private set; } = Task.CompletedTask;
+
     public async Task<bool> RefetchAsync(Media media)
     {
         if (media.Status != MediaStatus.NotDownloaded || RefetcherFor(media) is not { } refetcher)
             return false;
 
-        var ticket = await _acquisition.BeginRefetchAsync(media);
+        var (ticket, started) = await _acquisition.TryBeginRefetchAsync(media);
+
+        // Another caller already set it coming: one fetch per song, and its ticket is the one
+        // Downloads' Cancel reaches.
+        if (!started)
+            return true;
 
         _logger.LogInformation("Fetching the file of media {MediaId} again from {Source}", media.Id, media.Source);
 
-        _ = Task.Run(async () =>
+        LastFetch = Task.Run(async () =>
         {
             try
             {
