@@ -1,7 +1,10 @@
+using System.Data.Common;
 using KHost.Abstractions.Models;
 using KHost.DataAccess.Contexts;
 using KHost.DataAccess.Repositories;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -16,6 +19,7 @@ public class MediaRepositoryPathDedupTests : IDisposable
     private readonly string _dbPath;
     private readonly IDbContextFactory<DefaultContext> _factory;
     private readonly MediaRepository _repository;
+    private readonly QueryRecorder _queries = new();
 
     public MediaRepositoryPathDedupTests()
     {
@@ -24,7 +28,8 @@ public class MediaRepositoryPathDedupTests : IDisposable
         var services = new ServiceCollection();
         services.AddDbContextFactory<DefaultContext>(options =>
             options.UseSqlite(TempSqliteFile.ConnectionString(_dbPath))
-                   .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+                   .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking)
+                   .AddInterceptors(_queries));
 
         var provider = services.BuildServiceProvider();
         _factory = provider.GetRequiredService<IDbContextFactory<DefaultContext>>();
@@ -182,6 +187,61 @@ public class MediaRepositoryPathDedupTests : IDisposable
         Assert.Equal(FoldsCase, result is not null);
     }
 
+    /// <summary>A song a provider fetches is looked up by its path first; that lookup seeks an index
+    /// rather than reading every row of the library, on every platform.</summary>
+    [Fact]
+    public async Task FindByFilePathAsync_SeeksAPathIndex_RatherThanScanningTheLibrary()
+    {
+        await SeedAsync(MakeMedia("/library/söng.mp4"), MakeMedia("/library/other.mp4"));
+        _queries.Clear();
+
+        await _repository.FindByFilePathAsync("/library/SÖNG.mp4");
+
+        await AssertEveryMediaReadSeeksAPathIndexAsync();
+    }
+
+    [Fact]
+    public async Task GetExistingFilePathsAsync_SeeksAPathIndex_RatherThanScanningTheLibrary()
+    {
+        await SeedAsync(MakeMedia("/library/söng.mp4"), MakeMedia("/library/other.mp4"));
+        _queries.Clear();
+
+        await _repository.GetExistingFilePathsAsync(["/library/SÖNG.mp4", "/library/missing.mp4"]);
+
+        await AssertEveryMediaReadSeeksAPathIndexAsync();
+    }
+
+    /// <summary>A file moved to a new path is found by the new path, in any case the platform
+    /// allows, and no longer by the old one.</summary>
+    [Fact]
+    public async Task FindByFilePathAsync_AfterThePathChanges_FindsTheNewPathOnly()
+    {
+        var media = MakeMedia("/library/Old Name.mp4");
+        await SeedAsync(media);
+
+        media.FilePath = "/library/Ñew Name.mp4";
+        await _repository.UpdateAsync(media);
+
+        Assert.Null(await _repository.FindByFilePathAsync("/library/Old Name.mp4"));
+        Assert.Equal(media.Id, (await _repository.FindByFilePathAsync("/library/Ñew Name.mp4"))?.Id);
+        Assert.Equal(FoldsCase, await _repository.FindByFilePathAsync("/library/ñEW NAME.mp4") is not null);
+    }
+
+    private async Task AssertEveryMediaReadSeeksAPathIndexAsync()
+    {
+        var plans = await _queries.PlansAsync(TempSqliteFile.ConnectionString(_dbPath));
+        Assert.NotEmpty(plans);
+
+        foreach (var plan in plans)
+        {
+            var shown = string.Join(" | ", plan);
+            Assert.DoesNotContain(plan, line => line.StartsWith("SCAN m", StringComparison.Ordinal) || line.StartsWith("SCAN Media", StringComparison.Ordinal));
+            Assert.True(plan.Any(line => line.StartsWith("SEARCH", StringComparison.Ordinal) && line.Contains("USING INDEX IX_Media_FilePath", StringComparison.Ordinal)
+                    || line.Contains("USING COVERING INDEX IX_Media_FilePath", StringComparison.Ordinal)),
+                $"Expected a seek on a path index, got: {shown}");
+        }
+    }
+
     private async Task SeedAsync(params Media[] media)
     {
         using var context = await _factory.CreateDbContextAsync();
@@ -197,4 +257,62 @@ public class MediaRepositoryPathDedupTests : IDisposable
         Format = "mp4",
         Status = MediaStatus.Ready,
     };
+
+    /// <summary>Keeps every read the repository sends, so a test can ask SQLite how it ran each one.</summary>
+    private sealed class QueryRecorder : DbCommandInterceptor
+    {
+        private readonly List<(string Sql, (string Name, object? Value)[] Parameters)> _reads = [];
+
+        public void Clear()
+        {
+            lock (_reads) _reads.Clear();
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            Record(command);
+            return ValueTask.FromResult(result);
+        }
+
+        public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+        {
+            Record(command);
+            return result;
+        }
+
+        private void Record(DbCommand command)
+        {
+            if (!command.CommandText.Contains("\"Media\"", StringComparison.Ordinal)) return;
+            var parameters = command.Parameters.Cast<DbParameter>().Select(p => (p.ParameterName, p.Value)).ToArray();
+            lock (_reads) _reads.Add((command.CommandText, parameters));
+        }
+
+        /// <summary>SQLite's plan for each recorded read, one detail line per step.</summary>
+        public async Task<List<List<string>>> PlansAsync(string connectionString)
+        {
+            (string Sql, (string Name, object? Value)[] Parameters)[] reads;
+            lock (_reads) reads = [.. _reads];
+
+            await using var connection = new SqliteConnection(connectionString);
+            await connection.OpenAsync();
+            var plans = new List<List<string>>();
+            foreach (var (sql, parameters) in reads)
+            {
+                await using var explain = connection.CreateCommand();
+#pragma warning disable CA2100 // the repository's own SQL, replayed
+                explain.CommandText = "EXPLAIN QUERY PLAN " + sql;
+#pragma warning restore CA2100
+                foreach (var (name, value) in parameters)
+                    explain.Parameters.AddWithValue(name, value ?? DBNull.Value);
+
+                var lines = new List<string>();
+                await using var reader = await explain.ExecuteReaderAsync();
+                while (await reader.ReadAsync())
+                    lines.Add(reader.GetString(3));
+                plans.Add(lines);
+            }
+
+            return plans;
+        }
+    }
 }

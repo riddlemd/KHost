@@ -176,6 +176,11 @@ namespace KHost.DataAccess.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FilePathFolded")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("FileSize")
                         .HasColumnType("INTEGER");
 
@@ -241,6 +246,8 @@ namespace KHost.DataAccess.Migrations
 
                     b.HasIndex("FilePath")
                         .IsUnique();
+
+                    b.HasIndex("FilePathFolded");
 
                     b.HasIndex("FileSize");
 

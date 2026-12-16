@@ -68,22 +68,16 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
             return new HashSet<string>(exact, comparer);
         }
 
-        // Bundled SQLite (e_sqlite3, no ICU) folds ASCII only, so "SÖNG.mp4" would not match a
-        // scanned "söng.mp4" and the re-import would trip the unique index. Let .NET compare, but
-        // only the rows of a wanted length: case-folding never changes a path's length, so SQLite
-        // drops the rest without sending every path in the library over.
-        var lengths = wanted.Select(CharacterCount).Distinct().ToList();
-        var found = new HashSet<string>(comparer);
-        await foreach (var stored in context.Media
-            .Where(m => lengths.Contains(m.FilePath.Length))
+        // Bundled SQLite (e_sqlite3, no ICU) folds ASCII only, so the case can't be folded in the
+        // query. Each row keeps its path folded the way OrdinalIgnoreCase compares, written as it
+        // saves, so an equality on that indexed column finds the same rows the comparer would.
+        var folded = wanted.Select(EntityFolding.FoldPath).Distinct().ToList();
+        var stored = await context.Media
+            .Where(m => folded.Contains(EF.Property<string>(m, EntityFolding.FilePathFolded)))
             .Select(m => m.FilePath)
-            .AsAsyncEnumerable())
-        {
-            if (wanted.Contains(stored))
-                found.Add(stored);
-        }
+            .ToListAsync();
 
-        return found;
+        return new HashSet<string>(stored.Where(wanted.Contains), comparer);
     }
 
     public async Task<Media?> FindByFilePathAsync(string filePath)
@@ -93,25 +87,10 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
         if (_caseSensitivePaths)
             return await context.Media.FirstOrDefaultAsync(m => m.FilePath == filePath);
 
-        // Same reasoning as GetExistingFilePathsAsync: bundled SQLite folds ASCII only, so this
-        // has to compare in .NET rather than push a lower() down into the query. Only Id and
-        // FilePath of the rows with this path's length are pulled over; the full row is loaded
-        // once a match is found.
-        var length = CharacterCount(filePath);
-        await foreach (var candidate in context.Media
-            .Where(m => m.FilePath.Length == length)
-            .Select(m => new { m.Id, m.FilePath })
-            .AsAsyncEnumerable())
-        {
-            if (string.Equals(candidate.FilePath, filePath, StringComparison.OrdinalIgnoreCase))
-                return await context.Media.FirstOrDefaultAsync(m => m.Id == candidate.Id);
-        }
-
-        return null;
+        // Same reasoning as GetExistingFilePathsAsync: the folded column's index does the matching.
+        var folded = EntityFolding.FoldPath(filePath);
+        return await context.Media.FirstOrDefaultAsync(m => EF.Property<string>(m, EntityFolding.FilePathFolded) == folded);
     }
-
-    // SQLite's length() counts characters (code points), not UTF-16 chars, so an emoji is one.
-    private static int CharacterCount(string path) => path.EnumerateRunes().Count();
 
     public async Task<IReadOnlyList<Media>> GetByFileSizesAsync(IEnumerable<long> sizes)
     {

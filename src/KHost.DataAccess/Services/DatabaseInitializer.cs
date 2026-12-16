@@ -41,6 +41,7 @@ internal class DatabaseInitializer : IDatabaseInitializer
         await context.Database.MigrateAsync();
 
         await FoldUnfoldedMediaTitlesAsync();
+        await FoldUnfoldedMediaPathsAsync();
         await SweepStalledDownloadsAsync();
         await ReconcileFileLifetimeAsync();
         await EnsureShippedVisualisationPlaylistsAsync();
@@ -79,6 +80,40 @@ internal class DatabaseInitializer : IDatabaseInitializer
 
         await context.SaveChangesAsync();
         _logger.LogInformation("Folded the sort title and artist of {Count} media row(s)", stale.Count);
+    }
+
+    /// <summary>Fills the folded path of rows written before the column existed; returns how many.</summary>
+    /// <remarks>Done here, not in the migration: SQLite's upper() folds ASCII only, so it would store
+    /// "SöNG" for "Söng" where .NET folds to "SÖNG", and that row would never be found by its path.
+    /// A filled row is never empty again, so later starts find nothing to do.</remarks>
+    internal async Task<int> FoldUnfoldedMediaPathsAsync()
+    {
+        using var context = await _contextFactory.CreateDbContextAsync();
+
+        var unfolded = await context.Media
+            .Where(m => EF.Property<string>(m, EntityFolding.FilePathFolded) == "" && m.FilePath != "")
+            .Select(m => new { m.Id, m.FilePath })
+            .ToListAsync();
+
+        if (unfolded.Count == 0) return 0;
+
+        // Only the folded column is written, so nothing else on the row is touched; one transaction,
+        // so a large library is one commit rather than one per row.
+        await using (var transaction = await context.Database.BeginTransactionAsync())
+        {
+            foreach (var row in unfolded)
+            {
+                var folded = EntityFolding.FoldPath(row.FilePath);
+                await context.Media
+                    .Where(m => m.Id == row.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(m => EF.Property<string>(m, EntityFolding.FilePathFolded), folded));
+            }
+
+            await transaction.CommitAsync();
+        }
+
+        _logger.LogInformation("Filled the folded file path of {Count} media row(s)", unfolded.Count);
+        return unfolded.Count;
     }
 
     internal async Task SweepStalledDownloadsAsync()
