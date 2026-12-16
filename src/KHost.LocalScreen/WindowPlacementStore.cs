@@ -28,7 +28,7 @@ internal sealed record WindowPlacement(int Left, int Top, int Width, int Height,
 internal sealed class WindowPlacementStore : IDisposable
 {
     // Long enough that a drag writes once rather than per pixel, short enough that the host
-    // killing the process (which is how it closes screens) rarely beats the write.
+    // killing a screen that would not close when asked rarely beats the write.
     private static readonly TimeSpan WriteDelay = TimeSpan.FromMilliseconds(400);
 
     /// <summary>Smaller than any window a host would leave itself, and smaller than Windows'

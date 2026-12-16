@@ -50,6 +50,15 @@ internal static class Program
             player,
             loggerFactory.CreateLogger<ScreenIpcController>());
 
+        // The close button's own path, not app.Quit(): macOS removes the copy of the app it made at
+        // launch after this, but neither after app.Quit() nor after a kill (#23). Before the window
+        // exists there is nothing to close, so the app quits instead.
+        _ipc.CloseRequested += (_, _) =>
+        {
+            if (_screenWindow is { } screen) screen.Close();
+            else app.Quit();
+        };
+
         _placement = new WindowPlacementStore(screenId, AppPaths.DataRoot, logger);
 
         // Where this screen was last left; checked against the monitors once the window exists.
@@ -162,8 +171,8 @@ internal static class Program
                 },
             });
 
-            // Saved as it moves, not on the way out: the host closes a screen by killing the
-            // process, so an exit handler would never run on the ordinary path.
+            // Saved as it moves, not on the way out: a screen that won't close when the host asks is
+            // killed, and a crash runs no exit handler either.
             window.Moved += (_, _) => Remember();
             window.Resized += (_, _) => Remember();
             window.Maximized += (_, _) => Remember();

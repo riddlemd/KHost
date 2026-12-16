@@ -34,4 +34,14 @@
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!--
+      A hang caught by dotnet test's blame-hang-timeout option writes a mini dump (tens of MB)
+      rather than a full one: about 8 GB each, and 270 GB in a week of playback-test runs (#23).
+      Set the blame-hang-dump-type option to full on the command line for a full one. A
+      .runsettings file can't do this: the command line's own default (full) wins over it.
+    -->
+    <VSTestBlameHangDumpType Condition="'$(VSTestBlameHangDumpType)' == ''">mini</VSTestBlameHangDumpType>
+  </PropertyGroup>
+
 </Project>

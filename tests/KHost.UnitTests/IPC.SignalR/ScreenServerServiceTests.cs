@@ -312,6 +312,44 @@ public class ScreenServerServiceTests
     }
 
     [Fact]
+    public async Task SendCommandAsync_SendsASignedCommandToTheNamedScreen()
+    {
+        Register("conn-a", "Screen 1");
+
+        string? sent = null;
+        await _singleClient.SendCoreAsync(
+            Arg.Any<string>(), Arg.Do<object?[]>(a => sent = a[0] as string), Arg.Any<CancellationToken>());
+
+        Assert.True(await _service.SendCommandAsync("Screen 1", new CloseWindowCommand()));
+
+        _clients.Received().Client("conn-a");
+        var envelope = SignedEnvelope.TryParse(sent!);
+        Assert.NotNull(envelope);
+        Assert.True(ScreenMessageAuth.Verify(KeyFor("Screen 1"), Nonce("conn-a"), envelope!.Seq, envelope.Payload, envelope.Mac));
+        Assert.IsType<CloseWindowCommand>(ScreenIpcSerializer.DeserializeCommand(envelope.Payload));
+    }
+
+    [Fact]
+    public async Task SendCommandAsync_SaysSo_WhenTheScreenHasNotFinishedRegistering()
+    {
+        // A session begun, its registration not yet in: it holds no key to sign with.
+        Nonce("conn-a");
+
+        Assert.False(await _service.SendCommandAsync("Screen 1", new CloseWindowCommand()));
+    }
+
+    [Fact]
+    public async Task SendCommandAsync_SaysSo_WhenNoScreenOfThatNameIsRegistered()
+    {
+        Register("conn-a", "Screen 1");
+
+        Assert.False(await _service.SendCommandAsync("Screen 2", new CloseWindowCommand()));
+
+        await _singleClient.DidNotReceive().SendCoreAsync(
+            Arg.Any<string>(), Arg.Any<object?[]>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task BroadcastCommandAsync_IsANoOp_WithNoScreenRegistered()
     {
         await _service.BroadcastCommandAsync(new PlayCommand());

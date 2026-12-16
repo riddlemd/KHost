@@ -30,6 +30,7 @@ namespace KHost.IPC.SignalR.Contracts;
 [JsonDerivedType(typeof(SetScreenLayoutCommand), "setScreenLayout")]
 [JsonDerivedType(typeof(SetScreenComponentCommand), "setScreenComponent")]
 [JsonDerivedType(typeof(SetScreenStateCommand), "setScreenState")]
+[JsonDerivedType(typeof(CloseWindowCommand), "closeWindow")]
 public abstract class ScreenCommandBase : IScreenCommand { }
 
 /// <summary>Loads one song or clip, ready to play but not playing: a stream to play end to end,
@@ -208,6 +209,12 @@ public sealed class HideImageCommand : ScreenCommandBase
 /// <summary>Takes the "Up next" card down. Said outright: no picture command clears the card, so it
 /// stays up as a song ends and the venue's picture comes back under it.</summary>
 public sealed class HideNextSingerCommand : ScreenCommandBase { }
+
+/// <summary>Closes the screen's window as its own close button would, which ends the screen app.</summary>
+/// <remarks>Sent by the host that launched the screen when it closes it. A screen that ends this way
+/// exits normally, so macOS removes the copy of the app it made for its signature check (about
+/// 300 MB); a killed screen left one behind on every launch (#23).</remarks>
+public sealed class CloseWindowCommand : ScreenCommandBase { }
 
 /// <summary>Names who is up, put on the screens by a host, between songs or over one.</summary>
 /// <remarks>Finished strings, not ids: the screen holds no queue to look a singer up in. It stands

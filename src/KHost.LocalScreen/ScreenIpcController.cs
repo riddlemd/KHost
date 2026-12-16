@@ -50,6 +50,9 @@ internal sealed class ScreenIpcController : IAsyncDisposable
     /// <see cref="IScreenClient.LastRefusalReason"/>.</summary>
     public string? LastRefusalReason => _client.LastRefusalReason;
 
+    /// <summary>The host asked for the window to close, as its own close button would.</summary>
+    public event EventHandler? CloseRequested;
+
     /// <summary>Plays sound and picture, and stamps its reports in the host clock from the start.</summary>
     /// <param name="openCodecsOnly">The page's engine decodes no H.264 or AAC, as it reported when ready.</param>
     public async Task ConnectAsync(
@@ -145,6 +148,10 @@ internal sealed class ScreenIpcController : IAsyncDisposable
 
         switch (command)
         {
+            case CloseWindowCommand:
+                _logger.LogInformation("Closed by the host");
+                CloseRequested?.Invoke(this, EventArgs.Empty);
+                break;
             case LoadMediaCommand cmd:
                 _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces, cmd.Reload, cmd.SongVolume);
                 break;
