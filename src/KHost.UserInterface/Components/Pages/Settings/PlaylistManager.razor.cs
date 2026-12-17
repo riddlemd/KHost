@@ -134,8 +134,11 @@ public partial class PlaylistManager : IDisposable
                 catch (KHostException refused)
                 {
                     // A playlist another one contains: the host's to sort out (take it out of the
-                    // other playlist first), not a reason for the error dialog.
-                    Flash.Show(refused.WhatHappened, FlashType.Warning);
+                    // other playlist first), not a reason for the error dialog. The second half
+                    // says how, so the flash keeps it.
+                    Flash.Show(string.IsNullOrWhiteSpace(refused.Suggestion)
+                        ? refused.WhatHappened
+                        : $"{refused.WhatHappened} {refused.Suggestion}", FlashType.Warning);
                 }
 
                 await RefreshAsync();
