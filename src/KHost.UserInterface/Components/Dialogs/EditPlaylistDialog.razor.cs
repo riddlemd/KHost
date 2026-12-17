@@ -182,9 +182,16 @@ public partial class EditPlaylistDialog
     private bool IsStill(MediaPoolEntry entry)
         => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && MediaFormats.IsImage(media.Format);
 
-    /// <summary>A video ad always runs to its own end, so its line takes no Duration.</summary>
-    private bool IsVideo(MediaPoolEntry entry)
-        => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && !MediaFormats.IsImage(media.Format);
+    /// <summary>A video ad of known length always runs to its own end, so its line takes no Duration.</summary>
+    /// <remarks>One whose length couldn't be read (or whose media is missing here) runs for the line's
+    /// Duration, the only length the ad side has for it, so that line keeps the box.</remarks>
+    private bool RunsItsOwnLength(MediaPoolEntry entry)
+        => VideoOf(entry)?.Duration > TimeSpan.Zero;
+
+    private Media? VideoOf(MediaPoolEntry entry)
+        => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && !MediaFormats.IsImage(media.Format)
+            ? media
+            : null;
 
     private Media? VoiceoverOf(MediaPoolEntry entry)
         => entry.AudioMediaId is { } id && _media.TryGetValue(id, out var media) ? media : null;
@@ -247,14 +254,9 @@ public partial class EditPlaylistDialog
     /// <summary>Shown as the placeholder, not the rule: mirrors what AdService resolves.</summary>
     private string DescribeDefaultDuration(MediaPoolEntry entry)
     {
-        // A video answers for itself.
-        if (entry.MediaId is { } visualId
-            && _media.TryGetValue(visualId, out var visual)
-            && !MediaFormats.IsImage(visual.Format)
-            && visual.Duration is { } visualLength)
-        {
-            return Seconds(visualLength);
-        }
+        // A video answers for itself; one of unknown length has no default to fall back on.
+        if (VideoOf(entry) is { } visual)
+            return visual.Duration is { } visualLength && visualLength > TimeSpan.Zero ? Seconds(visualLength) : "";
 
         // A still with a voiceover runs to the end of the voiceover, so the two finish together.
         if (entry.AudioMediaId is { } audioId
@@ -374,8 +376,8 @@ public partial class EditPlaylistDialog
         {
             _entries[i].Position = i;
 
-            // An older line may carry one; a video runs its own length whatever it says.
-            if (Purpose == PoolPurpose.Ads && IsVideo(_entries[i]))
+            // An older line may carry one; a video of known length runs it whatever it says.
+            if (Purpose == PoolPurpose.Ads && RunsItsOwnLength(_entries[i]))
                 _entries[i].Duration = null;
 
             // A line stored before, or whose clip was replaced by a shorter one.

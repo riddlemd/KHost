@@ -215,6 +215,96 @@ public class EditPlaylistDialogTests : BunitContext
         Assert.Equal([TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(8)], saved!.Entries.Select(e => e.Duration));
     }
 
+    /// <summary>A video whose length couldn't be read at import plays only for the Duration the host
+    /// typed (AdService skips the line without one), so an edit and Save must not take it away.</summary>
+    [Fact]
+    public void AVideoOfUnknownLength_KeepsAnEditableDurationThroughSave()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.webm", "WEBM", null);
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(20) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        var box = rendered.Find(".kh-playlist-dialog__duration");
+        Assert.False(box.HasAttribute("disabled"));
+        Assert.Equal("20", box.GetAttribute("value"));
+
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(saved!.Entries).Duration);
+    }
+
+    [Fact]
+    public void AVideoOfUnknownLength_SavesTheDurationTyped()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.webm", "WEBM", null);
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = video.Id }), PoolPurpose.Ads, pool => saved = pool);
+
+        rendered.Find(".kh-playlist-dialog__duration").Change("15");
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(15), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>A length of zero is no length: the ad side refuses it, so the line needs the host's.</summary>
+    [Fact]
+    public void AVideoOfZeroLength_IsTreatedAsUnknown()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.webm", "WEBM", TimeSpan.Zero);
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(9) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.False(rendered.Find(".kh-playlist-dialog__duration").HasAttribute("disabled"));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(9), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>Nothing to say how long it runs, so the box claims no default the ad side won't use.</summary>
+    [Fact]
+    public void DurationPlaceholder_AVideoOfUnknownLength_IsBlank()
+    {
+        var video = Media("spot.webm", "WEBM", null);
+
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = video.Id }), PoolPurpose.Ads);
+
+        Assert.Equal("", rendered.Find(".kh-playlist-dialog__duration").GetAttribute("placeholder") ?? "");
+    }
+
+    /// <summary>A line whose media can't be read is of unknown length: never cleared.</summary>
+    [Fact]
+    public void ALineWhoseMediaIsMissing_KeepsItsDuration()
+    {
+        MediaPool? saved = null;
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = Guid.NewGuid(), Duration = TimeSpan.FromSeconds(9) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.False(rendered.Find(".kh-playlist-dialog__duration").HasAttribute("disabled"));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(9), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>Duration is an ad rule; a break music line keeps whatever it holds.</summary>
+    [Fact]
+    public void Save_ABreakMusicPlaylist_LeavesAVideoLinesDurationAlone()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
+        var pool = WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(7) });
+        pool.Purpose = PoolPurpose.BreakMusic;
+
+        var rendered = RenderDialog(pool, PoolPurpose.BreakMusic, p => saved = p);
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(7), Assert.Single(saved!.Entries).Duration);
+    }
+
     /// <summary>Registers the row so the dialog can read its format and length back by id.</summary>
     private Media Media(string title, string format, TimeSpan? duration)
     {

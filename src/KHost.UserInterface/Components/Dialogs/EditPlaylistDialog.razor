@@ -139,9 +139,9 @@
                                 @if (Purpose == PoolPurpose.Ads)
                                 {
                                     <td>
-                                        @if (IsVideo(entry))
+                                        @if (RunsItsOwnLength(entry))
                                         {
-                                            @* A video always runs to its own end; the placeholder shows how long that is. *@
+                                            @* A video of known length always runs to its own end; the placeholder shows how long that is. *@
                                             <Hint Text="A video runs its own length">
                                                 <input type="number" class="kh-form-control kh-playlist-dialog__duration"
                                                        disabled placeholder="@DescribeDefaultDuration(entry)" />
