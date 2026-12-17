@@ -23,7 +23,7 @@ public class SetupPageTests : BunitContext
         Services.AddSingleton(_venuesService);
         Services.AddSingleton(_appSettings);
         Services.AddSingleton(_presets);
-        Services.AddNewVenuesSection(_card);
+        Services.AddImagePicker(_card);
         _presets.ReadAll().Returns([]);
 
         _venuesService.HasAnyAsync().Returns(false);

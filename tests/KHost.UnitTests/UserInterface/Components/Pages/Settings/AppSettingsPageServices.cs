@@ -37,9 +37,9 @@ internal static class AppSettingsPageServices
         return provider;
     }
 
-    /// <summary>What the page's New venues section injects (its image picker), for fixtures testing
-    /// something else on it. The library holds <paramref name="images"/>, none by default.</summary>
-    public static IMediaService AddNewVenuesSection(this IServiceCollection services, params Media[] images)
+    /// <summary>What a placeholder image picker injects (the setup wizard's Placeholder image step),
+    /// for fixtures that render one. The library holds <paramref name="images"/>, none by default.</summary>
+    public static IMediaService AddImagePicker(this IServiceCollection services, params Media[] images)
     {
         var media = Substitute.For<IMediaService>();
         media.ReadAllByTypesAsync(Arg.Any<MediaType[]>()).Returns(images);

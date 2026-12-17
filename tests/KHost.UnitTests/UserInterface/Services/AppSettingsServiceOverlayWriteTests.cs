@@ -1,6 +1,4 @@
-using KHost.UserInterface.Models;
 using System.Text.Json;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.Configuration;
@@ -41,13 +39,13 @@ public sealed class AppSettingsServiceOverlayWriteTests : IDisposable
             try
             {
                 await Task.WhenAll(
-                    Task.Run(() => service.SaveNewVenueBackgroundsAsync(VenueBackgrounds.Advanced)),
+                    Task.Run(() => service.SaveBreakMusicProviderAsync("JukeboxProvider")),
                     Task.Run(() => service.SaveRemovalPromptsAsync(false, false)));
 
                 using var overlay = JsonDocument.Parse(
                     await File.ReadAllTextAsync(Path.Combine(directory, AppSettingsService.OverlayFileName)));
                 var root = overlay.RootElement;
-                if (!root.TryGetProperty("Venues", out var venues) || !venues.TryGetProperty("NewVenueBackgrounds", out _)
+                if (!root.TryGetProperty("BreakMusic", out var music) || !music.TryGetProperty("Provider", out _)
                     || !root.TryGetProperty("Interface", out var ui) || !ui.TryGetProperty("PromptBeforeRemovingSinger", out _))
                     failures.Add($"round {round}: a key was lost");
             }
@@ -67,7 +65,7 @@ public sealed class AppSettingsServiceOverlayWriteTests : IDisposable
         Directory.CreateDirectory(_directory);
         var service = Service(_directory);
 
-        await service.SaveNewVenueBackgroundsAsync(VenueBackgrounds.Advanced);
+        await service.SaveBreakMusicProviderAsync("JukeboxProvider");
         await service.SaveAsync(new AppSettings { SegmentSeconds = 4 });
 
         Assert.Equal([AppSettingsService.OverlayFileName], Directory.GetFiles(_directory).Select(Path.GetFileName));

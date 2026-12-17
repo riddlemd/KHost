@@ -19,8 +19,6 @@ public class AppSettingsPageGuardTests : BunitContext
     {
         this.AddKHostTestDefaults(dialogs: _dialog);
 
-        Services.AddNewVenuesSection();
-
         _settings.Current.Returns(_ => _stored with { });
         _settings.DefaultMediaDirectory.Returns("/karaoke");
         _settings.SaveAsync(Arg.Any<AppSettings>()).Returns(new AppSettingsSaveResult(true));

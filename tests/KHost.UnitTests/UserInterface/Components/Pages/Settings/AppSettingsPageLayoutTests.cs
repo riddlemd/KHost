@@ -28,8 +28,6 @@ public class AppSettingsPageLayoutTests : BunitContext
     {
         this.AddKHostTestDefaults();
 
-        Services.AddNewVenuesSection();
-
         _settings.Current.Returns(_ => _stored with { });
         _settings.DefaultMediaDirectory.Returns("/karaoke");
         _settings.SaveAsync(Arg.Any<AppSettings>()).Returns(new AppSettingsSaveResult(true));
@@ -63,7 +61,7 @@ public class AppSettingsPageLayoutTests : BunitContext
     {
         var page = Render<AppSettingsPage>();
 
-        Assert.Equal(["Console", "Screen & playback", "New venues", "Media & system", "Beta"],
+        Assert.Equal(["Console", "Screen & playback", "Media & system", "Beta"],
             page.FindAll(AreaButton).Select(b => b.TextContent.Trim()));
         Assert.Equal(["console"], page.FindAll(".kh-app-settings__area--active").Select(a => a.GetAttribute("data-area")));
         Assert.Equal("true", page.Find($"{AreaButton}[data-area='console']").GetAttribute("aria-current"));
@@ -73,7 +71,6 @@ public class AppSettingsPageLayoutTests : BunitContext
     {
         { "console", ["Interface", "Lyrics", "Pagination"] },
         { "playback", ["Screens", "Video", "Break music", "Ads"] },
-        { "venues", ["New venues"] },
         { "system", ["Media", "FFmpeg", "Updates"] },
         { "beta", ["Beta"] },
     };
@@ -95,8 +92,21 @@ public class AppSettingsPageLayoutTests : BunitContext
     {
         var page = Render<AppSettingsPage>();
 
-        Assert.Equal(12, page.FindAll(".kh-app-settings__panel").Count);
+        Assert.Equal(11, page.FindAll(".kh-app-settings__panel").Count);
         Assert.All(page.FindAll(".kh-app-settings__panel"), panel => Assert.NotNull(panel.Closest(".kh-app-settings__area")));
+    }
+
+    /// <summary>New venues went with venue cloning: a venue added starts on the built-in defaults,
+    /// so the page has no area, panel or control for them.</summary>
+    [Fact]
+    public void Render_HasNothingLeftOfNewVenues()
+    {
+        var page = Render<AppSettingsPage>();
+
+        Assert.DoesNotContain("New venues", page.Markup, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(page.FindAll("[data-area='venues']"));
+        Assert.Empty(page.FindAll("[id^='new-venue-'], [id^='app-settings-panel-new-venues']"));
+        Assert.Empty(page.FindAll(".kh-placeholder-image"));
     }
 
     [Fact]
@@ -128,7 +138,7 @@ public class AppSettingsPageLayoutTests : BunitContext
         var target = JSInterop.VerifyInvoke("KHostSettingsSearch.jumpTo").Arguments.Single()!.ToString()!;
         Assert.Equal("Break music", page.Find(target).QuerySelector(".kh-card__title")!.TextContent.Trim());
 
-        page.Find($"{AreaButton}[data-area='venues']").Click();
+        page.Find($"{AreaButton}[data-area='beta']").Click();
         Assert.Empty(page.FindAll(".kh-app-settings__jump"));
     }
 

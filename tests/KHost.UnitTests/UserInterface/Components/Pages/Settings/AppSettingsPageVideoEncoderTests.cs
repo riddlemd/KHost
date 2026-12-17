@@ -15,8 +15,6 @@ public class AppSettingsPageVideoEncoderTests : BunitContext
     {
         this.AddKHostTestDefaults();
 
-        Services.AddNewVenuesSection();
-
         _settings.Current.Returns(_ => _stored with { });
         _settings.DefaultMediaDirectory.Returns("/karaoke");
         _settings.SaveAsync(Arg.Any<AppSettings>()).Returns(new AppSettingsSaveResult(true));

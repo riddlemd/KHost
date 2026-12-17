@@ -6,8 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using KHost.Domain.Services;
 using KHost.Domain.Services.QrCodes;
 using KHost.DataAccess.Services;
-using KHost.UserInterface.Models;
-using KHost.UserInterface.Services;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
@@ -90,14 +88,13 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Assert.Null(saved!.Settings.VisualisationPlaylistId);
     }
 
-    /// <summary>Add Venue starts on the built-in Basic Backgrounds, whatever App Settings held.</summary>
+    /// <summary>Add Venue starts on the built-in Basic Backgrounds.</summary>
     [Fact]
     public void ANewVenue_StartsOnBasicBackgrounds()
     {
         _visualisations.ListsPlaylists(
             new() { Id = ShippedVisualisationPlaylists.BasicId, Name = "Basic Backgrounds" },
             new() { Id = ShippedVisualisationPlaylists.AdvancedId, Name = "Advanced Backgrounds" });
-        Services.AddAppSettings(new AppSettings { NewVenueBackgrounds = VenueBackgrounds.Advanced });
 
         var cut = Render<EditVenueDialog>(ps => ps.Add(p => p.IsOpen, true).Add(p => p.Venue, (Venue?)null));
 

@@ -37,9 +37,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "BreakMusic:Provider", "JukeboxProvider", nameof(AppSettings.BreakMusicProvider), "JukeboxProvider" },
         { "Beta:MixerHelp", "True", nameof(AppSettings.MixerHelp), "True" },
         { "Beta:ShortMode", "True", nameof(AppSettings.ShortMode), "True" },
-        { "Venues:NewVenueBackgrounds", "Advanced", nameof(AppSettings.NewVenueBackgrounds), "Advanced" },
-        { "Venues:NewVenuePlaceholderImageId", "0f8fad5b-d9cb-469f-a165-70867728950e", nameof(AppSettings.NewVenuePlaceholderImageId), "0f8fad5b-d9cb-469f-a165-70867728950e" },
-        { "Venues:NewVenuePlaceholderImageScaling", "Fill", nameof(AppSettings.NewVenuePlaceholderImageScaling), "Fill" },
         { "LocalScreen:LaunchOnStartup", "True", nameof(AppSettings.LaunchScreenOnStartup), "True" },
         { "Updates:Automatic", "False", nameof(AppSettings.AutomaticUpdates), "False" },
         { "Updates:Channel", "Test", nameof(AppSettings.UpdateChannel), "Test" },
@@ -170,11 +167,6 @@ public AppSettingsServiceRoundTripTests()
               },
               "BreakMusic": {
                 "Provider": null
-              },
-              "Venues": {
-                "NewVenueBackgrounds": "Basic",
-                "NewVenuePlaceholderImageId": null,
-                "NewVenuePlaceholderImageScaling": null
               },
               "LocalScreen": {
                 "LaunchOnStartup": false

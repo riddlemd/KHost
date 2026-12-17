@@ -16,7 +16,7 @@ public class WizardStepPlaceholderImageTests : BunitContext
     {
         this.AddKHostTestDefaults();
 
-        _media = Services.AddNewVenuesSection(_card);
+        _media = Services.AddImagePicker(_card);
         _media.ReadAsync(_card.Id).Returns(_card);
     }
 

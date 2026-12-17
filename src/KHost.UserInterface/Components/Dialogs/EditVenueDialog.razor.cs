@@ -4,7 +4,6 @@ using KHost.Common.Display;
 using KHost.Domain.Services.Displays;
 using KHost.Domain.Services.Hosts;
 using KHost.UserInterface.Models;
-using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
