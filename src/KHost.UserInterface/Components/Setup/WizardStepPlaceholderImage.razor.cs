@@ -1,47 +1,45 @@
 using KHost.Abstractions.Models;
-using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Setup;
 
-/// <summary>Picks the image new venues show while nothing plays, and how it fills the screen, before
-/// the first venue is made, so that venue starts with them too.</summary>
+/// <summary>Picks the image the first venue shows while nothing plays, and how it fills the screen,
+/// before that venue is made, and hands both to the setup page.</summary>
 public partial class WizardStepPlaceholderImage
 {
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
+    /// <summary>The image the step opens on; null for none.</summary>
+    [Parameter] public Guid? MediaId { get; set; }
 
-    [Parameter] public EventCallback OnComplete { get; set; }
+    /// <summary>How that image fills the screen; null for the image's own.</summary>
+    [Parameter] public ImageScaling? Scaling { get; set; }
+
+    /// <summary>Next: the image and scaling chosen. No image hands on no scaling either.</summary>
+    [Parameter] public EventCallback<(Guid? MediaId, ImageScaling? Scaling)> OnComplete { get; set; }
 
     private Guid? _mediaId;
     private ImageScaling? _scaling;
-    private bool _isSaving;
-    private string _serverError = string.Empty;
+    private bool _isMoving;
 
     protected override void OnInitialized()
     {
-        var current = AppSettings.Current;
-        _mediaId = current.NewVenuePlaceholderImageId;
-        _scaling = current.NewVenuePlaceholderImageScaling;
+        _mediaId = MediaId;
+        _scaling = Scaling;
     }
 
     private async Task OnNextAsync()
     {
-        _serverError = string.Empty;
-        _isSaving = true;
+        // A double click reaches the server before the redraw; the second must not skip a step.
+        if (_isMoving) return;
+        _isMoving = true;
 
         try
         {
-            // A scaling with no image to scale would only surprise the next venue that gets one.
-            await AppSettings.SaveNewVenuePlaceholderImageAsync(_mediaId, _mediaId is null ? null : _scaling);
-            await OnComplete.InvokeAsync();
-        }
-        catch (IOException ex)
-        {
-            _serverError = $"Could not save the choice: {ex.Message}";
+            // A scaling with no image to scale would only surprise the venue if it later gets one.
+            await OnComplete.InvokeAsync((_mediaId, _mediaId is null ? null : _scaling));
         }
         finally
         {
-            _isSaving = false;
+            _isMoving = false;
         }
     }
 }

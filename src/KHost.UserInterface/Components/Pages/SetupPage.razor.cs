@@ -1,4 +1,6 @@
+using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.UserInterface.Models;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -15,6 +17,12 @@ public partial class SetupPage
     // The list, not a count: whether the venue steps appear depends on an earlier run, so every
     // other step finds its place by membership rather than by a hardcoded number.
     private List<SetupStep> _steps = [SetupStep.Backgrounds, SetupStep.Placeholder, SetupStep.Venue, SetupStep.FFmpeg, SetupStep.Media];
+
+    // What the Backgrounds and Placeholder steps chose, handed to the venue step: they start that
+    // first venue and are kept nowhere else, so a setup left half way asks again.
+    private VenueBackgrounds _backgrounds = VenueBackgrounds.Basic;
+    private Guid? _placeholderImageId;
+    private ImageScaling? _placeholderImageScaling;
 
     private int _currentStep;
     private int _renderedStep = -1;
@@ -52,6 +60,18 @@ public partial class SetupPage
         }
         _steps.Add(SetupStep.FFmpeg);
         _steps.Add(SetupStep.Media);
+    }
+
+    private Task OnBackgroundsChosenAsync(VenueBackgrounds backgrounds)
+    {
+        _backgrounds = backgrounds;
+        return MoveToNextStepAsync();
+    }
+
+    private Task OnPlaceholderImageChosenAsync((Guid? MediaId, ImageScaling? Scaling) image)
+    {
+        (_placeholderImageId, _placeholderImageScaling) = image;
+        return MoveToNextStepAsync();
     }
 
     private async Task MoveToNextStepAsync()
