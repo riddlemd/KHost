@@ -6257,6 +6257,17 @@ public class PlaybackServiceTests : IDisposable
         await _screenServer.Received().BroadcastCommandAsync(Arg.Any<StopBackgroundCommand>());
     }
 
+    /// <summary>A stored length of zero is a length nobody read, as null is: the entry's Duration
+    /// runs the video, or the line the host gave a Duration to would be refused for having none.</summary>
+    [Fact]
+    public async Task AVideoAdWhoseLengthReadsZero_RunsForTheEntrysDuration()
+    {
+        var ad = new AdPlayback { Visual = CreateAd(TimeSpan.Zero), Duration = TimeSpan.FromSeconds(10) };
+
+        Assert.True(await _service.PlayAdAsync(ad));
+        Assert.True(_service.IsPlayingAd);
+    }
+
     /// <summary>A still, with or without a voiceover, keeps the entry's duration over any file's.</summary>
     [Theory]
     [InlineData("still")]
