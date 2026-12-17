@@ -1591,9 +1591,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             return;
         }
 
-        await CloseSessionAsync(rendition?.Session);
-
+        // Unlocked with the state cleared above, before the close is awaited: a load during the
+        // close locks the slot for the next singer, which this must not then undo mid-song.
         _singerQueueService.UnlockTopSlot();
+
+        await CloseSessionAsync(rendition?.Session);
 
         if (ending.Performance is not { } currentPerformance)
             return;

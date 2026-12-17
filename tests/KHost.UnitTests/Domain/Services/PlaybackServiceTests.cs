@@ -8472,4 +8472,34 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.Null(_shortPlayback.TimelineFor(media.Id));
     }
+
+    /// <summary>A song runs out and, while its stream is being closed, the host loads the next singer's
+    /// song. That song's slot was locked by its load and stays locked: the old song's end unlocks the
+    /// slot before it waits on the close, never after, when the slot is already the next singer's.</summary>
+    [Fact]
+    public async Task SongEnd_NextLoadedWhileItsStreamCloses_SlotStaysLocked()
+    {
+        var (first, _) = await PlayingAsync(TimeSpan.FromSeconds(10));
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mediaStreams.CloseAsync("stream-1").Returns(_ => closing.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => _mediaStreams.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IMediaStreamService.CloseAsync)));
+
+        var (next, nextMedia) = CreatePerformance();
+        await _service.LoadAsync(next, nextMedia).WaitAsync(TimeSpan.FromSeconds(5));
+        _queueService.Received().LockTopSlot();
+        _queueService.ClearReceivedCalls();
+
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        closing.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Same(next, _service.CurrentPerformance);
+        await _performanceService.Received(1).DequeueAsync(first.SingerId, first.Id);
+        _queueService.DidNotReceive().UnlockTopSlot();
+    }
 }
