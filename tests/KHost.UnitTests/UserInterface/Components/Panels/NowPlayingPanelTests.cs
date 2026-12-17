@@ -24,6 +24,7 @@ public class NowPlayingPanelTests : BunitContext
     private AppSettings _settings = new();
 
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
+    private readonly KHost.Domain.Services.Playback.ICurrentAd _currentAd = Substitute.For<KHost.Domain.Services.Playback.ICurrentAd>();
 
     public NowPlayingPanelTests()
     {
@@ -44,6 +45,7 @@ public class NowPlayingPanelTests : BunitContext
         Services.AddSingleton(_venues);
 
         Services.AddSingleton(_playback);
+        Services.AddSingleton(_currentAd);
 
         Services.AddSingleton(Substitute.For<INextSingerCardService>());
 
@@ -82,6 +84,7 @@ public class NowPlayingPanelTests : BunitContext
     {
         _playback.IsPlayingAd.Returns(true);
         _playback.CurrentMedia.Returns(new Media { Title = "Happy Hour", FilePath = "/media/spot.mp4" });
+        _currentAd.Title.Returns("Happy Hour");
 
         var text = Render<NowPlayingPanel>().Find(".kh-now-playing__empty-text").TextContent;
 
@@ -89,10 +92,25 @@ public class NowPlayingPanelTests : BunitContext
         Assert.DoesNotContain("No song loaded", text);
     }
 
+    // A voiceover-only ad loads no media on the main channel, so CurrentMedia is null; the name
+    // comes from the ad itself.
     [Fact]
-    public void WhileASoundOnlyAdPlays_SaysAnAdIsPlaying()
+    public void WhileASoundOnlyAdPlays_SaysSoAndNamesIt()
     {
         _playback.IsPlayingAd.Returns(true);
+        _playback.CurrentMedia.Returns((Media?)null);
+        _currentAd.Title.Returns("Voiceover");
+
+        var text = Render<NowPlayingPanel>().Find(".kh-now-playing__empty-text").TextContent;
+
+        Assert.Equal("Ad playing: Voiceover", text.Trim());
+    }
+
+    [Fact]
+    public void WhileAnAdWithNoNamePlays_SaysAnAdIsPlaying()
+    {
+        _playback.IsPlayingAd.Returns(true);
+        _currentAd.Title.Returns("");
 
         var text = Render<NowPlayingPanel>().Find(".kh-now-playing__empty-text").TextContent;
 

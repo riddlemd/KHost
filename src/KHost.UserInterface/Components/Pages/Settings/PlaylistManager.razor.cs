@@ -1,3 +1,4 @@
+using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
@@ -126,7 +127,20 @@ public partial class PlaylistManager : IDisposable
             $"Delete {DialogMarkup.Emphasis(pool.Name)}? {DeleteWarning}",
             async () =>
             {
-                await MediaPools.DeleteAsync(pool.Id);
+                try
+                {
+                    await MediaPools.DeleteAsync(pool.Id);
+                }
+                catch (KHostException refused)
+                {
+                    // A playlist another one contains: the host's to sort out (take it out of the
+                    // other playlist first), not a reason for the error dialog. The second half
+                    // says how, so the flash keeps it.
+                    Flash.Show(string.IsNullOrWhiteSpace(refused.Suggestion)
+                        ? refused.WhatHappened
+                        : $"{refused.WhatHappened} {refused.Suggestion}", FlashType.Warning);
+                }
+
                 await RefreshAsync();
             },
             "Delete Playlist",

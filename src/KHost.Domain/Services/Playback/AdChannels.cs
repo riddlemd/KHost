@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Common.Media;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services.Playback;
@@ -31,12 +32,19 @@ internal sealed class AdChannels
         _closeSession = closeSession;
     }
 
-    /// <summary>The ad on the main channel. Its Duration, not any one file's, is what the clock runs
-    /// out.</summary>
+    /// <summary>The ad on the main channel; <see cref="RunsFor"/> says how long the clock runs it.</summary>
     /// <remarks>Unguarded, like the transport state it rides with.</remarks>
     public AdPlayback? Current { get; set; }
 
     public bool IsPlaying => Current is not null;
+
+    /// <summary>How long <paramref name="ad"/> runs on the host clock. A video runs to its own end
+    /// whatever the entry says, so its Duration neither cuts it short nor holds a finished video up;
+    /// a still or a sound-only ad runs for the entry's Duration.</summary>
+    /// <remarks>A video of unknown length (none stored, or zero) falls back to the entry's. The screen's own end of a video
+    /// ends the ad too, whichever comes first, and with it a separate voiceover still playing.</remarks>
+    public static TimeSpan RunsFor(AdPlayback ad)
+        => ad.Visual is { Duration: { } length } video && length > TimeSpan.Zero && !MediaFormats.IsImage(video.Format) ? length : ad.Duration;
 
     /// <summary>Whether <paramref name="ad"/> can go out now, logging why not.</summary>
     /// <param name="performanceLoaded">Never over a singer: an ad waits for the gap rather than
@@ -51,7 +59,7 @@ internal sealed class AdChannels
 
         // Nothing here is watching an ad the way a host watches a song, and the clock ends one by
         // its duration: without one this would hold the main channel all night.
-        if (ad.Duration <= TimeSpan.Zero)
+        if (RunsFor(ad) <= TimeSpan.Zero)
         {
             _logger.LogWarning("Ad refused: no duration");
             return false;
@@ -103,12 +111,11 @@ internal sealed class AdChannels
     /// <summary>Gives the background channel back, so the bed or a song can take it.</summary>
     public async Task ReleaseAudioAsync()
     {
-        if (_audioStream is null) return;
+        // Taken before the stop goes out, so a voiceover an ad after this one opens meanwhile is
+        // that ad's to release, never closed (or left open) by this one.
+        if (Interlocked.Exchange(ref _audioStream, null) is not { } stream) return;
 
         await _link.SendAsync(display => display.StopBackgroundAsync());
-
-        var stream = _audioStream;
-        _audioStream = null;
 
         await _closeSession(stream);
     }

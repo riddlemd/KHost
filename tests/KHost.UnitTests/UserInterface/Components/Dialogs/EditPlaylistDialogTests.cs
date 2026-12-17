@@ -154,12 +154,155 @@ public class EditPlaylistDialogTests : BunitContext
     [Fact]
     public void DurationValue_TheEntrySaysHowLong_ShowsThatRatherThanThePlaceholder()
     {
-        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
-        var entry = new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(7) };
+        var still = Media("card.png", "PNG", null);
+        var entry = new MediaPoolEntry { MediaId = still.Id, Duration = TimeSpan.FromSeconds(7) };
 
         var rendered = RenderDialog(WithEntry(entry), PoolPurpose.Ads);
 
         Assert.Equal("7", rendered.Find(".kh-playlist-dialog__duration").GetAttribute("value"));
+    }
+
+    /// <summary>A video ad always runs to its own end: a Duration would neither cut it short nor
+    /// hold it past its last frame, so the box is there (the column lines up) but can't be typed in.</summary>
+    [Fact]
+    public void AVideoEntry_HasItsDurationDisabled_WithAHoverSayingWhy()
+    {
+        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
+
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = video.Id }), PoolPurpose.Ads);
+
+        var box = rendered.Find(".kh-playlist-dialog__duration");
+        Assert.True(box.HasAttribute("disabled"));
+        Assert.Equal("A video runs its own length", box.Closest(".kh-hint")!.QuerySelector(".kh-hint__text")!.TextContent.Trim());
+    }
+
+    /// <summary>An older line may carry one from before; it would mean nothing, so it isn't kept.</summary>
+    [Fact]
+    public void Save_AVideoEntry_StoresNoDuration()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(7) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.Null(rendered.Find(".kh-playlist-dialog__duration").GetAttribute("value"));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Null(Assert.Single(saved!.Entries).Duration);
+    }
+
+    [Fact]
+    public void AStillOrSoundOnlyEntry_KeepsItsDuration()
+    {
+        MediaPool? saved = null;
+        var still = Media("card.png", "PNG", null);
+        var sound = Media("voice.mp3", "MP3", TimeSpan.FromSeconds(30));
+        var rendered = RenderDialog(new MediaPool
+        {
+            Name = "Spots",
+            Purpose = PoolPurpose.Ads,
+            Entries =
+            [
+                new MediaPoolEntry { Id = Guid.NewGuid(), MediaId = still.Id, Duration = TimeSpan.FromSeconds(12) },
+                new MediaPoolEntry { Id = Guid.NewGuid(), AudioMediaId = sound.Id, Position = 1, Duration = TimeSpan.FromSeconds(8) },
+            ],
+        }, PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.All(rendered.FindAll(".kh-playlist-dialog__duration"), box => Assert.False(box.HasAttribute("disabled")));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal([TimeSpan.FromSeconds(12), TimeSpan.FromSeconds(8)], saved!.Entries.Select(e => e.Duration));
+    }
+
+    /// <summary>A video whose length couldn't be read at import plays only for the Duration the host
+    /// typed (AdService skips the line without one), so an edit and Save must not take it away.</summary>
+    [Fact]
+    public void AVideoOfUnknownLength_KeepsAnEditableDurationThroughSave()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.webm", "WEBM", null);
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(20) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        var box = rendered.Find(".kh-playlist-dialog__duration");
+        Assert.False(box.HasAttribute("disabled"));
+        Assert.Equal("20", box.GetAttribute("value"));
+
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(20), Assert.Single(saved!.Entries).Duration);
+    }
+
+    [Fact]
+    public void AVideoOfUnknownLength_SavesTheDurationTyped()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.webm", "WEBM", null);
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = video.Id }), PoolPurpose.Ads, pool => saved = pool);
+
+        rendered.Find(".kh-playlist-dialog__duration").Change("15");
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(15), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>A length of zero is no length: the ad side refuses it, so the line needs the host's.</summary>
+    [Fact]
+    public void AVideoOfZeroLength_IsTreatedAsUnknown()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.webm", "WEBM", TimeSpan.Zero);
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(9) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.False(rendered.Find(".kh-playlist-dialog__duration").HasAttribute("disabled"));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(9), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>Nothing to say how long it runs, so the box claims no default the ad side won't use.</summary>
+    [Fact]
+    public void DurationPlaceholder_AVideoOfUnknownLength_IsBlank()
+    {
+        var video = Media("spot.webm", "WEBM", null);
+
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = video.Id }), PoolPurpose.Ads);
+
+        Assert.Equal("", rendered.Find(".kh-playlist-dialog__duration").GetAttribute("placeholder") ?? "");
+    }
+
+    /// <summary>A line whose media can't be read is of unknown length: never cleared.</summary>
+    [Fact]
+    public void ALineWhoseMediaIsMissing_KeepsItsDuration()
+    {
+        MediaPool? saved = null;
+        var rendered = RenderDialog(
+            WithEntry(new MediaPoolEntry { MediaId = Guid.NewGuid(), Duration = TimeSpan.FromSeconds(9) }),
+            PoolPurpose.Ads, pool => saved = pool);
+
+        Assert.False(rendered.Find(".kh-playlist-dialog__duration").HasAttribute("disabled"));
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(9), Assert.Single(saved!.Entries).Duration);
+    }
+
+    /// <summary>Duration is an ad rule; a break music line keeps whatever it holds.</summary>
+    [Fact]
+    public void Save_ABreakMusicPlaylist_LeavesAVideoLinesDurationAlone()
+    {
+        MediaPool? saved = null;
+        var video = Media("spot.mp4", "MP4", TimeSpan.FromSeconds(22));
+        var pool = WithEntry(new MediaPoolEntry { MediaId = video.Id, Duration = TimeSpan.FromSeconds(7) });
+        pool.Purpose = PoolPurpose.BreakMusic;
+
+        var rendered = RenderDialog(pool, PoolPurpose.BreakMusic, p => saved = p);
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal(TimeSpan.FromSeconds(7), Assert.Single(saved!.Entries).Duration);
     }
 
     /// <summary>Registers the row so the dialog can read its format and length back by id.</summary>
@@ -296,6 +439,18 @@ public class EditPlaylistDialogTests : BunitContext
         }, PoolPurpose.Ads);
 
         Assert.Empty(rendered.FindAll("#playlist-interval"));
+    }
+
+    /// <summary>The idle trigger fires once, as the last queued song ends; "whenever nobody is
+    /// queued" read as ads all through an empty room.</summary>
+    [Fact]
+    public void TheIdleTrigger_ReadsAfterTheLastQueuedSong()
+    {
+        var rendered = RenderDialog(new MediaPool { Name = "Spots" }, PoolPurpose.Ads);
+
+        var option = rendered.FindAll("#playlist-trigger option")
+            .Single(o => o.GetAttribute("value") == nameof(AdTriggerMode.OnIdle));
+        Assert.Equal("After the last queued song", option.TextContent.Trim());
     }
 
     [Fact]
@@ -465,6 +620,37 @@ public class EditPlaylistDialogTests : BunitContext
         rendered.Find(".kh-button--primary").Click();
 
         Assert.Null(saved);
+    }
+
+    /// <summary>Save stayed live and did nothing, with no word why: a host who began with the
+    /// entries saw a dead button. The field says so, as the other edit dialogs' names do.</summary>
+    [Fact]
+    public void Save_WithNoName_FlagsTheNameField_UntilOneIsTyped()
+    {
+        var rendered = RenderDialog(new MediaPool { Name = "  " }, PoolPurpose.Ads);
+        Assert.Empty(rendered.FindAll(".validation-message"));
+
+        rendered.Find(".kh-button--primary").Click();
+
+        Assert.Equal("Name is required.", rendered.Find(".kh-venue-settings__field .validation-message").TextContent.Trim());
+        Assert.Contains("invalid", rendered.Find("#playlist-name").ClassList);
+
+        rendered.Find("#playlist-name").Change("Spots");
+
+        Assert.Empty(rendered.FindAll(".validation-message"));
+        Assert.DoesNotContain("invalid", rendered.Find("#playlist-name").ClassList);
+    }
+
+    [Fact]
+    public void Save_WithNoName_ThenReopened_StartsClean()
+    {
+        var rendered = RenderDialog(new MediaPool { Name = "" }, PoolPurpose.Ads);
+        rendered.Find(".kh-button--primary").Click();
+
+        rendered.Render(parameters => parameters.Add(p => p.IsOpen, false));
+        rendered.Render(parameters => parameters.Add(p => p.IsOpen, true));
+
+        Assert.Empty(rendered.FindAll(".validation-message"));
     }
 
     // The page owns the purpose, so the dialog saves whatever it was opened for.

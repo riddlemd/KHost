@@ -95,7 +95,81 @@ public class MediaRepositoryDeleteTests : IDisposable
         Assert.True(await _repository.DeleteAsync(media.Id));
     }
 
-    private async Task<Media> SeedAsync()
+    // A line's voiceover (AudioMediaId) has no foreign key, so the delete tidies those lines itself,
+    // in the same save: a sound-only line goes, a line with a picture keeps it and loses the sound.
+    [Fact]
+    public async Task DeleteAsync_AVoiceover_RemovesSoundOnlyLinesAndClearsItOnPictureLines()
+    {
+        var still = await SeedAsync(MediaType.Image);
+        var voice = await SeedAsync(MediaType.Audio);
+        var otherVoice = await SeedAsync(MediaType.Audio);
+        var poolId = await SeedPoolAsync(
+            new MediaPoolEntry { MediaId = still.Id, AudioMediaId = voice.Id, AudioStart = TimeSpan.FromSeconds(3), Duration = TimeSpan.FromSeconds(9) },
+            new MediaPoolEntry { AudioMediaId = voice.Id, AudioStart = TimeSpan.FromSeconds(1) },
+            new MediaPoolEntry { MediaId = still.Id, AudioMediaId = otherVoice.Id, AudioStart = TimeSpan.FromSeconds(2) });
+
+        Assert.True(await _repository.DeleteAsync(voice.Id));
+
+        var lines = await LinesAsync(poolId);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal(still.Id, lines[0].MediaId);
+        Assert.Null(lines[0].AudioMediaId);
+        Assert.Null(lines[0].AudioStart);
+        Assert.Equal(TimeSpan.FromSeconds(9), lines[0].Duration);
+        // A line using another voiceover is left alone.
+        Assert.Equal(otherVoice.Id, lines[1].AudioMediaId);
+        Assert.Equal(TimeSpan.FromSeconds(2), lines[1].AudioStart);
+    }
+
+    // Control: the picture's foreign key still takes its line, voiceover and all.
+    [Fact]
+    public async Task DeleteAsync_APicture_RemovesItsLine()
+    {
+        var still = await SeedAsync(MediaType.Image);
+        var voice = await SeedAsync(MediaType.Audio);
+        var poolId = await SeedPoolAsync(new MediaPoolEntry { MediaId = still.Id, AudioMediaId = voice.Id });
+
+        Assert.True(await _repository.DeleteAsync(still.Id));
+
+        Assert.Empty(await LinesAsync(poolId));
+    }
+
+    [Fact]
+    public async Task IsInAnyPlaylistAsync_AnswersForAPictureOrAVoiceover()
+    {
+        var still = await SeedAsync(MediaType.Image);
+        var voice = await SeedAsync(MediaType.Audio);
+        var unused = await SeedAsync(MediaType.Audio);
+        await SeedPoolAsync(new MediaPoolEntry { MediaId = still.Id, AudioMediaId = voice.Id });
+
+        Assert.True(await _repository.IsInAnyPlaylistAsync(still.Id));
+        Assert.True(await _repository.IsInAnyPlaylistAsync(voice.Id));
+        Assert.False(await _repository.IsInAnyPlaylistAsync(unused.Id));
+    }
+
+    private async Task<Guid> SeedPoolAsync(params MediaPoolEntry[] entries)
+    {
+        var pool = new MediaPool { Id = Guid.NewGuid(), Name = $"Spots {Guid.NewGuid():N}", Purpose = PoolPurpose.Ads };
+        for (var i = 0; i < entries.Length; i++)
+        {
+            entries[i].Id = Guid.NewGuid();
+            entries[i].Position = i;
+            pool.Entries.Add(entries[i]);
+        }
+
+        using var context = await _factory.CreateDbContextAsync();
+        context.MediaPools.Add(pool);
+        await context.SaveChangesAsync();
+        return pool.Id;
+    }
+
+    private async Task<List<MediaPoolEntry>> LinesAsync(Guid poolId)
+    {
+        using var context = await _factory.CreateDbContextAsync();
+        return await context.MediaPoolEntries.Where(e => e.MediaPoolId == poolId).OrderBy(e => e.Position).ToListAsync();
+    }
+
+    private async Task<Media> SeedAsync(MediaType type = MediaType.Karaoke)
     {
         var media = new Media
         {
@@ -104,6 +178,7 @@ public class MediaRepositoryDeleteTests : IDisposable
             FilePath = $"/library/{Guid.NewGuid():N}.mp4",
             Format = "mp4",
             Status = MediaStatus.Ready,
+            Type = type,
         };
 
         using var context = await _factory.CreateDbContextAsync();

@@ -221,4 +221,63 @@ public class PlaylistManagerTests : BunitContext
 
         await _pools.Received(1).DeleteAsync(poolId);
     }
+
+    /// <summary>A playlist another playlist contains can't go; the store says so with a
+    /// KHostException, which reached the error boundary and its dialog. It is the host's to act on
+    /// (take it out of the other playlist first), so it is said as a warning, as sibling pages do.</summary>
+    [Fact]
+    public async Task ConfirmingDelete_RefusedByTheStore_SaysWhyAsAWarning()
+    {
+        var poolId = Guid.NewGuid();
+        WithVenue(null);
+        _pools.ReadAllWithEntriesAsync(PoolPurpose.Ads, _venueId)
+            .Returns(new List<MediaPool> { Pool("Drinks", poolId) });
+        _pools.DeleteAsync(poolId).Returns(Task.FromException<bool>(new KHost.Abstractions.Exceptions.KHostException(
+            "Drinks is inside another playlist (All), so it can't be deleted.", "", "KH-POOL-IN-USE")));
+
+        Func<Task>? onConfirm = null;
+        _dialogs.ShowConfirmationAsync(
+                Arg.Any<string>(), Arg.Do<Func<Task>>(f => onConfirm = f),
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
+            .Returns(Task.CompletedTask);
+
+        var cut = RenderAds();
+        await cut.InvokeAsync(() => cut.Find(DeleteSelector).Click());
+
+        var thrown = await Record.ExceptionAsync(() => cut.InvokeAsync(() => onConfirm!()));
+
+        Assert.Null(thrown);
+        _flash.Received(1).Show("Drinks is inside another playlist (All), so it can't be deleted.", FlashType.Warning);
+        await _dialogs.DidNotReceive().ShowErrorAsync(Arg.Any<KHost.Abstractions.Exceptions.KHostException>(), Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>());
+        Assert.Single(cut.FindAll("tbody tr"));
+    }
+
+    /// <summary>The store's refusal (MediaPoolRepository, KH-PLAYLIST-IN-USE) says what to do in its
+    /// second half; the flash cut it off and left the host knowing only that it failed.</summary>
+    [Fact]
+    public async Task ConfirmingDelete_RefusedBecauseAnotherPlaylistHoldsIt_SaysTheWholeMessage()
+    {
+        var poolId = Guid.NewGuid();
+        WithVenue(null);
+        _pools.ReadAllWithEntriesAsync(PoolPurpose.Ads, _venueId)
+            .Returns(new List<MediaPool> { Pool("Drinks", poolId) });
+        _pools.DeleteAsync(poolId).Returns(Task.FromException<bool>(new KHost.Abstractions.Exceptions.KHostException(
+            "“Drinks” is inside the playlist “All”, so it was not deleted.",
+            "Take it out of “All” first.",
+            "KH-PLAYLIST-IN-USE")));
+
+        Func<Task>? onConfirm = null;
+        _dialogs.ShowConfirmationAsync(
+                Arg.Any<string>(), Arg.Do<Func<Task>>(f => onConfirm = f),
+                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>(), Arg.Any<Action?>())
+            .Returns(Task.CompletedTask);
+
+        var cut = RenderAds();
+        await cut.InvokeAsync(() => cut.Find(DeleteSelector).Click());
+        await cut.InvokeAsync(() => onConfirm!());
+
+        _flash.Received(1).Show(
+            "“Drinks” is inside the playlist “All”, so it was not deleted. Take it out of “All” first.",
+            FlashType.Warning);
+    }
 }

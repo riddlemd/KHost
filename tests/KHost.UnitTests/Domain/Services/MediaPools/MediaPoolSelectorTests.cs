@@ -301,4 +301,100 @@ public class MediaPoolSelectorTests
 
         Assert.Equal(_trackA, Assert.Single(state.Recent));
     }
+
+    private static MediaPoolEntry Spot(Guid picture, Guid? voiceover, int position)
+        => new() { Id = Guid.NewGuid(), MediaId = picture, AudioMediaId = voiceover, Position = position };
+
+    private static List<int> Picks(MediaPool pool, int count, int seed = 1)
+    {
+        var state = new PoolSelectionState();
+        var random = new Random(seed);
+        return [.. Enumerable.Range(0, count).Select(_ => pool.Entries.IndexOf(SelectEntry(pool, state, random)!))];
+    }
+
+    // One venue card with two spoken specials is two ads, not one listed twice: "In the order
+    // below" plays them in order. The window keyed on the picture alone gave 0,3,1,3,0,2,3,0.
+    [Fact]
+    public void SelectNext_Sequential_SameStillWithTwoVoiceovers_FollowsTheOrder()
+    {
+        var logo = Guid.NewGuid();
+        var pool = Pool(PoolSelectionMode.Sequential, noRepeat: 1,
+            Spot(logo, Guid.NewGuid(), 0), Spot(logo, Guid.NewGuid(), 1), Track(_trackA, 2), Track(_trackB, 3));
+
+        Assert.Equal([0, 1, 2, 3, 0, 1, 2, 3], Picks(pool, 8));
+    }
+
+    // Shuffle reads the same window: the second special was blocked by the first, so after one
+    // of them the other never came next.
+    [Fact]
+    public void SelectNext_Shuffle_SameStillWithTwoVoiceovers_AlternatesUnderAWindowOfOne()
+    {
+        var logo = Guid.NewGuid();
+        var pool = Pool(PoolSelectionMode.Shuffle, noRepeat: 1,
+            Spot(logo, Guid.NewGuid(), 0), Spot(logo, Guid.NewGuid(), 1));
+
+        var picks = Picks(pool, 40);
+
+        Assert.All(picks.Zip(picks.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
+    }
+
+    // Control: the same picture with the same voiceover on two lines is a doubled listing, which
+    // the window still keeps apart, as for break music.
+    [Fact]
+    public void SelectNext_TheSameSpotListedTwice_StillHonoursTheNoRepeatWindow()
+    {
+        var logo = Guid.NewGuid();
+        var voice = Guid.NewGuid();
+        var pool = Pool(PoolSelectionMode.Shuffle, noRepeat: 1,
+            Spot(logo, voice, 0), Spot(logo, voice, 1), Track(_trackA, 2));
+
+        var picks = Picks(pool, 40, seed: 9);
+
+        Assert.All(picks.Zip(picks.Skip(1)), pair =>
+            Assert.False(pair.First != 2 && pair.Second != 2, $"the spot played twice running: {pair}"));
+    }
+
+    // Control for break music: a track listed twice in order is still one track to the window,
+    // so the second listing is passed over rather than played straight after the first.
+    [Fact]
+    public void SelectNext_Sequential_TheSameTrackListedTwice_IsNotPlayedTwiceRunning()
+    {
+        var pool = Pool(PoolSelectionMode.Sequential, noRepeat: 1,
+            Track(_trackA, 0), Track(_trackA, 1), Track(_trackB, 2));
+
+        var state = new PoolSelectionState();
+        var random = new Random(1);
+        var picks = Enumerable.Range(0, 9).Select(_ => Select(pool, state, random)).ToList();
+
+        Assert.All(picks.Zip(picks.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
+    }
+
+    /// <summary>What an ad press counts as "every line": each line the pick could hand back, from the
+    /// playlist and the playlists it nests; a nested playlist reached twice, a line with nothing on it
+    /// and a playlist that is gone add nothing.</summary>
+    [Fact]
+    public void CountLines_CountsEachLineThePickCanReachOnce()
+    {
+        var shared = Pool(PoolSelectionMode.Shuffle, 0, Track(_trackB), Track(_trackC, position: 1));
+        var middle = Pool(PoolSelectionMode.Shuffle, 0, Child(shared.Id));
+        var root = Pool(PoolSelectionMode.Shuffle, 3,
+            Track(_trackA),
+            new MediaPoolEntry { Id = Guid.NewGuid(), AudioMediaId = Guid.NewGuid(), Position = 1 },
+            new MediaPoolEntry { Id = Guid.NewGuid(), Position = 2 },
+            Child(shared.Id, position: 3),
+            Child(middle.Id, position: 4),
+            Child(Guid.NewGuid(), position: 5));
+
+        Assert.Equal(4, MediaPoolSelector.CountLines(root, new[] { shared, middle }.ToDictionary(p => p.Id)));
+    }
+
+    /// <summary>A playlist reaching itself (rows edited outside the app) is counted once, not forever.</summary>
+    [Fact]
+    public void CountLines_APlaylistThatReachesItself_IsCountedOnce()
+    {
+        var root = Pool(PoolSelectionMode.Shuffle, 0, Track(_trackA));
+        root.Entries.Add(Child(root.Id, position: 1));
+
+        Assert.Equal(1, MediaPoolSelector.CountLines(root, new Dictionary<Guid, MediaPool> { [root.Id] = root }));
+    }
 }

@@ -1277,6 +1277,54 @@ public class LocalScreenDisplayProviderTests
         Assert.True(await WaitForSentAsync<ShowImageCommand>(image => image.Url == Still.ImageUrl));
     }
 
+    /// <summary>A page that reloaded mid-ad has never seen the venue's card, so the ad's end (a stop,
+    /// which puts the venue's picture back on the page) left the "KHost" placeholder up until the
+    /// host's own card landed. The joiner is handed the card first, behind the ad's still.</summary>
+    [Fact]
+    public async Task ScreenConnected_MidAdStill_SendsTheVenuesCardAheadOfTheAd()
+    {
+        var card = Branding();
+        _playback.CurrentProgram.Returns(Still);
+        using var provider = DrawingProvider();
+
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+
+        Assert.True(await WaitForSentAsync<ShowImageCommand>(image => image.IsAd));
+        Assert.Collection(Sent<ShowImageCommand>(),
+            venue => Assert.True(venue.Url.Contains(card.ToString()) && !venue.IsAd),
+            ad => Assert.True(ad.Url == Still.ImageUrl && ad.IsAd));
+        Assert.Empty(Sent<HideImageCommand>());
+    }
+
+    /// <summary>With no card, a fresh page already holds none, so the ad alone is sent: a hide first
+    /// would put the placeholder up under a page still drawing the ad.</summary>
+    [Fact]
+    public async Task ScreenConnected_MidAdStill_NoVenueCard_SendsOnlyTheAd()
+    {
+        _playback.CurrentProgram.Returns(Still);
+        using var provider = DrawingProvider();
+
+        RaiseConnected(Connection("Screen 1", "conn-a"));
+
+        Assert.True(await WaitForSentAsync<ShowImageCommand>(image => image.IsAd));
+        Assert.Single(Sent<ShowImageCommand>());
+        Assert.Empty(Sent<HideImageCommand>());
+    }
+
+    /// <summary>A screen that was there when the ad went up already holds the card.</summary>
+    [Fact]
+    public async Task PlaybackChanged_ToAStill_SendsOnlyTheAd()
+    {
+        Branding();
+        using var provider = DrawingProvider();
+        _playback.CurrentProgram.Returns(Still);
+
+        _realBroker.Announce(new PlaybackChanged());
+
+        Assert.True(await WaitForSentAsync<ShowImageCommand>(image => image.IsAd));
+        Assert.Single(Sent<ShowImageCommand>());
+    }
+
     [Fact]
     public async Task ScreenConnected_WhileIdle_PutsUpTheVenuesCard()
     {

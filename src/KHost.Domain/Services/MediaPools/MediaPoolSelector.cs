@@ -25,6 +25,38 @@ public static class MediaPoolSelector
         return picked;
     }
 
+    /// <summary>How many distinct lines <see cref="SelectNext"/> can hand back from the tree: the
+    /// playlist's own and those of every playlist it nests, a line reached twice counted once.</summary>
+    /// <remarks>Counts what the pick would consider, whatever its mode, weights or no-repeat window
+    /// say about reaching it.</remarks>
+    internal static int CountLines(MediaPool root, IReadOnlyDictionary<Guid, MediaPool> poolsById)
+    {
+        var lines = new HashSet<Guid>();
+        Collect(root, poolsById, lines, [], 0);
+        return lines.Count;
+
+        static void Collect(MediaPool pool, IReadOnlyDictionary<Guid, MediaPool> poolsById, HashSet<Guid> lines, HashSet<Guid> visited, int depth)
+        {
+            if (depth >= MaxDepth || !visited.Add(pool.Id))
+                return;
+
+            foreach (var entry in pool.Entries)
+            {
+                if (entry.ChildPoolId is { } childId)
+                {
+                    if (poolsById.TryGetValue(childId, out var child))
+                        Collect(child, poolsById, lines, visited, depth + 1);
+                }
+                else if (entry.MediaId is not null || entry.AudioMediaId is not null)
+                {
+                    lines.Add(entry.Id);
+                }
+            }
+
+            visited.Remove(pool.Id);
+        }
+    }
+
     private static MediaPoolEntry? Select(
         MediaPool pool,
         IReadOnlyDictionary<Guid, MediaPool> poolsById,
@@ -82,7 +114,28 @@ public static class MediaPoolSelector
     }
 
     /// <summary>The id the no-repeat window remembers, so a doubled listing does not repeat.</summary>
-    private static Guid IdentityOf(MediaPoolEntry entry) => entry.MediaId ?? entry.AudioMediaId ?? entry.Id;
+    /// <remarks>A line's picture and voiceover together make the ad: one venue card with two spoken
+    /// specials is two ads, and keyed on the picture alone the second was a "repeat" of the first,
+    /// which scrambled "In the order below". A plain media line (all of break music) is its media,
+    /// so a track listed twice still counts once.</remarks>
+    private static Guid IdentityOf(MediaPoolEntry entry)
+        => entry is { MediaId: { } picture, AudioMediaId: { } voiceover }
+            ? Combined(picture, voiceover)
+            : entry.MediaId ?? entry.AudioMediaId ?? entry.Id;
+
+    /// <summary>One id standing for the pair; order matters, and it is no row's own id.</summary>
+    private static Guid Combined(Guid picture, Guid voiceover)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        Span<byte> other = stackalloc byte[16];
+        picture.TryWriteBytes(bytes);
+        voiceover.TryWriteBytes(other);
+
+        for (var i = 0; i < bytes.Length; i++)
+            bytes[i] ^= other[bytes.Length - 1 - i];
+
+        return new Guid(bytes);
+    }
 
     private static bool IsBlocked(Guid mediaId, int noRepeatCount, PoolSelectionState state)
     {

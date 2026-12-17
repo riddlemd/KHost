@@ -14,6 +14,7 @@ public class MediaService : BaseSearchableRepositoryService<Media, IMediaReposit
     // Resolved on use, never in the constructor: PerformanceService takes IMediaService, so asking here
     // would close a ring and hang the app before it logs a line; nothing deletes media until long after.
     private readonly IServiceProvider _services;
+    private readonly IMessageBroker _broker;
     private IPerformanceService? _performanceService;
 
     private IPerformanceService Performances =>
@@ -27,10 +28,13 @@ public class MediaService : BaseSearchableRepositoryService<Media, IMediaReposit
         : base(logger, repository, broker, new MediaLibraryChanged())
     {
         _services = services;
+        _broker = broker;
     }
 
     /// <summary>Takes the song out of every queue it waits in; no FK stops it outliving the song.</summary>
-    /// <remarks>Queued rows only; a sung performance keeps its media id.</remarks>
+    /// <remarks>Queued rows only; a sung performance keeps its media id. Playlist lines go with the
+    /// row or lose it as their voiceover (the repository does that in the delete's own save), and
+    /// <see cref="MediaPoolsChanged"/> tells the playlist pages and AdService.</remarks>
     public override async Task<bool> DeleteAsync(Guid id)
     {
         try
@@ -51,7 +55,16 @@ public class MediaService : BaseSearchableRepositoryService<Media, IMediaReposit
             Logger.LogWarning(ex, "Could not clear queued performances for media {MediaId}", id);
         }
 
-        return await base.DeleteAsync(id);
+        // Asked before: once the row is gone, so are the lines that would answer.
+        var inPlaylists = await Repository.IsInAnyPlaylistAsync(id);
+
+        if (!await base.DeleteAsync(id))
+            return false;
+
+        if (inPlaylists)
+            _broker.Announce(new MediaPoolsChanged());
+
+        return true;
     }
 
     public Task<PaginatedResult<Media>> ReadAllAsync(int pageNumber, int pageSize, SortDescriptor? sort, MediaSearchOptions? options)

@@ -8,6 +8,9 @@ namespace KHost.DataAccess.Repositories;
 /// announces <see cref="KHost.Abstractions.Messaging.Messages.MediaPoolsChanged"/>, refuses an entry list that would
 /// let a pool reach itself through a child pool, and resets the pool's play cursor after an edit.
 /// <see cref="ReplaceEntriesAsync"/> here checks none of that.</para>
+/// <para>The inherited update writes the pool row alone and keeps its stored venue scope; the
+/// entries handed with it are ignored, so a save of both is update, then
+/// <see cref="ReplaceEntriesAsync"/>.</para>
 /// <para>Search matches the pool name, case- and accent-insensitive, and honours
 /// <see cref="MediaPoolSearchOptions"/>. Sort keys: <c>name</c> (default), <c>purpose</c>.</para>
 /// </remarks>

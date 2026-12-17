@@ -15,6 +15,7 @@ namespace KHost.UserInterface.Components.Panels;
 public partial class NowPlayingPanel : IAsyncDisposable
 {
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
+    [Inject] private KHost.Domain.Services.Playback.ICurrentAd CurrentAd { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;
@@ -45,6 +46,14 @@ public partial class NowPlayingPanel : IAsyncDisposable
         : _canAnnounce
             ? "Put who is up on the screens (Ctrl+Shift+Enter)"
             : "Nobody is queued to announce (Ctrl+Shift+Enter)";
+
+    /// <summary>The ad's Stop works only once the ad plays: StopAsync passes over one still starting.</summary>
+    private string AdStopTitle => PlaybackService.State switch
+    {
+        PlaybackState.Stopping => "Fading out…",
+        PlaybackState.Stopped => "The ad is starting",
+        _ => "Stop the ad (Ctrl+Backspace)",
+    };
 
     /// <summary>How long Pause/Play, Stop and the progress bar ignore clicks after a song starts. A
     /// double click on Play next or a queue ▶ otherwise lands its second click on whatever the panel
@@ -226,6 +235,14 @@ public partial class NowPlayingPanel : IAsyncDisposable
     private Task PauseAsync() => JustStarted() ? Task.CompletedTask : PlaybackService.PauseAsync();
 
     private Task StopAsync() => JustStarted() ? Task.CompletedTask : PlaybackService.StopAsync();
+
+    /// <summary>The ad line, also its hover: a long name is cut to three lines beside the buttons.</summary>
+    // From the ad, not CurrentMedia: a voiceover-only ad loads nothing on the main channel.
+    private string AdLine => string.IsNullOrWhiteSpace(CurrentAd.Title) ? "Ad playing" : $"Ad playing: {CurrentAd.Title}";
+
+    /// <summary>The ordinary stop: the venue's Stop fade, then what follows a finished ad. The
+    /// start lock is a song's (a double click on Play next landing on Stop); an ad has none.</summary>
+    private Task StopAdAsync() => PlaybackService.StopAsync();
 
     private async Task PlayAsync()
     {

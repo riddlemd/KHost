@@ -3,8 +3,9 @@ using KHost.Abstractions.Services;
 using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using KHost.Common.Media;
 
 namespace KHost.UnitTests.Domain.Services.Ads;
@@ -48,7 +49,7 @@ public class AdServiceTests : IDisposable
 
         _service = new AdService(
             NullLogger<AdService>.Instance, _playback, _pools, _media, _venues, _performances, _clock,
-            Options.Create(_options), _broker, _forecast);
+            new TestOptionsMonitor<AdService.ServiceOptions>(_options), _broker, _forecast);
     }
 
     public void Dispose()
@@ -256,6 +257,41 @@ public class AdServiceTests : IDisposable
         var ad = await _service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id });
 
         Assert.Equal(TimeSpan.FromSeconds(30), ad!.Duration);
+    }
+
+    /// <summary>App Settings says "takes effect on save": a save rewrites the overlay and reloads
+    /// configuration, and the very next still must run for the new default, not the startup one.</summary>
+    /// <remarks>Built through the real options wiring: mutating the object Options.Create wraps
+    /// cannot tell a live read from a startup copy.</remarks>
+    [Fact]
+    public async Task ComposeAsync_TheDefaultIsSavedAfterStartup_TheNextStillUsesIt()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        config["Ads:DefaultDuration"] = "00:00:10";
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(config);
+        services.AddOptions<AdService.ServiceOptions>().BindConfiguration(AdService.ServiceOptions.SectionName);
+        services.AddSingleton<Microsoft.Extensions.Logging.ILogger<AdService>>(NullLogger<AdService>.Instance);
+        services.AddSingleton(_playback);
+        services.AddSingleton(_pools);
+        services.AddSingleton(_media);
+        services.AddSingleton(_venues);
+        services.AddSingleton(_performances);
+        services.AddSingleton<TimeProvider>(_clock);
+        services.AddSingleton<KHost.Abstractions.Messaging.IMessageBroker>(_broker);
+        services.AddSingleton(new AdGapForecast());
+        services.AddSingleton<AdService>();
+        await using var provider = services.BuildServiceProvider();
+        var service = provider.GetRequiredService<AdService>();
+
+        var still = Library("card.png", "PNG", null);
+        Assert.Equal(TimeSpan.FromSeconds(10), (await service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id }))!.Duration);
+
+        config["Ads:DefaultDuration"] = "00:00:30";
+        config.Reload();
+
+        Assert.Equal(TimeSpan.FromSeconds(30), (await service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id }))!.Duration);
     }
 
     /// <summary>A video answers for itself whatever the default says.</summary>
@@ -790,5 +826,94 @@ public class AdServiceTests : IDisposable
         finish.SetResult(true);
 
         await filled.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    // --- an ad starting must never hold up playback calling back in (audit ads #2 case c) ---
+
+    /// <summary>Playback can end a song while the ad is starting (a load slipped in and the ad then
+    /// failed): it raises PerformanceEnded and waits for the gap to be filled before PlayAdAsync
+    /// returns. The gap's handler must not wait for the ad that is waiting for it.</summary>
+    [Fact]
+    public async Task PlayNowAsync_PlaybackEndsASongWhileTheAdStarts_NeitherWaitsForTheOther()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNPerformances, interval: 1);
+        var calls = 0;
+        _playback.PlayAdAsync(Arg.Any<AdPlayback>()).Returns(async _ =>
+        {
+            if (Interlocked.Increment(ref calls) > 1)
+                return true;
+
+            // What EndedAsync does: raise the event, then await whatever the gap registered.
+            var gap = new PerformanceEndedEventArgs();
+            _playback.PerformanceEnded += Raise.EventWith(gap);
+            await gap.WhenFilledAsync();
+            return false;
+        });
+
+        var pressed = _service.PlayNowAsync();
+
+        Assert.False(await pressed.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        // The song still counted, and the slot is still due: the ad starting failed.
+        Assert.Equal(1, _service.PerformancesSinceLastAd);
+
+        // And the button works afterwards.
+        Assert.True(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(0, _service.PerformancesSinceLastAd);
+    }
+
+    /// <summary>The crossfade forecast is asked by playback, which may be inside the ad's start.</summary>
+    [Fact]
+    public async Task Forecast_AskedWhileAnAdIsStarting_AnswersWithoutWaitingForIt()
+    {
+        ConfigureVenue(AdTriggerMode.EveryNPerformances, interval: 3);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _playback.PlayAdAsync(Arg.Any<AdPlayback>()).Returns(_ =>
+        {
+            started.TrySetResult();
+            return finish.Task;
+        });
+
+        var pressed = _service.PlayNowAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(await _forecast.IsAdDueAfterAsync(Guid.NewGuid()).WaitAsync(TimeSpan.FromSeconds(5)));
+
+        finish.SetResult(true);
+        Assert.True(await pressed.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    /// <summary>Two presses at once take turns: the second picks only after the first ad has
+    /// started, so the playlist moves on once per ad and the counters reset once per ad.</summary>
+    [Fact]
+    public async Task PlayNowAsync_TwoPressesAtOnce_TakeTurnsOverThePick()
+    {
+        ConfigureVenue(AdTriggerMode.HostOnly);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        _playback.PlayAdAsync(Arg.Any<AdPlayback>()).Returns(_ =>
+        {
+            if (Interlocked.Increment(ref calls) > 1)
+                return Task.FromResult(true);
+
+            started.TrySetResult();
+            return finish.Task;
+        });
+
+        var first = _service.PlayNowAsync();
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        // Not waited for: a press that did not wait its turn would pick, and finish, before PlayNowAsync
+        // returned, since everything it calls here answers at once.
+        var second = _service.PlayNowAsync();
+
+        Assert.False(second.IsCompleted);
+        await _pools.Received(1).SelectNextAsync(_poolId, Arg.Any<Guid?>());
+
+        finish.SetResult(true);
+        Assert.True(await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(5)));
+        await _pools.Received(2).SelectNextAsync(_poolId, Arg.Any<Guid?>());
     }
 }

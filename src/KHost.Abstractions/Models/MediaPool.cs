@@ -35,7 +35,7 @@ public enum AdTriggerMode
     /// <summary>Due after a number of minutes have passed, set by <see cref="MediaPool.AdTriggerInterval"/>.</summary>
     EveryNMinutes = 2,
 
-    /// <summary>Whenever the queue runs dry, instead of leaving break music alone out there.</summary>
+    /// <summary>After the last queued song: one ad as the queue runs dry, not repeated while it stays empty.</summary>
     OnIdle = 3,
 }
 

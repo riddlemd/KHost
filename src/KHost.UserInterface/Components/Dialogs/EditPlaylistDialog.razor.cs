@@ -30,11 +30,19 @@ public partial class EditPlaylistDialog
     private const double MinAdDurationSeconds = KHost.UserInterface.Services.AppSettings.MinAdDurationSeconds;
     private const double MaxAdDurationSeconds = KHost.UserInterface.Services.AppSettings.MaxAdDurationSeconds;
 
+    // No voiceover runs a day; a start held to this always fits a TimeSpan.
+    private const double MaxAudioStartSeconds = 24 * 60 * 60;
+
     private bool _isNew;
     private bool _prevIsOpen;
 
     private Guid _id = Guid.NewGuid();
     private string _name = "";
+
+    // Set by a Save refused for want of a name, so the field says why until one is typed.
+    private bool _saveTried;
+    private bool NameMissing => _saveTried && string.IsNullOrWhiteSpace(_name);
+
     private PoolSelectionMode _selectionMode = PoolSelectionMode.Shuffle;
     private int _noRepeatCount = 3;
     private AdTriggerMode _adTrigger = AdTriggerMode.HostOnly;
@@ -68,6 +76,7 @@ public partial class EditPlaylistDialog
         if (IsOpen && !_prevIsOpen)
         {
             _isNew = Pool is null;
+            _saveTried = false;
 
             _id = Pool?.Id ?? Guid.NewGuid();
             _name = Pool?.Name ?? "";
@@ -176,6 +185,17 @@ public partial class EditPlaylistDialog
     private bool IsStill(MediaPoolEntry entry)
         => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && MediaFormats.IsImage(media.Format);
 
+    /// <summary>A video ad of known length always runs to its own end, so its line takes no Duration.</summary>
+    /// <remarks>One whose length couldn't be read (or whose media is missing here) runs for the line's
+    /// Duration, the only length the ad side has for it, so that line keeps the box.</remarks>
+    private bool RunsItsOwnLength(MediaPoolEntry entry)
+        => VideoOf(entry)?.Duration > TimeSpan.Zero;
+
+    private Media? VideoOf(MediaPoolEntry entry)
+        => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && !MediaFormats.IsImage(media.Format)
+            ? media
+            : null;
+
     private Media? VoiceoverOf(MediaPoolEntry entry)
         => entry.AudioMediaId is { } id && _media.TryGetValue(id, out var media) ? media : null;
 
@@ -191,22 +211,31 @@ public partial class EditPlaylistDialog
     }
 
     /// <summary>Blank or zero is the clip's start. Held inside the clip, or the spot would run for nothing.</summary>
+    /// <remarks>Held to a day before it becomes a time, which nothing past TimeSpan's range can.</remarks>
     private void SetAudioStart(int index, string? value)
     {
         var entry = _entries[index];
 
-        if (!TryReadSeconds(value, out var seconds))
+        entry.AudioStart = TryReadSeconds(value, out var seconds)
+            ? HeldInsideTheClip(entry, TimeSpan.FromSeconds(Math.Clamp(seconds, 0, MaxAudioStartSeconds)))
+            : null;
+    }
+
+    /// <summary>At least a second of the voiceover left to play when its length is known; a start
+    /// at or past its end is refused by AdService and the spot's turn is lost.</summary>
+    private TimeSpan? HeldInsideTheClip(MediaPoolEntry entry, TimeSpan? start)
+    {
+        if (start is not { } at)
+            return null;
+
+        if (VoiceoverOf(entry)?.Duration is { } length)
         {
-            entry.AudioStart = null;
-            return;
+            var latest = length > TimeSpan.FromSeconds(1) ? length - TimeSpan.FromSeconds(1) : TimeSpan.Zero;
+            if (at > latest)
+                at = latest;
         }
 
-        var start = TimeSpan.FromSeconds(seconds);
-
-        if (VoiceoverOf(entry)?.Duration is { } length && start >= length)
-            start = length > TimeSpan.FromSeconds(1) ? length - TimeSpan.FromSeconds(1) : TimeSpan.Zero;
-
-        entry.AudioStart = start > TimeSpan.Zero ? start : null;
+        return at > TimeSpan.Zero ? at : null;
     }
 
     private async Task<IReadOnlyList<Media>> SearchVoiceoversAsync(string term)
@@ -229,14 +258,9 @@ public partial class EditPlaylistDialog
     /// <summary>Shown as the placeholder, not the rule: mirrors what AdService resolves.</summary>
     private string DescribeDefaultDuration(MediaPoolEntry entry)
     {
-        // A video answers for itself.
-        if (entry.MediaId is { } visualId
-            && _media.TryGetValue(visualId, out var visual)
-            && !MediaFormats.IsImage(visual.Format)
-            && visual.Duration is { } visualLength)
-        {
-            return Seconds(visualLength);
-        }
+        // A video answers for itself; one of unknown length has no default to fall back on.
+        if (VideoOf(entry) is { } visual)
+            return visual.Duration is { } visualLength && visualLength > TimeSpan.Zero ? Seconds(visualLength) : "";
 
         // A still with a voiceover runs to the end of the voiceover, so the two finish together.
         if (entry.AudioMediaId is { } audioId
@@ -253,10 +277,18 @@ public partial class EditPlaylistDialog
 
     /// <summary>A number field always reports and takes a point, whatever the machine's language,
     /// so its value is read and written without the machine's culture.</summary>
+    /// <remarks>NaN and infinity are text a number box can't hold: read as no number, like blank.</remarks>
     private static bool TryReadSeconds(string? value, out double seconds)
-        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds);
+        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) && double.IsFinite(seconds);
 
     private static string? FieldSeconds(TimeSpan? value) => value?.TotalSeconds.ToString(CultureInfo.InvariantCulture);
+
+    private static string FieldNumber(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    // Held as typed, not only at Save, so the box shows what will be stored.
+    private void SetNoRepeatCount(int value) => _noRepeatCount = Math.Clamp(value, 0, 50);
+
+    private void SetAdTriggerInterval(int value) => _adTriggerInterval = Math.Clamp(value, 1, MaxAdTriggerInterval);
 
     /// <summary>Focused a render late: the box does not exist until the one that revealed it.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -340,10 +372,22 @@ public partial class EditPlaylistDialog
     private async Task SaveAsync()
     {
         if (string.IsNullOrWhiteSpace(_name))
+        {
+            _saveTried = true;
             return;
+        }
 
         for (var i = 0; i < _entries.Count; i++)
+        {
             _entries[i].Position = i;
+
+            // An older line may carry one; a video of known length runs it whatever it says.
+            if (Purpose == PoolPurpose.Ads && RunsItsOwnLength(_entries[i]))
+                _entries[i].Duration = null;
+
+            // A line stored before, or whose clip was replaced by a shorter one.
+            _entries[i].AudioStart = HeldInsideTheClip(_entries[i], _entries[i].AudioStart);
+        }
 
         await OnSave.InvokeAsync(new MediaPool
         {

@@ -127,6 +127,64 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
             .ToListAsync();
     }
 
+    public async Task<bool> IsInAnyPlaylistAsync(Guid mediaId)
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        return await context.MediaPoolEntries.AnyAsync(e => e.MediaId == mediaId || e.AudioMediaId == mediaId);
+    }
+
+    /// <summary>Also tidies the playlist lines that use the row as their voiceover, in the same save.</summary>
+    /// <remarks>The picture or clip (<see cref="MediaPoolEntry.MediaId"/>) has a cascading foreign key;
+    /// the voiceover (<see cref="MediaPoolEntry.AudioMediaId"/>) has none, so a line with nothing else
+    /// goes here and a line with a picture keeps it and loses the sound. Left alone, a sound-only line
+    /// is picked forever and plays nothing, and a voiced still plays silent.</remarks>
+    public override async Task<bool> DeleteAsync(Guid id)
+    {
+        using var context = await ContextFactory.CreateDbContextAsync();
+
+        var media = await context.Media.AsTracking().FirstOrDefaultAsync(m => m.Id == id);
+        if (media is null)
+        {
+            Logger.LogInformation("DeleteAsync<Media>({EntityId}) — entity not found", id);
+            return false;
+        }
+
+        // Tracked on purpose: the app's contexts default to no tracking, and the edits to an
+        // untracked line would be dropped without a word.
+        var voiced = await context.MediaPoolEntries.AsTracking().Where(e => e.AudioMediaId == id).ToListAsync();
+        foreach (var line in voiced)
+        {
+            if (line.MediaId is null && line.ChildPoolId is null)
+            {
+                context.MediaPoolEntries.Remove(line);
+                continue;
+            }
+
+            line.AudioMediaId = null;
+            line.AudioStart = null;
+        }
+
+        context.Media.Remove(media);
+
+        try
+        {
+            await context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "EF SaveChanges failed deleting Media {EntityId}", id);
+            throw;
+        }
+
+        if (voiced.Count > 0)
+            Logger.LogInformation("Deleted media {MediaId}, the voiceover of {Count} playlist line(s)", id, voiced.Count);
+        else
+            Logger.LogDebug("Deleted Media {EntityId}", id);
+
+        return true;
+    }
+
     public async Task<IReadOnlyList<Media>> GetWithoutFileSizeAsync()
     {
         using var context = await ContextFactory.CreateDbContextAsync();

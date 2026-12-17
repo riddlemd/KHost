@@ -1,8 +1,10 @@
+using System.Text.Json.Nodes;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.DataAccess.Repositories;
+using KHost.Domain.Services.Hosts;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services.MediaPools;
@@ -13,6 +15,7 @@ public class MediaPoolService : BaseSearchableRepositoryService<MediaPool, IMedi
     private readonly IMessageBroker _broker;
     private readonly Dictionary<Guid, PoolSelectionState> _selectionStates = [];
     private readonly IVenuesService _venues;
+    private readonly IHostsService? _hosts;
     private readonly Random _random;
 
     public MediaPoolService(
@@ -20,16 +23,20 @@ public class MediaPoolService : BaseSearchableRepositoryService<MediaPool, IMedi
         IMediaPoolRepository repository,
         IVenuesService venues,
         IMessageBroker broker,
-        Random? random = null)
+        Random? random = null,
+        IHostsService? hosts = null)
         : base(logger, repository, broker, new MediaPoolsChanged())
     {
         _venues = venues;
+        _hosts = hosts;
         _broker = broker;
         _random = random ?? Random.Shared;
     }
 
-    /// <summary>Also forgets the pool on every venue that named it.</summary>
-    /// <remarks>Left in place, the venue dialog shows "none" over an id it cannot clear.</remarks>
+    /// <summary>Also forgets the pool on every venue that named it, and releases every host's own
+    /// pick of it.</summary>
+    /// <remarks>Left in place, the venue dialog shows "none" over an id it cannot clear, and a host's
+    /// pick of a deleted playlist hides the venue's own whenever that host is picked.</remarks>
     public override async Task<bool> DeleteAsync(Guid id)
     {
         if (!await base.DeleteAsync(id))
@@ -48,7 +55,35 @@ public class MediaPoolService : BaseSearchableRepositoryService<MediaPool, IMedi
             await _venues.UpdateAsync(venue);
         }
 
+        if (_hosts is not null)
+            await ReleaseHostPicksAsync(_hosts, id);
+
         return true;
+    }
+
+    /// <summary>Each host who picked the deleted pool follows the venue again for that setting.</summary>
+    private async Task ReleaseHostPicksAsync(IHostsService hosts, Guid id)
+    {
+        string[] keys = [nameof(Venue.VenueSettings.AdPoolId), nameof(Venue.VenueSettings.BreakMusicPoolId)];
+
+        try
+        {
+            foreach (var host in await hosts.ReadHostsAsync())
+            {
+                var overrides = await hosts.ReadOverridesAsync(host.Id);
+                var released = keys
+                    .Where(key => overrides[key] is JsonValue value && value.TryGetValue<Guid>(out var named) && named == id)
+                    .ToList();
+
+                if (released.Count > 0)
+                    await hosts.UpdateOverridesAsync(host.Id, [], released);
+            }
+        }
+        catch (Exception ex)
+        {
+            // The playlist is gone already: a tidy-up that fails must not read as a failed delete.
+            Logger.LogWarning(ex, "Could not release the hosts' picks of deleted playlist {PoolId}", id);
+        }
     }
 
     public Task<MediaPool?> ReadWithEntriesAsync(Guid id) => Repository.ReadWithEntriesAsync(id);

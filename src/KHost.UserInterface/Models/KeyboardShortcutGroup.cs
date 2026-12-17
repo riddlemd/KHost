@@ -36,7 +36,7 @@ public static class KeyboardShortcuts
             new([Accel, "enter"], "Play the top singer's next song"),
             new([Accel, "shift", "enter"], "Announce the next singer, or hide the card while it is up"),
             new([Accel, "alt", "enter"], "Pause or resume the song"),
-            new([Accel, "backspace"], "Stop the song"),
+            new([Accel, "backspace"], "Stop the song or ad"),
         ],
         "Cmd works as well as Ctrl (Cmd+Option+Enter on a Mac). Outside text fields, where these keys "
         + "edit text instead. Does nothing while its button would be disabled or hidden."),

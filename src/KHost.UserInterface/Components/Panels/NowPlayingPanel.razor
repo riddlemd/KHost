@@ -26,8 +26,8 @@
                 @if (PlaybackService.IsPlayingAd)
                 {
                     <Icon Name="megaphone" Class="kh-now-playing__empty-icon" />
-                    <span class="kh-now-playing__empty-text kh-now-playing__ad">
-                        Ad playing@(PlaybackService.CurrentMedia is { } ad ? $": {ad.Title}" : "")
+                    <span class="kh-now-playing__empty-text kh-now-playing__ad" title="@AdLine">
+                        @AdLine
                     </span>
                 }
                 else
@@ -54,7 +54,7 @@
                         }
                         else
                         {
-                            <Icon Name="megaphone" /> @("Announce Next Singer")
+                            <Icon Name="megaphone" /> <span class="kh-now-playing__announce-label">Announce Next Singer</span>
                         }
                     </button>
 
@@ -75,6 +75,20 @@
                         <Icon Name="play-fill" /> <span class="kh-now-playing__play-next-label">@PlayNextLabel</span>
                     </button>
                 </div>
+
+                @* The song's Stop, at the end of the row as the song's sits, so Ctrl/Cmd+Backspace
+                   reaches it too. No Pause or seek: an ad is stopped or left to run. *@
+                @if (PlaybackService.IsPlayingAd)
+                {
+                    <div class="kh-now-playing__controls">
+                        <button class="kh-now-playing__btn--stop" @onclick="StopAdAsync"
+                                title="@AdStopTitle"
+                                data-kh-shortcut="stop"
+                                disabled="@(PlaybackService.State is PlaybackState.Stopped or PlaybackState.Stopping)">
+                            <Icon Name="stop-fill" />
+                        </button>
+                    </div>
+                }
             </div>
         }
         else
