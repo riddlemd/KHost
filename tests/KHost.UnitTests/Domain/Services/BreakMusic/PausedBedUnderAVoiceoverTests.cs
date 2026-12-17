@@ -120,9 +120,10 @@ public class PausedBedUnderAVoiceoverTests : IDisposable
 
         if (voiceoverRunsOut)
         {
-            // The screen reports the element's end: that is the voiceover's, not the bed's.
+            // The screen reports the element's end: that is the voiceover's, not the bed's. Not waited
+            // for: the report reaches the bed at once, and a bed that took it as its own would have
+            // loaded its next track before the raise returned.
             RaiseBackgroundEnded();
-            await Task.Delay(150);
         }
 
         await _service.RestoreAsync();

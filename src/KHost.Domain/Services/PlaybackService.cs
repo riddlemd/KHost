@@ -1144,8 +1144,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>Hands the running song to a display on a session it has not had it on.</summary>
     /// <remarks>Keyed on session rather than device: a restarted receiver and a screen that dropped
     /// and came back are the same device having forgotten everything. A display with no session
-    /// at all is the other half of the same news, and may mean the song has lost its way out.</remarks>
-    private async Task SyncDisplaySessionAsync()
+    /// at all is the other half of the same news, and may mean the song has lost its way out.
+    /// Internal so a test can wait for what a display change leads to.</remarks>
+    internal async Task SyncDisplaySessionAsync()
     {
         var joined = _link.Joined;
 

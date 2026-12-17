@@ -904,8 +904,9 @@ public class AdServiceTests : IDisposable
 
         var first = _service.PlayNowAsync();
         await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        // Not waited for: a press that did not wait its turn would pick, and finish, before PlayNowAsync
+        // returned, since everything it calls here answers at once.
         var second = _service.PlayNowAsync();
-        await Task.Delay(100);
 
         Assert.False(second.IsCompleted);
         await _pools.Received(1).SelectNextAsync(_poolId, Arg.Any<Guid?>());

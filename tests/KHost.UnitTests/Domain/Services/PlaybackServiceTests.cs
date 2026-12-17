@@ -5722,7 +5722,10 @@ public class PlaybackServiceTests : IDisposable
         var (performance, media) = CreatePerformance();
         media.Duration = TimeSpan.FromMinutes(4);
         var load = _service.LoadAsync(performance, media);
-        await Task.Delay(50);
+
+        // Nothing here waits for real time: a load that did not wait its turn would ask the gate
+        // before LoadAsync returned, since everything ahead of that answers at once.
+        await _mediaGate.DidNotReceive().EvaluateAsync(Arg.Any<MediaAction>(), media, Arg.Any<CancellationToken>());
         Assert.False(load.IsCompleted, "the song's load went ahead while the ad was still starting");
 
         opening.SetResult(VoiceoverSession());
@@ -6016,7 +6019,10 @@ public class PlaybackServiceTests : IDisposable
         _display.ConnectedDeviceId.Returns("Living Room TV");
         ConnectScreens(0);
         RaiseScreenDisconnected();
-        await Task.Delay(100);
+
+        // The news reaches playback off a background task; this runs the same check and waits for it,
+        // so a loss that would end the ad has ended it by the assert below.
+        await _service.SyncDisplaySessionAsync().WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.True(_service.IsPlayingAd);
         Assert.Equal(PlaybackState.Playing, _service.State);
