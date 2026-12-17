@@ -30,6 +30,9 @@ public partial class EditPlaylistDialog
     private const double MinAdDurationSeconds = KHost.UserInterface.Services.AppSettings.MinAdDurationSeconds;
     private const double MaxAdDurationSeconds = KHost.UserInterface.Services.AppSettings.MaxAdDurationSeconds;
 
+    // No voiceover runs a day; a start held to this always fits a TimeSpan.
+    private const double MaxAudioStartSeconds = 24 * 60 * 60;
+
     private bool _isNew;
     private bool _prevIsOpen;
 
@@ -208,12 +211,13 @@ public partial class EditPlaylistDialog
     }
 
     /// <summary>Blank or zero is the clip's start. Held inside the clip, or the spot would run for nothing.</summary>
+    /// <remarks>Held to a day before it becomes a time, which nothing past TimeSpan's range can.</remarks>
     private void SetAudioStart(int index, string? value)
     {
         var entry = _entries[index];
 
         entry.AudioStart = TryReadSeconds(value, out var seconds)
-            ? HeldInsideTheClip(entry, TimeSpan.FromSeconds(seconds))
+            ? HeldInsideTheClip(entry, TimeSpan.FromSeconds(Math.Clamp(seconds, 0, MaxAudioStartSeconds)))
             : null;
     }
 
@@ -273,8 +277,9 @@ public partial class EditPlaylistDialog
 
     /// <summary>A number field always reports and takes a point, whatever the machine's language,
     /// so its value is read and written without the machine's culture.</summary>
+    /// <remarks>NaN and infinity are text a number box can't hold: read as no number, like blank.</remarks>
     private static bool TryReadSeconds(string? value, out double seconds)
-        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds);
+        => double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) && double.IsFinite(seconds);
 
     private static string? FieldSeconds(TimeSpan? value) => value?.TotalSeconds.ToString(CultureInfo.InvariantCulture);
 

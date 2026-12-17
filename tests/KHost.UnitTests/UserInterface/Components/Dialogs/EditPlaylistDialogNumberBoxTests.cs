@@ -96,6 +96,65 @@ public class EditPlaylistDialogNumberBoxTests : BunitContext
         Assert.Equal("50", dialog.Find("#playlist-norepeat").GetAttribute("value"));
     }
 
+    /// <summary>Text no number box can hold (past TimeSpan's range, not a number at all) is held or
+    /// refused like any other, never thrown from the handler.</summary>
+    [Theory]
+    [InlineData("1e15", "29")]
+    [InlineData("-1e15", null)]
+    [InlineData("-5", null)]
+    [InlineData("NaN", null)]
+    [InlineData("Infinity", null)]
+    [InlineData("", null)]
+    public void TheSoundFromBox_HoldsOrRefusesWhatCantBeASpot(string typed, string? shown)
+    {
+        var dialog = RenderDialog(Playlist());
+
+        dialog.Find(".kh-playlist-dialog__start-input").Change(typed);
+
+        Assert.Equal(shown, dialog.Find(".kh-playlist-dialog__start-input").GetAttribute("value"));
+    }
+
+    /// <summary>With the clip's length unknown there is no end to hold it to, but it must still fit.</summary>
+    [Fact]
+    public void TheSoundFromBox_AHugeStart_OnAClipOfUnknownLength_IsHeldToADay()
+    {
+        _voice.Duration = null;
+        var dialog = RenderDialog(Playlist());
+
+        dialog.Find(".kh-playlist-dialog__start-input").Change("1e15");
+
+        Assert.Equal("86400", dialog.Find(".kh-playlist-dialog__start-input").GetAttribute("value"));
+    }
+
+    [Theory]
+    [InlineData("1e15", "300")]
+    [InlineData("Infinity", null)]
+    [InlineData("-5", null)]
+    [InlineData("NaN", null)]
+    [InlineData("", null)]
+    public void TheDurationBox_HoldsOrRefusesWhatCantBeALength(string typed, string? shown)
+    {
+        var dialog = RenderDialog(Playlist());
+
+        dialog.Find(".kh-playlist-dialog__duration").Change(typed);
+
+        Assert.Equal(shown, dialog.Find(".kh-playlist-dialog__duration").GetAttribute("value"));
+    }
+
+    /// <summary>A whole-number box refuses what isn't one and keeps its last value.</summary>
+    [Theory]
+    [InlineData("1e15")]
+    [InlineData("99999999999")]
+    [InlineData("NaN")]
+    public void TheIntervalBox_KeepsItsValue_ForTextThatIsntAWholeNumber(string typed)
+    {
+        var dialog = RenderDialog(Playlist());
+
+        dialog.Find("#playlist-interval").Change(typed);
+
+        Assert.Equal("4", dialog.Find("#playlist-interval").GetAttribute("value"));
+    }
+
     /// <summary>The body is drawn by whichever component it is handed to, so every component's
     /// frames are searched.</summary>
     private RenderTreeFrame OnChangeOf(string cssClass)
