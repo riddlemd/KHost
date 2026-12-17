@@ -18,7 +18,6 @@ public class AppSettingsPageUpdatesTests : BunitContext
     {
         this.AddKHostTestDefaults();
 
-        Services.AddNewVenuesSection();
         _settings.Current.Returns(_ => new AppSettings());
         _settings.DefaultMediaDirectory.Returns("/karaoke");
         Services.AddSingleton(_settings);

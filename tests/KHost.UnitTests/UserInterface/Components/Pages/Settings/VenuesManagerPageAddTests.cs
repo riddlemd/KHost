@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KHost.UnitTests.UserInterface.Components.Pages.Settings;
 
 /// <summary>Add Venue passes null, not a stand-in Venue, so EditVenueDialog reads it as an add and
-/// EditVenueModel.From(null, …) starts the new venue on the built-in visualisation playlist.</summary>
+/// EditVenueModel.From(null) starts the new venue on the built-in visualisation playlist.</summary>
 public class VenuesManagerPageAddTests : BunitContext
 {
     private readonly IVenuesService _venuesService = Substitute.For<IVenuesService>();

@@ -230,14 +230,6 @@
         margin: 8px 0;
     }
 
-    // A row whose control needs the panel's whole width sits under its label instead of beside it.
-    &__panel .kh-card__body .kh-app-settings__stacked {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        padding: 8px 0;
-    }
-
     &__panel .kh-card__body {
         // A tag, not prose: the theme's accent, and case and weight, set it apart from the note under the row.
         ::deep .kh-app-settings__apply {

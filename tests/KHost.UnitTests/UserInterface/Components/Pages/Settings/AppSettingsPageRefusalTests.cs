@@ -19,8 +19,6 @@ public class AppSettingsPageRefusalTests : BunitContext
     {
         this.AddKHostTestDefaults();
 
-        Services.AddNewVenuesSection();
-
         _settings.Current.Returns(_ => _stored with { });
         _settings.DefaultMediaDirectory.Returns("/karaoke");
 

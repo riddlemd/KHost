@@ -3,14 +3,20 @@ using Microsoft.AspNetCore.Components.Forms;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.UserInterface.Models;
-using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Components.Setup;
 
 public partial class WizardStep2VenueSetup
 {
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
+    /// <summary>The playlist the venue starts on, chosen in the Backgrounds step.</summary>
+    [Parameter] public VenueBackgrounds Backgrounds { get; set; }
+
+    /// <summary>The image the venue shows while nothing plays, chosen in the Placeholder step; null for none.</summary>
+    [Parameter] public Guid? PlaceholderImageId { get; set; }
+
+    /// <summary>How that image fills the screen; null for the image's own, and kept only with an image.</summary>
+    [Parameter] public ImageScaling? PlaceholderImageScaling { get; set; }
 
     [Parameter]
     public EventCallback OnComplete { get; set; }
@@ -32,7 +38,6 @@ public partial class WizardStep2VenueSetup
 
         try
         {
-            var defaults = NewVenueDefaults.From(AppSettings.Current);
             var venue = new Venue
             {
                 Name = _model.Name,
@@ -40,9 +45,9 @@ public partial class WizardStep2VenueSetup
                 Settings = new()
                 {
                     ClearQueueOnClose = _model.ClearQueueOnClose,
-                    VisualisationPlaylistId = defaults.VisualisationPlaylistId,
-                    BrandingImageMediaId = defaults.PlaceholderImageMediaId,
-                    BrandingImageScaling = defaults.PlaceholderImageScaling,
+                    VisualisationPlaylistId = Backgrounds.PlaylistId(),
+                    BrandingImageMediaId = PlaceholderImageId,
+                    BrandingImageScaling = PlaceholderImageId is null ? null : PlaceholderImageScaling,
                 }
             };
             var createdVenue = await VenuesService.CreateAsync(venue);

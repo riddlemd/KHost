@@ -96,22 +96,17 @@ public class EditVenueDialogPlaceholderImageTests : BunitContext
         Assert.NotNull(cut.Find("#venue-branding-scaling"));
     }
 
+    /// <summary>Add Venue starts with no placeholder image.</summary>
     [Fact]
-    public void ANewVenue_StartsWithTheImageAppSettingsNames()
+    public void ANewVenue_StartsWithNoPlaceholderImage()
     {
-        Services.AddAppSettings(new KHost.UserInterface.Services.AppSettings
-        {
-            NewVenuePlaceholderImageId = _card.Id,
-            NewVenuePlaceholderImageScaling = ImageScaling.Fill,
-        });
-
         var cut = Render<EditVenueDialog>(ps => ps.Add(p => p.IsOpen, true).Add(p => p.Venue, (Venue?)null));
 
-        Assert.Equal("Card", Picker(cut).GetAttribute("value"));
-        Assert.Equal(["Fill"], cut.FindAll("#venue-branding-scaling option").Where(o => o.HasAttribute("selected")).Select(o => o.GetAttribute("value")));
+        Assert.Equal("", Picker(cut).GetAttribute("value"));
+        Assert.Empty(cut.FindAll("#venue-branding-scaling"));
     }
 
-    /// <summary>The dialog previews the picture as the screen draws it, as App Settings and the wizard do.</summary>
+    /// <summary>The dialog previews the picture as the screen draws it, as the wizard does.</summary>
     [Fact]
     public void TheVenuesStill_IsPreviewedWithItsOwnScaling()
     {

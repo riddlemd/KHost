@@ -1,13 +1,11 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.FFmpeg;
 using KHost.Domain.Services.VideoEncoding;
-using KHost.UserInterface.Models;
 using Microsoft.Extensions.Primitives;
 using KHost.Common.Media;
 using KHost.Common.Storage;
@@ -37,8 +35,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     // losing the other's key (or, interleaved, leaving JSON KHost cannot start with).
     private readonly SemaphoreSlim _overlayLock = new(1, 1);
 
-    private const string NewVenueBackgroundsSection = "Venues";
-
     private static readonly AppSettingDescriptor BreakMusicProvider = Text(
         BreakMusicService.ServiceOptions.SectionName, "Provider", s => s.BreakMusicProvider, Blank);
 
@@ -47,22 +43,6 @@ internal sealed class AppSettingsService : IAppSettingsService
 
     private static readonly AppSettingDescriptor PromptBeforeRemovingPerformance = Flag(
         "Interface", "PromptBeforeRemovingPerformance", s => s.PromptBeforeRemovingPerformance, fallback: true);
-
-    private static readonly AppSettingDescriptor NewVenueBackgrounds = Choice(
-        NewVenueBackgroundsSection, "NewVenueBackgrounds", s => s.NewVenueBackgrounds, VenueBackgrounds.Basic);
-
-    private static readonly AppSettingDescriptor NewVenuePlaceholderImageId = new AppSettingDescriptor<Guid?>(
-        NewVenueBackgroundsSection, "NewVenuePlaceholderImageId", s => s.NewVenuePlaceholderImageId,
-        (configuration, path) => Guid.TryParse(configuration[path], out var image) ? image : null,
-        // Written even when null: clearing it must reach the overlay.
-        image => image?.ToString());
-
-    private static readonly AppSettingDescriptor NewVenuePlaceholderImageScaling = new AppSettingDescriptor<ImageScaling?>(
-        NewVenueBackgroundsSection, "NewVenuePlaceholderImageScaling", s => s.NewVenuePlaceholderImageScaling,
-        // Parsed rather than bound: a hand-edited word that names no scaling reads as the image's own.
-        (configuration, path) => Enum.TryParse<ImageScaling>(configuration[path], ignoreCase: true, out var scaling)
-            && Enum.IsDefined(scaling) ? scaling : null,
-        scaling => scaling?.ToString());
 
     /// <summary>Every setting the page edits, in the order the overlay is written.</summary>
     /// <remarks>The order is the saved file's shape: sections appear as their first setting does.</remarks>
@@ -97,10 +77,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         PromptBeforeRemovingPerformance,
 
         BreakMusicProvider,
-
-        NewVenueBackgrounds,
-        NewVenuePlaceholderImageId,
-        NewVenuePlaceholderImageScaling,
 
         Flag("LocalScreen", "LaunchOnStartup", s => s.LaunchScreenOnStartup),
 
@@ -324,14 +300,6 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Saves the two "ask before removing" ticks alone, keeping every other key in the overlay as it is.</summary>
     internal Task SaveRemovalPromptsAsync(bool singer, bool song)
         => SaveOneAsync((PromptBeforeRemovingSinger, singer), (PromptBeforeRemovingPerformance, song));
-
-    public Task SaveNewVenueBackgroundsAsync(VenueBackgrounds backgrounds)
-        => SaveOneAsync((NewVenueBackgrounds, backgrounds.ToString()));
-
-    public Task SaveNewVenuePlaceholderImageAsync(Guid? mediaId, ImageScaling? scaling)
-        => SaveOneAsync(
-            (NewVenuePlaceholderImageId, mediaId?.ToString()),
-            (NewVenuePlaceholderImageScaling, scaling?.ToString()));
 
     /// <summary>Writes the given keys of one section, keeping every other key in the overlay as it is.</summary>
     /// <remarks>Not through <see cref="SaveAsync"/>: that writes every setting, which would pin today's

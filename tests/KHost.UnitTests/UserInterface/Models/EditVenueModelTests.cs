@@ -24,7 +24,7 @@ public class EditVenueModelTests
         var source = new Venue { Name = "Round Trip Room", Settings = DistinctSettings() };
         var target = new Venue { Name = "Target Room" };
 
-        var model = EditVenueModel.From(source, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+        var model = EditVenueModel.From(source);
         model.ApplyTo(target);
 
         foreach (var property in typeof(Venue.VenueSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -55,7 +55,7 @@ public class EditVenueModelTests
     {
         var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { RemoveIdleSingersAfterMinutes = saved } };
 
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+        var model = EditVenueModel.From(venue);
 
         Assert.Equal(0, model.RemoveIdleSingersAfterMinutes);
     }
@@ -69,7 +69,7 @@ public class EditVenueModelTests
     {
         var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { SkipSingerPlaces = saved } };
 
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+        var model = EditVenueModel.From(venue);
 
         Assert.Equal(0, model.SkipSingerPlaces);
     }
@@ -83,7 +83,7 @@ public class EditVenueModelTests
     {
         var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { EstimatedWaitRounding = (EstimatedWaitRounding)saved } };
 
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+        var model = EditVenueModel.From(venue);
 
         Assert.Equal(EstimatedWaitRounding.Off, model.EstimatedWaitRounding);
     }
@@ -97,7 +97,7 @@ public class EditVenueModelTests
     {
         var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { EstimatedWaitGapSeconds = saved } };
 
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch));
+        var model = EditVenueModel.From(venue);
 
         Assert.Equal(expected, model.EstimatedWaitGapSeconds);
     }
@@ -121,7 +121,7 @@ public class EditVenueModelTests
     {
         var venue = new Venue { Name = "Bar" };
 
-        EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null)).ApplyTo(venue);
+        EditVenueModel.From(venue).ApplyTo(venue);
 
         Assert.Null(venue.Settings.OutroStopSeconds);
         Assert.Null(venue.Settings.OutroStopLastSeconds);
@@ -132,7 +132,7 @@ public class EditVenueModelTests
     public void OutroStop_SecondsPicked_AreWhatTheToggleTurnsBackOn()
     {
         var venue = new Venue { Name = "Bar" };
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+        var model = EditVenueModel.From(venue);
 
         model.OutroStopSeconds = 3;
         model.ApplyTo(venue);
@@ -146,7 +146,7 @@ public class EditVenueModelTests
     public void OutroStop_TurnedOff_KeepsTheSecondsForTheToggle()
     {
         var venue = new Venue { Name = "Bar", Settings = new Venue.VenueSettings { OutroStopSeconds = 4, OutroStopLastSeconds = 4 } };
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+        var model = EditVenueModel.From(venue);
 
         model.OutroStopSeconds = 0;
         model.ApplyTo(venue);
@@ -163,7 +163,7 @@ public class EditVenueModelTests
     public void BreakMusicFade_TheDefaultStaysUnset(double picked, double? saved)
     {
         var venue = new Venue { Name = "Bar" };
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null, null));
+        var model = EditVenueModel.From(venue);
 
         model.BreakMusicFadeSeconds = picked;
         model.ApplyTo(venue);
@@ -176,13 +176,13 @@ public class EditVenueModelTests
     [InlineData(1.4, 1.5)]
     [InlineData(9.0, 5)]
     public void BreakMusicFade_OpensOnTheNearestChoice(double? stored, double expected)
-        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { BreakMusicFadeSeconds = stored } }, new NewVenueDefaults(Guid.NewGuid(), null, null)).BreakMusicFadeSeconds);
+        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { BreakMusicFadeSeconds = stored } }).BreakMusicFadeSeconds);
 
     [Theory]
     [InlineData(25, 10)]
     [InlineData(-3, 0)]
     public void OutroStop_AHandEditedValue_OpensWithinTheChoices(int stored, int expected)
-        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { OutroStopSeconds = stored } }, new NewVenueDefaults(Guid.NewGuid(), null, null)).OutroStopSeconds);
+        => Assert.Equal(expected, EditVenueModel.From(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { OutroStopSeconds = stored } }).OutroStopSeconds);
 
     [Fact]
     public void TheModel_HasNoPlacementOfItsOwn()
@@ -198,7 +198,7 @@ public class EditVenueModelTests
     public void ApplyTo_SavesACopyOfTheLayout_AndMirrorsItIntoTheOlderSettings()
     {
         var venue = new Venue { Name = "Layout Room" };
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null));
+        var model = EditVenueModel.From(venue);
         model.Layout = ScreenLayouts.Templates.Single(t => t.Id == "stage").Layout.Copy();
         // The code first in the bottom row, before its lyric bar: bottom-left to anything reading corners.
         model.Layout.Find(ScreenItem.GuestQrCode).Order = -1;
@@ -242,7 +242,7 @@ public class EditVenueModelTests
             },
         };
 
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null));
+        var model = EditVenueModel.From(venue);
 
         Assert.Equal(ScreenSlot.Top, model.Layout.Find(ScreenItem.Marquee).Slot);
         Assert.Equal(ScreenSlot.Top, model.Layout.Find(ScreenItem.GuestQrCode).Slot);
@@ -271,7 +271,7 @@ public class EditVenueModelTests
         var source = new Venue { Name = "Rows Room", Settings = new Venue.VenueSettings { ScreenLayout = layout } };
         var target = new Venue { Name = "Target Room" };
 
-        var model = EditVenueModel.From(source, new NewVenueDefaults(Guid.NewGuid(), null));
+        var model = EditVenueModel.From(source);
         model.ApplyTo(target);
 
         var saved = target.Settings.ScreenLayout!;
@@ -286,22 +286,20 @@ public class EditVenueModelTests
     [Fact]
     public void From_ANewVenue_StartsOnTheDefaultLayout()
     {
-        var model = EditVenueModel.From(null, new NewVenueDefaults(Guid.NewGuid(), null));
+        var model = EditVenueModel.From(null);
 
         Assert.True(model.Layout.SameAs(ScreenLayouts.Resolve(new Venue.VenueSettings())));
     }
 
-    /// <summary>A brand-new venue — the dialog's Add path — starts on the playlist and placeholder
-    /// image it is handed rather than black and blank.</summary>
+    /// <summary>A brand-new venue — the dialog's Add path — starts on the built-in Basic Backgrounds
+    /// rather than black, and with no placeholder image.</summary>
     [Fact]
-    public void From_ANewVenue_StartsOnTheDefaultsItIsHanded()
+    public void From_ANewVenue_StartsOnBasicBackgrounds_WithNoPlaceholderImage()
     {
-        var defaults = new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Fill);
-
-        var model = EditVenueModel.From(null, defaults);
+        var model = EditVenueModel.From(null);
 
         Assert.Equal(
-            (defaults.VisualisationPlaylistId, defaults.PlaceholderImageMediaId, defaults.PlaceholderImageScaling),
+            (VisualisationPlaylist.DefaultId, (Guid?)null, (ImageScaling?)null),
             (model.VisualisationPlaylistId, model.BrandingImageMediaId, model.BrandingImageScaling));
     }
 
@@ -309,7 +307,7 @@ public class EditVenueModelTests
     [Fact]
     public void From_AnExistingVenueWithNoPlaylistOrImage_StaysOnNone()
     {
-        var model = EditVenueModel.From(new Venue { Name = "Dark Room" }, new NewVenueDefaults(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Fill));
+        var model = EditVenueModel.From(new Venue { Name = "Dark Room" });
 
         Assert.Equal((null, null, null), (model.VisualisationPlaylistId, model.BrandingImageMediaId, model.BrandingImageScaling));
     }
@@ -330,14 +328,12 @@ public class EditVenueModelTests
             Settings = new Venue.VenueSettings { ClearQueueOnClose = clearQueue, ClearQueuedSongsOnClose = null },
         };
 
-        var model = EditVenueModel.From(venue, new NewVenueDefaults(Guid.NewGuid(), null));
+        var model = EditVenueModel.From(venue);
         model.ApplyTo(venue);
 
         Assert.Equal(clearQueue, model.ClearQueuedSongsOnClose);
         Assert.Equal(clearQueue, venue.Settings.ClearQueuedSongsOnClose);
     }
-
-    private static readonly NewVenueDefaults Defaults = new(Guid.NewGuid(), Guid.NewGuid(), ImageScaling.Stretch);
 
     /// <summary>A venue that never set the card's opacity keeps following the card's own, so a later
     /// change to the default reaches it; one that chose a number keeps that number.</summary>
@@ -350,7 +346,7 @@ public class EditVenueModelTests
     {
         var source = new Venue { Name = "Room", Settings = new Venue.VenueSettings { NextSingerPanelOpacity = stored } };
 
-        var model = EditVenueModel.From(source, Defaults);
+        var model = EditVenueModel.From(source);
         var target = new Venue { Name = "Room" };
         model.ApplyTo(target);
 
@@ -360,13 +356,13 @@ public class EditVenueModelTests
     /// <summary>A number the select doesn't offer (a hand edit) opens on the nearest it does.</summary>
     [Fact]
     public void NextSingerPanelOpacity_AnOddNumber_OpensOnTheNearestChoice()
-        => Assert.Equal(75, EditVenueModel.From(new Venue { Name = "Room", Settings = new Venue.VenueSettings { NextSingerPanelOpacity = 73 } }, Defaults).NextSingerPanelOpacity);
+        => Assert.Equal(75, EditVenueModel.From(new Venue { Name = "Room", Settings = new Venue.VenueSettings { NextSingerPanelOpacity = 73 } }).NextSingerPanelOpacity);
 
     /// <summary>A preset sets every style choice and leaves the colors as they were.</summary>
     [Fact]
     public void NextSingerCardPreset_SetsTheStyle_NotTheColors()
     {
-        var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() }, Defaults);
+        var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() });
         var colors = (model.NextSingerTextColor, model.NextSingerNameColor, model.NextSingerPanelColor, model.NextSingerPanelEdgeColor, model.NextSingerWordEdgeColor);
 
         NextSingerCardPresets.All.Single(p => p.Name == "High contrast").ApplyTo(model);
@@ -380,7 +376,7 @@ public class EditVenueModelTests
     [Fact]
     public void NextSingerCardPreset_Default_IsTheUnsetCard()
     {
-        var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() }, Defaults);
+        var model = EditVenueModel.From(new Venue { Name = "Room", Settings = DistinctSettings() });
         NextSingerCardPresets.All.Single(p => p.Name == "Default").ApplyTo(model);
         var target = new Venue { Name = "Room" };
         model.ApplyTo(target);

@@ -1,4 +1,3 @@
-@using KHost.UserInterface.Models
 @using KHost.Domain.Services
 @using KHost.Domain.Services.VideoEncoding
 @using KHost.Domain.Services.BreakMusic
@@ -253,49 +252,6 @@
                                                       Value="_model.AdDefaultDurationSeconds" ValueChanged="v => _model.AdDefaultDurationSeconds = v"
                                                       Label="AdDurationLabel" />
                                     </SettingRow>
-                                </div>
-                            </section>
-
-                            </div>
-
-                            <div class="kh-app-settings__area@(_area == "venues" ? " kh-app-settings__area--active" : "")" data-area="venues">
-                                <h2 class="kh-app-settings__area-title">New venues</h2>
-                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-new-venues">
-                                <div class="kh-card__header">
-                                    <Icon Name="stars" />
-                                    <span class="kh-card__title">New venues</span>
-                                </div>
-                                <div class="kh-card__body">
-                                    <SettingRow Label="Default Visualization" Applies="used for venues added after saving">
-                                        <Note>
-                                            <span class="kh-note">
-                                                The visualisation playlist under the words at a venue you add. Advanced
-                                                draws clouds, gas and nebulas and needs a screen that runs WebGL; without
-                                                it the screen shows black. Each venue can change its own in its settings.
-                                            </span>
-                                        </Note>
-                                        <ChildContent>
-                                            <ChoiceSelect TValue="VenueBackgrounds" Id="new-venue-backgrounds" Choices="VenueBackgroundsChoices"
-                                                          Value="_model.NewVenueBackgrounds" ValueChanged="v => _model.NewVenueBackgrounds = v"
-                                                          Label="VenueBackgroundsLabel" />
-                                        </ChildContent>
-                                    </SettingRow>
-                                    @* Stacked, not a SettingRow: a preview and a picker need the panel's whole width. *@
-                                    <div class="kh-app-settings__stacked">
-                                        <span class="kh-app-settings__labelled">
-                                            Placeholder image
-                                            <span class="kh-app-settings__apply">used for venues added after saving</span>
-                                            <span class="kh-note">
-                                                Shown on a new venue's screen whenever nothing is playing. None leaves
-                                                it blank. Each venue can change its own in its settings.
-                                            </span>
-                                        </span>
-                                        <PlaceholderImageEditor IdPrefix="new-venue-placeholder" ShowPickerLabel="false"
-                                                                MediaId="_model.NewVenuePlaceholderImageId"
-                                                                MediaIdChanged="id => _model.NewVenuePlaceholderImageId = id"
-                                                                Scaling="_model.NewVenuePlaceholderImageScaling"
-                                                                ScalingChanged="s => _model.NewVenuePlaceholderImageScaling = s" />
-                                    </div>
                                 </div>
                             </section>
 

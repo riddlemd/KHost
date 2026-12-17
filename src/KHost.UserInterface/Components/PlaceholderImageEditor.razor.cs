@@ -23,9 +23,6 @@ public partial class PlaceholderImageEditor
 
     [Parameter] public EventCallback<ImageScaling?> ScalingChanged { get; set; }
 
-    /// <summary>False where the caller already names the picker in its own label.</summary>
-    [Parameter] public bool ShowPickerLabel { get; set; } = true;
-
     /// <summary>Drawn inside the picker's label, after its words (the venue dialog's host tag).</summary>
     [Parameter] public RenderFragment? PickerLabelExtra { get; set; }
 

@@ -12,8 +12,6 @@ public class AppSettingsPageRangeTests : BunitContext
     {
         this.AddKHostTestDefaults();
 
-        Services.AddNewVenuesSection();
-
         var settings = Substitute.For<IAppSettingsService>();
         settings.Current.Returns(_ => new AppSettings());
         settings.DefaultMediaDirectory.Returns("/karaoke");
