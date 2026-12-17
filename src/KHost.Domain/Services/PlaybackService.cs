@@ -19,7 +19,7 @@ namespace KHost.Domain.Services;
 /// <remarks>The playhead is <see cref="PlaybackClock"/>'s, key/tempo/mix is
 /// <see cref="LiveSoundController"/>'s, an ad's extras are <see cref="AdChannels"/>', and the way
 /// out to the display is <see cref="DisplayLink"/>'s; this decides when each is used.</remarks>
-public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost, ISongVolumeControl
+public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost, ISongVolumeControl, ICurrentAd
 {
     public sealed class ServiceOptions
     {
@@ -217,6 +217,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     /// <summary>Whether the main channel is carrying an ad rather than a singer's song.</summary>
     public bool IsPlayingAd => _ads.IsPlaying;
+
+    /// <inheritdoc />
+    string? ICurrentAd.Title => _ads.Current is { } ad ? (ad.Visual ?? ad.Audio)?.Title : null;
 
     public PlaybackProgram CurrentProgram => _program;
     public PlaybackState State { get; private set; } = PlaybackState.Stopped;

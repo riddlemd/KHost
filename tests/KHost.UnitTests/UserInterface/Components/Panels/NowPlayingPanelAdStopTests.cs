@@ -41,6 +41,10 @@ public class NowPlayingPanelAdStopTests : BunitContext
         Services.AddSingleton(Substitute.For<ITimedLyricsService>());
         Services.AddSingleton(Substitute.For<IBreakMusicService>());
         Services.AddSingleton(Substitute.For<IAdService>());
+
+        var currentAd = Substitute.For<KHost.Domain.Services.Playback.ICurrentAd>();
+        currentAd.Title.Returns("Happy Hour");
+        Services.AddSingleton(currentAd);
     }
 
     [Fact]

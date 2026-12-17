@@ -87,6 +87,9 @@ internal static class KHostTestDefaults
         songVolumes.Loaded.Returns(KHost.Domain.Services.Playback.SongVolumeLevels.Default);
         context.Services.AddSingleton(songVolumes);
 
+        // No ad on: an ad fixture names its own.
+        context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.Playback.ICurrentAd>());
+
         // No host picked, nobody in the Hosts group: the venue's own settings, as a new install has.
         // A fixture testing hosts registers its own.
         var hosts = Substitute.For<KHost.Domain.Services.Hosts.IHostsService>();

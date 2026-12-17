@@ -5517,6 +5517,44 @@ public class PlaybackServiceTests : IDisposable
         await _screenServer.Received().BroadcastCommandAsync(Arg.Any<LoadBackgroundCommand>());
     }
 
+    // A voiceover-only ad loads nothing on the main channel, so CurrentMedia stays null and the
+    // console read a bare "Ad playing"; the ad's own name comes from what it plays.
+    [Fact]
+    public async Task CurrentAd_AVoiceoverOnlyAd_IsNamedForItsSound()
+    {
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) }));
+
+        Assert.Null(_service.CurrentMedia);
+        Assert.Equal("Voiceover", ((ICurrentAd)_service).Title);
+    }
+
+    [Fact]
+    public async Task CurrentAd_AStillWithAVoiceover_IsNamedForItsPicture()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+
+        Assert.True(await _service.PlayAdAsync(new AdPlayback
+        {
+            Visual = CreateStillAd(),
+            Audio = CreateAudio(),
+            Duration = TimeSpan.FromSeconds(12),
+        }));
+
+        Assert.Equal("Happy Hour Card", ((ICurrentAd)_service).Title);
+    }
+
+    [Fact]
+    public async Task CurrentAd_OnceTheAdEnds_HasNoName()
+    {
+        await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromMilliseconds(1) });
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        await _service.TickAsync();
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Null(((ICurrentAd)_service).Title);
+    }
+
     // The whole point of a segment: a clip out of a longer file costs no re-encode, because the
     // stream is simply opened at the offset.
     [Fact]

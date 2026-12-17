@@ -15,6 +15,7 @@ namespace KHost.UserInterface.Components.Panels;
 public partial class NowPlayingPanel : IAsyncDisposable
 {
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
+    [Inject] private KHost.Domain.Services.Playback.ICurrentAd CurrentAd { get; set; } = default!;
     [Inject] private ISingerQueueService SingerQueueService { get; set; } = default!;
     [Inject] private IPerformanceService PerformanceService { get; set; } = default!;
     [Inject] private IMediaService MediaService { get; set; } = default!;
@@ -236,7 +237,8 @@ public partial class NowPlayingPanel : IAsyncDisposable
     private Task StopAsync() => JustStarted() ? Task.CompletedTask : PlaybackService.StopAsync();
 
     /// <summary>The ad line, also its hover: a long name is cut to three lines beside the buttons.</summary>
-    private string AdLine => PlaybackService.CurrentMedia is { } ad ? $"Ad playing: {ad.Title}" : "Ad playing";
+    // From the ad, not CurrentMedia: a voiceover-only ad loads nothing on the main channel.
+    private string AdLine => string.IsNullOrWhiteSpace(CurrentAd.Title) ? "Ad playing" : $"Ad playing: {CurrentAd.Title}";
 
     /// <summary>The ordinary stop: the venue's Stop fade, then what follows a finished ad. The
     /// start lock is a song's (a double click on Play next landing on Stop); an ad has none.</summary>
