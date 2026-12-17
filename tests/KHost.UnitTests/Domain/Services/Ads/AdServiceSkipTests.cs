@@ -237,6 +237,42 @@ public class AdServiceSkipTests : IDisposable
         Assert.Equal(["Gone"], PlayedTitles());
     }
 
+    /// <summary>A video whose render ran out of time (the encode's one-minute deadline) says the machine
+    /// or the encoder is stuck, not that the file is bad: no other line is tried (each would wait its
+    /// own minute in the same gap), the host is told as before, and the gap's slot stays due.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PlayNowAsync_AVideoWhoseRenderTimesOut_TriesNoOtherLine(bool wrapped)
+    {
+        Line(Still("Slow").Id);
+        Line(Still("Good").Id);
+        var timeout = new TimeoutException("No rendition after 00:01:00.");
+        Exception failure = wrapped ? new KHostException("KHost couldn't prepare it.", "Check the file.", "KH-STREAM-OPEN", timeout) : timeout;
+        _play = ad => ad.Visual!.Title == "Slow" ? throw failure : Task.FromResult(true);
+
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => _service.PlayNowAsync());
+
+        Assert.Same(failure, error);
+        Assert.Equal(["Slow"], PlayedTitles());
+        Assert.Empty(SkippedLogs());
+    }
+
+    [Fact]
+    public async Task Gap_AVideoWhoseRenderTimesOut_EndsTheGapAndLeavesTheSlotDue()
+    {
+        Line(Still("Slow").Id);
+        Line(Still("Good").Id);
+        _play = ad => ad.Visual!.Title == "Slow"
+            ? throw new KHostException("KHost couldn't prepare it.", "Check the file.", "KH-STREAM-OPEN", new TimeoutException("No rendition after 00:01:00."))
+            : Task.FromResult(true);
+
+        await _service.HandlePerformanceEndedAsync();
+
+        Assert.Equal(["Slow"], PlayedTitles());
+        Assert.Equal(1, _service.PerformancesSinceLastAd);
+    }
+
     /// <summary>A failure that is not about the file (no ffmpeg, the screen's load timing out) is
     /// still told to the host as before, and no other line is tried.</summary>
     [Fact]

@@ -385,9 +385,13 @@ public class AdService : BaseService, IAdService, IDisposable
     /// <summary>A failure to open the line's own file. The video path wraps its encode's failure as
     /// KH-STREAM-OPEN; a voiceover's open throws whatever the stream threw. Any other KHostException
     /// (ffmpeg missing, the screen's load timing out) is not about the line and goes to the host.</summary>
+    /// <remarks>Nor is anything that ran out of time, such as a render past its deadline (KH-STREAM-OPEN
+    /// carrying the timeout): that says the machine or the encoder is stuck, and each next video would
+    /// wait its own minute in the same gap.</remarks>
     private static bool IsAboutTheLine(Exception ex) => ex switch
     {
-        OperationCanceledException => false,
+        OperationCanceledException or TimeoutException => false,
+        KHostException { InnerException: TimeoutException } => false,
         KHostException k => k.ReferenceCode == "KH-STREAM-OPEN",
         _ => true,
     };

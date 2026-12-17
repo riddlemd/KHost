@@ -8581,4 +8581,20 @@ public class PlaybackServiceTests : IDisposable
         Assert.True(_service.IsPlayingAd);
         await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
     }
+
+    /// <summary>What the ad service tells apart: a video ad whose render runs out of time fails as
+    /// KH-STREAM-OPEN carrying the timeout, and leaves no ad up.</summary>
+    [Fact]
+    public async Task PlayAdAsync_AVideoWhoseRendererNeverAnswers_FailsCarryingTheTimeout()
+    {
+        _renderer.Pending = new TaskCompletionSource<MediaRendition?>().Task;
+
+        var ad = _service.PlayAdAsync(CreateAd(TimeSpan.FromSeconds(10)));
+        _clock.Advance(new PlaybackService.ServiceOptions().RenderTimeout + TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<KHostException>(() => ad.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal("KH-STREAM-OPEN", error.ReferenceCode);
+        Assert.IsType<TimeoutException>(error.InnerException);
+        Assert.False(_service.IsPlayingAd);
+    }
 }
