@@ -14,7 +14,7 @@ using Microsoft.Extensions.Hosting;
 namespace KHost.UnitTests.UserInterface.Components;
 
 /// <summary>The host picker beside the venue in the menu's Quick Settings: who is hosting tonight,
-/// how many settings are theirs, and the pick itself.</summary>
+/// and the pick itself.</summary>
 public class SettingsButtonHostTests : BunitContext
 {
     private readonly IHostsService _hosts = Substitute.For<IHostsService>();
@@ -44,14 +44,15 @@ public class SettingsButtonHostTests : BunitContext
     public void NoHost_TheRowSaysNone()
         => Assert.Equal("None", HostRow(Open()).QuerySelector(".kh-settings-menu__value")!.TextContent.Trim());
 
-    /// <summary>What is in effect, at a glance: whose night, and how many settings are theirs.</summary>
+    /// <summary>Whose night it is, and nothing more: a count of their own settings beside the name
+    /// read as clutter in a row of plain names.</summary>
     [Fact]
-    public void AHost_TheRowSaysWhoAndHowManyOwn()
+    public void AHostWithTheirOwnSettings_TheRowNamesThemAlone()
     {
         _hosts.Selected.Returns(new HostSelection(_mike.Id, "Mike",
             new JsonObject { ["LyricsOffsetMilliseconds"] = -80, ["TippingEnabled"] = false, ["MarqueeMessage"] = "Mine" }));
 
-        Assert.Equal("Mike · 3 own", HostRow(Open()).QuerySelector(".kh-settings-menu__value")!.TextContent.Trim());
+        Assert.Equal("Mike", HostRow(Open()).QuerySelector(".kh-settings-menu__value")!.TextContent.Trim());
     }
 
     [Fact]
@@ -130,7 +131,7 @@ public class SettingsButtonHostTests : BunitContext
 
         _defaults.Broker.Announce(new SelectedHostChanged());
 
-        cut.WaitForAssertion(() => Assert.Equal("Mike · 1 own", HostRow(cut).QuerySelector(".kh-settings-menu__value")!.TextContent.Trim()));
+        cut.WaitForAssertion(() => Assert.Equal("Mike", HostRow(cut).QuerySelector(".kh-settings-menu__value")!.TextContent.Trim()));
     }
 
     private IRenderedComponent<SettingsButton> Open()
