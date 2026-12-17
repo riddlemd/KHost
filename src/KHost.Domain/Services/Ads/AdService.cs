@@ -26,9 +26,11 @@ public class AdService : BaseService, IAdService, IDisposable
     }
 
     // Two locks, so playback can call back in while an ad starts. _lock guards the counters and is
-    // never held across playback; _starting lets one ad start at a time (the pick, then PlayAdAsync).
-    // Playback may end a song inside PlayAdAsync and wait for the gap's handler, and asks the
-    // forecast on its own clock: neither may wait on _starting, or each waits for the other forever.
+    // never held across playback; _starting lets one ad start at a time (the pick, then PlayAdAsync,
+    // which may wait its turn behind a song's load). Neither callback from playback waits on
+    // _starting: a load holding that turn may be waiting for the forecast's answer (the bed coming in
+    // under the last song), so waiting would deadlock with an ad start waiting for the load; the gap's
+    // handler runs inside a song's end, which it would hold up (and the bed with it) behind that ad.
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly SemaphoreSlim _starting = new(1, 1);
     private readonly SubscriptionSet _subscriptions = new();
@@ -138,9 +140,9 @@ public class AdService : BaseService, IAdService, IDisposable
             if (venue is null || pool is null || !due)
                 return;
 
-            // Never waited for: an ad already starting may be the very call that is waiting for
-            // this gap (playback ended a song inside its PlayAdAsync). That ad fills the gap; if it
-            // fails, the slot is still due and the next gap tries again.
+            // Never waited for: this runs inside the song's end, and an ad already starting may be
+            // waiting its turn behind a load. That ad fills the gap; if it fails, the slot is still
+            // due and the next gap tries again.
             if (!await _starting.WaitAsync(TimeSpan.Zero))
             {
                 Logger.LogInformation("No ad played after the performance: another ad is starting");

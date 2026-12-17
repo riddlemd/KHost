@@ -91,8 +91,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private readonly SemaphoreSlim _startLock = new(1, 1);
 
     // Interlocked only. Songs asked to load and not yet loaded. An ad asked for meanwhile is refused
-    // without waiting for the turn: the load holding it may be waiting on the ad service (the
-    // crossfade's forecast), which holds its own lock across PlayAdAsync.
+    // at once rather than queued behind the load: the load is about to put up a song no ad may cut
+    // short, and waiting would hold the ad service's start (and the ad button) behind the whole load.
     private int _loadsPending;
 
     // Interlocked only. Moves each time a song's load takes the main channel, so an end begun before
