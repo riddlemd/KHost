@@ -93,6 +93,19 @@ public class NowPlayingPanelAdStopTests : BunitContext
         Assert.Equal("Fading out…", stop.GetAttribute("title"));
     }
 
+    /// <summary>Disabled while the ad is still starting (StopAsync ignores it then), so the hover
+    /// says why rather than offering the chord.</summary>
+    [Fact]
+    public void AnAdStillStarting_StopIsDisabled_AndSaysWhy()
+    {
+        _playback.State.Returns(PlaybackState.Stopped);
+
+        var stop = Render<NowPlayingPanel>().Find(StopSelector);
+
+        Assert.True(stop.HasAttribute("disabled"));
+        Assert.Equal("The ad is starting", stop.GetAttribute("title"));
+    }
+
     [Fact]
     public void NoAd_NothingLoaded_NoStop()
     {

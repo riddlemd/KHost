@@ -46,6 +46,14 @@ public partial class NowPlayingPanel : IAsyncDisposable
             ? "Put who is up on the screens (Ctrl+Shift+Enter)"
             : "Nobody is queued to announce (Ctrl+Shift+Enter)";
 
+    /// <summary>The ad's Stop works only once the ad plays: StopAsync passes over one still starting.</summary>
+    private string AdStopTitle => PlaybackService.State switch
+    {
+        PlaybackState.Stopping => "Fading out…",
+        PlaybackState.Stopped => "The ad is starting",
+        _ => "Stop the ad (Ctrl+Backspace)",
+    };
+
     /// <summary>How long Pause/Play, Stop and the progress bar ignore clicks after a song starts. A
     /// double click on Play next or a queue ▶ otherwise lands its second click on whatever the panel
     /// draws there once the song loads. The buttons keep their usual look; the shortcuts click the
