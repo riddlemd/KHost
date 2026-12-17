@@ -25,6 +25,38 @@ public static class MediaPoolSelector
         return picked;
     }
 
+    /// <summary>How many distinct lines <see cref="SelectNext"/> can hand back from the tree: the
+    /// playlist's own and those of every playlist it nests, a line reached twice counted once.</summary>
+    /// <remarks>Counts what the pick would consider, whatever its mode, weights or no-repeat window
+    /// say about reaching it.</remarks>
+    internal static int CountLines(MediaPool root, IReadOnlyDictionary<Guid, MediaPool> poolsById)
+    {
+        var lines = new HashSet<Guid>();
+        Collect(root, poolsById, lines, [], 0);
+        return lines.Count;
+
+        static void Collect(MediaPool pool, IReadOnlyDictionary<Guid, MediaPool> poolsById, HashSet<Guid> lines, HashSet<Guid> visited, int depth)
+        {
+            if (depth >= MaxDepth || !visited.Add(pool.Id))
+                return;
+
+            foreach (var entry in pool.Entries)
+            {
+                if (entry.ChildPoolId is { } childId)
+                {
+                    if (poolsById.TryGetValue(childId, out var child))
+                        Collect(child, poolsById, lines, visited, depth + 1);
+                }
+                else if (entry.MediaId is not null || entry.AudioMediaId is not null)
+                {
+                    lines.Add(entry.Id);
+                }
+            }
+
+            visited.Remove(pool.Id);
+        }
+    }
+
     private static MediaPoolEntry? Select(
         MediaPool pool,
         IReadOnlyDictionary<Guid, MediaPool> poolsById,

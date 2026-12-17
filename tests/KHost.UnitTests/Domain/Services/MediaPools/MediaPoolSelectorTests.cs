@@ -368,4 +368,33 @@ public class MediaPoolSelectorTests
 
         Assert.All(picks.Zip(picks.Skip(1)), pair => Assert.NotEqual(pair.First, pair.Second));
     }
+
+    /// <summary>What an ad press counts as "every line": each line the pick could hand back, from the
+    /// playlist and the playlists it nests; a nested playlist reached twice, a line with nothing on it
+    /// and a playlist that is gone add nothing.</summary>
+    [Fact]
+    public void CountLines_CountsEachLineThePickCanReachOnce()
+    {
+        var shared = Pool(PoolSelectionMode.Shuffle, 0, Track(_trackB), Track(_trackC, position: 1));
+        var middle = Pool(PoolSelectionMode.Shuffle, 0, Child(shared.Id));
+        var root = Pool(PoolSelectionMode.Shuffle, 3,
+            Track(_trackA),
+            new MediaPoolEntry { Id = Guid.NewGuid(), AudioMediaId = Guid.NewGuid(), Position = 1 },
+            new MediaPoolEntry { Id = Guid.NewGuid(), Position = 2 },
+            Child(shared.Id, position: 3),
+            Child(middle.Id, position: 4),
+            Child(Guid.NewGuid(), position: 5));
+
+        Assert.Equal(4, MediaPoolSelector.CountLines(root, new[] { shared, middle }.ToDictionary(p => p.Id)));
+    }
+
+    /// <summary>A playlist reaching itself (rows edited outside the app) is counted once, not forever.</summary>
+    [Fact]
+    public void CountLines_APlaylistThatReachesItself_IsCountedOnce()
+    {
+        var root = Pool(PoolSelectionMode.Shuffle, 0, Track(_trackA));
+        root.Entries.Add(Child(root.Id, position: 1));
+
+        Assert.Equal(1, MediaPoolSelector.CountLines(root, new Dictionary<Guid, MediaPool> { [root.Id] = root }));
+    }
 }

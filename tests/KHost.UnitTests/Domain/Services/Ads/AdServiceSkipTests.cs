@@ -10,9 +10,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.Domain.Services.Ads;
 
-// One line that cannot play must not cost the slot: the next line is tried, at most once around
-// the playlist. Runs the real pool selection (in order) so "next" and "once around" mean what a
-// host's playlist means.
+// One line that cannot play must not cost the slot: the next line is tried until every line has had
+// its turn. Runs the real pool selection (in order, and shuffled as a new playlist is) so "next" and
+// "every line" mean what a host's playlist means.
 public class AdServiceSkipTests : IDisposable
 {
     private sealed class RecordingLogger : ILogger<AdService>
@@ -30,6 +30,24 @@ public class AdServiceSkipTests : IDisposable
         }
     }
 
+    /// <summary>Picks as a test says, so a shuffled playlist's run of picks is fixed rather than left to chance.</summary>
+    private sealed class ScriptedRandom : Random
+    {
+        public Func<int, int>? Rule { get; set; }
+
+        /// <summary>Picks among more than one line; a pick from one has no choice in it.</summary>
+        public int Choices { get; private set; }
+
+        public override int Next(int maxValue)
+        {
+            if (maxValue > 1)
+                Choices++;
+
+            return Rule is { } rule ? rule(maxValue) : base.Next(maxValue);
+        }
+    }
+
+    private readonly ScriptedRandom _random = new();
     private readonly IMediaPoolRepository _repository = Substitute.For<IMediaPoolRepository>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
@@ -47,7 +65,7 @@ public class AdServiceSkipTests : IDisposable
     {
         _repository.ReadWithEntriesAsync(_pool.Id).Returns(_ => Task.FromResult<MediaPool?>(_pool));
         _repository.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>()).Returns(_ => Task.FromResult<IReadOnlyList<MediaPool>>([_pool]));
-        _pools = new MediaPoolService(NullLogger<MediaPoolService>.Instance, _repository, Substitute.For<IVenuesService>(), _broker);
+        _pools = new MediaPoolService(NullLogger<MediaPoolService>.Instance, _repository, Substitute.For<IVenuesService>(), _broker, _random);
 
         _venues.ReadSelectedVenueAsync().Returns(Task.FromResult<Venue?>(new Venue { Id = Guid.NewGuid(), Name = "Bar", Settings = new Venue.VenueSettings { AdPoolId = _pool.Id } }));
         _performances.ReadQueuedAsync().Returns(_ => Task.FromResult(new List<Performance>()));
@@ -230,5 +248,110 @@ public class AdServiceSkipTests : IDisposable
 
         await Assert.ThrowsAsync<KHostException>(() => _service.PlayNowAsync());
         Assert.Equal(["A"], PlayedTitles());
+    }
+
+    // --- shuffled, as a new playlist is: the same line can come up twice running ---
+
+    /// <summary>A new playlist's own settings (Shuffle, no-repeat 3, wider than two lines): once both
+    /// lines are in the window the pick is plain chance, and the Broken one can come up twice running.
+    /// Every press still plays the good one.</summary>
+    [Fact]
+    public async Task PlayNowAsync_ShuffledWithNoRepeat_OneBrokenLineOfTwo_EveryPressPlays()
+    {
+        _pool.SelectionMode = PoolSelectionMode.Shuffle;
+        _pool.NoRepeatCount = 3;
+        Line(Still("Good").Id);
+        Line(Still("Broken", MediaStatus.Broken).Id);
+        _random.Rule = max => max - 1;   // always the Broken line, whenever it may be chosen
+
+        var presses = new List<bool>();
+        for (var i = 0; i < 4; i++)
+            presses.Add(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Equal([true, true, true, true], presses);
+        Assert.Equal(["Good", "Good", "Good", "Good"], PlayedTitles());
+    }
+
+    /// <summary>No no-repeat window at all: the Broken line twice running, then the good one.</summary>
+    [Fact]
+    public async Task PlayNowAsync_ShuffledWithoutNoRepeat_TheBrokenLineTwiceRunning_TheGoodOneStillPlays()
+    {
+        _pool.SelectionMode = PoolSelectionMode.Shuffle;
+        _pool.NoRepeatCount = 0;
+        Line(Still("Good").Id);
+        Line(Still("Broken", MediaStatus.Broken).Id);
+        var script = new[] { 1, 1, 0 };
+        var next = 0;
+        _random.Rule = _ => script[next++ % script.Length];
+
+        var presses = new List<bool>();
+        for (var i = 0; i < 3; i++)
+            presses.Add(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Equal([true, true, true], presses);
+        Assert.Equal(["Good", "Good", "Good"], PlayedTitles());
+        Assert.Equal(3, SkippedLogs().Length);   // each press names the Broken line once, however often it comes up
+    }
+
+    /// <summary>Every line Broken: once each has been tried the press says no, without picking on.</summary>
+    [Fact]
+    public async Task PlayNowAsync_ShuffledAndEveryLineBroken_StopsOnceEachLineIsTried()
+    {
+        _pool.SelectionMode = PoolSelectionMode.Shuffle;
+        _pool.NoRepeatCount = 3;
+        Line(Still("A", MediaStatus.Broken).Id);
+        Line(Still("B", MediaStatus.Broken).Id);
+        _random.Rule = max => max - 1;
+
+        Assert.False(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Empty(_played);
+        Assert.Equal(2, SkippedLogs().Length);
+        Assert.Contains(_logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("could play", StringComparison.Ordinal));
+        Assert.True(_random.Choices < 2 * AdService.PicksPerLine, $"{_random.Choices} picks for two lines");
+    }
+
+    /// <summary>A line the pick never reaches (here chance never chooses it; a weight of 0 does the
+    /// same) cannot keep the press picking forever: it stops after a fixed number of picks per line
+    /// and says nothing could play.</summary>
+    [Fact]
+    public async Task PlayNowAsync_ALineThePickNeverReaches_StopsAfterTheCap()
+    {
+        _pool.SelectionMode = PoolSelectionMode.Shuffle;
+        _pool.NoRepeatCount = 0;
+        Line(Still("Never chosen").Id);
+        Line(Still("Broken", MediaStatus.Broken).Id);
+        _random.Rule = max => max - 1;
+
+        Assert.False(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Empty(_played);
+        Assert.Single(SkippedLogs());
+        Assert.Equal(2 * AdService.PicksPerLine, _random.Choices);
+        Assert.Contains(_logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("could play", StringComparison.Ordinal));
+    }
+
+    /// <summary>A nested playlist's lines count as the parent's own: two Broken lines in the child are
+    /// passed over for the parent's good one, which comes up only on the third pick.</summary>
+    [Fact]
+    public async Task PlayNowAsync_BrokenLinesInANestedPlaylist_ThePlaylistsGoodLineStillPlays()
+    {
+        var child = new MediaPool { Name = "More spots", Purpose = PoolPurpose.Ads, SelectionMode = PoolSelectionMode.Sequential, NoRepeatCount = 0 };
+        child.Entries.Add(new MediaPoolEntry { MediaPoolId = child.Id, Position = 0, MediaId = Still("Broken 1", MediaStatus.Broken).Id });
+        child.Entries.Add(new MediaPoolEntry { MediaPoolId = child.Id, Position = 1, MediaId = Still("Broken 2", MediaStatus.Broken).Id });
+        _repository.ReadAllWithEntriesAsync(Arg.Any<PoolPurpose>(), Arg.Any<Guid?>()).Returns(_ => Task.FromResult<IReadOnlyList<MediaPool>>([_pool, child]));
+        _repository.ReadWithEntriesAsync(child.Id).Returns(_ => Task.FromResult<MediaPool?>(child));
+
+        _pool.SelectionMode = PoolSelectionMode.Shuffle;
+        _pool.NoRepeatCount = 0;
+        Line(Still("Good").Id);
+        _pool.Entries.Add(new MediaPoolEntry { MediaPoolId = _pool.Id, Position = 1, ChildPoolId = child.Id });
+        var script = new[] { 1, 1, 0 };   // the child, the child again, then the good line
+        var next = 0;
+        _random.Rule = _ => script[next++ % script.Length];
+
+        Assert.True(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(["Good"], PlayedTitles());
+        Assert.Equal(2, SkippedLogs().Length);
     }
 }

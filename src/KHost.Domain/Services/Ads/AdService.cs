@@ -6,11 +6,16 @@ using KHost.Abstractions.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using KHost.Common.Media;
+using KHost.Domain.Services.MediaPools;
 
 namespace KHost.Domain.Services.Ads;
 
 public class AdService : BaseService, IAdService, IDisposable
 {
+    /// <summary>Picks allowed per playlist line before a press gives up on a playlist whose lines
+    /// cannot all be reached (a weight of 0, or chance never choosing one).</summary>
+    internal const int PicksPerLine = 8;
+
     public sealed class ServiceOptions
     {
         public const string SectionName = "Ads";
@@ -269,15 +274,28 @@ public class AdService : BaseService, IAdService, IDisposable
 
     /// <summary>Caller holds <see cref="_starting"/>; <see cref="_lock"/> is not held across playback.</summary>
     /// <remarks>A line that cannot play (its media gone or not Ready, nothing left to run, a file
-    /// that will not open) does not cost the slot: the next line is tried, at most once around the
-    /// playlist. A refusal that is not about the line (a song loaded, no screen) is never retried:
-    /// every other line would be refused the same way, and the playlist would move on for nothing.</remarks>
+    /// that will not open) does not cost the slot: the next line is tried, until every line of the
+    /// playlist (nested ones included) has had its turn. A shuffled pick can hand back a line already
+    /// tried, so that is not the end on its own; a fixed number of picks per line ends it whatever
+    /// the pick does. A refusal that is not about the line (a song loaded, no screen) is never
+    /// retried: every other line would be refused the same way, and the playlist would move on for
+    /// nothing.</remarks>
     private async Task<bool> PlayFromAsync(Venue venue, MediaPool pool)
     {
+        var lines = await CountLinesAsync(venue, pool);
+        var allowedPicks = PicksPerLine * Math.Max(lines, 1);
         var tried = new HashSet<Guid>();
 
-        while (true)
+        for (var picks = 0; ; picks++)
         {
+            // Every line has had its turn, or the pick keeps missing the ones that have not.
+            if ((tried.Count > 0 && tried.Count >= lines) || picks >= allowedPicks)
+            {
+                Logger.LogWarning("No ad played: nothing in playlist {PoolId} could play ({Tried} of {Lines} lines tried in {Picks} picks)",
+                    pool.Id, tried.Count, lines, picks);
+                return false;
+            }
+
             // Asked before choosing, and again before each next line: choosing moves the playlist
             // on, so a refusal after it would silently skip an ad.
             if (_playback.CurrentPerformance is not null)
@@ -300,12 +318,9 @@ public class AdService : BaseService, IAdService, IDisposable
                 return false;
             }
 
-            // Back at a line already tried: every line has had its turn.
+            // Already tried and passed over this press: chance handed it back, so pick again.
             if (!tried.Add(entry.Id))
-            {
-                Logger.LogWarning("No ad played: nothing in playlist {PoolId} could play ({Count} lines tried)", pool.Id, tried.Count);
-                return false;
-            }
+                continue;
 
             var (ad, unplayable) = await ResolveAsync(entry);
 
@@ -350,6 +365,21 @@ public class AdService : BaseService, IAdService, IDisposable
 
             return true;
         }
+    }
+
+    /// <summary>How many lines the pick can hand back: the playlist's own, and those of the
+    /// playlists it nests, each counted once.</summary>
+    private async Task<int> CountLinesAsync(Venue venue, MediaPool pool)
+    {
+        // The nested playlists are read only when there are some, as the pick reads them.
+        if (!pool.Entries.Any(e => e.IsPool))
+            return MediaPoolSelector.CountLines(pool, new Dictionary<Guid, MediaPool>());
+
+        var pools = await _pools.ReadAllWithEntriesAsync(pool.Purpose, venue.Id);
+        var byId = pools.ToDictionary(p => p.Id);
+        byId[pool.Id] = pool;
+
+        return MediaPoolSelector.CountLines(pool, byId);
     }
 
     /// <summary>A failure to open the line's own file. The video path wraps its encode's failure as
