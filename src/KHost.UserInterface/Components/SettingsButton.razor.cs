@@ -156,13 +156,8 @@ public partial class SettingsButton : IAsyncDisposable
         _selectedHost = HostsService.Selected;
     }
 
-    /// <summary>What is in effect: the host and how many settings are their own ("Mike · 3 own").</summary>
-    private string HostValue => _selectedHost switch
-    {
-        null => "None",
-        { Keys.Count: 0 } host => host.Name,
-        var host => $"{host.Name} · {host.Keys.Count} own",
-    };
+    /// <summary>Who is hosting, by name alone; how many settings are their own is in the hover.</summary>
+    private string HostValue => _selectedHost?.Name ?? "None";
 
     private string HostTitle => _selectedHost switch
     {
