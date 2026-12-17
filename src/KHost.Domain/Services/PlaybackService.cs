@@ -1585,6 +1585,16 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
                 return;
             }
 
+            // So may another ad started meanwhile. One with sound put the bed down for itself, and
+            // brought back now the bed would play under its voiceover (or replace it). A silent one
+            // found this one's end already under way and left the bed down, so it comes back here
+            // as for any silent ad.
+            if (_ads.Current is { } overtaking && overtaking.HasOwnAudio())
+            {
+                Logger.LogInformation("Break music left down: an ad with sound started as the ad ended");
+                return;
+            }
+
             // No dequeue and no rotation: an ad is nobody's turn, and there is no slot to unlock
             // because none was ever locked for it.
             await RestoreBedAsync();

@@ -8502,4 +8502,83 @@ public class PlaybackServiceTests : IDisposable
         await _performanceService.Received(1).DequeueAsync(first.SingerId, first.Id);
         _queueService.DidNotReceive().UnlockTopSlot();
     }
+
+    /// <summary>A video ad runs out and, while its encode is being closed, a second ad with its own
+    /// sound starts. The first ad's end leaves break music down: the second ad put it down for itself,
+    /// and brought back now it would play under (or replace) the second ad's voiceover.</summary>
+    [Fact]
+    public async Task AdEnd_AnAdWithSoundStartedWhileItsStreamCloses_BedStaysDown()
+    {
+        Assert.True(await _service.PlayAdAsync(CreateAd(TimeSpan.FromSeconds(10))));
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mediaStreams.CloseAsync("stream-1").Returns(_ => closing.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => _mediaStreams.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IMediaStreamService.CloseAsync)));
+
+        _breakMusic.ClearReceivedCalls();
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(12) }));
+
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        closing.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(_service.IsPlayingAd);
+        await _breakMusic.DidNotReceive().RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>The control: the same slow close with nothing started meanwhile brings the bed back,
+    /// once, when the close is done.</summary>
+    [Fact]
+    public async Task AdEnd_NothingStartedWhileItsStreamCloses_BedComesBackOnce()
+    {
+        Assert.True(await _service.PlayAdAsync(CreateAd(TimeSpan.FromSeconds(10))));
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mediaStreams.CloseAsync("stream-1").Returns(_ => closing.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => _mediaStreams.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IMediaStreamService.CloseAsync)));
+        _breakMusic.ClearReceivedCalls();
+
+        // The clock's own timer may be the one running the end, so its last word is waited for.
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        closing.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.False(_service.IsPlayingAd);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>A silent still started in the same window takes nothing from the bed, so the first
+    /// ad's end still brings it back, once, and the still runs over it.</summary>
+    [Fact]
+    public async Task AdEnd_ASilentStillStartedWhileItsStreamCloses_BedComesBackUnderIt()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        Assert.True(await _service.PlayAdAsync(CreateAd(TimeSpan.FromSeconds(10))));
+        var closing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _mediaStreams.CloseAsync("stream-1").Returns(_ => closing.Task);
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        var ending = _service.TickAsync();
+        await WaitUntilAsync(() => _mediaStreams.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IMediaStreamService.CloseAsync)));
+
+        _breakMusic.ClearReceivedCalls();
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(12) }));
+
+        var concluded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => concluded.TrySetResult());
+        closing.SetResult();
+        await ending.WaitAsync(TimeSpan.FromSeconds(5));
+        await concluded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(_service.IsPlayingAd);
+        await _breakMusic.Received(1).RestoreAsync(Arg.Any<CancellationToken>());
+    }
 }
