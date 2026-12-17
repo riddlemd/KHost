@@ -28,7 +28,6 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     [Inject] private IVisualisationPlaylistService VisualisationPlaylists { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
     [Inject] private IHostsService Hosts { get; set; } = default!;
 
@@ -37,9 +36,6 @@ public partial class EditVenueDialog : IAsyncDisposable
     // The model the form is bound to: the venue's settings, or with a host picked tonight's.
     private EditVenueModel _model = new();
 
-    // The venue's own model as the dialog opened, with a host picked: what "Save to" the venue
-    // starts from, so rows nobody changed keep the venue's values rather than the host's.
-    private NewVenueDefaults _defaults = default!;
     private HostSelection? _host;
     private HostOverrideContext? _overrides;
 
@@ -111,18 +107,17 @@ public partial class EditVenueDialog : IAsyncDisposable
     protected override async Task OnInitializedAsync()
     {
         _isNew = Venue is null;
-        var defaults = _defaults = NewVenueDefaults.From(AppSettings.Current);
-        _model = EditVenueModel.From(Venue, defaults);
+        _model = EditVenueModel.From(Venue);
         EditContext = new EditContext(_model);
 
         if (Venue is { } venue && Hosts.Selected is { } host)
         {
             _host = host;
-            _model = Tidied(EditVenueModel.From(WithHostSettings(venue, host), defaults));
+            _model = Tidied(EditVenueModel.From(WithHostSettings(venue, host)));
             EditContext = new EditContext(_model);
             _overrides = new HostOverrideContext(host.Name, host.Keys, () => _model,
-                Tidied(EditVenueModel.From(WithHostSettings(venue, host), defaults)),
-                () => Tidied(EditVenueModel.From(venue, defaults)), DroppedAsync);
+                Tidied(EditVenueModel.From(WithHostSettings(venue, host))),
+                () => Tidied(EditVenueModel.From(venue)), DroppedAsync);
         }
 
         // Read when the dialog opens, not held, since a new playlist would be missing.
@@ -229,7 +224,7 @@ public partial class EditVenueDialog : IAsyncDisposable
     /// <summary>A new copy of the venue as the dialog opened on it, for one save to fill in.</summary>
     /// <remarks>Never the held one: a save the store refuses (a taken name) would leave its rows in
     /// it, and the next save, the other way, would carry them into the venue.</remarks>
-    private EditVenueModel VenueAsOpened() => EditVenueModel.From(Venue!, _defaults);
+    private EditVenueModel VenueAsOpened() => EditVenueModel.From(Venue!);
 
     /// <summary>The fields that are the venue's alone, never a host's: every field not a setting.</summary>
     private static readonly IReadOnlyList<string> VenueOwnFields = [.. typeof(EditVenueModel).GetProperties()

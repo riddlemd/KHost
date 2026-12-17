@@ -225,16 +225,11 @@ public class EditVenueModel : IValidatableObject
     public int QrCodeSafeZone { get; set; }
 
     /// <summary>What the dialog opens on. Null <paramref name="venue"/> is Add, which starts from
-    /// every default above and on <paramref name="defaults"/>.</summary>
-    public static EditVenueModel From(Venue? venue, NewVenueDefaults defaults)
+    /// every default above, on the built-in Basic Backgrounds and with no placeholder image.</summary>
+    public static EditVenueModel From(Venue? venue)
     {
         if (venue is null)
-            return new EditVenueModel
-            {
-                VisualisationPlaylistId = defaults.VisualisationPlaylistId,
-                BrandingImageMediaId = defaults.PlaceholderImageMediaId,
-                BrandingImageScaling = defaults.PlaceholderImageScaling,
-            };
+            return new EditVenueModel { VisualisationPlaylistId = VisualisationPlaylist.DefaultId };
 
         var settings = venue.Settings;
         var layout = ScreenLayouts.Resolve(settings);
