@@ -8597,4 +8597,26 @@ public class PlaybackServiceTests : IDisposable
         Assert.IsType<TimeoutException>(error.InnerException);
         Assert.False(_service.IsPlayingAd);
     }
+
+    /// <summary>The still's address is worked out before anything is touched: when that throws, no ad
+    /// is left up "starting" (which Stop would refuse), and the bed is not left down.</summary>
+    [Fact]
+    public async Task PlayAdAsync_TheStillsAddressThrows_LeavesNoAdUpAndTheBedAsItWas()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns(_ => throw new InvalidOperationException("no address"));
+        _breakMusic.ClearReceivedCalls();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.PlayAdAsync(new AdPlayback
+        {
+            Visual = CreateStillAd(), Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10),
+        }));
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.IsType<PlaybackProgram.Idle>(_service.CurrentProgram);
+
+        var bedDown = _breakMusic.ReceivedCalls().Count(c => c.GetMethodInfo().Name.StartsWith("Suspend", StringComparison.Ordinal));
+        var bedBack = _breakMusic.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IBreakMusicService.RestoreAsync));
+        Assert.True(bedDown <= bedBack, $"break music put down {bedDown} time(s), brought back {bedBack}");
+    }
 }

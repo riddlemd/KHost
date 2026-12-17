@@ -644,9 +644,18 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     private async Task<bool> PlayAdInTurnAsync(AdPlayback ad)
     {
-        ResetState();
-
         var playsOnMainChannel = PlaysOnMainChannel(ad);
+
+        // Worked out before anything is touched: past here every outcome has an end of its own, and
+        // a throw after the ad is up would leave it starting, with nothing to end it and Stop refused.
+        PlaybackProgram program = ad.Visual switch
+        {
+            null => new PlaybackProgram.Idle(),
+            { } video when playsOnMainChannel => new PlaybackProgram.Playing(video, null),
+            { } still => new PlaybackProgram.AdStill(_mediaStreams.BuildImageUrl(still.Id), still.ImageScaling),
+        };
+
+        ResetState();
 
         // An ad over an ad replaces it. The first ad's own audio is on the background channel, which
         // only this hands back; left alone it plays on under the new ad and its stream is never closed.
@@ -699,12 +708,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
         Logger.LogInformation("Playing ad '{Title}'", ad.Visual?.Title ?? ad.Audio?.Title);
 
-        _program = ad.Visual switch
-        {
-            null => new PlaybackProgram.Idle(),
-            { } video when playsOnMainChannel => new PlaybackProgram.Playing(video, null),
-            { } still => new PlaybackProgram.AdStill(_mediaStreams.BuildImageUrl(still.Id), still.ImageScaling),
-        };
+        _program = program;
 
         try
         {
