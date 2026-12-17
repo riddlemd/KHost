@@ -4,6 +4,7 @@ using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
+using KHost.Common.Media;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Panels;
@@ -79,22 +80,33 @@ public partial class BreakMusicBar : IDisposable
         }
     }
 
-    /// <summary>A loaded song or an ad are the only causes this can name without the provider's own
-    /// reason; the rest look identical here.</summary>
+    /// <summary>A loaded song or an ad with its own sound are the only causes this can name without
+    /// the provider's own reason; the rest look identical here.</summary>
+    /// <remarks>A provider's reason means the provider was asked, so nothing had taken the room.</remarks>
     private void WarnItDidNotStart(string? reason)
     {
         var message = Playback.CurrentPerformance is not null
             ? "Break music did not start: a song is loaded. It comes back on its own after the song."
-            : Playback.IsPlayingAd
-                ? "Break music did not start: an ad is playing."
             : reason is not null
                 ? $"Break music did not start: {reason}"
+            : AdHoldsTheRoom
+                ? "Break music did not start: an ad is playing."
                 : ReferenceEquals(BreakMusic.ActiveProvider, BreakMusic.LibraryProvider)
                     ? "Break music did not start: check this venue has a playlist and a screen is connected."
                     : $"Break music did not start ({BreakMusic.ActiveProvider?.DisplayName ?? "no provider"}).";
 
         Flash.Show(message, FlashType.Warning);
     }
+
+    /// <summary>Only an ad the room hears refuses the bed: a sound with no picture, a video, or a
+    /// still whose voiceover suspended the bed that was playing. A silent still leaves the bed be,
+    /// so a refusal under it has its own cause.</summary>
+    /// <remarks>A voiceover over a still that started with the bed already off can't be told from
+    /// a silent still here.</remarks>
+    private bool AdHoldsTheRoom => Playback.IsPlayingAd
+        && (BreakMusic.State == BreakMusicState.Suspended
+            || Playback.CurrentMedia is not { } visual
+            || !MediaFormats.IsImage(visual.Format));
 
     private Task PauseAsync() => BreakMusic.PauseAsync();
 

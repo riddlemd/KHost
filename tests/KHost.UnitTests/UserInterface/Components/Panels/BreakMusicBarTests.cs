@@ -387,6 +387,8 @@ public class BreakMusicBarTests : BunitContext
     {
         _breakMusic.StartAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
         _playback.IsPlayingAd.Returns(true);
+        // A sound with no picture: nothing on screen, all of it in the room.
+        _playback.CurrentMedia.Returns((Media?)null);
 
         Render().Find("[title='Play break music']").Click();
 
@@ -394,10 +396,68 @@ public class BreakMusicBarTests : BunitContext
     }
 
     [Fact]
+    public void PlayButton_WhileAVideoAdPlays_SaysAnAdIsPlaying()
+    {
+        _breakMusic.StartAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+        _playback.IsPlayingAd.Returns(true);
+        _playback.CurrentMedia.Returns(AdVisual("MP4"));
+
+        Render().Find("[title='Play break music']").Click();
+
+        _flash.Received(1).Show("Break music did not start: an ad is playing.", FlashType.Warning);
+    }
+
+    /// <summary>A still's voiceover suspended the bed that was playing: the ad holds the room.</summary>
+    [Fact]
+    public void PlayButton_WhileAStillsVoiceoverHoldsTheBed_SaysAnAdIsPlaying()
+    {
+        _breakMusic.State.Returns(BreakMusicState.Suspended);
+        _breakMusic.StartAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+        _playback.IsPlayingAd.Returns(true);
+        _playback.CurrentMedia.Returns(AdVisual("PNG"));
+
+        Render().Find("[title='Play break music']").Click();
+
+        _flash.Received(1).Show("Break music did not start: an ad is playing.", FlashType.Warning);
+    }
+
+    /// <summary>A silent still leaves the bed free, so a refusal under it is the provider's own:
+    /// blaming the ad sent the host waiting for it to end.</summary>
+    [Fact]
+    public void PlayButton_UnderASilentStill_SaysTheProvidersReason()
+    {
+        _breakMusic.StartAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<bool>(new KHostException("not signed in", "", "KH-TEST")));
+        _playback.IsPlayingAd.Returns(true);
+        _playback.CurrentMedia.Returns(AdVisual("PNG"));
+
+        Render().Find("[title='Play break music']").Click();
+
+        _flash.Received(1).Show("Break music did not start: not signed in", FlashType.Warning);
+    }
+
+    [Fact]
+    public void PlayButton_UnderASilentStill_WithNoReason_GivesThePlaylistAdvice()
+    {
+        _breakMusic.StartAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+        _playback.IsPlayingAd.Returns(true);
+        _playback.CurrentMedia.Returns(AdVisual("PNG"));
+
+        Render().Find("[title='Play break music']").Click();
+
+        _flash.Received(1).Show(
+            "Break music did not start: check this venue has a playlist and a screen is connected.", FlashType.Warning);
+    }
+
+    private static Media AdVisual(string format)
+        => new() { Id = Guid.NewGuid(), FilePath = $"/media/spot.{format.ToLowerInvariant()}", Title = "Spot", Format = format };
+
+    [Fact]
     public void PlayButton_WhenPausedAndAnAdPlays_SaysAnAdIsPlaying()
     {
         _breakMusic.State.Returns(BreakMusicState.Paused);
         _playback.IsPlayingAd.Returns(true);
+        _playback.CurrentMedia.Returns((Media?)null);
 
         Render().Find("[title='Play break music']").Click();
 
