@@ -6,8 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using KHost.Domain.Services;
 using KHost.Domain.Services.QrCodes;
 using KHost.DataAccess.Services;
-using KHost.UserInterface.Models;
-using KHost.UserInterface.Services;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
@@ -90,19 +88,17 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Assert.Null(saved!.Settings.VisualisationPlaylistId);
     }
 
-    [Theory]
-    [InlineData(VenueBackgrounds.Basic, "Basic Backgrounds")]
-    [InlineData(VenueBackgrounds.Advanced, "Advanced Backgrounds")]
-    public void ANewVenue_StartsOnThePlaylistAppSettingsNames(VenueBackgrounds chosen, string expected)
+    /// <summary>Add Venue starts on the built-in Basic Backgrounds.</summary>
+    [Fact]
+    public void ANewVenue_StartsOnBasicBackgrounds()
     {
         _visualisations.ListsPlaylists(
             new() { Id = ShippedVisualisationPlaylists.BasicId, Name = "Basic Backgrounds" },
             new() { Id = ShippedVisualisationPlaylists.AdvancedId, Name = "Advanced Backgrounds" });
-        Services.AddAppSettings(new AppSettings { NewVenueBackgrounds = chosen });
 
         var cut = Render<EditVenueDialog>(ps => ps.Add(p => p.IsOpen, true).Add(p => p.Venue, (Venue?)null));
 
-        Assert.Equal(expected, VisualisationPicker(cut).GetAttribute("value"));
+        Assert.Equal("Basic Backgrounds", VisualisationPicker(cut).GetAttribute("value"));
     }
 
     private static AngleSharp.Dom.IElement VisualisationPicker(IRenderedComponent<EditVenueDialog> cut)

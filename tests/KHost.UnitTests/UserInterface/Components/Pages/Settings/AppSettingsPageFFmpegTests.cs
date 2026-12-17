@@ -16,8 +16,6 @@ public class AppSettingsPageFFmpegTests : BunitContext
     {
         this.AddKHostTestDefaults(flash: _flash);
 
-        Services.AddNewVenuesSection();
-
         _settings.Current.Returns(_ => new AppSettings());
         _settings.DefaultMediaDirectory.Returns("/karaoke");
 

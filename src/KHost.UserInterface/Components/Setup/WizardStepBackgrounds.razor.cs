@@ -2,32 +2,33 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.DataAccess.Services;
 using KHost.UserInterface.Models;
-using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components.Setup;
 
-/// <summary>Picks the shipped visualisation playlist new venues start on, before the first venue is
-/// made, so that venue starts on it too.</summary>
+/// <summary>Picks the shipped visualisation playlist the first venue starts on, before that venue is
+/// made, and hands the choice to the setup page.</summary>
 public partial class WizardStepBackgrounds
 {
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IVisualiserPresetService Presets { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
-    [Parameter] public EventCallback OnComplete { get; set; }
+    /// <summary>The choice the step opens on.</summary>
+    [Parameter] public VenueBackgrounds Choice { get; set; }
+
+    /// <summary>Next: the choice made.</summary>
+    [Parameter] public EventCallback<VenueBackgrounds> OnComplete { get; set; }
 
     private VenueBackgrounds _choice;
-    private bool _isSaving;
+    private bool _isMoving;
     private bool _previewsSent;
-    private string _serverError = string.Empty;
 
     internal IReadOnlyList<BackgroundsOption> Options { get; private set; } = [];
 
     protected override void OnInitialized()
     {
-        _choice = AppSettings.Current.NewVenueBackgrounds;
+        _choice = Choice;
 
         var ambient = Presets.ReadAll()
             .Where(p => p.Source == VisualiserPresetSource.BuiltIn && p.Name.StartsWith("ambient-", StringComparison.Ordinal))
@@ -69,22 +70,12 @@ public partial class WizardStepBackgrounds
 
     private async Task OnNextAsync()
     {
-        _serverError = string.Empty;
-        _isSaving = true;
+        // A double click reaches the server before the redraw; the second must not skip a step.
+        if (_isMoving) return;
+        _isMoving = true;
 
-        try
-        {
-            await AppSettings.SaveNewVenueBackgroundsAsync(_choice);
-            await OnComplete.InvokeAsync();
-        }
-        catch (IOException ex)
-        {
-            _serverError = $"Could not save the choice: {ex.Message}";
-        }
-        finally
-        {
-            _isSaving = false;
-        }
+        try { await OnComplete.InvokeAsync(_choice); }
+        finally { _isMoving = false; }
     }
 
     internal sealed class BackgroundsOption(

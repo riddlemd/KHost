@@ -19,13 +19,16 @@
         @switch (_steps[_currentStep])
         {
             case SetupStep.Backgrounds:
-                <WizardStepBackgrounds OnComplete="@(async () => await MoveToNextStepAsync())" />
+                <WizardStepBackgrounds Choice="_backgrounds" OnComplete="OnBackgroundsChosenAsync" />
                 break;
             case SetupStep.Placeholder:
-                <WizardStepPlaceholderImage OnComplete="@(async () => await MoveToNextStepAsync())" />
+                <WizardStepPlaceholderImage MediaId="_placeholderImageId" Scaling="_placeholderImageScaling"
+                                            OnComplete="OnPlaceholderImageChosenAsync" />
                 break;
             case SetupStep.Venue:
-                <WizardStep2VenueSetup OnComplete="@(async () => await MoveToNextStepAsync())" />
+                <WizardStep2VenueSetup Backgrounds="_backgrounds" PlaceholderImageId="_placeholderImageId"
+                                       PlaceholderImageScaling="_placeholderImageScaling"
+                                       OnComplete="@(async () => await MoveToNextStepAsync())" />
                 break;
             case SetupStep.FFmpeg:
                 <WizardStepFFmpeg OnComplete="@(async () => await MoveToNextStepAsync())" />

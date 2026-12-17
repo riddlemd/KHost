@@ -16,10 +16,7 @@
     </div>
 
     <div class="kh-placeholder-image__field">
-        @if (ShowPickerLabel)
-        {
-            <label class="kh-form-label">Placeholder image@(PickerLabelExtra)</label>
-        }
+        <label class="kh-form-label">Placeholder image@(PickerLabelExtra)</label>
         <MediaPicker Types="[MediaType.Image]" MediaId="MediaId" MediaIdChanged="OnImageChangedAsync"
                      Placeholder="None: leave the screen blank" BrowseId="@($"{IdPrefix}-browse")"
                      BrowseTitle="Browse for a picture to add to the library" />

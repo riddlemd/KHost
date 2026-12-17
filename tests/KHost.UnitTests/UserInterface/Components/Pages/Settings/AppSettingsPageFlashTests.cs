@@ -21,8 +21,6 @@ public class AppSettingsPageFlashTests : BunitContext
     {
         this.AddKHostTestDefaults(flash: _flash);
 
-        Services.AddNewVenuesSection();
-
         _settings.Current.Returns(_ => _stored with { });
         _settings.DefaultMediaDirectory.Returns("/karaoke");
 

@@ -682,7 +682,7 @@ public class EditVenueScreenLayoutTests : BunitContext
 
     private static EditVenueModel Model(ScreenLayout? layout = null)
     {
-        var model = EditVenueModel.From(new Venue { Name = "The Lounge" }, new NewVenueDefaults(Guid.NewGuid(), null));
+        var model = EditVenueModel.From(new Venue { Name = "The Lounge" });
         if (layout is not null) model.Layout = layout.Copy();
         return model;
     }

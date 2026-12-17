@@ -269,7 +269,7 @@ public class ScreenPreviewMessagesTests
             .Select(e => ((string?)e!["kind"], (string?)e["text"])).ToList();
 
     private static EditVenueModel Model()
-        => EditVenueModel.From(new Venue { Name = "The Lounge" }, new NewVenueDefaults(Guid.NewGuid(), null));
+        => EditVenueModel.From(new Venue { Name = "The Lounge" });
 
     /// <summary>The preview's theme is the screen's own message for the same venue, field for field,
     /// so the editor never shows colors or a card the room would not get.</summary>

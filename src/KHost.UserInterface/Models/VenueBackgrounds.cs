@@ -2,7 +2,7 @@ using KHost.DataAccess.Services;
 
 namespace KHost.UserInterface.Models;
 
-/// <summary>Which shipped visualisation playlist a new venue starts on.</summary>
+/// <summary>Which shipped visualisation playlist the setup wizard's first venue starts on.</summary>
 public enum VenueBackgrounds
 {
     /// <summary>"Basic Backgrounds": scenes drawn with shapes, which any screen can draw.</summary>
