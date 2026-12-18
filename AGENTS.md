@@ -205,7 +205,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
   - Page fitted and centred; theme colors for anything the timing leaves unset; linear wipe.
   - Count-ins ease over one step and are gone by the next page's arrival.
   - A line is sized to its box's height and shrunk only to fit its width, then placed across the box by `LyricLine.Alignment` (contracts 1.6.0): `Start` (the default), `Center` or `End`, read in the song's direction, so a right-to-left line at `Start` sits against its box's right edge; a value a drawer does not know is `Start`.
-  - A line-start lead-in runs to the words' leading edge wherever they sit, making the run the timing gave (`box.X - leadIn.X`); off `Start` its set-off point is held inside `Bounds`.
+  - A line-start lead-in runs to the words' leading edge wherever they sit, making the run the timing gave (`box.X - leadIn.X`); off `Start` its set-off point is held inside `Bounds`. `LeadInGenerator` cannot measure words, so for a line off `Start` its room counts to the furthest in they could start (half the box centred, all of it at `End`), and the drawers' hold keeps the run on the picture.
   - A lead-in for a syllable part way along the line (`ArriveAtSyllable`) is three dots over that syllable's ink, going out one per third from `StartSeconds` to when it lights.
   - A line with no position stacks under the one before.
   - Where they differ, the painter is right: it shapes through HarfBuzz, so joined scripts join and a right-to-left line's syllables run leftward. Both lay a right-to-left line against its box's right edge; the screen's syllables still run left to right inside it.

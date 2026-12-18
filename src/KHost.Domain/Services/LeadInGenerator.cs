@@ -6,7 +6,10 @@ namespace KHost.Domain.Services;
 /// line, a line after a long silence, and a word a long silence falls before part way along a line —
 /// where the timing supplied none.</summary>
 /// <remarks>Applied to the timing itself, so the screen and the burn-in draw the same markers from
-/// the same data. A lead-in the timing did supply is never touched.</remarks>
+/// the same data. A lead-in the timing did supply is never touched. The run is measured against the
+/// line's box, since nothing here can measure the words: for a line centred or at its end the room
+/// counts to the furthest in its words could start, and the drawers make the run into where they
+/// do start, setting off no further out than the frame.</remarks>
 public static class LeadInGenerator
 {
     /// <summary>The silence before a line that earns it a lead-in when no setting says otherwise.</summary>
@@ -74,9 +77,13 @@ public static class LeadInGenerator
         if (line.Position is not { } box || line.Syllables.Count == 0) return null;
 
         // Held inside the frame on the leading side; the drawers mirror the same run for right to left.
-        var room = lyrics.IsRightToLeft
+        // The words start at the box's leading edge only at Start: centred, or at the end, they start
+        // further in, by an amount only a drawer can measure, up to half the box or all of it. So the
+        // room counts that far, and the drawers carry the run to where the words do start and hold
+        // its set-off point inside the frame.
+        var room = (lyrics.IsRightToLeft
             ? lyrics.Bounds.X + lyrics.Bounds.Width - (box.X + box.Width)
-            : box.X - lyrics.Bounds.X;
+            : box.X - lyrics.Bounds.X) + Math.Max(box.Width, 0) * FurthestInset(line.Alignment);
         var run = Math.Clamp(lyrics.Bounds.Width * RunWidthFraction, 0, Math.Max(room, 0));
         if (run <= 0) return null;
 
@@ -102,6 +109,15 @@ public static class LeadInGenerator
 
         return null;
     }
+
+    /// <summary>The furthest in from its box's leading edge a line's words can start, as a share of the
+    /// box's width: none at Start (or a value added after this host), half centred, all of it at the end.</summary>
+    private static double FurthestInset(LyricAlignment alignment) => alignment switch
+    {
+        LyricAlignment.Center => 0.5,
+        LyricAlignment.End => 1,
+        _ => 0,
+    };
 
     /// <summary>When the singing before <paramref name="at"/> last stopped, or minus infinity if none came before.</summary>
     private static double PreviousEnd(double at, double[] starts, double[] endedBy)
