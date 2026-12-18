@@ -15,7 +15,8 @@ namespace KHost.Domain.Services.BurnIn;
 /// instead. Nothing is drawn but the words themselves and their chase — the outline is what keeps
 /// them legible over whatever is behind them. Where the two part company it is because a web view
 /// cannot do better: this shapes each line through HarfBuzz, so a joined script joins, and a
-/// right-to-left line is laid from the right edge of its box.
+/// right-to-left line's syllables run leftward from its right end. Both lay a right-to-left line
+/// against the right edge of its box; the screen's syllables still run left to right inside it.
 ///
 /// <para>Knows nothing of ffmpeg or processes; <see cref="BurnInFramePump"/> feeds its frames to an
 /// encode. Safe to share between threads — every mutable thing lives on a <see cref="Worker"/>.</para>

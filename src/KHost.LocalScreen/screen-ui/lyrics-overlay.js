@@ -79,8 +79,8 @@ function createLyricsOverlay(canvas, clock) {
         return layout;
     }
 
-    /// One line's font, each syllable's width at it, and the ink box of the syllable its lead-in
-    /// dots sit over.
+    /// One line's font, each syllable's width at it, the line's drawn width and how far in from its
+    /// box's left edge it starts, and the ink box of the syllable its lead-in dots sit over.
     function lineLayout(line, box) {
         const syllables = line.syllables || [];
         const h = box.height * scale;
@@ -106,6 +106,14 @@ function createLyricsOverlay(canvas, clock) {
             widths = syllables.map((syl) => (syl.text ? ctx2d.measureText(syl.text).width : 0));
         }
 
+        // Measured again after any shrink: the words as drawn, which is what sits in the box.
+        let width = 0;
+        for (let i = 0; i < syllables.length; i++) if (syllables[i].text) width += widths[i];
+
+        // From the box's left edge to the words'. A line sits at its reading start: right to left,
+        // against its box's right edge, where its lead-in arrives. The host's painter lays it so.
+        const inset = lyrics.isRightToLeft ? Math.max(0, boxWidth - width) : 0;
+
         let ink = null;
         const index = (line.leadIn && line.leadIn.arriveAtSyllable) || 0;
         const target = syllables[index];
@@ -114,7 +122,7 @@ function createLyricsOverlay(canvas, clock) {
             ink = { index, lead, width: ctx2d.measureText(target.text.replace(/^\s+/, '')).width };
         }
 
-        return { fontSize, font, widths, ink };
+        return { fontSize, font, widths, width, inset, ink };
     }
 
     function visiblePages(t) {
@@ -223,7 +231,7 @@ function createLyricsOverlay(canvas, clock) {
 
         // Summed from the line's left edge in the order drawLine adds them, so the dots land on
         // the same pixel the wipe starts from.
-        let penX = offsetX + box.x * scale;
+        let penX = offsetX + box.x * scale + layout.inset;
         for (let i = 0; i < index; i++) if (syllables[i].text) penX += layout.widths[i];
 
         return { left: penX + ink.lead, width: ink.width };
@@ -303,7 +311,7 @@ function createLyricsOverlay(canvas, clock) {
     function drawLine(pageLayout, line, box, layout, t) {
         const h = box.height * scale;
         const baseline = offsetY + box.y * scale + h * 0.8;
-        let penX = offsetX + box.x * scale;
+        let penX = offsetX + box.x * scale + layout.inset;
         const fontSize = layout.fontSize;
 
         ctx2d.textBaseline = 'alphabetic';

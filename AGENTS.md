@@ -207,7 +207,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
   - A line-start lead-in runs to the line's leading edge.
   - A lead-in for a syllable part way along the line (`ArriveAtSyllable`) is three dots over that syllable's ink, going out one per third from `StartSeconds` to when it lights.
   - A line with no position stacks under the one before.
-  - Where they differ, the painter is right: it shapes through HarfBuzz, so joined scripts join and a right-to-left line is laid from its box's right edge.
+  - Where they differ, the painter is right: it shapes through HarfBuzz, so joined scripts join and a right-to-left line's syllables run leftward. Both lay a right-to-left line against its box's right edge; the screen's syllables still run left to right inside it.
 - **The picture under the words**: the source's own video if it has one (fitted into 1280x720), else black — never the venue's card. There is no song-background picker or setting.
   - `SongBackdrops.ForPlaying` is that rule, asked by the burn-in; a visualiser goes there in place of black.
   - **A timed-lyric song never takes a picture from an audio source** (an extension in `MediaFormats.AudioExtensions`), and a cover image (`attached_pic` stream) is never a picture in any file.
