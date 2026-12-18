@@ -10,12 +10,14 @@ namespace KHost.Domain.Services.BurnIn;
 /// <remarks>The same rules the local screen draws by (<c>screen-ui/lyrics-overlay.js</c>), so a song
 /// reads alike whichever display it reaches: the page fitted and centred in the frame, colors the
 /// timing leaves unset taken from the same theme, the wipe linear with no easing, a count-in that
-/// eases over one step and clears as the next page arrives, a line-start lead-in running to the
-/// leading edge of the line, a lead-in part way along it shown as a dot count over its own syllable
-/// instead. Nothing is drawn but the words themselves and their chase — the outline is what keeps
+/// eases over one step and clears as the next page arrives, a line sized to its box's height, shrunk
+/// only to fit its width and then placed across it by its <see cref="LyricLine.Alignment"/>, a
+/// line-start lead-in running to the leading edge of the words wherever they sit, a lead-in part way
+/// along it shown as a dot count over its own syllable instead. Nothing is drawn but the words themselves and their chase — the outline is what keeps
 /// them legible over whatever is behind them. Where the two part company it is because a web view
 /// cannot do better: this shapes each line through HarfBuzz, so a joined script joins, and a
-/// right-to-left line is laid from the right edge of its box.
+/// right-to-left line's syllables run leftward from its right end. Both lay a right-to-left line
+/// against the right edge of its box; the screen's syllables still run left to right inside it.
 ///
 /// <para>Knows nothing of ffmpeg or processes; <see cref="BurnInFramePump"/> feeds its frames to an
 /// encode. Safe to share between threads — every mutable thing lives on a <see cref="Worker"/>.</para>
@@ -132,6 +134,23 @@ public sealed class TimedLyricsPainter
         }
 
         return boxes;
+    }
+
+    /// <summary>How far across what its box has to spare a line starts, from the left: 0 against the
+    /// left edge, 1 against the right.</summary>
+    /// <remarks>Start and End are read in the song's direction, so right to left mirrors them. A value
+    /// added to the contract after this host is drawn as Start. The screen's overlay places a line by
+    /// the same rule.</remarks>
+    internal static float AlongTheSpare(LyricAlignment alignment, bool rightToLeft)
+    {
+        var along = alignment switch
+        {
+            LyricAlignment.Center => 0.5f,
+            LyricAlignment.End => 1f,
+            _ => 0f,
+        };
+
+        return rightToLeft ? 1 - along : along;
     }
 
     /// <summary>When the first page to arrive inside a count-in's window shows, or null.</summary>
@@ -281,6 +300,8 @@ public sealed class TimedLyricsPainter
 
             var fontSize = h * 0.82f;
             var syllables = new List<SyllableLayout>();
+            var width = 0f;
+            var share = AlongTheSpare(line.Alignment, rtl);
 
             if (ranges.Count > 0)
             {
@@ -296,9 +317,10 @@ public sealed class TimedLyricsPainter
                 }
 
                 var font = worker.Font(typeface, fontSize);
+                width = shaped.Width;
 
-                // A right-to-left line starts at its box's right edge, where its lead-in arrives.
-                var penX = rtl ? left + Math.Max(boxWidth, shaped.Width) - shaped.Width : left;
+                // Placed by its alignment in what the box has to spare once the line is sized.
+                var penX = left + Math.Max(0, boxWidth - width) * share;
 
                 foreach (var (start, end, syllable) in ranges)
                 {
@@ -339,7 +361,8 @@ public sealed class TimedLyricsPainter
                 }
             }
 
-            lines.Add(new LineLayout(line, line.Position, [.. syllables], baseline, h, fontSize));
+            var inset = Math.Max(0, boxWidth - width) * share;
+            lines.Add(new LineLayout(line, line.Position, [.. syllables], baseline, h, fontSize, inset, width));
         }
 
         return new PageLayout(
@@ -401,11 +424,23 @@ public sealed class TimedLyricsPainter
             return;
         }
 
+        // Into the words' leading edge wherever they sit in the box: the run the timing gave, carried along.
+        var rtl = _lyrics.IsRightToLeft;
         var run = box.X - leadIn.X;
-        var to = _lyrics.IsRightToLeft ? box.X + box.Width : box.X;
+        var to = box.X + (line.Inset + (rtl ? line.Width : 0)) / _scale;
 
         // Mirrored for right to left: the same run, made into the leading edge from outside it.
-        var from = _lyrics.IsRightToLeft ? to + run : to - run;
+        var from = rtl ? to + run : to - run;
+
+        // Off the start, the words sit further in than the edge the run was measured from, and a run
+        // carried in from there could set off outside the picture: held inside the bounds.
+        if (line.Source.Alignment is LyricAlignment.Center or LyricAlignment.End)
+        {
+            var frameLeft = _lyrics.Bounds.X;
+            var frameRight = frameLeft + (_lyrics.Bounds.Width > 0 ? _lyrics.Bounds.Width : 640);
+            from = rtl ? Math.Min(from, frameRight) : Math.Max(from, frameLeft);
+        }
+
         var head = from + (to - from) * Progress(t, leadIn.StartSeconds, target.StartSeconds);
 
         var w = 10 * _scale;
@@ -464,8 +499,11 @@ public sealed class TimedLyricsPainter
         LyricSyllable Syllable, SKTextBlob Blob, float Left, float Right, float InkLeft, float InkRight);
 
     /// <param name="Position">The line's own position; null for a stacked line, which has no lead-in.</param>
+    /// <param name="Inset">How far in from its box's left edge the line starts, in pixels.</param>
+    /// <param name="Width">The line's width as painted, in pixels, after any shrink to fit.</param>
     internal sealed record LineLayout(
-        LyricLine Source, LyricBox? Position, SyllableLayout[] Syllables, float Baseline, float Height, float FontSize);
+        LyricLine Source, LyricBox? Position, SyllableLayout[] Syllables, float Baseline, float Height, float FontSize,
+        float Inset, float Width);
 
     /// <summary>Where every glyph of a page sits, shaped once: only the wipe moves between frames.</summary>
     internal sealed record PageLayout(LineLayout[] Lines, SKColor Active, SKColor Inactive) : IDisposable

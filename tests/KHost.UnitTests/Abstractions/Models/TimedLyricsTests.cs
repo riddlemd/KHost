@@ -13,6 +13,16 @@ public class TimedLyricsTests
     public void LeadIn_WhenNoneIsGiven_IsNull()
         => Assert.Null(new LyricLine().LeadIn);
 
+    /// <summary>A provider written before alignment existed draws as it always did.</summary>
+    [Fact]
+    public void Alignment_WhenNoneIsGiven_IsStart()
+        => Assert.Equal(LyricAlignment.Start, new LyricLine().Alignment);
+
+    /// <summary>A plugin compiles these as their numbers, and the screen reads them as numbers.</summary>
+    [Fact]
+    public void LyricAlignment_KeepsItsPublishedNumbers()
+        => Assert.Equal([0, 1, 2], new[] { LyricAlignment.Start, LyricAlignment.Center, LyricAlignment.End }.Select(a => (int)a));
+
     [Fact]
     public void CountIn_WhenOnlyItsWindowAndPlaceAreGiven_HasNoCountdownNoColorsAndNoOutline()
     {

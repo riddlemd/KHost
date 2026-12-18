@@ -79,8 +79,21 @@ function createLyricsOverlay(canvas, clock) {
         return layout;
     }
 
-    /// One line's font, each syllable's width at it, and the ink box of the syllable its lead-in
-    /// dots sit over.
+    // LyricAlignment's numbers, as the host sends them.
+    const ALIGN_CENTER = 1;
+    const ALIGN_END = 2;
+
+    /// How far across what its box has to spare a line starts, from the left: 0 against the left
+    /// edge, 1 against the right. Start and End are read in the song's direction, so right to left
+    /// mirrors them: a line at its start sits against its box's right edge, where its lead-in
+    /// arrives. A value added after this page was written is drawn as Start.
+    function alongTheSpare(line) {
+        const along = line.alignment === ALIGN_CENTER ? 0.5 : line.alignment === ALIGN_END ? 1 : 0;
+        return lyrics.isRightToLeft ? 1 - along : along;
+    }
+
+    /// One line's font, each syllable's width at it, the line's drawn width and how far in from its
+    /// box's left edge it starts, and the ink box of the syllable its lead-in dots sit over.
     function lineLayout(line, box) {
         const syllables = line.syllables || [];
         const h = box.height * scale;
@@ -106,6 +119,14 @@ function createLyricsOverlay(canvas, clock) {
             widths = syllables.map((syl) => (syl.text ? ctx2d.measureText(syl.text).width : 0));
         }
 
+        // Measured again after any shrink: the words as drawn, which is what sits in the box.
+        let width = 0;
+        for (let i = 0; i < syllables.length; i++) if (syllables[i].text) width += widths[i];
+
+        // From the box's left edge to the words': placed by the line's alignment in what the box
+        // has to spare once the line is sized. The host's painter places it so.
+        const inset = Math.max(0, boxWidth - width) * alongTheSpare(line);
+
         let ink = null;
         const index = (line.leadIn && line.leadIn.arriveAtSyllable) || 0;
         const target = syllables[index];
@@ -114,7 +135,7 @@ function createLyricsOverlay(canvas, clock) {
             ink = { index, lead, width: ctx2d.measureText(target.text.replace(/^\s+/, '')).width };
         }
 
-        return { fontSize, font, widths, ink };
+        return { fontSize, font, widths, width, inset, ink };
     }
 
     function visiblePages(t) {
@@ -223,7 +244,7 @@ function createLyricsOverlay(canvas, clock) {
 
         // Summed from the line's left edge in the order drawLine adds them, so the dots land on
         // the same pixel the wipe starts from.
-        let penX = offsetX + box.x * scale;
+        let penX = offsetX + box.x * scale + layout.inset;
         for (let i = 0; i < index; i++) if (syllables[i].text) penX += layout.widths[i];
 
         return { left: penX + ink.lead, width: ink.width };
@@ -256,7 +277,8 @@ function createLyricsOverlay(canvas, clock) {
         }
     }
 
-    /// At the line's start, a small block travels in to arrive as the first syllable lights. Part
+    /// At the line's start, a small block travels in to arrive as the first syllable lights, at the
+    /// words' leading edge wherever the line's alignment puts them. Part
     /// way along, the run would cross words already sung in the same color, so a count of dots sits
     /// over the target syllable instead — see drawLeadInDots. The host's painter draws either by the
     /// same rule.
@@ -272,9 +294,21 @@ function createLyricsOverlay(canvas, clock) {
             return;
         }
 
+        // Into the words' leading edge wherever they sit in the box: the run the timing gave, carried along.
+        const rtl = lyrics.isRightToLeft;
         const run = box.x - leadIn.x;
-        const to = lyrics.isRightToLeft ? box.x + box.width : box.x;
-        const from = lyrics.isRightToLeft ? to + run : to - run;
+        const to = box.x + (layout.inset + (rtl ? layout.width : 0)) / scale;
+        let from = rtl ? to + run : to - run;
+
+        // Off the start, the words sit further in than the edge the run was measured from, and a run
+        // carried in from there could set off outside the picture: held inside the bounds.
+        if (line.alignment === ALIGN_CENTER || line.alignment === ALIGN_END) {
+            const bounds = lyrics.bounds || {};
+            const frameLeft = bounds.x || 0;
+            const frameRight = frameLeft + (bounds.width || 640);
+            from = rtl ? Math.min(from, frameRight) : Math.max(from, frameLeft);
+        }
+
         const head = from + (to - from) * progress(t, leadIn.startSeconds, target.startSeconds);
 
         const w = 10 * scale;
@@ -303,7 +337,7 @@ function createLyricsOverlay(canvas, clock) {
     function drawLine(pageLayout, line, box, layout, t) {
         const h = box.height * scale;
         const baseline = offsetY + box.y * scale + h * 0.8;
-        let penX = offsetX + box.x * scale;
+        let penX = offsetX + box.x * scale + layout.inset;
         const fontSize = layout.fontSize;
 
         ctx2d.textBaseline = 'alphabetic';

@@ -146,6 +146,55 @@ public class LeadInGeneratorTests
         Assert.Equal(220, LeadInOf(lyrics, 0, 0)!.X);
     }
 
+    /// <summary>A lyrics-file plugin's line: a box as wide as the frame, its words centred or at its
+    /// end. They start further in than the box's edge, by up to half the box or all of it, so there is
+    /// room for the whole run; the drawers hold it inside the frame from where the words start.</summary>
+    [Theory]
+    [InlineData(LyricAlignment.Center, false)]
+    [InlineData(LyricAlignment.Center, true)]
+    [InlineData(LyricAlignment.End, false)]
+    [InlineData(LyricAlignment.End, true)]
+    public void AddMissing_ALineOffItsStartInABoxAsWideAsTheFrame_GetsTheWholeRun(LyricAlignment alignment, bool rightToLeft)
+    {
+        var line = Line(15, 16, x: 0) with { Position = new LyricBox(0, 100, 640, 50), Alignment = alignment };
+
+        var lyrics = Fill(Song([Page(10, line)], rightToLeft));
+
+        Assert.Equal(-640 * LeadInGenerator.RunWidthFraction, LeadInOf(lyrics, 0, 0)!.X);
+    }
+
+    /// <summary>Centred in a box narrower than the run, against the frame, the words can start no
+    /// further in than half the box: the run is no longer than that.</summary>
+    [Fact]
+    public void AddMissing_ACentredLineInANarrowBoxAgainstTheFrame_RunsOnlyAsFarAsItsWordsCouldStart()
+    {
+        var line = Line(15, 16) with { Position = new LyricBox(0, 100, 20, 50), Alignment = LyricAlignment.Center };
+
+        Assert.Equal(-10, LeadInOf(Fill(Song([Page(10, line)])), 0, 0)!.X);
+    }
+
+    /// <summary>At its end, the words of a right-to-left line sit against the box's left edge, so the
+    /// whole box is room on the right.</summary>
+    [Fact]
+    public void AddMissing_RightToLeft_AnEndAlignedLineCountsItsBoxAsRoom()
+    {
+        var line = Line(15, 16) with { Position = new LyricBox(630, 100, 10, 50), Alignment = LyricAlignment.End };
+
+        Assert.Equal(620, LeadInOf(Fill(Song([Page(10, line)], rightToLeft: true)), 0, 0)!.X);
+    }
+
+    /// <summary>The dots over a word part way along need no run, but the line's room still decides
+    /// whether it gets any lead-in: a centred line across the frame gets its pause marked.</summary>
+    [Fact]
+    public void AddMissing_ACentredLineAcrossTheFrame_GetsAPauseInsideItMarked()
+    {
+        var line = Words((0.5, 1), (5, 6)) with { Position = new LyricBox(0, 100, 640, 50), Alignment = LyricAlignment.Center };
+
+        var lyrics = Fill(Song([Page(0, Line(0, 0.5), line)]));
+
+        Assert.Equal(1, LeadInOf(lyrics, 0, 1)?.ArriveAtSyllable);
+    }
+
     // The line under test follows an opener sung straight into it, so its own start never earns one.
 
     [Fact]

@@ -89,6 +89,12 @@ public class ShortTimelineTests
     }
 
     [Fact]
+    public void Remap_KeepsWhereEachLineSitsInItsBox()
+        => Assert.Equal(
+            [LyricAlignment.Start, LyricAlignment.Center],
+            Plan().Timeline().Remap(Lyrics()).Pages[0].Lines.Select(line => line.Alignment));
+
+    [Fact]
     public void Remap_ShortensTheSong()
         => Assert.Equal(70, Plan().Timeline().Remap(Lyrics()).DurationSeconds);
 
@@ -124,7 +130,7 @@ public class ShortTimelineTests
                 Lines =
                 [
                     new LyricLine { Syllables = [new LyricSyllable(30, 31, "la")] },
-                    new LyricLine { Syllables = [new LyricSyllable(62, 63, "da")], LeadIn = new LyricLeadIn(39, 0) },
+                    new LyricLine { Syllables = [new LyricSyllable(62, 63, "da")], LeadIn = new LyricLeadIn(39, 0), Alignment = LyricAlignment.Center },
                 ],
             },
         ],
