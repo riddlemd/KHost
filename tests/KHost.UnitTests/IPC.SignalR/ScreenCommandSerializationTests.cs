@@ -288,6 +288,26 @@ public class ScreenCommandSerializationTests
         Assert.Equivalent(command.Progress, back.Progress, strict: true);
     }
 
+    /// <summary>A line's alignment reaches the screen, or a centred line is drawn at its box's edge.</summary>
+    [Fact]
+    public void RoundTrip_KeepsALinesAlignment()
+    {
+        var command = new SetTimedLyricsCommand
+        {
+            Lyrics = new TimedLyrics
+            {
+                DurationSeconds = 200,
+                Bounds = new LyricBox(0, 0, 640, 360),
+                Pages = [new LyricPage { ShowFromSeconds = 0, ShowUntilSeconds = 9, Lines = [new LyricLine { Alignment = LyricAlignment.Center }] }],
+            },
+        };
+
+        var back = Assert.IsType<SetTimedLyricsCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(
+            JsonSerializer.Serialize(command, typeof(ScreenCommandBase), Options), Options));
+
+        Assert.Equal(LyricAlignment.Center, back.Lyrics!.Pages[0].Lines[0].Alignment);
+    }
+
     [Fact]
     public void RoundTrip_PreservesLoadMediaPayload()
     {

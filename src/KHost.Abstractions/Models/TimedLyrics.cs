@@ -110,6 +110,17 @@ public sealed record LyricLine
     /// <summary>Where the line goes, or null to let the screen stack it with its neighbours.</summary>
     public LyricBox? Position { get; init; }
 
+    /// <summary>Where the words sit across the line's box when they come out narrower than it.</summary>
+    /// <remarks>A display sizes the words to the box's height, shrinks them only to fit its width, then
+    /// places them by this, read in the song's direction: <see cref="LyricAlignment.Start"/>, the
+    /// default, is the box's left edge, or its right edge when <see cref="TimedLyrics.IsRightToLeft"/>.
+    /// So a provider whose format carries no layout gives a line a box as wide as it may run and asks
+    /// for <see cref="LyricAlignment.Center"/>, rather than guessing how wide the words will draw: no
+    /// two displays have the same fonts, and the guess is furthest out for the scripts it knows least.
+    /// A line-start <see cref="LeadIn"/> arrives at the words' leading edge wherever they sit.
+    /// Added in contracts 1.6.0.</remarks>
+    public LyricAlignment Alignment { get; init; }
+
     /// <summary>Its syllables, in sung order.</summary>
     /// <remarks>Syllables, not words: the chase reveals a word part by part, and a provider that
     /// only knows whole words says so by giving each one a single syllable.</remarks>
@@ -118,6 +129,24 @@ public sealed record LyricLine
     /// <summary>A marker that runs into the line ahead of its first syllable, or ahead of the one
     /// after a pause inside it; null for none.</summary>
     public LyricLeadIn? LeadIn { get; init; }
+}
+
+/// <summary>Where a line's words sit across its box, read in the song's direction.</summary>
+/// <remarks>Start and End rather than left and right, so a right-to-left song mirrors with no
+/// alignment of its own. A display that meets a value it does not know draws the line at
+/// <see cref="Start"/>. Added in contracts 1.6.0.</remarks>
+public enum LyricAlignment
+{
+    /// <summary>Against the edge the line is read from: the box's left, or its right in a
+    /// right-to-left song. The default, and how a provider's authored layout is drawn.</summary>
+    Start = 0,
+
+    /// <summary>Centred in the box.</summary>
+    Center = 1,
+
+    /// <summary>Against the edge the line is read towards: the box's right, or its left in a
+    /// right-to-left song.</summary>
+    End = 2,
 }
 
 /// <summary>Marks the moment a singer coming out of a silence should start: a countdown for a line's
@@ -131,9 +160,11 @@ public sealed record LyricLine
 /// <param name="StartSeconds">Song position the marker appears, and starts counting down, from.</param>
 /// <param name="X">Where a line-start marker sets off, in the timing's own units, on the same axis as
 /// the line's <see cref="LyricBox.X"/>; unused when <see cref="ArriveAtSyllable"/> names a later
-/// syllable. The line's <see cref="LyricBox.X"/> less this is the run it makes: arriving at the
-/// line's start, the run ends on the line's left edge, and a right-to-left song makes the same run
-/// into the line's right edge from outside it.</param>
+/// syllable. The line's <see cref="LyricBox.X"/> less this is the run it makes, ending where the words
+/// start: the box's left edge for a line at <see cref="LyricAlignment.Start"/>, further in for one
+/// centred or at its end. A right-to-left song makes the same run into the words' right end from
+/// outside it. Off <see cref="LyricAlignment.Start"/> the display shortens the run where it would
+/// set off outside <see cref="TimedLyrics.Bounds"/>.</param>
 public sealed record LyricLeadIn(double StartSeconds, double X)
 {
     /// <summary>Which of the line's <see cref="LyricLine.Syllables"/> the marker is for, by index;

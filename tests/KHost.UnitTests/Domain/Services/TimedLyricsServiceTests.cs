@@ -579,6 +579,34 @@ public class TimedLyricsServiceTests
         Assert.Equal("Darn nigga", Words(own!));
     }
 
+    /// <summary>Every adjustment the venue makes rebuilds lines; none of them moves where a line sits
+    /// in its box, or a centred line would be drawn against its edge on the screen and the burn-in alike.</summary>
+    [Fact]
+    public async Task GetTimedLyricsAsync_EveryAdjustment_KeepsWhereALineSitsInItsBox()
+    {
+        _options.DynamicLeadIns = true;
+        var centred = AfterASilence() with
+        {
+            Pages = [.. AfterASilence().Pages.Select(page => page with
+            {
+                Lines = [.. page.Lines.Select(line => line with { Alignment = LyricAlignment.Center })],
+            })],
+        };
+        var venues = VenueWith(new Venue.VenueSettings
+        {
+            LyricsOffsetMilliseconds = 250,
+            LyricWordFilterEnabled = true,
+            ColorBlindFriendlyLyrics = true,
+            ThemeHighlightColor = "#808080",
+            ThemeTextColor = "#828282",
+        });
+
+        var lyrics = await Service(venues, Provider(claims: true, centred)).GetTimedLyricsAsync(SourceFile);
+
+        Assert.NotNull(lyrics!.Pages[1].Lines[0].LeadIn);
+        Assert.All(lyrics.Pages.SelectMany(page => page.Lines), line => Assert.Equal(LyricAlignment.Center, line.Alignment));
+    }
+
     [Fact]
     public async Task GetTimedLyricsAsync_TheWordFilterOff_LeavesEveryWord()
     {

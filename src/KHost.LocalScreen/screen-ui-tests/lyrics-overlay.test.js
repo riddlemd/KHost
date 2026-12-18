@@ -137,3 +137,71 @@ test('createLyricsOverlay_RightToLeft_LaysTheLineAgainstItsBoxsRightEdge', () =>
 
     near(Math.min(...texts.map((d) => d.x)), 434.4, 'the line\'s left end');
 });
+
+// LyricAlignment's numbers, as the host sends them.
+const START = 0, CENTER = 1, END = 2;
+const box = { x: 100, y: 100, width: 400, height: 40 };
+
+test('createLyricsOverlay_ACentredLine_SitsInTheMiddleOfItsBoxWhicheverWayItReads', () => {
+    // 65.6 wide in a 400 box from 100: the words start 167.2 in.
+    for (const rightToLeft of [false, true]) {
+        const { texts } = drawnAt(oneLine(box, { rightToLeft, alignment: CENTER }), 1);
+        near(Math.min(...texts.map((d) => d.x)), 267.2, `right to left ${rightToLeft}`);
+    }
+});
+
+test('createLyricsOverlay_AnEndAlignedLine_SitsAgainstTheEdgeItIsReadTowards', () => {
+    near(drawnAt(oneLine(box, { alignment: END }), 1).texts[0].x, 434.4, 'left to right, against the right edge');
+    near(Math.min(...drawnAt(oneLine(box, { rightToLeft: true, alignment: END }), 1).texts.map((d) => d.x)), 100, 'right to left, against the left edge');
+});
+
+test('createLyricsOverlay_ALineShrunkToFitItsBox_FillsItWhateverItsAlignment', () => {
+    const narrow = { x: 100, y: 100, width: 40, height: 40 };
+    for (const alignment of [CENTER, END]) {
+        near(drawnAt(oneLine(narrow, { alignment }), 1).texts[0].x, 100, `alignment ${alignment}`);
+    }
+});
+
+test('createLyricsOverlay_AnAlignmentItDoesNotKnow_DrawsTheLineAtStart', () => {
+    near(drawnAt(oneLine(box, { alignment: 7 }), 1).texts[0].x, 100, 'left to right');
+    near(Math.min(...drawnAt(oneLine(box, { rightToLeft: true, alignment: 7 }), 1).texts.map((d) => d.x)), 434.4, 'right to left');
+});
+
+test('createLyricsOverlay_ACentredLinesLeadIn_RunsToTheWordsLeadingEdge', () => {
+    // A 20 run from 4s, arriving at 5s: half way, its block (10 wide) is 10 short of the words.
+    const leadIn = { startSeconds: 4, x: 80, arriveAtSyllable: 0 };
+    const ltr = drawnAt(oneLine(box, { alignment: CENTER, leadIn }), 4.5).blocks[0];
+    near(ltr.x + ltr.w / 2, 257.2, 'left to right, into the words\' left end at 267.2');
+
+    const rtl = drawnAt(oneLine(box, { rightToLeft: true, alignment: CENTER, leadIn }), 4.5).blocks[0];
+    near(rtl.x + rtl.w / 2, 342.8, 'right to left, into the words\' right end at 332.8');
+});
+
+test('createLyricsOverlay_ALeadInOffTheStart_SetsOffNoFurtherOutThanTheBounds', () => {
+    // The words start 17.2 into a 100 box at the frame's edge; a 300 run would set off far outside.
+    const leadIn = { startSeconds: 4, x: -300, arriveAtSyllable: 0 };
+    const edge = { x: 0, y: 100, width: 100, height: 40 };
+    const centred = drawnAt(oneLine(edge, { alignment: CENTER, leadIn }), 4).blocks[0];
+    near(centred.x + centred.w / 2, 0, 'left to right, from the frame\'s left edge');
+
+    const atStart = drawnAt(oneLine(edge, { alignment: START, leadIn }), 4).blocks[0];
+    near(atStart.x + atStart.w / 2, -300, 'a line at its start makes the run as given');
+
+    const rightEdge = { x: 540, y: 100, width: 100, height: 40 };
+    const rtl = drawnAt(oneLine(rightEdge, { rightToLeft: true, alignment: CENTER, leadIn: { ...leadIn, x: 240 } }), 4).blocks[0];
+    near(rtl.x + rtl.w / 2, 640, 'right to left, from the frame\'s right edge');
+});
+
+test('createLyricsOverlay_ACentredLinesMidLineLeadIn_ShowsItsDotsOverItsSyllable', () => {
+    // 'ab' then ' cd', 82 wide, centred from 259: 'cd' inks from 308.2, 32.8 wide.
+    const lyrics = oneLine(box, {
+        alignment: CENTER,
+        leadIn: { startSeconds: 4, x: 80, arriveAtSyllable: 1 },
+    });
+    lyrics.pages[0].lines[0].syllables = [{ text: 'ab', startSeconds: 7, endSeconds: 8 }, { text: ' cd', startSeconds: 5, endSeconds: 6 }];
+
+    const { dots } = drawnAt(lyrics, 4.5);
+
+    assert.equal(dots.length, 3);
+    near(dots.reduce((a, b) => a + b, 0) / 3, 324.6, 'the dots\' middle');
+});

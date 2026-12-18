@@ -243,6 +243,132 @@ public class TimedLyricsPainterTests
         Assert.Equal(boxes[1].Y + boxes[1].Height, boxes[2].Y);
     }
 
+    // --- where a line's words sit in its box ---
+
+    /// <summary>Centred, the words' middle is the box's middle, whichever way the song reads.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Paint_ACentredLine_SitsInTheMiddleOfItsBox(bool rightToLeft)
+    {
+        var words = Read(PaintAt(Aligned(LyricAlignment.Center, rightToLeft), 2.0), IsWhite)[0];
+
+        Assert.InRange((words.MinX + words.MaxX) / 2.0, 397, 403);
+        Assert.True(words.MinX > 300, $"the words start at x={words.MinX}, near the box's left edge (200)");
+    }
+
+    /// <summary>End is the edge the line is read towards: the right, or the left right to left.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Paint_AnEndAlignedLine_SitsAgainstTheEdgeItIsReadTowards(bool rightToLeft)
+    {
+        var words = Read(PaintAt(Aligned(LyricAlignment.End, rightToLeft), 2.0), IsWhite)[0];
+
+        if (rightToLeft) Assert.InRange(words.MinX, 200, 208);
+        else Assert.InRange(words.MaxX, 592, 600);
+    }
+
+    /// <summary>Shrunk to fit, a line fills its box and has nowhere to be placed.</summary>
+    [Theory]
+    [InlineData(LyricAlignment.Center)]
+    [InlineData(LyricAlignment.End)]
+    public void Paint_ALineTooWideForItsBox_FillsItWhateverItsAlignment(LyricAlignment alignment)
+    {
+        var box = new LyricBox(200, 100, 120, 60);
+        var words = Read(PaintAt(Aligned(alignment, rightToLeft: false, box, "HHHHHHHHHH"), 2.0), IsWhite)[0];
+        var atStart = Read(PaintAt(Aligned(LyricAlignment.Start, rightToLeft: false, box, "HHHHHHHHHH"), 2.0), IsWhite)[0];
+
+        Assert.Equal((atStart.MinX, atStart.MaxX), (words.MinX, words.MaxX));
+    }
+
+    /// <summary>A value added after this host was built is drawn as the default.</summary>
+    [Fact]
+    public void Paint_AnAlignmentItDoesNotKnow_DrawsTheLineAtStart()
+    {
+        var unknown = Read(PaintAt(Aligned((LyricAlignment)7, rightToLeft: false), 2.0), IsWhite)[0];
+        var atStart = Read(PaintAt(Aligned(LyricAlignment.Start, rightToLeft: false), 2.0), IsWhite)[0];
+
+        Assert.Equal((atStart.MinX, atStart.MaxX), (unknown.MinX, unknown.MaxX));
+    }
+
+    /// <summary>The block makes the run the timing gave it (80 here), carried along to end where the
+    /// centred words start: their left end, or their right end right to left.</summary>
+    [Theory]
+    [InlineData(false, 2.0)]
+    [InlineData(false, 2.99)]
+    [InlineData(true, 2.0)]
+    [InlineData(true, 2.99)]
+    public void Paint_ACentredLinesLeadIn_RunsToTheWordsLeadingEdge(bool rightToLeft, double t)
+    {
+        var lyrics = Aligned(LyricAlignment.Center, rightToLeft, leadIn: new LyricLeadIn(1, 120));
+        var ink = Read(PaintAt(lyrics, t), IsGreen, IsWhite);
+        var (block, words) = (ink[0], ink[1]);
+        var left = 80 * (1 - (t - 1) / 2);
+
+        var expected = rightToLeft ? words.MaxX + left : words.MinX - left;
+        Assert.InRange(block.MeanX, expected - 6, expected + 6);
+    }
+
+    /// <summary>Off the start, the words sit further in than the box's edge, so a run measured from
+    /// them could set off outside the picture: it sets off from the frame's edge instead. A line at
+    /// its start makes the run as given.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Paint_ALeadInOffTheStart_SetsOffNoFurtherOutThanTheFrame(bool rightToLeft)
+    {
+        var box = rightToLeft ? new LyricBox(340, 100, 300, 60) : new LyricBox(0, 100, 300, 60);
+        var leadIn = new LyricLeadIn(1, box.X - 300);
+
+        var centred = Read(PaintAt(Aligned(LyricAlignment.Center, rightToLeft, box, leadIn: leadIn), 1.0), IsGreen)[0];
+        var atStart = Read(PaintAt(Aligned(LyricAlignment.Start, rightToLeft, box, leadIn: leadIn), 1.0), IsGreen)[0];
+
+        Assert.True(centred.Count > 0, "the block was not on the frame as it set off");
+        if (rightToLeft) Assert.True(centred.MinX >= Width - 7, $"set off at x={centred.MinX}, inside the frame's right edge");
+        else Assert.True(centred.MaxX <= 6, $"set off at x={centred.MaxX}, inside the frame's left edge");
+        Assert.Equal(0, atStart.Count);
+    }
+
+    /// <summary>The dots sit over their syllable wherever the line sits.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Paint_ACentredLinesMidLineLeadIn_ShowsDotsOverItsSyllable(bool rightToLeft)
+    {
+        var lyrics = MidLineLeadIn(rightToLeft, alignment: LyricAlignment.Center);
+        var sung = Read(PaintAt(lyrics, 4.5), IsGreen)[0];
+        var dots = Read(PaintAt(lyrics, 1.0), IsGreen)[0];
+        var sungAtStart = Read(PaintAt(MidLineLeadIn(rightToLeft), 4.5), IsGreen)[0];
+
+        Assert.InRange(dots.MeanX, sung.MeanX - 10, sung.MeanX + 10);
+        Assert.True(Math.Abs(sung.MeanX - sungAtStart.MeanX) > 20, $"the syllable did not move with the line ({sung.MeanX} against {sungAtStart.MeanX})");
+    }
+
+    /// <summary>One page 0..5s with a line singing <paramref name="text"/> at 3s, in <paramref name="box"/>
+    /// (200..600 by default), led in when <paramref name="leadIn"/> is given.</summary>
+    private static TimedLyrics Aligned(
+        LyricAlignment alignment, bool rightToLeft, LyricBox? box = null, string text = "HHH", LyricLeadIn? leadIn = null) => Song(
+    [
+        new LyricPage
+        {
+            ShowFromSeconds = 0,
+            ShowUntilSeconds = 5,
+            Active = Green,
+            Inactive = White,
+            Lines =
+            [
+                new LyricLine
+                {
+                    Position = box ?? new LyricBox(200, 100, 400, 60),
+                    Alignment = alignment,
+                    Syllables = [new(3, 4, text)],
+                    LeadIn = leadIn,
+                },
+            ],
+        },
+    ], rightToLeft);
+
     // --- no darkened band behind the words: the outline under them is what carries over a picture ---
 
     /// <summary>The area around a line, where the old band used to fall, stays exactly what the
@@ -406,7 +532,7 @@ public class TimedLyricsPainterTests
 
     /// <summary>A lead-in from 1s into the second syllable, lit at 3s, with a 40-unit run. The first
     /// syllable is sung last, so until then the only thing in the active color is the block.</summary>
-    private static TimedLyrics MidLineLeadIn(bool rightToLeft, int arriveAt = 1) => Song(
+    private static TimedLyrics MidLineLeadIn(bool rightToLeft, int arriveAt = 1, LyricAlignment alignment = LyricAlignment.Start) => Song(
     [
         new LyricPage
         {
@@ -419,6 +545,7 @@ public class TimedLyricsPainterTests
                 new LyricLine
                 {
                     Position = new LyricBox(200, 100, 400, 60),
+                    Alignment = alignment,
                     Syllables = [new(9, 10, "HHH "), new(3, 4, "MMM")],
                     LeadIn = new LyricLeadIn(1, 160) { ArriveAtSyllable = arriveAt },
                 },

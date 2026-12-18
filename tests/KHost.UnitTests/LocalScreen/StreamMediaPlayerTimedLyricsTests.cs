@@ -107,6 +107,26 @@ public class StreamMediaPlayerTimedLyricsTests
         Assert.Equal(4, leadIn.GetProperty("arriveAtSyllable").GetInt32());
     }
 
+    /// <summary>As the number the page compares against (LyricAlignment's own), under the page's name.</summary>
+    [Fact]
+    public void SetTimedLyrics_ACentredLine_CarriesItsAlignment()
+    {
+        _player.SetTimedLyrics(new SetTimedLyricsCommand
+        {
+            Lyrics = new TimedLyrics
+            {
+                DurationSeconds = 90,
+                Bounds = new LyricBox(0, 0, 640, 360),
+                Pages = [new LyricPage { ShowFromSeconds = 0, ShowUntilSeconds = 9, Lines = [new LyricLine { Alignment = LyricAlignment.Center }] }],
+            },
+        });
+
+        var line = JsonDocument.Parse(_sentToPage[^1]).RootElement
+            .GetProperty("lyrics").GetProperty("pages")[0].GetProperty("lines")[0];
+
+        Assert.Equal(1, line.GetProperty("alignment").GetInt32());
+    }
+
     [Fact]
     public void SetTimedLyrics_WithNoIntroCard_SendsNone()
     {
