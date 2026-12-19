@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Services;
 using KHost.Common.Media;
 using Microsoft.AspNetCore.Components;
@@ -146,9 +147,11 @@ public partial class BreakMusicBar : IDisposable
         Flash.Show(
             SongIsLoaded
                 ? "No ad played: a song is loaded. Ads wait for the gap after it."
-                : !await Playback.HasConnectedScreenAsync()
-                    ? "No ad played: no screen is connected."
-                    : "No ad played: nothing in this venue's ad playlist could play.",
+                : Playback is ISongLoading { SongIsLoading: true }
+                    ? "No ad played: a song is loading. Ads wait for the gap after it."
+                    : !await Playback.HasConnectedScreenAsync()
+                        ? "No ad played: no screen is connected."
+                        : "No ad played: nothing in this venue's ad playlist could play.",
             FlashType.Warning);
     }
 }
