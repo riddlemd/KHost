@@ -185,4 +185,26 @@ public sealed class LyricSidecarTests : IDisposable
         Assert.Null(await LyricSidecar.ReadAsync(path, largestBytes: 100, TestContext.Current.CancellationToken));
         Assert.NotNull(await LyricSidecar.ReadAsync(path, largestBytes: 101, TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task ReadAsync_WithNoLimitGiven_ReadsUpToTheDefault()
+    {
+        var path = Touch("Song.lrc", new string('x', (int)LyricSidecar.DefaultLargestBytes));
+        Assert.NotNull(await LyricSidecar.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
+
+        File.AppendAllText(path, "x");
+        Assert.Null(await LyricSidecar.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    // A const, or a constant as a parameter's default, is copied into every plugin built against it,
+    // so the host could never change the limit for them.
+    [Fact]
+    public void TheDefaultLimit_IsNotCompiledIntoPlugins()
+    {
+        Assert.Null(typeof(LyricSidecar).GetField(nameof(LyricSidecar.DefaultLargestBytes)));
+
+        var largestBytes = typeof(LyricSidecar).GetMethod(nameof(LyricSidecar.ReadAsync))!
+            .GetParameters().Single(p => p.Name == "largestBytes");
+        Assert.Null(largestBytes.DefaultValue);
+    }
 }

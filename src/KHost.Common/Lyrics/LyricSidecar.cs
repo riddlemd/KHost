@@ -16,8 +16,9 @@ namespace KHost.Common.Lyrics;
 public static class LyricSidecar
 {
     /// <summary>A lyrics file runs to tens of kilobytes; past this a plugin reading one is reading
-    /// something else.</summary>
-    public const long DefaultLargestBytes = 1024 * 1024;
+    /// something else. What <see cref="ReadAsync"/> reads up to when given no limit: 1 MiB.</summary>
+    // A property, not a const: a const is copied into every plugin built against it.
+    public static long DefaultLargestBytes { get; } = 1024 * 1024;
 
     private static readonly HashSet<string> PlainMedia = new(
         MediaFormats.AudioExtensions.Concat(MediaFormats.VideoExtensions),
@@ -55,7 +56,7 @@ public static class LyricSidecar
     /// <summary>Reads <paramref name="path"/> whole, or null when it is empty, missing (gone by the
     /// time it is read included) or larger than <paramref name="largestBytes"/>.</summary>
     /// <param name="path">The lyrics file, usually what <see cref="Find(string, IReadOnlyList{string})"/> gave.</param>
-    /// <param name="largestBytes">The largest file read.</param>
+    /// <param name="largestBytes">The largest file read; null for <see cref="DefaultLargestBytes"/> (1 MiB).</param>
     /// <param name="cancellationToken">Stops the read.</param>
     /// <remarks>The size is checked before anything is read, so a stray large file never lands in
     /// memory. Turn the bytes into text with <see cref="LyricText.Decode"/>, or hand them to a parser
@@ -63,10 +64,10 @@ public static class LyricSidecar
     /// <exception cref="UnauthorizedAccessException">The file is there but may not be read.</exception>
     /// <exception cref="IOException">The file is there but could not be read now, for example while
     /// another program holds it open on Windows.</exception>
-    public static async Task<byte[]?> ReadAsync(string path, long largestBytes = DefaultLargestBytes, CancellationToken cancellationToken = default)
+    public static async Task<byte[]?> ReadAsync(string path, long? largestBytes = null, CancellationToken cancellationToken = default)
     {
         var info = new FileInfo(path);
-        if (!info.Exists || info.Length == 0 || info.Length > largestBytes) return null;
+        if (!info.Exists || info.Length == 0 || info.Length > (largestBytes ?? DefaultLargestBytes)) return null;
 
         try { return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false); }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
