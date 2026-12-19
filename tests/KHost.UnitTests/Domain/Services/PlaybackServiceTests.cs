@@ -6350,6 +6350,14 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.True(await _service.PlayAdAsync(ad));
         Assert.True(_service.IsPlayingAd);
+
+        _clock.Advance(TimeSpan.FromSeconds(9));
+        await _service.TickAsync();
+        Assert.True(_service.IsPlayingAd);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await _service.TickAsync();
+        Assert.False(_service.IsPlayingAd);
     }
 
     /// <summary>A still, with or without a voiceover, keeps the entry's duration over any file's.</summary>
