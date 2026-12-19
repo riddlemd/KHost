@@ -119,7 +119,9 @@ public class MediaImportService : BaseService, IMediaImportService
 
     public Task StartAsync(IReadOnlyList<string> folders, IEnumerable<string> filePaths)
     {
+        // Copied, as the run reads them after this returns.
         var chosen = filePaths.ToList();
+        folders = [.. folders];
         if (folders.Count == 0 && chosen.Count == 0)
             return Task.CompletedTask;
 
@@ -324,6 +326,7 @@ public class MediaImportService : BaseService, IMediaImportService
                 cts.Dispose();
                 if (ReferenceEquals(_cts, cts))
                     _cts = null;
+                Phase = ImportPhase.Finding;
                 State = ImportState.Idle;
             }
 
