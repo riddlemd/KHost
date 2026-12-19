@@ -38,7 +38,7 @@ public static class LyricSidecar
     /// <param name="mediaPath">As for <see cref="Find(string, IReadOnlyList{string})"/>.</param>
     /// <param name="caseSensitiveDisk">True where <c>Song.LRC</c> and <c>Song.lrc</c> are two files.</param>
     /// <param name="extensions">As for <see cref="Find(string, IReadOnlyList{string})"/>.</param>
-    public static string? Find(string mediaPath, bool caseSensitiveDisk, params IReadOnlyList<string> extensions)
+    internal static string? Find(string mediaPath, bool caseSensitiveDisk, params IReadOnlyList<string> extensions)
     {
         ArgumentNullException.ThrowIfNull(extensions);
 

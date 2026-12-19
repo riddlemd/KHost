@@ -76,6 +76,14 @@ public sealed class LyricSidecarTests : IDisposable
     public void ABlankPath_FindsNothing()
         => Assert.Null(LyricSidecar.Find("", ".lrc"));
 
+    // The case-rule overload is a test seam: public, it would freeze into the plugin contract.
+    [Fact]
+    public void OnlyTheOneFind_IsPublic()
+        => Assert.Equal(
+            [typeof(string), typeof(IReadOnlyList<string>)],
+            Assert.Single(typeof(LyricSidecar).GetMethods(), m => m.Name == nameof(LyricSidecar.Find))
+                .GetParameters().Select(p => p.ParameterType));
+
     [Fact]
     public void OnACaseSensitiveDisk_ANameInAnotherCase_IsFound()
     {

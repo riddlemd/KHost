@@ -27,4 +27,9 @@
     <ProjectReference Include="..\KHost.Abstractions\KHost.Abstractions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The case-rule overload of LyricSidecar.Find is a test seam, not a plugin contract. -->
+    <InternalsVisibleTo Include="KHost.UnitTests" />
+  </ItemGroup>
+
 </Project>
