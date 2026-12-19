@@ -180,6 +180,27 @@ public class JsonFileCacheServiceTests : IDisposable
         Assert.Equal(0, torn);
     }
 
+    /// <summary>On Windows a virus scan or the indexer holds the file a moment after a save; the save
+    /// waits that out rather than being lost. A folder in the file's place, taken away shortly,
+    /// stands in for the hold.</summary>
+    [Fact]
+    public async Task SaveAsync_OverAFileHeldForAMoment_LandsOnceItIsLetGo()
+    {
+        var target = JsonFileCacheService.PathFor(_cacheDir, "strings");
+        Directory.CreateDirectory(target);
+        var letGo = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            Directory.Delete(target);
+        });
+
+        await _service.SaveAsync("strings", new List<string> { "a" });
+        await letGo;
+
+        Assert.Equal(["a"], (await _service.LoadAsync<List<string>>("strings"))!);
+        Assert.Equal(["strings.json"], Directory.GetFiles(_cacheDir).Select(Path.GetFileName));
+    }
+
     [Fact]
     public async Task SaveAsync_LeavesOnlyTheCacheFile()
     {

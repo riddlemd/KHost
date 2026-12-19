@@ -82,7 +82,9 @@ public class JsonFileCacheService : ICacheService
                 stream.Flush(flushToDisk: true);
             }
 
-            File.Move(temporary, filePath, overwrite: true);
+            // Windows refuses the replace while anything holds the file a moment (a virus scan of the
+            // write just made, the indexer, a backup); the hold clears on its own.
+            await BriefFileHolds.RetryAsync(() => File.Move(temporary, filePath, overwrite: true));
         }
         catch (Exception ex)
         {
