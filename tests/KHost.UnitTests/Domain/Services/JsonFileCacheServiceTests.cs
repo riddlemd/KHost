@@ -186,6 +186,8 @@ public class JsonFileCacheServiceTests : IDisposable
     [Fact]
     public async Task SaveAsync_OverAFileHeldForAMoment_LandsOnceItIsLetGo()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         var target = JsonFileCacheService.PathFor(_cacheDir, "strings");
         Directory.CreateDirectory(target);
         var letGo = Task.Run(async () =>

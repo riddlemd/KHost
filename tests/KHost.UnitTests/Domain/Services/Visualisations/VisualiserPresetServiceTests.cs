@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.Visualisations;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -92,6 +93,8 @@ public class VisualiserPresetServiceTests : IDisposable
     [Fact]
     public async Task ImportAsync_OverAFileHeldForAMoment_LandsOnceItIsLetGo()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         var target = Path.Combine(_directory, "Swirl.json");
         Directory.CreateDirectory(target);
         var letGo = Task.Run(async () =>
