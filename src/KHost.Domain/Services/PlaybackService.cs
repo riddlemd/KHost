@@ -95,6 +95,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // short, and waiting would hold the ad service's start (and the ad button) behind the whole load.
     private int _loadsPending;
 
+    // True for an ad's whole start. IsPlayingAd alone has a hole while one ad replaces another: the
+    // first is cut before the second is up, and a Stop let through there ended the second mid-start.
+    private volatile bool _adStarting;
+
     // Interlocked only. Moves each time a song's load takes the main channel, so an end begun before
     // it can tell that what is up now is not what it is ending.
     private long _loads;
@@ -614,7 +618,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             if (!AcceptsAd(ad))
                 return false;
 
-            return await PlayAdInTurnAsync(ad);
+            _adStarting = true;
+            try
+            {
+                return await PlayAdInTurnAsync(ad);
+            }
+            finally
+            {
+                _adStarting = false;
+            }
         }
         finally
         {
@@ -1041,10 +1053,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (State == PlaybackState.Stopping)
             return;
 
-        // An ad still starting (its voiceover or video opening) is left to its start, which has an
-        // end of its own for every outcome; stopped from here, the start carried on into an ad that
-        // nothing would ever end. The console offers Stop on an ad only once it is playing.
-        if (IsPlayingAd && State == PlaybackState.Stopped)
+        // An ad still starting (cutting the ad it replaces, or its voiceover or video opening) is left
+        // to its start, which has an end of its own for every outcome; stopped from here, the start
+        // carried on into an ad that nothing would ever end. During a replace the console still shows
+        // the first ad's Stop.
+        if ((IsPlayingAd || _adStarting) && State == PlaybackState.Stopped)
             return;
 
         // Screens can only fade while frames are flowing, so a paused stop is instant on the
