@@ -76,11 +76,11 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
             {
                 var aside = OldCopyPath(Path.GetFileName(directory));
                 ScratchDirectory.TryDelete(aside);
-                Directory.Move(directory, aside);
+                BriefFileHolds.Retry(() => Directory.Move(directory, aside));
                 movedAside.Add((directory, aside));
             }
 
-            Directory.Move(staged, target);
+            BriefFileHolds.Retry(() => Directory.Move(staged, target));
         }
         catch (Exception ex)
         {
@@ -88,7 +88,7 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
             {
                 try
                 {
-                    Directory.Move(to, from);
+                    BriefFileHolds.Retry(() => Directory.Move(to, from));
                 }
                 catch (Exception)
                 {
@@ -125,7 +125,7 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
                 if (IdOf(aside) is { } id && !MapInstalled().ContainsKey(id)
                     && InstalledPath(folder) is { } original && !Path.Exists(original))
                 {
-                    Directory.Move(aside, original);
+                    BriefFileHolds.Retry(() => Directory.Move(aside, original));
                     notes.Add($"Put plugin folder '{folder}' back: the update meant to replace it never finished");
                     continue;
                 }
@@ -188,7 +188,7 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
         ScratchDirectory.TryDelete(target);
         ScratchDirectory.TryDelete(target + PluginPaths.FailureSuffix);
 
-        Directory.Move(payloadRoot, target);
+        BriefFileHolds.Retry(() => Directory.Move(payloadRoot, target));
 
         // A removal left pending for any copy of this id would undo what was just staged.
         ClearRemovalsFor(pluginId);
@@ -306,7 +306,7 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
         if (InstalledPath(pluginFolderName) is not { } directory || !Directory.Exists(directory))
             return;
 
-        Directory.Delete(directory, recursive: true);
+        BriefFileHolds.Retry(() => Directory.Delete(directory, recursive: true));
     }
 
     private static void SetAside(string stagedDirectory, string error)
@@ -316,9 +316,9 @@ public class PluginStagingArea(string pluginsDirectory, string stagingDirectory)
             var failedDirectory = stagedDirectory + PluginPaths.FailureSuffix;
 
             if (Directory.Exists(failedDirectory))
-                Directory.Delete(failedDirectory, recursive: true);
+                BriefFileHolds.Retry(() => Directory.Delete(failedDirectory, recursive: true));
 
-            Directory.Move(stagedDirectory, failedDirectory);
+            BriefFileHolds.Retry(() => Directory.Move(stagedDirectory, failedDirectory));
             File.WriteAllText(Path.Combine(failedDirectory, PluginPaths.FailureFileName), error);
         }
         catch (Exception)
