@@ -21,7 +21,6 @@ public partial class WizardStepBackgrounds
     [Parameter] public EventCallback<VenueBackgrounds> OnComplete { get; set; }
 
     private VenueBackgrounds _choice;
-    private bool _isMoving;
     private bool _previewsSent;
 
     internal IReadOnlyList<BackgroundsOption> Options { get; private set; } = [];
@@ -68,15 +67,7 @@ public partial class WizardStepBackgrounds
         }
     }
 
-    private async Task OnNextAsync()
-    {
-        // A double click reaches the server before the redraw; the second must not skip a step.
-        if (_isMoving) return;
-        _isMoving = true;
-
-        try { await OnComplete.InvokeAsync(_choice); }
-        finally { _isMoving = false; }
-    }
+    private Task OnNextAsync() => OnComplete.InvokeAsync(_choice);
 
     internal sealed class BackgroundsOption(
         VenueBackgrounds backgrounds, string title, string previewScene, string description, IReadOnlyList<string> scenes)
