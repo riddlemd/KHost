@@ -107,7 +107,7 @@ jobs:
       # Last before the push: the key it returns lasts an hour.
       - name: NuGet login
         id: login
-        uses: NuGet/login@v1
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1
         with:
           user: ${{ secrets.NUGET_USER }}
       # Abstractions first, so Common never lands before the package it depends on. --skip-duplicate lets a rerun

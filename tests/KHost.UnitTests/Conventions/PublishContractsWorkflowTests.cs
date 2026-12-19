@@ -17,6 +17,12 @@ public partial class PublishContractsWorkflowTests
     public void ThePushJob_RunsOnlyForATagPush_OrAManualPushFromATag()
         => Assert.Equal("github.event_name == 'push' || (inputs.push && github.ref_type == 'tag')", JobLine("push", "if"));
 
+    /// <summary>The login step is handed the job's id-token and returns the publish key: a tag the
+    /// action's owner can move would run whatever it points at next with both.</summary>
+    [Fact]
+    public void TheNuGetLogin_IsPinnedToACommit()
+        => Assert.Matches(@"^\s+uses: NuGet/login@[0-9a-f]{40} # v\S+$", Assert.Single(Lines, l => l.Contains("NuGet/login@", StringComparison.Ordinal)));
+
     private static string JobLine(string job, string key)
     {
         var jobs = Array.IndexOf(Lines, "jobs:");
