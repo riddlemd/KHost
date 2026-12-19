@@ -211,6 +211,32 @@ public class MediaRepositoryPathDedupTests : IDisposable
         await AssertEveryMediaReadSeeksAPathIndexAsync();
     }
 
+    /// <summary>The importer checks a batch at a time, but a folder listing asks about all of its files at
+    /// once. Forty thousand paths is past SQLite's 32,766 variable limit, so a list built one parameter
+    /// per path would throw; the lookup passes it as one value (EF's json_each).</summary>
+    [Fact]
+    public async Task GetExistingFilePathsAsync_FortyThousandPaths_AreOneLookupNotOneVariableEach()
+    {
+        await SeedAsync(MakeMedia("/library/song-39999.mp4"), MakeMedia("/library/other.mp4"));
+        var wanted = Enumerable.Range(0, 40_000).Select(i => $"/library/song-{i}.mp4");
+
+        var existing = await _repository.GetExistingFilePathsAsync(wanted);
+
+        Assert.Equal(["/library/song-39999.mp4"], existing);
+    }
+
+    [Fact]
+    public async Task GetByFileSizesAsync_FortyThousandSizes_AreOneLookupNotOneVariableEach()
+    {
+        var sized = MakeMedia("/library/sized.mp4");
+        sized.FileSize = 39_999;
+        await SeedAsync(sized, MakeMedia("/library/unsized.mp4"));
+
+        var rows = await _repository.GetByFileSizesAsync(Enumerable.Range(0, 40_000).Select(i => (long)i));
+
+        Assert.Equal(["/library/sized.mp4"], rows.Select(row => row.FilePath));
+    }
+
     /// <summary>A file moved to a new path is found by the new path, in any case the platform
     /// allows, and no longer by the old one.</summary>
     [Fact]
