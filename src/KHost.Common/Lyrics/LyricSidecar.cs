@@ -28,7 +28,8 @@ public static class LyricSidecar
     /// <paramref name="extensions"/> present, or null.</summary>
     /// <param name="mediaPath">The song: a plain audio or video file. Anything else (a <c>.cdg</c>, a
     /// zipped pair, another plugin's container) has none.</param>
-    /// <param name="extensions">Leading-dot extensions, most preferred first (<c>".ass", ".ssa"</c>).</param>
+    /// <param name="extensions">Extensions, most preferred first (<c>".ass", ".ssa"</c>); one given
+    /// without its leading dot gets one.</param>
     /// <returns>Null as well when the song is the audio half of an MP3+G pair. Never throws for a
     /// file-system reason.</returns>
     public static string? Find(string mediaPath, params IReadOnlyList<string> extensions)
@@ -45,6 +46,9 @@ public static class LyricSidecar
 
         if (string.IsNullOrWhiteSpace(mediaPath) || !PlainMedia.Contains(Path.GetExtension(mediaPath)))
             return null;
+
+        // The listing compares against Path.GetExtension, which keeps the dot.
+        extensions = [.. extensions.Select(e => e.StartsWith('.') ? e : "." + e)];
 
         var found = Beside(mediaPath, caseSensitiveDisk, extensions);
         if (found is null) return null;

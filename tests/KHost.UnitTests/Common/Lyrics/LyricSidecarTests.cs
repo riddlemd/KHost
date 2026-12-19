@@ -108,6 +108,42 @@ public sealed class LyricSidecarTests : IDisposable
         Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk: true, ".lrc"));
     }
 
+    // Only Linux reaches the listing here; elsewhere the exact name already matches in any case.
+    [Fact]
+    public void AnExtensionGivenWithoutItsDot_IsFound()
+    {
+        var song = Touch("Song.mp3");
+        Touch("song.LRC");
+
+        Assert.NotNull(LyricSidecar.Find(song, "lrc"));
+        Assert.NotNull(LyricSidecar.Find(song, caseSensitiveDisk: true, "lrc"));
+    }
+
+    // Only the last extension is the song's own.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASongNameWithDots_FindsItsOwnFileOnly(bool caseSensitiveDisk)
+    {
+        var song = Touch("Mr. Brightside (Live).mp3");
+        Touch("Mr.lrc");
+        Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk, ".lrc"));
+
+        var lrc = Touch("Mr. Brightside (Live).lrc");
+        Assert.Equal(Path.GetFileName(lrc), Path.GetFileName(LyricSidecar.Find(song, caseSensitiveDisk, ".lrc")), ignoreCase: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFolderNamedLikeTheLyricsFile_IsNotIt(bool caseSensitiveDisk)
+    {
+        var song = Touch("Song.mp3");
+        Directory.CreateDirectory(Path.Combine(_dir.FullName, "Song.lrc"));
+
+        Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk, ".lrc"));
+    }
+
     // A folder that can be entered but not listed has no lyrics file to offer, as on any disk.
     [Fact]
     public void OnACaseSensitiveDisk_AFolderThatCannotBeListed_GivesNull()
