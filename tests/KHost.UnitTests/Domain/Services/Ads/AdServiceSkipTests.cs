@@ -313,6 +313,36 @@ public class AdServiceSkipTests : IDisposable
         Assert.Empty(SkippedLogs());
     }
 
+    /// <summary>A video line of known length saved with a zero Duration (a plugin can save one) runs
+    /// to the video's own end, as playback would run it, rather than being passed over as having no length.</summary>
+    [Fact]
+    public async Task PlayNowAsync_AVideoLineWithAZeroDuration_PlaysForTheVideosOwnLength()
+    {
+        var video = Add(new Media { Id = Guid.NewGuid(), FilePath = "/media/V.mp4", Title = "V", Format = "MP4", Type = MediaType.Video, Status = MediaStatus.Ready, Duration = TimeSpan.FromSeconds(30) });
+        Line(video.Id, duration: TimeSpan.Zero);
+        Line(Still("Next").Id);
+
+        Assert.True(await _service.PlayNowAsync());
+
+        Assert.Equal(["V"], PlayedTitles());
+        Assert.Empty(SkippedLogs());
+        Assert.Equal(TimeSpan.FromSeconds(30), AdChannels.RunsFor(_played[0]));
+    }
+
+    /// <summary>The same line for a video whose length is unknown has nothing to run for: passed over.</summary>
+    [Fact]
+    public async Task PlayNowAsync_AVideoOfUnknownLengthWithAZeroDuration_IsPassedOver()
+    {
+        var video = Add(new Media { Id = Guid.NewGuid(), FilePath = "/media/V.mp4", Title = "V", Format = "MP4", Type = MediaType.Video, Status = MediaStatus.Ready });
+        Line(video.Id, duration: TimeSpan.Zero);
+        Line(Still("Next").Id);
+
+        Assert.True(await _service.PlayNowAsync());
+
+        Assert.Equal(["Next"], PlayedTitles());
+        Assert.Contains(SkippedLogs(), m => m.Contains("no length", StringComparison.Ordinal));
+    }
+
     // --- shuffled, as a new playlist is: the same line can come up twice running ---
 
     /// <summary>A new playlist's own settings (Shuffle, no-repeat 3): a press refused while a song

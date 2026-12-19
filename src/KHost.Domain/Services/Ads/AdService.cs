@@ -442,18 +442,22 @@ public class AdService : BaseService, IAdService, IDisposable
         if (audio?.Duration is { } clip && audioStart >= clip)
             return (null, $"its sound starts at {audioStart}, past the end of '{audio.Title}' ({clip})");
 
-        var duration = entry.Duration ?? ResolveDuration(visual, audio, audioStart);
+        // A zero on the line is no length at all, as playback reads it.
+        var duration = entry.Duration is { } own && own > TimeSpan.Zero ? own : ResolveDuration(visual, audio, audioStart);
 
-        if (duration is not { } length || length <= TimeSpan.Zero)
-            return (null, "it has no length to run for");
-
-        return (new AdPlayback
+        var ad = new AdPlayback
         {
             Visual = visual,
             Audio = audio,
             AudioStart = audioStart,
-            Duration = length,
-        }, null);
+            Duration = duration ?? TimeSpan.Zero,
+        };
+
+        // Playback's own rule, so a line passed over here is exactly one playback would refuse.
+        if (AdChannels.RunsFor(ad) <= TimeSpan.Zero)
+            return (null, "it has no length to run for");
+
+        return (ad, null);
     }
 
     /// <summary>What the entry runs for when unset: video for itself, still with voice for clip.</summary>

@@ -449,6 +449,19 @@ public class AdServiceTests : IDisposable
     public async Task ComposeAsync_AnEntryPointingAtNothing_IsNull()
         => Assert.Null(await _service.ComposeAsync(new MediaPoolEntry()));
 
+    /// <summary>A zero on the line is no length at all (only a plugin's save can write one): the
+    /// still falls back to the default, as with no Duration.</summary>
+    [Fact]
+    public async Task ComposeAsync_AZeroDurationOnTheLine_CountsAsUnset()
+    {
+        _options.DefaultDuration = TimeSpan.FromSeconds(10);
+        var still = Library("card.png", "PNG", duration: null);
+
+        var ad = await _service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id, Duration = TimeSpan.Zero });
+
+        Assert.Equal(TimeSpan.FromSeconds(10), ad!.Duration);
+    }
+
     [Fact]
     public async Task ComposeAsync_AVideoWithNoDuration_IsNull()
     {
