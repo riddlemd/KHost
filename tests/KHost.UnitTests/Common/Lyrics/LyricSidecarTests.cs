@@ -100,6 +100,24 @@ public sealed class LyricSidecarTests : IDisposable
         Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk: true, ".lrc"));
     }
 
+    // A folder that can be entered but not listed has no lyrics file to offer, as on any disk.
+    [Fact]
+    public void OnACaseSensitiveDisk_AFolderThatCannotBeListed_GivesNull()
+    {
+        if (OperatingSystem.IsWindows()) return; // Unix file modes only
+
+        var song = Touch("Song.mp3");
+        File.SetUnixFileMode(_dir.FullName, UnixFileMode.UserExecute | UnixFileMode.UserWrite);
+        try
+        {
+            Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk: true, ".lrc"));
+        }
+        finally
+        {
+            File.SetUnixFileMode(_dir.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     [Fact]
     public async Task ReadAsync_GivesTheBytes()
     {

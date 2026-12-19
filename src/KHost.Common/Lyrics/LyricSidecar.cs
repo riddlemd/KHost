@@ -28,7 +28,8 @@ public static class LyricSidecar
     /// <param name="mediaPath">The song: a plain audio or video file. Anything else (a <c>.cdg</c>, a
     /// zipped pair, another plugin's container) has none.</param>
     /// <param name="extensions">Leading-dot extensions, most preferred first (<c>".ass", ".ssa"</c>).</param>
-    /// <returns>Null as well when the song is the audio half of an MP3+G pair.</returns>
+    /// <returns>Null as well when the song is the audio half of an MP3+G pair. Never throws for a
+    /// file-system reason.</returns>
     public static string? Find(string mediaPath, params IReadOnlyList<string> extensions)
         => Find(mediaPath, OperatingSystem.IsLinux(), extensions);
 
@@ -88,9 +89,15 @@ public static class LyricSidecar
         // The name is compared, never used as a search pattern: a song called "Why?" would otherwise
         // match "Whys.lrc".
         var stem = Path.GetFileNameWithoutExtension(mediaPath);
-        var siblings = Directory.EnumerateFiles(directory)
-            .Where(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        List<string> siblings;
+        try
+        {
+            siblings = Directory.EnumerateFiles(directory)
+                .Where(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        // A folder that can be entered but not listed, or that went away: no lyrics file, as on any disk.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
 
         foreach (var extension in extensions)
         {
