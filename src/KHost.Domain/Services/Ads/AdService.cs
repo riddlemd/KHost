@@ -407,6 +407,7 @@ public class AdService : BaseService, IAdService, IDisposable
     };
 
     /// <summary>Turns a playlist line into what reaches the room; null when nothing resolves.</summary>
+    /// <remarks>Test seam: production goes through <see cref="ResolveAsync"/>, which also checks what playback refuses.</remarks>
     internal async Task<AdPlayback?> ComposeAsync(MediaPoolEntry entry) => (await ComposeWithReasonAsync(entry)).Ad;
 
     /// <summary>The line composed and checked as playback will check it; else why it cannot play.</summary>
