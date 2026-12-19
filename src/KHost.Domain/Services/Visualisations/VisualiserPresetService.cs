@@ -151,8 +151,23 @@ public sealed class VisualiserPresetService : IVisualiserPresetService
 
             // Written aside and moved in, so a screen fetching mid-import never reads half a file.
             var staging = path + ".importing";
-            await File.WriteAllBytesAsync(staging, bytes, cancellationToken);
-            File.Move(staging, path, overwrite: true);
+            try
+            {
+                await File.WriteAllBytesAsync(staging, bytes, cancellationToken);
+
+                // Windows refuses the replace while a screen or a virus scan holds the file a moment.
+                await BriefFileHolds.RetryAsync(() => File.Move(staging, path, overwrite: true));
+            }
+            catch
+            {
+                try { File.Delete(staging); }
+                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogDebug(cleanup, "Could not remove {Path}", staging);
+                }
+
+                throw;
+            }
         }
         finally
         {
