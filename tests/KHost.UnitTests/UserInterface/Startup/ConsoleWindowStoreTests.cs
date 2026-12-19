@@ -83,6 +83,42 @@ public sealed class ConsoleWindowStoreTests : IDisposable
         Assert.Null(Store().Read());
     }
 
+    [Fact]
+    public void Flush_OverAnExistingFile_LeavesValidJsonAndNoTemporary()
+    {
+        using (var store = Store())
+            store.Schedule(new ConsoleWindowPlacement(10, 10, 1000, 700, false));
+
+        using (var store = Store())
+            store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, true));
+
+        Assert.Equal(new ConsoleWindowPlacement(120, 80, 1600, 900, true), Store().Read());
+        Assert.Equal(["console.window.json"], Directory.GetFiles(Path.Combine(_root, "cache")).Select(Path.GetFileName));
+    }
+
+    /// <summary>The shell closes its logger straight after disposing the store, so a write still running then must
+    /// finish, warning included, before Dispose returns.</summary>
+    [Fact]
+    public async Task Dispose_WhileTheTimersWriteIsRunning_WaitsForItsWarning()
+    {
+        // A file where the cache folder belongs makes the write fail and log.
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "cache"), "");
+        using var logger = new HeldWarningLogger();
+        var store = new ConsoleWindowStore(_root, logger);
+
+        store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, false));
+        Assert.True(logger.Entered.Wait(TimeSpan.FromSeconds(10)), "the timer never wrote");
+
+        var disposing = Task.Run(store.Dispose);
+        await Task.WhenAny(disposing, Task.Delay(TimeSpan.FromMilliseconds(300)));
+        Assert.False(disposing.IsCompleted, "Dispose returned while the write was still running");
+
+        logger.Release.Set();
+        await disposing.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(1, logger.Warnings);
+    }
+
     private ConsoleWindowStore Store(TimeProvider? time = null)
         => new(_root, NullLogger.Instance, time);
 }

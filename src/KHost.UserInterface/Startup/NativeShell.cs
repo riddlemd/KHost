@@ -36,7 +36,7 @@ internal static class NativeShell
         var startPath = StartPathAsync(app).GetAwaiter().GetResult();
 
         BrowserWindow? window = null;
-        using var placements = new ConsoleWindowStore(AppPaths.DataRoot, app.Logger);
+        var placements = new ConsoleWindowStore(AppPaths.DataRoot, app.Logger);
         shell.Ready += (_, _) =>
         {
             AppMenu.Apply(AppIcon.CurrentPlatform);
@@ -88,6 +88,9 @@ internal static class NativeShell
 
         // Returns once the last window has closed.
         var exitCode = shell.Run();
+
+        // Before the log closes below: the last write's warning, if it fails, must still reach the log file.
+        placements.Dispose();
 
         // Unconditional: stopping an already-stopped host is a no-op.
         app.StopAsync().GetAwaiter().GetResult();
