@@ -42,15 +42,13 @@ public static class MediaPoolSelector
 
             foreach (var entry in pool.Entries)
             {
+                if (!IsCandidate(entry, poolsById))
+                    continue;
+
                 if (entry.ChildPoolId is { } childId)
-                {
-                    if (poolsById.TryGetValue(childId, out var child))
-                        Collect(child, poolsById, lines, visited, depth + 1);
-                }
-                else if (entry.MediaId is not null || entry.AudioMediaId is not null)
-                {
+                    Collect(poolsById[childId], poolsById, lines, visited, depth + 1);
+                else
                     lines.Add(entry.Id);
-                }
             }
 
             visited.Remove(pool.Id);
@@ -72,9 +70,7 @@ public static class MediaPoolSelector
         try
         {
             var candidates = pool.Entries
-                .Where(e => e.ChildPoolId is { } childId
-                    ? poolsById.ContainsKey(childId)
-                    : e.MediaId is not null || e.AudioMediaId is not null)
+                .Where(e => IsCandidate(e, poolsById))
                 .OrderBy(e => e.Position)
                 .ToList();
 
@@ -112,6 +108,15 @@ public static class MediaPoolSelector
             visited.Remove(pool.Id);
         }
     }
+
+    /// <summary>Whether the pick considers <paramref name="entry"/>: a nested playlist that exists, or
+    /// a line with a picture or a sound.</summary>
+    /// <remarks>The one statement for both the pick and <see cref="CountLines"/>: the ad press stops
+    /// once it has tried as many lines as were counted, so the two must agree.</remarks>
+    private static bool IsCandidate(MediaPoolEntry entry, IReadOnlyDictionary<Guid, MediaPool> poolsById)
+        => entry.ChildPoolId is { } childId
+            ? poolsById.ContainsKey(childId)
+            : entry.MediaId is not null || entry.AudioMediaId is not null;
 
     /// <summary>The id the no-repeat window remembers, so a doubled listing does not repeat.</summary>
     /// <remarks>A line's picture and voiceover together make the ad: one venue card with two spoken
