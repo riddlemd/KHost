@@ -60,4 +60,61 @@ public class LyricTextTests
     [Fact]
     public void NoBytes_IsNoText()
         => Assert.Equal("", LyricText.Decode([]));
+
+    [Fact]
+    public void AMarkAlone_IsNoText()
+        => Assert.Equal("", LyricText.Decode([0xEF, 0xBB, 0xBF]));
+
+    // As documented: UTF-16 needs its mark. Without one its bytes are valid UTF-8, NULs and all.
+    [Fact]
+    public void Utf16_WithoutAMark_IsNotDetected()
+        => Assert.Equal("[\0H\0i\0]\0", LyricText.Decode(Encoding.Unicode.GetBytes("[Hi]")));
+
+    [Fact]
+    public void Ascii_IsRead()
+        => Assert.Equal("[00:01.00]Hello", LyricText.Decode(Encoding.ASCII.GetBytes("[00:01.00]Hello")));
+
+    [Fact]
+    public void Utf8WithAccents_IsRead()
+        => Assert.Equal("[00:01.00]Café Niño über", LyricText.Decode(Encoding.UTF8.GetBytes("[00:01.00]Café Niño über")));
+
+    [Fact]
+    public void Utf8Cjk_IsRead()
+        => Assert.Equal("[00:01.00]君の名前を呼んでいる 사랑해 שלום",
+            LyricText.Decode(Encoding.UTF8.GetBytes("[00:01.00]君の名前を呼んでいる 사랑해 שלום")));
+
+    [Fact]
+    public void Utf8WithOneStrayByte_StaysUtf8()
+    {
+        byte[] bytes = [.. Encoding.UTF8.GetBytes("[00:01.00]Café 日本語\n[00:05.00]Niño"), 0x0A, 0xFF];
+
+        Assert.Equal("[00:01.00]Café 日本語\n[00:05.00]Niño\nÿ", LyricText.Decode(bytes));
+    }
+
+    [Fact]
+    public void Utf8WithA1252ApostrophePasted_ReadsBoth()
+    {
+        // "Café" in UTF-8, then "Don’t" with a 1252 apostrophe (0x92) pasted in.
+        byte[] bytes = [.. Encoding.UTF8.GetBytes("Café Don"), 0x92, .. "t"u8];
+
+        Assert.Equal("Café Don\u2019t", LyricText.Decode(bytes));
+    }
+
+    [Fact]
+    public void Utf8CutMidCharacter_KeepsTheRest()
+    {
+        var whole = Encoding.UTF8.GetBytes("日本語");
+
+        // The cut 語 leaves E8 AA: two stray bytes against two UTF-8 letters, so still UTF-8, the stub as 1252 "èª".
+        Assert.Equal("日本\u00E8\u00AA", LyricText.Decode(whole[..^1]));
+    }
+
+    [Fact]
+    public void Windows1252_WithAnAccidentalUtf8Pair_IsStill1252()
+    {
+        // "CAFÉ” è le café": É (0xC9) then ” (0x94) happens to be valid UTF-8 (U+0254); the rest is not.
+        byte[] cp1252 = [0x43, 0x41, 0x46, 0xC9, 0x94, 0x20, 0xE8, 0x20, 0x6C, 0x65, 0x20, 0x63, 0x61, 0x66, 0xE9];
+
+        Assert.Equal("CAFÉ\u201D è le café", LyricText.Decode(cp1252));
+    }
 }
