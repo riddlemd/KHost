@@ -445,13 +445,16 @@ public class MediaImportService : BaseService, IMediaImportService
         var sizes = await Task.Run(() => MeasureSizes(paths, ct)).WaitAsync(ct);
 
         // Only sizes this run has not met yet: the rest are already in the buckets, along with the files
-        // accepted from earlier batches, so identical files in different batches still meet.
-        var unmet = sizes.Values.Distinct().Where(known.LoadedSizes.Add).ToList();
+        // accepted from earlier batches, so identical files in different batches still meet. Marked met
+        // only once the library has answered, so a failed lookup is asked again by the next batch.
+        var unmet = sizes.Values.Distinct().Where(size => !known.LoadedSizes.Contains(size)).ToList();
         foreach (var row in await _repository.GetByFileSizesAsync(unmet))
         {
             BucketFor(known.Buckets, row.FileSize!.Value).Add(
                 new Fingerprint(row.FilePath, row) { Sampled = row.SampledHash, Full = row.ContentHash });
         }
+
+        known.LoadedSizes.UnionWith(unmet);
 
         var accepted = new List<ImportCandidate>(paths.Count);
         var updatedRows = new HashSet<Media>();
@@ -479,7 +482,16 @@ public class MediaImportService : BaseService, IMediaImportService
             accepted.Add(new ImportCandidate(path, size, incoming.Sampled, incoming.Full));
         }
 
-        await _repository.UpdateFingerprintsAsync(updatedRows);
+        // The hashes worked out for library rows are kept to save the work next time; failing to keep
+        // them changes no verdict already made.
+        try
+        {
+            await _repository.UpdateFingerprintsAsync(updatedRows);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Could not keep the hashes of {Count} library files; they are worked out again next time", updatedRows.Count);
+        }
 
         return accepted;
     }
