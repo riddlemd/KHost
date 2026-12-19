@@ -15,14 +15,15 @@ public class ScreenTempTests
     {
         var root = ScreenTemp.Root(isLinux: true, Env(("XDG_RUNTIME_DIR", "/run/user/1000")), "/home/jess", "/tmp/");
 
-        Assert.Equal("/run/user/1000/khost-screen", root);
+        // Path.Combine, as the code does: on Windows, where these tests also run, it joins with '\\'.
+        Assert.Equal(Path.Combine("/run/user/1000", "khost-screen"), root);
     }
 
     [Fact]
     public void OnLinux_WithNoRuntimeFolder_TheyGoInTheUsersCache()
     {
-        Assert.Equal("/home/jess/.cache/khost-screen", ScreenTemp.Root(isLinux: true, Env(), "/home/jess", "/tmp/"));
-        Assert.Equal("/data/cache/khost-screen",
+        Assert.Equal(Path.Combine("/home/jess", ".cache", "khost-screen"), ScreenTemp.Root(isLinux: true, Env(), "/home/jess", "/tmp/"));
+        Assert.Equal(Path.Combine("/data/cache", "khost-screen"),
             ScreenTemp.Root(isLinux: true, Env(("XDG_CACHE_HOME", "/data/cache")), "/home/jess", "/tmp/"));
     }
 
