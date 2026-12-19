@@ -5800,12 +5800,14 @@ public class PlaybackServiceTests : IDisposable
         var load = _service.LoadAsync(performance, media);
         await WaitUntilAsync(() => _breakMusic.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IBreakMusicService.SuspendAsync)));
         Assert.Null(_service.CurrentPerformance);
+        Assert.True(((ISongLoading)_service).SongIsLoading);   // what the ad service asks before choosing
 
         Assert.False(await _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) })
             .WaitAsync(TimeSpan.FromSeconds(5)));
 
         suspending.SetResult();
         await load.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(((ISongLoading)_service).SongIsLoading);
         await _service.PlayAsync();
 
         Assert.False(_service.IsPlayingAd);

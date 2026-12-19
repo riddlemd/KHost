@@ -19,7 +19,7 @@ namespace KHost.Domain.Services;
 /// <remarks>The playhead is <see cref="PlaybackClock"/>'s, key/tempo/mix is
 /// <see cref="LiveSoundController"/>'s, an ad's extras are <see cref="AdChannels"/>', and the way
 /// out to the display is <see cref="DisplayLink"/>'s; this decides when each is used.</remarks>
-public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost, ISongVolumeControl, ICurrentAd
+public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost, ISongVolumeControl, ICurrentAd, ISongLoading
 {
     public sealed class ServiceOptions
     {
@@ -221,6 +221,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     /// <summary>Whether the main channel is carrying an ad rather than a singer's song.</summary>
     public bool IsPlayingAd => _ads.IsPlaying;
+
+    public bool SongIsLoading => Volatile.Read(ref _loadsPending) > 0;
 
     /// <inheritdoc />
     string? ICurrentAd.Title => _ads.Current is { } ad ? (ad.Visual ?? ad.Audio)?.Title : null;
@@ -648,7 +650,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (!_ads.Accepts(ad, performanceLoaded: CurrentPerformance is not null))
             return false;
 
-        if (Volatile.Read(ref _loadsPending) > 0)
+        if (SongIsLoading)
         {
             Logger.LogWarning("Ad refused: a song is loading");
             return false;

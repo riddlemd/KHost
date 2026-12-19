@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using KHost.Common.Media;
 using KHost.Domain.Services.MediaPools;
+using KHost.Domain.Services.Playback;
 
 namespace KHost.Domain.Services.Ads;
 
@@ -279,9 +280,9 @@ public class AdService : BaseService, IAdService, IDisposable
     /// that will not open) does not cost the slot: the next line is tried, until every line of the
     /// playlist (nested ones included) has had its turn. A shuffled pick can hand back a line already
     /// tried, so that is not the end on its own; a fixed number of picks per line ends it whatever
-    /// the pick does. A refusal that is not about the line (a song loaded, no screen) is never
-    /// retried: every other line would be refused the same way, and the playlist would move on for
-    /// nothing.</remarks>
+    /// the pick does. A refusal that is not about the line (a song loaded or loading, no screen) is
+    /// never retried: every other line would be refused the same way, and the playlist would move on
+    /// for nothing.</remarks>
     private async Task<bool> PlayFromAsync(Venue venue, MediaPool pool)
     {
         var lines = await CountLinesAsync(venue, pool);
@@ -303,6 +304,13 @@ public class AdService : BaseService, IAdService, IDisposable
             if (_playback.CurrentPerformance is not null)
             {
                 Logger.LogInformation("No ad played: a song is loaded");
+                return false;
+            }
+
+            // Its twin: playback refuses for the whole load, and the load names its song only partway.
+            if (_playback is ISongLoading { SongIsLoading: true })
+            {
+                Logger.LogInformation("No ad played: a song is loading");
                 return false;
             }
 

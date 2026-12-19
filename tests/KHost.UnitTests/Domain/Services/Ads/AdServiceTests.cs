@@ -2,6 +2,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.Messaging;
+using KHost.Domain.Services.Playback;
 using KHost.Abstractions.Messaging.Messages;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +25,7 @@ public class AdServiceTests : IDisposable
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService, ISongLoading>();
     private readonly IMediaPoolService _pools = Substitute.For<IMediaPoolService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
@@ -677,6 +678,19 @@ public class AdServiceTests : IDisposable
         Assert.False(await _service.PlayNowAsync());
 
         await _pools.DidNotReceive().SelectNextAsync(Arg.Any<Guid>(), Arg.Any<Guid?>());
+    }
+
+    // Playback refuses an ad for the whole of a song's load, before CurrentPerformance is set.
+    [Fact]
+    public async Task PlayNowAsync_WhileASongIsLoading_RefusesWithoutChoosing()
+    {
+        ConfigureVenue(AdTriggerMode.HostOnly);
+        ((ISongLoading)_playback).SongIsLoading.Returns(true);
+
+        Assert.False(await _service.PlayNowAsync());
+
+        await _pools.DidNotReceive().SelectNextAsync(Arg.Any<Guid>(), Arg.Any<Guid?>());
+        await _playback.DidNotReceive().PlayAdAsync(Arg.Any<AdPlayback>());
     }
 
     [Fact]
