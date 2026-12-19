@@ -1,3 +1,4 @@
+using KHost.Common.Storage;
 using KHost.UserInterface.Components;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components.Web;
@@ -11,9 +12,6 @@ namespace KHost.UserInterface.Startup;
 /// <remarks>Kestrel keeps serving beside it, for screens, network clients and the media the page loads.</remarks>
 internal static class NativeShell
 {
-    private const int Width = 1440;
-    private const int Height = 900;
-
     /// <summary>Starts the host, opens the window on this thread, and stops the host once the window has closed.</summary>
     internal static int RunWithNativeShell(this WebApplication app, RiftwayApp shell)
     {
@@ -38,16 +36,23 @@ internal static class NativeShell
         var startPath = StartPathAsync(app).GetAwaiter().GetResult();
 
         BrowserWindow? window = null;
+        using var placements = new ConsoleWindowStore(AppPaths.DataRoot, app.Logger);
         shell.Ready += (_, _) =>
         {
             AppMenu.Apply(AppIcon.CurrentPlatform);
             MacDockIcon.TrySet(app.Logger);
 
+            var opening = OpeningPlacement(placements.Read(), app.Logger);
+
             window = new BrowserWindow(new BrowserWindowOptions
             {
                 Title = "KHost",
-                Width = Width,
-                Height = Height,
+                X = opening?.Bounds.Left,
+                Y = opening?.Bounds.Top,
+                Width = opening?.Bounds.Width ?? ConsoleWindowFit.DefaultWidth,
+                Height = opening?.Bounds.Height ?? ConsoleWindowFit.DefaultHeight,
+                // Without a known monitor there is no work area to centre on; the OS picks.
+                Center = opening is null,
                 Icon = AppIcon.ResolveWindowIcon(AppContext.BaseDirectory, AppIcon.CurrentPlatform),
                 BackgroundColor = "#140a24",
                 // Release closes the inspector and its shortcuts; the page's own lockdown is shell.js.
@@ -55,6 +60,8 @@ internal static class NativeShell
             });
 
             window.PageTitleUpdated += KeepAppTitle;
+            RememberPlacement(window, placements);
+            if (opening?.Maximise == true) window.Maximize();
 
             // A link to the outside opens the browser, never a second app window.
             var links = app.Services.GetRequiredService<IExternalLinkService>();
@@ -86,6 +93,48 @@ internal static class NativeShell
         app.StopAsync().GetAwaiter().GetResult();
         Log.CloseAndFlush();
         return exitCode;
+    }
+
+    /// <summary>Where the window opens on the monitors there are now; null when they cannot be read.</summary>
+    private static ConsoleWindowOpening? OpeningPlacement(ConsoleWindowPlacement? stored, Microsoft.Extensions.Logging.ILogger logger)
+    {
+        try
+        {
+            // Riftway reports displays in the same DIPs a window is sized in. The primary sits at the origin and goes
+            // first: it is where a window with nowhere to go opens.
+            var workAreas = Screen.GetAllDisplays()
+                .OrderBy(d => d.Bounds.X == 0 && d.Bounds.Y == 0 ? 0 : 1)
+                .Select(d => new WindowRect(d.WorkArea.X, d.WorkArea.Y, d.WorkArea.Width, d.WorkArea.Height))
+                .ToList();
+
+            return workAreas.Count == 0 ? null : ConsoleWindowFit.Open(stored, workAreas);
+        }
+        catch (Exception ex)
+        {
+            // Never worth failing the console over: a window the OS placed still works.
+            logger.LogWarning(ex, "Could not read the monitors to fit the console window to");
+            return null;
+        }
+    }
+
+    /// <summary>Stores the window's windowed rect and whether it is maximised whenever either changes, and at close.</summary>
+    private static void RememberPlacement(BrowserWindow window, ConsoleWindowStore placements)
+    {
+        void Remember(object? sender, EventArgs e)
+        {
+            // A minimised window reports a rect that is nowhere; the store drops it, and so do we, before asking.
+            if (window.IsMinimized || window.IsFullScreen) return;
+
+            var maximised = window.IsMaximized;
+            var windowed = maximised ? window.GetNormalBounds() : window.GetBounds();
+            placements.Schedule(ConsoleWindowPlacement.Of(new WindowRect(windowed.X, windowed.Y, windowed.Width, windowed.Height), maximised));
+        }
+
+        window.Moved += Remember;
+        window.Resized += Remember;
+        window.Maximized += Remember;
+        window.Unmaximized += Remember;
+        window.Closing += (sender, e) => Remember(sender, e);
     }
 
     /// <summary>A page's request for a new window: a web link opens in the OS's browser, anything else is refused,
