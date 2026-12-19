@@ -53,6 +53,28 @@ public class MediaFolderWalkerTests : IDisposable
             () => _walker.WalkAsync([_root], _extensions, _ => { }, cts.Token));
     }
 
+    /// <summary>A link back up the tree would be a loop: it is not followed, so the walk ends and finds
+    /// each file once.</summary>
+    [Fact]
+    public async Task WalkAsync_ALinkToAFolderAbove_IsNotFollowed()
+    {
+        Touch("a/one.mp3", "top.cdg");
+        try
+        {
+            Directory.CreateSymbolicLink(Path.Combine(_root, "a", "loop"), _root);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            return; // Windows makes a link only in Developer Mode or as an administrator.
+        }
+
+        var walk = await _walker.WalkAsync([_root], _extensions, _ => { }, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal(2, walk.Files.Count);
+        Assert.Equal(0, walk.UnreadableFolders);
+    }
+
     private void Touch(params string[] relative)
     {
         foreach (var path in relative)
