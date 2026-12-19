@@ -117,6 +117,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IFlashService, FlashService>();
         serviceCollection.AddSingleton<IMediaFileParsingService, MediaFileParsingService>();
             serviceCollection.AddSingleton<IMediaFingerprintService, MediaFingerprintService>();
+            serviceCollection.AddSingleton<IMediaFolderWalker, MediaFolderWalker>();
             serviceCollection.AddSingleton<IMediaImportService, MediaImportService>();
             serviceCollection.AddSingleton<ICacheService, JsonFileCacheService>();
             serviceCollection.AddSingleton<ISingerQueueService, SingerQueueService>();

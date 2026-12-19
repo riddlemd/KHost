@@ -22,6 +22,7 @@ public class MediaImportServiceTests
     private readonly FakeTimeProvider _time = new();
     private readonly IFFmpegService _ffmpeg = Substitute.For<IFFmpegService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
+    private readonly IMediaFolderWalker _walker = Substitute.For<IMediaFolderWalker>();
     private readonly MediaImportService _service;
 
     public MediaImportServiceTests()
@@ -47,6 +48,7 @@ public class MediaImportServiceTests
             _ffmpeg,
             _flash,
             _broker,
+            _walker,
             _time);
     }
 
@@ -545,7 +547,7 @@ public class MediaImportServiceTests
         registry.Plugins.Returns(plugins);
         return new MediaImportService(
             NullLogger<MediaImportService>.Instance, _parser, _repository,
-            _fingerprints, _analytics, registry, _ffmpeg, _flash, _broker);
+            _fingerprints, _analytics, registry, _ffmpeg, _flash, _broker, _walker);
     }
 
     private static DiscoveredPlugin Plugin(PluginStatus status, params string[] importFormats) => new()

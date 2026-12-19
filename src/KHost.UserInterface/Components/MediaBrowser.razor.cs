@@ -23,7 +23,6 @@ public partial class MediaBrowser : IDisposable
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private ILogger<MediaBrowser> Logger { get; set; } = default!;
     [Inject] private IMediaFolderReader FolderReader { get; set; } = default!;
-    [Inject] private IFlashService Flash { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -583,31 +582,15 @@ public partial class MediaBrowser : IDisposable
         if (_selectedPaths.Count == 0 && _selectedFolderPaths.Count == 0)
             return;
 
-        var filePaths = new HashSet<string>(_selectedPaths, StringComparer.OrdinalIgnoreCase);
+        var filePaths = _selectedPaths.ToList();
         _selectedPaths.Clear();
 
         var folderPaths = _selectedFolderPaths.ToList();
         _selectedFolderPaths.Clear();
 
-        if (folderPaths.Count > 0)
-        {
-            var supportedExts = ImportService.SupportedExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var walk = await FolderReader.ReadFilesBelowAsync(folderPaths, supportedExts);
-
-            foreach (var f in walk.Files)
-                filePaths.Add(f);
-
-            // Said rather than swallowed: "N imported" alone reads as the whole folder.
-            if (walk.UnreadableFolders > 0)
-            {
-                var count = walk.UnreadableFolders;
-                Flash.Show(
-                    $"{count} folder{(count == 1 ? "" : "s")} could not be read and {(count == 1 ? "was" : "were")} skipped.",
-                    FlashType.Warning);
-            }
-        }
-
-        await ImportService.StartAsync(filePaths);
+        // The importer walks the folders itself, as the first phase of its run, so the header shows
+        // progress and Cancel works from the moment Import is pressed.
+        await ImportService.StartAsync(folderPaths, filePaths);
     }
 
     private void OnImportStateChanged(MediaImportChanged message) =>

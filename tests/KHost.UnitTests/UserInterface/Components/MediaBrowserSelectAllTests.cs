@@ -64,8 +64,10 @@ public class MediaBrowserSelectAllTests : BunitContext
 
             cut.Find(".kh-split-btn__primary").Click();
 
-            _importService.Received(1).StartAsync(Arg.Is<IEnumerable<string>>(
-                paths => paths.Contains(cdgPath) && paths.Contains(mp3Path)));
+            _importService.Received(1).StartAsync(
+                Arg.Is<IReadOnlyList<string>>(folders => folders.Count == 0),
+                Arg.Is<IEnumerable<string>>(
+                    paths => paths.Contains(cdgPath) && paths.Contains(mp3Path)));
         }
         finally
         {

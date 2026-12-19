@@ -24,10 +24,14 @@ public class MediaImportService : BaseService, IMediaImportService
         .. MediaFormats.ImageExtensions,
     ];
 
+    private static readonly StringComparer PathComparer =
+        OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
     private static readonly TimeSpan ProgressThrottle = TimeSpan.FromMilliseconds(250);
 
     private readonly IMediaFileParsingService _parser;
     private readonly IMessageBroker _broker;
+    private readonly IMediaFolderWalker _walker;
     private readonly IMediaRepository _repository;
     private readonly IMediaFingerprintService _fingerprints;
     private readonly IAnalyticsService _analytics;
@@ -41,6 +45,9 @@ public class MediaImportService : BaseService, IMediaImportService
     private bool _libraryChangedUnannounced;
 
     public ImportState State { get; private set; } = ImportState.Idle;
+    public ImportPhase Phase { get; private set; } = ImportPhase.Finding;
+    public int FoundCount { get; private set; }
+    public int CheckedCount { get; private set; }
     public int TotalCount { get; private set; }
     public int ImportedCount { get; private set; }
     public int FailedCount { get; private set; }
@@ -69,6 +76,7 @@ public class MediaImportService : BaseService, IMediaImportService
         IFFmpegService ffmpeg,
         IFlashService flash,
         IMessageBroker broker,
+        IMediaFolderWalker walker,
         TimeProvider? time = null)
         : base(logger)
     {
@@ -76,6 +84,7 @@ public class MediaImportService : BaseService, IMediaImportService
         _ffmpeg = ffmpeg;
         _flash = flash;
         _broker = broker;
+        _walker = walker;
         _parser = parser;
         _repository = repository;
         _fingerprints = fingerprints;
@@ -97,10 +106,12 @@ public class MediaImportService : BaseService, IMediaImportService
             .Distinct()
     ];
 
-    public Task StartAsync(IEnumerable<string> filePaths)
+    public Task StartAsync(IEnumerable<string> filePaths) => StartAsync([], filePaths);
+
+    public Task StartAsync(IReadOnlyList<string> folders, IEnumerable<string> filePaths)
     {
-        var paths = WithoutPairedAudio(filePaths).ToList();
-        if (paths.Count == 0)
+        var chosen = filePaths.ToList();
+        if (folders.Count == 0 && chosen.Count == 0)
             return Task.CompletedTask;
 
         lock (_startLock)
@@ -111,10 +122,13 @@ public class MediaImportService : BaseService, IMediaImportService
                 return Task.CompletedTask;
 
             _cts = new CancellationTokenSource();
-            TotalCount = paths.Count;
+            TotalCount = 0;
+            FoundCount = chosen.Count;
+            CheckedCount = 0;
             ImportedCount = 0;
             FailedCount = 0;
             CurrentFilePath = null;
+            Phase = ImportPhase.Finding;
             State = ImportState.Running;
             _lastNotified = null;
         }
@@ -122,7 +136,7 @@ public class MediaImportService : BaseService, IMediaImportService
         _broker.Announce(new MediaImportChanged());
         WarnIfFfprobeIsMissing();
         var cts = _cts!;
-        _ = Task.Run(() => RunImportAsync(paths, cts));
+        _ = Task.Run(() => RunImportAsync(folders, chosen, cts));
 
         return Task.CompletedTask;
     }
@@ -265,7 +279,7 @@ public class MediaImportService : BaseService, IMediaImportService
         }
     }
 
-    private async Task RunImportAsync(List<string> paths, CancellationTokenSource cts)
+    private async Task RunImportAsync(IReadOnlyList<string> folders, List<string> chosen, CancellationTokenSource cts)
     {
         var ct = cts.Token;
         var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -276,6 +290,9 @@ public class MediaImportService : BaseService, IMediaImportService
 
         try
         {
+            var paths = await FindAsync(folders, chosen, ct);
+            TotalCount = paths.Count;
+            Phase = ImportPhase.Checking;
             var toImport = await FilterNewPathsAsync(paths, activity, ct);
             await ImportBatchAsync(toImport, ct);
         }
@@ -304,6 +321,43 @@ public class MediaImportService : BaseService, IMediaImportService
 
             _broker.Announce(new MediaImportChanged());
         }
+    }
+
+    /// <summary>The first phase: walks the chosen folders, adds the files chosen directly and sets aside
+    /// the audio half of each karaoke pair, announcing the count as it grows.</summary>
+    private async Task<List<string>> FindAsync(
+        IReadOnlyList<string> folders, List<string> chosen, CancellationToken ct)
+    {
+        var paths = chosen;
+
+        if (folders.Count > 0)
+        {
+            var extensions = SupportedExtensions.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var walk = await _walker.WalkAsync(folders, extensions, found =>
+            {
+                FoundCount = chosen.Count + found;
+                AnnounceThrottled();
+            }, ct);
+
+            // A folder and a file picked inside it name the same path; the comparer is the one
+            // the library matches paths with.
+            paths = [.. chosen.Concat(walk.Files).Distinct(PathComparer)];
+            FoundCount = paths.Count;
+            _broker.Announce(new MediaImportChanged());
+
+            // Said rather than swallowed: "N imported" alone reads as the whole folder.
+            if (walk.UnreadableFolders > 0)
+            {
+                var count = walk.UnreadableFolders;
+                _flash.Show(
+                    $"{count} folder{(count == 1 ? "" : "s")} could not be read and {(count == 1 ? "was" : "were")} skipped.",
+                    FlashType.Warning);
+            }
+        }
+
+        // Each folder is listed once to pair audio with graphics: a slow share is waited on off this
+        // thread, so Cancel is not held up by it.
+        return await Task.Run(() => WithoutPairedAudio(paths).ToList()).WaitAsync(ct);
     }
 
     private async Task<List<ImportCandidate>> FilterNewPathsAsync(
