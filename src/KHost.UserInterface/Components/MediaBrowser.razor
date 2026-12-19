@@ -16,7 +16,18 @@
                         else
                         {
                             <Icon Name="arrow-repeat" />
-                            <span>@ImportService.ImportedCount / @ImportService.TotalCount imported</span>
+                            @switch (ImportService.Phase)
+                            {
+                                case ImportPhase.Finding:
+                                    <span class="kh-media-importer__phase">Finding songs… @ImportService.FoundCount found</span>
+                                    break;
+                                case ImportPhase.Checking:
+                                    <span class="kh-media-importer__phase">Checking for songs already in the library… @ImportService.CheckedCount / @ImportService.TotalCount</span>
+                                    break;
+                                default:
+                                    <span class="kh-media-importer__phase">@ImportService.ImportedCount / @ImportService.TotalCount imported</span>
+                                    break;
+                            }
                             @if (ImportService.FailedCount > 0)
                             {
                                 <span class="kh-badge kh-badge--secondary">@ImportService.FailedCount failed</span>

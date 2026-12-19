@@ -16,6 +16,21 @@ public enum ImportState
     Cancelling = 2
 }
 
+/// <summary>What a running import is busy with. A run goes through them in order, and an import of
+/// files already chosen skips <see cref="Finding"/>.</summary>
+public enum ImportPhase
+{
+    /// <summary>Walking the chosen folders to list the songs below them.</summary>
+    Finding = 0,
+
+    /// <summary>Setting aside what the library already holds, a batch at a time.</summary>
+    Checking = 1,
+
+    /// <summary>Making rows: the first batch has been checked, and each batch is checked just
+    /// before it is imported.</summary>
+    Importing = 2
+}
+
 /// <summary>Turns a batch of files a host picked into library rows, in the background.</summary>
 /// <remarks>Host-owned: the importer behind the console's Import button. A plugin does not drive it;
 /// a plugin adds file types to it with its manifest's <c>importFormats</c>, and a plugin that
@@ -31,7 +46,19 @@ public interface IMediaImportService
     /// <summary>Where the current run stands.</summary>
     ImportState State { get; }
 
-    /// <summary>Files the run will import, once those already in the library are set aside.</summary>
+    /// <summary>What the run is busy with; <see cref="ImportPhase.Finding"/> while idle.</summary>
+    ImportPhase Phase { get; }
+
+    /// <summary>Files the folder walk has listed so far; counts up while <see cref="Phase"/> is
+    /// <see cref="ImportPhase.Finding"/>.</summary>
+    int FoundCount { get; }
+
+    /// <summary>Files checked against the library so far, of everything found.</summary>
+    int CheckedCount { get; }
+
+    /// <summary>Files the run will import, once those already in the library are set aside; while
+    /// <see cref="Phase"/> is <see cref="ImportPhase.Checking"/>, every file found, as that is what
+    /// <see cref="CheckedCount"/> counts towards.</summary>
     int TotalCount { get; }
 
     /// <summary>Files made into rows so far in this run.</summary>
@@ -64,6 +91,13 @@ public interface IMediaImportService
     /// set aside. Watch <see cref="State"/> or the announcements for the outcome; a failure on one
     /// file is counted in <see cref="FailedCount"/>, never thrown.</remarks>
     Task StartAsync(IEnumerable<string> filePaths);
+
+    /// <summary>Starts an import of every supported file at any depth below <paramref name="folders"/>,
+    /// plus <paramref name="filePaths"/>, and returns at once: the folder walk is the first phase of
+    /// the run, so it shows progress and Cancel stops it.</summary>
+    /// <remarks>A folder that cannot be read is skipped, counted and said once the walk ends; the
+    /// walk carries on past it. Otherwise as <see cref="StartAsync(IEnumerable{string})"/>.</remarks>
+    Task StartAsync(IReadOnlyList<string> folders, IEnumerable<string> filePaths);
 
     /// <summary>Asks the running import to stop; rows already made stay. Does nothing when idle.
     /// </summary>

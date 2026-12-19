@@ -52,7 +52,8 @@ public class MediaImportContentDedupTests : IDisposable
             EmptyRegistry(),
             Substitute.For<IFFmpegService>(),
             Substitute.For<IFlashService>(),
-            new MessageBroker(NullLogger<MessageBroker>.Instance));
+            new MessageBroker(NullLogger<MessageBroker>.Instance),
+            Substitute.For<IMediaFolderWalker>());
     }
 
     [Fact]

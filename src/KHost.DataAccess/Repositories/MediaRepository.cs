@@ -29,6 +29,11 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
     // on Linux would treat Song.mp4 and song.mp4 as the same file and silently drop one on import.
     private static readonly bool _caseSensitivePaths = OperatingSystem.IsLinux();
 
+    // EF Core 10 sends a list in Contains as one parameter per element, and SQLite refuses a statement
+    // with more than 32,766 variables ("too many SQL variables"): a folder of ten thousand songs asked
+    // about at once fails. A lookup goes in slices well under that.
+    private const int LookupSliceSize = 500;
+
     private static readonly IReadOnlyDictionary<string, Expression<Func<Media, object>>> _sortColumns =
         new Dictionary<string, Expression<Func<Media, object>>>
         {
@@ -59,11 +64,14 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
         // BINARY collation does, so the unique index on FilePath serves this query directly.
         if (_caseSensitivePaths)
         {
-            var lookup = wanted.ToList();
-            var exact = await context.Media
-                .Where(m => lookup.Contains(m.FilePath))
-                .Select(m => m.FilePath)
-                .ToListAsync();
+            var exact = new List<string>();
+            foreach (var slice in wanted.Chunk(LookupSliceSize))
+            {
+                exact.AddRange(await context.Media
+                    .Where(m => slice.Contains(m.FilePath))
+                    .Select(m => m.FilePath)
+                    .ToListAsync());
+            }
 
             return new HashSet<string>(exact, comparer);
         }
@@ -71,11 +79,14 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
         // Bundled SQLite (e_sqlite3, no ICU) folds ASCII only, so the case can't be folded in the
         // query. Each row keeps its path folded the way OrdinalIgnoreCase compares, written as it
         // saves, so an equality on that indexed column finds the same rows the comparer would.
-        var folded = wanted.Select(EntityFolding.FoldPath).Distinct().ToList();
-        var stored = await context.Media
-            .Where(m => folded.Contains(EF.Property<string>(m, EntityFolding.FilePathFolded)))
-            .Select(m => m.FilePath)
-            .ToListAsync();
+        var stored = new List<string>();
+        foreach (var slice in wanted.Select(EntityFolding.FoldPath).Distinct().Chunk(LookupSliceSize))
+        {
+            stored.AddRange(await context.Media
+                .Where(m => slice.Contains(EF.Property<string>(m, EntityFolding.FilePathFolded)))
+                .Select(m => m.FilePath)
+                .ToListAsync());
+        }
 
         return new HashSet<string>(stored.Where(wanted.Contains), comparer);
     }
@@ -100,9 +111,15 @@ internal class MediaRepository : BaseSearchableRepository<Media, MediaSearchOpti
 
         using var context = await ContextFactory.CreateDbContextAsync();
 
-        return await context.Media
-            .Where(m => m.FileSize != null && wanted.Contains(m.FileSize.Value))
-            .ToListAsync();
+        var rows = new List<Media>();
+        foreach (var slice in wanted.Chunk(LookupSliceSize))
+        {
+            rows.AddRange(await context.Media
+                .Where(m => m.FileSize != null && slice.Contains(m.FileSize.Value))
+                .ToListAsync());
+        }
+
+        return rows;
     }
 
     public async Task<IReadOnlyList<Media>> ReadManyAsync(IEnumerable<Guid> ids)
