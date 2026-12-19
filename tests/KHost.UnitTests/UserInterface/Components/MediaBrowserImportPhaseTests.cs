@@ -36,15 +36,17 @@ public class MediaBrowserImportPhaseTests : BunitContext
         Services.AddSingleton(reader);
     }
 
+    /// <summary>Files, not songs: the count takes in both halves of a karaoke pair, which become one
+    /// song only once paired.</summary>
     [Fact]
-    public void Finding_ShowsHowManySongsHaveBeenFound()
+    public void Finding_ShowsHowManyFilesHaveBeenFound()
     {
         _importService.Phase.Returns(ImportPhase.Finding);
         _importService.FoundCount.Returns(1234);
 
         var cut = RenderIdle();
 
-        Assert.Equal("Finding songs… 1234 found", ProgressText(cut));
+        Assert.Equal("Finding songs… 1234 files found", ProgressText(cut));
     }
 
     [Fact]
@@ -98,10 +100,14 @@ public class MediaBrowserImportPhaseTests : BunitContext
 
             var cut = Render<MediaBrowser>();
             cut.WaitForState(() => cut.FindAll(".kh-media-importer__loading").Count == 0);
-            cut.Find("button[title='Edit path']").Click();
-            cut.Find(".kh-media-importer__path-input").Input(root);
-            await cut.Find(".kh-media-importer__path-input").KeyDownAsync(
-                new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+            // Found and fired in one renderer turn, and waited for: the folder counts redraw meanwhile.
+            await cut.InvokeAsync(() => cut.Find("button[title='Edit path']")
+                .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
+            cut.WaitForElement(".kh-media-importer__path-input");
+            await cut.InvokeAsync(() => cut.Find(".kh-media-importer__path-input")
+                .InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = root }));
+            await cut.InvokeAsync(() => cut.Find(".kh-media-importer__path-input").KeyDownAsync(
+                new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" }));
             cut.WaitForAssertion(() => Assert.Contains("library", cut.Markup));
             await cut.InvokeAsync(() => cut.Find("tbody .kh-media-importer__check")
                 .ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
