@@ -118,6 +118,39 @@ public sealed class LyricSidecarTests : IDisposable
     public async Task ReadAsync_AMissingFile_GivesNull()
         => Assert.Null(await LyricSidecar.ReadAsync(Path.Combine(_dir.FullName, "gone.lrc"), cancellationToken: TestContext.Current.CancellationToken));
 
+    // A link whose file was deleted looks present until it is opened: the same as a file that goes
+    // between the size check and the read.
+    [Fact]
+    public async Task ReadAsync_AFileGoneByTheTimeItIsRead_GivesNull()
+    {
+        if (OperatingSystem.IsWindows()) return; // links need extra rights there
+
+        var link = Path.Combine(_dir.FullName, "Song.lrc");
+        File.CreateSymbolicLink(link, Path.Combine(_dir.FullName, "deleted.lrc"));
+        Assert.True(new FileInfo(link).Exists);
+
+        Assert.Null(await LyricSidecar.ReadAsync(link, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    // As documented: there but not readable is not "missing", so the host's log can say why.
+    [Fact]
+    public async Task ReadAsync_AnUnreadableFile_Throws()
+    {
+        if (OperatingSystem.IsWindows()) return; // Unix file modes only
+
+        var path = Touch("Song.lrc", "[00:01.00]Words");
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        try
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => LyricSidecar.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
     [Fact]
     public async Task ReadAsync_AFileOverTheLimit_GivesNull()
     {

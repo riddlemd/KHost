@@ -51,17 +51,24 @@ public static class LyricSidecar
         return Beside(mediaPath, caseSensitiveDisk, [MediaFormats.KaraokeGraphicsExtension]) is null ? found : null;
     }
 
-    /// <summary>Reads <paramref name="path"/> whole, or null when it is empty, missing or larger than
-    /// <paramref name="largestBytes"/>.</summary>
+    /// <summary>Reads <paramref name="path"/> whole, or null when it is empty, missing (gone by the
+    /// time it is read included) or larger than <paramref name="largestBytes"/>.</summary>
+    /// <param name="path">The lyrics file, usually what <see cref="Find(string, IReadOnlyList{string})"/> gave.</param>
+    /// <param name="largestBytes">The largest file read.</param>
+    /// <param name="cancellationToken">Stops the read.</param>
     /// <remarks>The size is checked before anything is read, so a stray large file never lands in
     /// memory. Turn the bytes into text with <see cref="LyricText.Decode"/>, or hand them to a parser
     /// that reads its own declared encoding (XML).</remarks>
+    /// <exception cref="UnauthorizedAccessException">The file is there but may not be read.</exception>
+    /// <exception cref="IOException">The file is there but could not be read now, for example while
+    /// another program holds it open on Windows.</exception>
     public static async Task<byte[]?> ReadAsync(string path, long largestBytes = DefaultLargestBytes, CancellationToken cancellationToken = default)
     {
         var info = new FileInfo(path);
         if (!info.Exists || info.Length == 0 || info.Length > largestBytes) return null;
 
-        return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        try { return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
     private static string? Beside(string mediaPath, bool caseSensitiveDisk, IReadOnlyList<string> extensions)
