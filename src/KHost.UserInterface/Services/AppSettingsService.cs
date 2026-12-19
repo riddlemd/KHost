@@ -7,7 +7,6 @@ using KHost.Domain.Services.BreakMusic;
 using KHost.Domain.Services.FFmpeg;
 using KHost.Domain.Services.VideoEncoding;
 using Microsoft.Extensions.Primitives;
-using KHost.Common.Media;
 using KHost.Common.Storage;
 using AdOptions = KHost.Domain.Services.Ads.AdService.ServiceOptions;
 using MixerHelpOptions = KHost.Domain.Services.MixerHelp.MixerHelpService.ServiceOptions;
