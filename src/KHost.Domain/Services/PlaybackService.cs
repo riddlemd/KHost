@@ -558,10 +558,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// main channel and the bed until the next button press.</remarks>
     private async Task AbandonAdAsync(Ending ending)
     {
-        // An ad this one replaced is still on the display; the card cannot come back over it. Never
-        // a singer's song: an ad's failure is the ad's alone.
-        if (CurrentPerformance is null)
-            await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
+        // An ad this one replaced is still on the display; the card cannot come back over it. No
+        // song is loaded here: an ad starts only with none (AcceptsAd, in turn).
+        await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
 
         await EndedAsync(ending);
 
