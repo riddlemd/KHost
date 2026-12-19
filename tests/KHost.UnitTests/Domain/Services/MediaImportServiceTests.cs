@@ -186,12 +186,15 @@ public class MediaImportServiceTests
     [Fact]
     public async Task StartAsync_WhileTheLastImportIsCancelling_StartsNothing()
     {
+        // Held in the save, which a cancel cannot interrupt: the run stays Cancelling until it returns.
         var tcs = new TaskCompletionSource<Media>();
-        _parser.LoadAndParseAsync(Arg.Any<string>(), Arg.Any<MediaType>()).Returns(_ => tcs.Task);
+        _parser.LoadAndParseAsync(Arg.Any<string>(), Arg.Any<MediaType>())
+            .Returns(new Media { FilePath = "/a.mp4", Title = "A" });
+        _repository.CreateAsync(Arg.Any<Media>()).Returns(_ => tcs.Task);
 
         await _service.StartAsync(["/a.mp4"]);
         var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_parser.ReceivedCalls().All(call => call.GetMethodInfo().Name != nameof(IMediaFileParsingService.LoadAndParseAsync))
+        while (_repository.ReceivedCalls().All(call => call.GetMethodInfo().Name != nameof(IMediaRepository.CreateAsync))
                && DateTime.UtcNow < deadline)
             await Task.Delay(10);
         _service.Cancel();

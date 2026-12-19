@@ -29,6 +29,15 @@ public class MediaImportService : BaseService, IMediaImportService
 
     private static readonly TimeSpan ProgressThrottle = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>Files checked against the library (and then imported) per round: small enough that the
+    /// first rows appear within seconds on a slow drive, large enough that the library is asked once per
+    /// hundred files rather than once per file.</summary>
+    private const int CheckBatchSize = 100;
+
+    /// <summary>A single file that has not answered in this long is given up on and counted failed: a
+    /// stalled network read would otherwise hold the whole run.</summary>
+    private static readonly TimeSpan FileTimeout = TimeSpan.FromMinutes(1);
+
     private readonly IMediaFileParsingService _parser;
     private readonly IMessageBroker _broker;
     private readonly IMediaFolderWalker _walker;
@@ -253,15 +262,16 @@ public class MediaImportService : BaseService, IMediaImportService
                 return;
             }
 
-            var media = await _parser.LoadAndParseAsync(candidate.Path, type);
+            var media = await _parser.LoadAndParseAsync(candidate.Path, type).WaitAsync(FileTimeout, _time, ct);
 
             media.FileSize = candidate.Size;
             media.SampledHash = candidate.SampledHash
-                ?? await _fingerprints.ComputeSampledHashAsync(candidate.Path, ct);
+                ?? await _fingerprints.ComputeSampledHashAsync(candidate.Path, ct).WaitAsync(FileTimeout, _time, ct);
             media.ContentHash = candidate.ContentHash;
 
             // The repository, not IMediaService: its create announces MediaLibraryChanged per row, and
             // every library panel re-reads on each, so a bulk import announces on the throttle instead.
+            // Saved here, file by file: a cancel or a failure later in the run loses nothing already made.
             await _repository.CreateAsync(media);
             _libraryChangedUnannounced = true;
             ImportedCount++;
@@ -291,10 +301,8 @@ public class MediaImportService : BaseService, IMediaImportService
         try
         {
             var paths = await FindAsync(folders, chosen, ct);
-            TotalCount = paths.Count;
-            Phase = ImportPhase.Checking;
-            var toImport = await FilterNewPathsAsync(paths, activity, ct);
-            await ImportBatchAsync(toImport, ct);
+            activity.SetTag("total_files", paths.Count);
+            await CheckAndImportAsync(paths, ct);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -360,42 +368,88 @@ public class MediaImportService : BaseService, IMediaImportService
         return await Task.Run(() => WithoutPairedAudio(paths).ToList()).WaitAsync(ct);
     }
 
-    private async Task<List<ImportCandidate>> FilterNewPathsAsync(
-        List<string> paths, IAnalyticsActivity activity, CancellationToken ct)
+    /// <summary>The second and third phases, a batch at a time: each batch is checked against the library and
+    /// then imported before the next is looked at, so the counter moves from the first batch and a cancel
+    /// or failure keeps every row made so far.</summary>
+    private async Task CheckAndImportAsync(List<string> paths, CancellationToken ct)
     {
-        var existing = await _repository.GetExistingFilePathsAsync(paths);
-        var unseen = paths.Where(p => !existing.Contains(p)).ToList();
-
-        var toImport = await FilterKnownContentAsync(unseen, ct);
-        var skippedCount = paths.Count - toImport.Count;
-
-        if (skippedCount > 0)
-            _analytics.RecordImportFilesProcessed(skippedCount, "skipped");
-
-        activity.SetTag("total_files", paths.Count);
-        TotalCount = toImport.Count;
+        TotalCount = paths.Count;
+        CheckedCount = 0;
+        Phase = ImportPhase.Checking;
         _broker.Announce(new MediaImportChanged());
 
-        return toImport;
+        await MeasureUnsizedLibraryRowsAsync(ct);
+
+        var known = new KnownContent();
+        var skipped = 0;
+
+        foreach (var batch in paths.Chunk(CheckBatchSize))
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var toImport = await CheckBatchAsync(batch, known, ct);
+
+            var setAside = batch.Length - toImport.Count;
+            if (setAside > 0)
+            {
+                skipped += setAside;
+                _analytics.RecordImportFilesProcessed(setAside, "skipped");
+            }
+
+            CheckedCount += batch.Length;
+
+            // Until something is to be imported the total stays what is being checked, so "300 / 10000"
+            // does not shrink under the reader; after that it is what will be imported.
+            if (toImport.Count > 0)
+                Phase = ImportPhase.Importing;
+            if (Phase == ImportPhase.Importing)
+                TotalCount = paths.Count - skipped;
+            AnnounceThrottled();
+
+            await ImportBatchAsync(toImport, ct);
+        }
+    }
+
+    /// <summary>Sets aside the files the library already holds. A failure here is never a reason to stop: the
+    /// files it could not judge go on to the import, which reports each one's real failure.</summary>
+    private async Task<List<ImportCandidate>> CheckBatchAsync(string[] batch, KnownContent known, CancellationToken ct)
+    {
+        IReadOnlyCollection<string> unseen = batch;
+        try
+        {
+            var existing = await _repository.GetExistingFilePathsAsync(batch);
+            unseen = [.. batch.Where(p => !existing.Contains(p))];
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Could not check {Count} files against the library by path; importing them unchecked", batch.Length);
+        }
+
+        try
+        {
+            return await FilterKnownContentAsync(unseen, known, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Could not check {Count} files against the library by content; importing them unchecked", unseen.Count);
+            return [.. unseen.Select(path => new ImportCandidate(path, null, null, null))];
+        }
     }
 
     /// <summary>Drops files already in the library; a size collision pays for a sampled hash.</summary>
-    private async Task<List<ImportCandidate>> FilterKnownContentAsync(List<string> paths, CancellationToken ct)
+    private async Task<List<ImportCandidate>> FilterKnownContentAsync(
+        IReadOnlyCollection<string> paths, KnownContent known, CancellationToken ct)
     {
-        await MeasureUnsizedLibraryRowsAsync(ct);
+        // A stat on a network drive can sit for minutes on a dropped share: it runs off this thread and is
+        // abandoned on cancel.
+        var sizes = await Task.Run(() => MeasureSizes(paths, ct)).WaitAsync(ct);
 
-        var sizes = new Dictionary<string, long>();
-        foreach (var path in paths)
+        // Only sizes this run has not met yet: the rest are already in the buckets, along with the files
+        // accepted from earlier batches, so identical files in different batches still meet.
+        var unmet = sizes.Values.Distinct().Where(known.LoadedSizes.Add).ToList();
+        foreach (var row in await _repository.GetByFileSizesAsync(unmet))
         {
-            var size = _fingerprints.TryGetSize(path);
-            if (size is not null)
-                sizes[path] = size.Value;
-        }
-
-        var buckets = new Dictionary<long, List<Fingerprint>>();
-        foreach (var row in await _repository.GetByFileSizesAsync(sizes.Values))
-        {
-            BucketFor(buckets, row.FileSize!.Value).Add(
+            BucketFor(known.Buckets, row.FileSize!.Value).Add(
                 new Fingerprint(row.FilePath, row) { Sampled = row.SampledHash, Full = row.ContentHash });
         }
 
@@ -415,10 +469,10 @@ public class MediaImportService : BaseService, IMediaImportService
 
             // The incoming file joins its own bucket once accepted, so two identical files inside
             // one selection dedup against each other and not just against the library.
-            var bucket = BucketFor(buckets, size);
+            var bucket = BucketFor(known.Buckets, size);
             var incoming = new Fingerprint(path, Row: null);
 
-            if (await MatchesKnownContentAsync(incoming, bucket, updatedRows, ct))
+            if (await MatchesKnownContentAsync(incoming, bucket, updatedRows, ct).WaitAsync(ct))
                 continue;
 
             bucket.Add(incoming);
@@ -428,6 +482,28 @@ public class MediaImportService : BaseService, IMediaImportService
         await _repository.UpdateFingerprintsAsync(updatedRows);
 
         return accepted;
+    }
+
+    private Dictionary<string, long> MeasureSizes(IEnumerable<string> paths, CancellationToken ct)
+    {
+        var sizes = new Dictionary<string, long>();
+        foreach (var path in paths)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            try
+            {
+                if (_fingerprints.TryGetSize(path) is { } size)
+                    sizes[path] = size;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Left out like any unreadable file: the import reports it.
+                Logger.LogDebug(ex, "Could not measure {FilePath}", path);
+            }
+        }
+
+        return sizes;
     }
 
     private async Task<bool> MatchesKnownContentAsync(
@@ -503,28 +579,35 @@ public class MediaImportService : BaseService, IMediaImportService
     /// <summary>Gives pre-dedup rows a size to match on; a missing file is left alone, not marked.</summary>
     private async Task MeasureUnsizedLibraryRowsAsync(CancellationToken ct)
     {
-        var unsized = await _repository.GetWithoutFileSizeAsync();
-        if (unsized.Count == 0)
-            return;
-
-        var measured = new List<Media>(unsized.Count);
-        foreach (var row in unsized)
+        try
         {
-            ct.ThrowIfCancellationRequested();
+            var unsized = await _repository.GetWithoutFileSizeAsync();
+            if (unsized.Count == 0)
+                return;
 
-            var size = _fingerprints.TryGetSize(row.FilePath);
-            if (size is null)
-                continue;
+            var sizes = await Task.Run(() => MeasureSizes(unsized.Select(row => row.FilePath), ct)).WaitAsync(ct);
 
-            row.FileSize = size;
-            measured.Add(row);
+            var measured = new List<Media>(unsized.Count);
+            foreach (var row in unsized)
+            {
+                if (!sizes.TryGetValue(row.FilePath, out var size))
+                    continue;
+
+                row.FileSize = size;
+                measured.Add(row);
+            }
+
+            if (measured.Count == 0)
+                return;
+
+            await _repository.UpdateFingerprintsAsync(measured);
+            Logger.LogInformation("Measured {Count} library file(s) that predate content dedup", measured.Count);
         }
-
-        if (measured.Count == 0)
-            return;
-
-        await _repository.UpdateFingerprintsAsync(measured);
-        Logger.LogInformation("Measured {Count} library file(s) that predate content dedup", measured.Count);
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Those rows only lose a size to match on; the import is not worth stopping for them.
+            Logger.LogWarning(ex, "Could not measure the library files that predate content dedup");
+        }
     }
 
     private static List<Fingerprint> BucketFor(Dictionary<long, List<Fingerprint>> buckets, long size)
@@ -535,7 +618,7 @@ public class MediaImportService : BaseService, IMediaImportService
         return bucket;
     }
 
-    private async Task ImportBatchAsync(List<ImportCandidate> toImport, CancellationToken ct)
+    private async Task ImportBatchAsync(IReadOnlyList<ImportCandidate> toImport, CancellationToken ct)
     {
         foreach (var candidate in toImport)
         {
@@ -549,6 +632,14 @@ public class MediaImportService : BaseService, IMediaImportService
 
             AnnounceThrottled();
         }
+    }
+
+    /// <summary>What a run has met so far, by size, so every batch compares against the library and against
+    /// the files accepted before it.</summary>
+    private sealed class KnownContent
+    {
+        public Dictionary<long, List<Fingerprint>> Buckets { get; } = [];
+        public HashSet<long> LoadedSizes { get; } = [];
     }
 
     private sealed record ImportCandidate(string Path, long? Size, string? SampledHash, string? ContentHash);
