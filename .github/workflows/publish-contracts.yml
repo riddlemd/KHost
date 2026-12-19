@@ -4,6 +4,7 @@
 #   Release: push a tag contracts-v<version>, e.g. contracts-v1.6.0. The version must equal <ContractsVersion> in
 #            Directory.Build.props, which is what the packages carry; the run refuses a tag that disagrees.
 #   Dry run: Actions > Publish contracts > Run workflow with "push" off; the packages are kept as run artifacts.
+#   Re-push: Run workflow from the contracts-v tag with "push" on. A manual run from a branch never publishes.
 # Publish alongside the KHost release that ships the same ContractsVersion: a plugin built on a version runs only
 # on a host that has it. A pushed version can be unlisted but never replaced, so dry-run first.
 # Needs the repository secret NUGET_USER: the nuget.org profile name that owns the policy (MiDri), not an email.
@@ -15,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       push:
-        description: Push to nuget.org (off builds, tests and packs only)
+        description: Push to nuget.org; only from a contracts-v tag, picked under "Use workflow from" (off builds, tests and packs only)
         type: boolean
         default: false
 
@@ -89,7 +90,9 @@ jobs:
 
   push:
     needs: pack
-    if: github.ref_type == 'tag' || inputs.push
+    # A tag push always publishes; a manual run only with "push" on and only from a tag, so the
+    # version check in pack has run. A dry run on the tag, or any run from a branch, publishes nothing.
+    if: github.event_name == 'push' || (inputs.push && github.ref_type == 'tag')
     runs-on: ubuntu-latest
     permissions:
       id-token: write
