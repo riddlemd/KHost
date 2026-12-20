@@ -94,6 +94,41 @@ public class MediaImportFolderPhaseTests
         Assert.Equal(3, _service.ImportedCount);
     }
 
+    /// <summary>A file picked inside a folder that is picked too is one file, imported once.</summary>
+    [Fact]
+    public async Task StartAsync_AFileChosenInsideAChosenFolder_IsImportedOnce()
+    {
+        _walker.WalkAsync(default!, default!, default!, default)
+            .ReturnsForAnyArgs(new MediaFolderWalk(["/lib/a.mp4"], 0));
+
+        await _service.StartAsync(["/lib"], ["/lib/a.mp4"]);
+        await EventuallyAsync(() => _service.State == ImportState.Idle);
+
+        Assert.Equal(1, _service.ImportedCount);
+        await _parser.Received(1).LoadAndParseAsync("/lib/a.mp4", Arg.Any<MediaType>());
+    }
+
+    /// <summary>The walk runs after StartAsync returns, so it works from its own copy of the folders: a
+    /// caller that changes its list afterwards changes nothing.</summary>
+    [Fact]
+    public async Task StartAsync_Folders_ACallerChangingItsListAfterwards_ChangesNothing()
+    {
+        IReadOnlyList<string>? walked = null;
+        _walker.WalkAsync(default!, default!, default!, default)
+            .ReturnsForAnyArgs(call =>
+            {
+                walked = call.ArgAt<IReadOnlyList<string>>(0);
+                return new MediaFolderWalk([], 0);
+            });
+        var folders = new List<string> { "/lib" };
+
+        await _service.StartAsync(folders, []);
+        folders.Clear();
+        await EventuallyAsync(() => _service.State == ImportState.Idle);
+
+        Assert.Equal(["/lib"], walked!);
+    }
+
     [Fact]
     public async Task StartAsync_Folders_OnlyLooksForWhatTheImporterAccepts()
     {

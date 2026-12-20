@@ -19,7 +19,7 @@ namespace KHost.Domain.Services;
 /// <remarks>The playhead is <see cref="PlaybackClock"/>'s, key/tempo/mix is
 /// <see cref="LiveSoundController"/>'s, an ad's extras are <see cref="AdChannels"/>', and the way
 /// out to the display is <see cref="DisplayLink"/>'s; this decides when each is used.</remarks>
-public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost, ISongVolumeControl, ICurrentAd
+public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost, ISongVolumeControl, ICurrentAd, ISongLoading
 {
     public sealed class ServiceOptions
     {
@@ -94,6 +94,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     // at once rather than queued behind the load: the load is about to put up a song no ad may cut
     // short, and waiting would hold the ad service's start (and the ad button) behind the whole load.
     private int _loadsPending;
+
+    // True for an ad's whole start. IsPlayingAd alone has a hole while one ad replaces another: the
+    // first is cut before the second is up, and a Stop let through there ended the second mid-start.
+    private volatile bool _adStarting;
 
     // Interlocked only. Moves each time a song's load takes the main channel, so an end begun before
     // it can tell that what is up now is not what it is ending.
@@ -217,6 +221,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     /// <summary>Whether the main channel is carrying an ad rather than a singer's song.</summary>
     public bool IsPlayingAd => _ads.IsPlaying;
+
+    public bool SongIsLoading => Volatile.Read(ref _loadsPending) > 0;
 
     /// <inheritdoc />
     string? ICurrentAd.Title => _ads.Current is { } ad ? (ad.Visual ?? ad.Audio)?.Title : null;
@@ -552,10 +558,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// main channel and the bed until the next button press.</remarks>
     private async Task AbandonAdAsync(Ending ending)
     {
-        // An ad this one replaced is still on the display; the card cannot come back over it. Never
-        // a singer's song: an ad's failure is the ad's alone.
-        if (CurrentPerformance is null)
-            await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
+        // An ad this one replaced is still on the display; the card cannot come back over it. No
+        // song is loaded here: an ad starts only with none (AcceptsAd, in turn).
+        await _link.SendAsync(display => display.StopAsync(TimeSpan.Zero));
 
         await EndedAsync(ending);
 
@@ -614,7 +619,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             if (!AcceptsAd(ad))
                 return false;
 
-            return await PlayAdInTurnAsync(ad);
+            _adStarting = true;
+            try
+            {
+                return await PlayAdInTurnAsync(ad);
+            }
+            finally
+            {
+                _adStarting = false;
+            }
         }
         finally
         {
@@ -636,7 +649,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (!_ads.Accepts(ad, performanceLoaded: CurrentPerformance is not null))
             return false;
 
-        if (Volatile.Read(ref _loadsPending) > 0)
+        if (SongIsLoading)
         {
             Logger.LogWarning("Ad refused: a song is loading");
             return false;
@@ -1041,10 +1054,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (State == PlaybackState.Stopping)
             return;
 
-        // An ad still starting (its voiceover or video opening) is left to its start, which has an
-        // end of its own for every outcome; stopped from here, the start carried on into an ad that
-        // nothing would ever end. The console offers Stop on an ad only once it is playing.
-        if (IsPlayingAd && State == PlaybackState.Stopped)
+        // An ad still starting (cutting the ad it replaces, or its voiceover or video opening) is left
+        // to its start, which has an end of its own for every outcome; stopped from here, the start
+        // carried on into an ad that nothing would ever end. During a replace the console still shows
+        // the first ad's Stop.
+        if ((IsPlayingAd || _adStarting) && State == PlaybackState.Stopped)
             return;
 
         // Screens can only fade while frames are flowing, so a paused stop is instant on the

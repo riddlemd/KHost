@@ -3,6 +3,7 @@ using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Messaging;
+using KHost.Domain.Services.Playback;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Services;
@@ -159,6 +160,26 @@ public class BreakMusicBarTests : BunitContext
 
         _flash.Received(1).Show(
             Arg.Is<string>(message => message.Contains("playlist", StringComparison.OrdinalIgnoreCase)),
+            FlashType.Warning);
+    }
+
+    /// <summary>A song on its way up refuses the ad before anything is picked, so the playlist is
+    /// not what stopped it.</summary>
+    [Fact]
+    public void PlayAd_RefusedWhileASongLoads_SaysASongIsLoading()
+    {
+        var loading = Substitute.For<IPlaybackService, ISongLoading>();
+        loading.HasConnectedScreenAsync().Returns(Task.FromResult(true));
+        ((ISongLoading)loading).SongIsLoading.Returns(true);
+        Services.AddSingleton(loading);
+        _ads.IsConfigured.Returns(true);
+        _ads.PlayNowAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(false));
+
+        Render().Find("[title='Play an ad now']").Click();
+
+        _flash.Received(1).Show(
+            Arg.Is<string>(message => message.Contains("a song is loading", StringComparison.OrdinalIgnoreCase)
+                && !message.Contains("playlist", StringComparison.OrdinalIgnoreCase)),
             FlashType.Warning);
     }
 

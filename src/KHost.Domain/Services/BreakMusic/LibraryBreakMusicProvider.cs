@@ -322,8 +322,8 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlay
         }
 
         // Set once the playing track's stream is closed for the next one: from then on, nothing
-        // opening means the bed has stopped.
-        var closedPlaying = false;
+        // opening means the bed has stopped. A yielded bed closed its stream already.
+        var closedPlaying = _yielded;
 
         // The pool picks by entry, not status, so one Broken or NotDownloaded row, or one file that
         // will not open, would otherwise end the bed the first time the rotation reached it. One
@@ -408,6 +408,7 @@ public class LibraryBreakMusicProvider : BaseService, IBreakMusicProvider, IPlay
     {
         await SendToDisplaysAsync(display => display.StopBackgroundAsync());
 
+        _yielded = false;
         _currentTrack = null;
 
         await PublishTrackChangedAsync();

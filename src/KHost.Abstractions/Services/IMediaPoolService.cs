@@ -7,6 +7,12 @@ namespace KHost.Abstractions.Services;
 /// <remarks>Host-owned; a plugin may take it to read or pick from a playlist and has nothing to
 /// implement. A host singleton, callable from any thread. Every create, update, delete and entry
 /// replacement announces <see cref="KHost.Abstractions.Messaging.Messages.MediaPoolsChanged"/>.
+/// <para>The inherited <c>UpdateAsync</c> writes the pool's own fields only: it keeps the stored
+/// <see cref="MediaPool.VenueId"/> and ignores <see cref="MediaPool.Entries"/> (save those with
+/// <see cref="ReplaceEntriesAsync"/>). The inherited <c>DeleteAsync</c> throws
+/// <see cref="KHost.Abstractions.Exceptions.KHostException"/> with reference code
+/// <c>KH-PLAYLIST-IN-USE</c> while another playlist contains this one, and deletes nothing then;
+/// otherwise it also clears the pool from the venues and hosts' picks that named it.</para>
 /// </remarks>
 public interface IMediaPoolService : IRepositoryService<MediaPool>
 {

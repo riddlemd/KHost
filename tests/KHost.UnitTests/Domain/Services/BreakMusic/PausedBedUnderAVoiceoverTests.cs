@@ -211,6 +211,29 @@ public class PausedBedUnderAVoiceoverTests : IDisposable
         Assert.IsType<PlayBackgroundCommand>(Sent().Last());
     }
 
+    /// <summary>Skip on the paused bed after the voiceover took its element, with nothing left in the
+    /// playlist that opens: the bed ends Stopped with no track, never Playing over silence under the
+    /// title it was paused on.</summary>
+    [Fact]
+    public async Task APausedBed_SkippedAfterTheAdWithNothingThatOpens_EndsStopped()
+    {
+        await PausedBedAsync();
+        await AVoiceoverAdAsync(voiceoverRunsOut: true);
+        foreach (var track in _tracks)
+            _media.ReadAsync(track.Id).Returns(Task.FromResult<Media?>(null));
+
+        await _service.SkipAsync();
+
+        // The provider's track change is adopted off the skip's own turn.
+        var until = DateTime.UtcNow.AddSeconds(3);
+        while (_service.State != BreakMusicState.Stopped && DateTime.UtcNow < until)
+            await Task.Delay(10);
+
+        Assert.Equal(BreakMusicState.Stopped, _service.State);
+        Assert.Null(_service.CurrentTrack);
+        Assert.Single(Loads());
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -18,7 +18,6 @@ public partial class WizardStepPlaceholderImage
 
     private Guid? _mediaId;
     private ImageScaling? _scaling;
-    private bool _isMoving;
 
     protected override void OnInitialized()
     {
@@ -26,20 +25,6 @@ public partial class WizardStepPlaceholderImage
         _scaling = Scaling;
     }
 
-    private async Task OnNextAsync()
-    {
-        // A double click reaches the server before the redraw; the second must not skip a step.
-        if (_isMoving) return;
-        _isMoving = true;
-
-        try
-        {
-            // A scaling with no image to scale would only surprise the venue if it later gets one.
-            await OnComplete.InvokeAsync((_mediaId, _mediaId is null ? null : _scaling));
-        }
-        finally
-        {
-            _isMoving = false;
-        }
-    }
+    // A scaling with no image to scale would only surprise the venue if it later gets one.
+    private Task OnNextAsync() => OnComplete.InvokeAsync((_mediaId, _mediaId is null ? null : _scaling));
 }

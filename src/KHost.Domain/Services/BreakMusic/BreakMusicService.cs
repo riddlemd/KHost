@@ -254,15 +254,18 @@ public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBack
 
     private async Task SuspendCoreAsync(bool backgroundChannelWanted, CancellationToken cancellationToken)
     {
+        // Read once: a provider switch on another thread must not split the checks below.
+        var provider = _activeProvider;
+
         // A bed on the channel the newcomer loads into can't be kept playing silent: the channel
         // keeps its mute for the next source, so the newcomer would play at nothing.
-        var mustStop = backgroundChannelWanted && _activeProvider is IPlaysOnTheBackgroundChannel;
+        var mustStop = backgroundChannelWanted && provider is IPlaysOnTheBackgroundChannel;
 
         // Before the provider check: whether anything is playing has no bearing on whether a
         // singer now has the room, and StartAsync has to refuse either way.
         _roomTaken = true;
 
-        if (_activeProvider is not { } provider)
+        if (provider is null)
             return;
 
         var outcome = await RunLockedAsync(async () =>
@@ -298,8 +301,8 @@ public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBack
             {
                 // But a paused bed on the voiceover's element cannot keep its place there: it lets
                 // go, stays Paused, and loads again when the host presses Play.
-                if (mustStop && State == BreakMusicState.Paused)
-                    await TryYieldWhilePausedAsync((IPlaysOnTheBackgroundChannel)provider, cancellationToken);
+                if (mustStop && State == BreakMusicState.Paused && provider is IPlaysOnTheBackgroundChannel channel)
+                    await TryYieldWhilePausedAsync(channel, cancellationToken);
 
                 return Suspension.None;
             }

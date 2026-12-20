@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using KHost.Common.Media;
 using KHost.Domain.Services.MediaPools;
+using KHost.Domain.Services.Playback;
 
 namespace KHost.Domain.Services.Ads;
 
@@ -279,9 +280,9 @@ public class AdService : BaseService, IAdService, IDisposable
     /// that will not open) does not cost the slot: the next line is tried, until every line of the
     /// playlist (nested ones included) has had its turn. A shuffled pick can hand back a line already
     /// tried, so that is not the end on its own; a fixed number of picks per line ends it whatever
-    /// the pick does. A refusal that is not about the line (a song loaded, no screen) is never
-    /// retried: every other line would be refused the same way, and the playlist would move on for
-    /// nothing.</remarks>
+    /// the pick does. A refusal that is not about the line (a song loaded or loading, no screen) is
+    /// never retried: every other line would be refused the same way, and the playlist would move on
+    /// for nothing.</remarks>
     private async Task<bool> PlayFromAsync(Venue venue, MediaPool pool)
     {
         var lines = await CountLinesAsync(venue, pool);
@@ -303,6 +304,13 @@ public class AdService : BaseService, IAdService, IDisposable
             if (_playback.CurrentPerformance is not null)
             {
                 Logger.LogInformation("No ad played: a song is loaded");
+                return false;
+            }
+
+            // Its twin: playback refuses for the whole load, and the load names its song only partway.
+            if (_playback is ISongLoading { SongIsLoading: true })
+            {
+                Logger.LogInformation("No ad played: a song is loading");
                 return false;
             }
 
@@ -399,6 +407,7 @@ public class AdService : BaseService, IAdService, IDisposable
     };
 
     /// <summary>Turns a playlist line into what reaches the room; null when nothing resolves.</summary>
+    /// <remarks>Test seam: production goes through <see cref="ResolveAsync"/>, which also checks what playback refuses.</remarks>
     internal async Task<AdPlayback?> ComposeAsync(MediaPoolEntry entry) => (await ComposeWithReasonAsync(entry)).Ad;
 
     /// <summary>The line composed and checked as playback will check it; else why it cannot play.</summary>
@@ -434,18 +443,22 @@ public class AdService : BaseService, IAdService, IDisposable
         if (audio?.Duration is { } clip && audioStart >= clip)
             return (null, $"its sound starts at {audioStart}, past the end of '{audio.Title}' ({clip})");
 
-        var duration = entry.Duration ?? ResolveDuration(visual, audio, audioStart);
+        // A zero on the line is no length at all, as playback reads it.
+        var duration = entry.Duration is { } own && own > TimeSpan.Zero ? own : ResolveDuration(visual, audio, audioStart);
 
-        if (duration is not { } length || length <= TimeSpan.Zero)
-            return (null, "it has no length to run for");
-
-        return (new AdPlayback
+        var ad = new AdPlayback
         {
             Visual = visual,
             Audio = audio,
             AudioStart = audioStart,
-            Duration = length,
-        }, null);
+            Duration = duration ?? TimeSpan.Zero,
+        };
+
+        // Playback's own rule, so a line passed over here is exactly one playback would refuse.
+        if (AdChannels.RunsFor(ad) <= TimeSpan.Zero)
+            return (null, "it has no length to run for");
+
+        return (ad, null);
     }
 
     /// <summary>What the entry runs for when unset: video for itself, still with voice for clip.</summary>

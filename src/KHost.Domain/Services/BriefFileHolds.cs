@@ -7,7 +7,8 @@ namespace KHost.Domain.Services;
 /// venue PC something usually does for a fraction of a second after a file is written: Defender
 /// scanning it, the search indexer, a backup client. The refusal is an <see cref="IOException"/>
 /// (a sharing violation) or an <see cref="UnauthorizedAccessException"/>, and it clears on its
-/// own. macOS and Linux let a held file be renamed or unlinked, so there the first try succeeds.</para>
+/// own. macOS and Linux let a held file be renamed or unlinked, so a refusal there is no hold and is
+/// thrown at once.</para>
 /// <para>A missing file or folder is not a hold and is thrown at once: waiting will not bring it
 /// back. After the last try the refusal is thrown as it came, for the caller's own handling.</para>
 /// </remarks>
@@ -59,8 +60,13 @@ public static class BriefFileHolds
         }
     }
 
+    /// <summary>Set by a test to have refusals judged as on Windows, wherever it runs; async-local, so
+    /// it reaches only the code that test calls.</summary>
+    internal static readonly AsyncLocal<bool> AsOnWindows = new();
+
     /// <summary>Whether a refusal could be a brief hold, rather than a path that is not there.</summary>
     internal static bool IsHold(Exception ex)
-        => ex is UnauthorizedAccessException
-           || ex is IOException and not FileNotFoundException and not DirectoryNotFoundException and not PathTooLongException;
+        => (OperatingSystem.IsWindows() || AsOnWindows.Value)
+           && (ex is UnauthorizedAccessException
+               || ex is IOException and not FileNotFoundException and not DirectoryNotFoundException and not PathTooLongException);
 }

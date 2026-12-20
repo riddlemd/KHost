@@ -10,6 +10,10 @@
 // out per syllable with fillText. Kerning across a syllable boundary is therefore the browser's
 // rather than HarfBuzz's, and a script needing joins or reordering will not match.
 
+/// The frame a timing with no size of its own is laid out in, in its units. The burn-in painter
+/// (TimedLyricsPainter) falls back to the same. Every screen script shares it.
+const DEFAULT_FRAME = Object.freeze({ width: 640, height: 360 });
+
 /// A rounded rectangle as the current path of `ctx`, with corners of radius `r` as given: a caller
 /// whose box may be smaller than two corners clamps `r` itself. The lyric bars draw with it too.
 function canvasRoundedRect(ctx, x, y, w, h, r) {
@@ -305,7 +309,7 @@ function createLyricsOverlay(canvas, clock) {
         if (line.alignment === ALIGN_CENTER || line.alignment === ALIGN_END) {
             const bounds = lyrics.bounds || {};
             const frameLeft = bounds.x || 0;
-            const frameRight = frameLeft + (bounds.width || 640);
+            const frameRight = frameLeft + (bounds.width || DEFAULT_FRAME.width);
             from = rtl ? Math.min(from, frameRight) : Math.max(from, frameLeft);
         }
 
@@ -437,8 +441,8 @@ function createLyricsOverlay(canvas, clock) {
         // Fit the whole logical page, not just its height: a screen is whatever shape the room
         // bought, and scaling by height on a narrow one runs the words off the side.
         const bounds = (lyrics && lyrics.bounds) || null;
-        const logicalW = (bounds && bounds.width) || 640;
-        const logicalH = (bounds && bounds.height) || 360;
+        const logicalW = (bounds && bounds.width) || DEFAULT_FRAME.width;
+        const logicalH = (bounds && bounds.height) || DEFAULT_FRAME.height;
         scale = Math.min(canvas.width / logicalW, canvas.height / logicalH);
 
         // Centred in whatever is left over, so the words sit in the middle of the picture.

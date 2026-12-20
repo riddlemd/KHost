@@ -270,6 +270,56 @@ public class MediaImportBatchTests
         Assert.Equal(150, _service.ImportedCount);
     }
 
+    /// <summary>Saving the hashes worked out for library rows comes after every verdict is made; when
+    /// that save fails, the verdicts still stand, so copies of one song are not imported as new rows.</summary>
+    [Fact]
+    public async Task Import_AHashSaveThatFails_StillSetsAsideTheCopies()
+    {
+        // A library row of the same size and other content, so its hashes are worked out and saved.
+        _repository.GetByFileSizesAsync(Arg.Any<IEnumerable<long>>())
+            .Returns((IReadOnlyList<Media>)[new Media { FilePath = "/lib/other.mp4", Title = "Other", FileSize = 1234 }]);
+        _fingerprints.TryGetSize(Arg.Any<string>()).Returns(1234L);
+        _fingerprints.ComputeSampledHashAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<string>() == "/lib/other.mp4" ? "other" : "same");
+        _fingerprints.ComputeFullHashAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<string>() == "/lib/other.mp4" ? "other-full" : "same-full");
+        _repository.UpdateFingerprintsAsync(Arg.Any<IEnumerable<Media>>())
+            .Returns(_ => Task.FromException(new InvalidOperationException("database is locked")));
+
+        await _service.StartAsync(["/nas/copy-1.mp4", "/nas/copy-2.mp4", "/nas/copy-3.mp4"]);
+        await EventuallyAsync(() => _service.State == ImportState.Idle);
+
+        Assert.Equal(1, _service.ImportedCount);
+    }
+
+    /// <summary>A size whose library lookup failed is asked about again by the next batch, so a copy
+    /// of a library song there is still set aside.</summary>
+    [Fact]
+    public async Task Import_ASizeLookupThatFailsForOneBatch_IsAskedAgainByTheNext()
+    {
+        var all = Paths(Batch * 2);
+        var copy = all[Batch];
+        _fingerprints.TryGetSize(all[0]).Returns(777L);
+        _fingerprints.TryGetSize(copy).Returns(777L);
+        foreach (var path in (string[])[copy, "/lib/song.mp4"])
+        {
+            _fingerprints.ComputeSampledHashAsync(path, Arg.Any<CancellationToken>()).Returns("song");
+            _fingerprints.ComputeFullHashAsync(path, Arg.Any<CancellationToken>()).Returns("song-full");
+        }
+
+        var song = new Media { FilePath = "/lib/song.mp4", Title = "Song", FileSize = 777 };
+        _repository.GetByFileSizesAsync(Arg.Any<IEnumerable<long>>())
+            .Returns(
+                _ => throw new InvalidOperationException("database is locked"),
+                call => call.Arg<IEnumerable<long>>().Contains(777L) ? [song] : []);
+
+        await _service.StartAsync(all);
+        await EventuallyAsync(() => _service.State == ImportState.Idle);
+
+        Assert.Equal(Batch * 2 - 1, _service.ImportedCount);
+        await _parser.DidNotReceive().LoadAndParseAsync(copy, Arg.Any<MediaType>());
+    }
+
     private static List<string> Paths(int count)
         => [.. Enumerable.Range(0, count).Select(i => $"/nas/songs/song-{i:00000}.mp4")];
 

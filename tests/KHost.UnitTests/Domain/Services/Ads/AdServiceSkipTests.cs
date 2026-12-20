@@ -5,6 +5,7 @@ using KHost.DataAccess.Repositories;
 using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.MediaPools;
 using KHost.Domain.Services.Messaging;
+using KHost.Domain.Services.Playback;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -51,7 +52,7 @@ public class AdServiceSkipTests : IDisposable
     private readonly IMediaPoolRepository _repository = Substitute.For<IMediaPoolRepository>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
-    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService, ISongLoading>();
     private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly RecordingLogger _logger = new();
@@ -286,7 +287,85 @@ public class AdServiceSkipTests : IDisposable
         Assert.Equal(["A"], PlayedTitles());
     }
 
+    /// <summary>Playback refuses an ad while a song loads, as it does for a loaded one.</summary>
+    private void ASongLoadingUntil(Func<bool> loading)
+    {
+        ((ISongLoading)_playback).SongIsLoading.Returns(_ => loading());
+        var ready = _play;
+        _play = ad => loading() ? Task.FromResult(false) : ready(ad);
+    }
+
+    /// <summary>A press (or a gap) while a song is loading is refused before anything is chosen: in
+    /// order, the next press plays the line that was due, not the one after it.</summary>
+    [Fact]
+    public async Task PlayNowAsync_WhileASongIsLoading_InOrder_TheNextPressPlaysTheLineThatWasDue()
+    {
+        Line(Still("A").Id);
+        Line(Still("B").Id);
+        var loading = true;
+        ASongLoadingUntil(() => loading);
+
+        Assert.False(await _service.PlayNowAsync());
+        loading = false;
+        Assert.True(await _service.PlayNowAsync());
+
+        Assert.Equal(["A"], PlayedTitles());
+        Assert.Empty(SkippedLogs());
+    }
+
+    /// <summary>A video line of known length saved with a zero Duration (a plugin can save one) runs
+    /// to the video's own end, as playback would run it, rather than being passed over as having no length.</summary>
+    [Fact]
+    public async Task PlayNowAsync_AVideoLineWithAZeroDuration_PlaysForTheVideosOwnLength()
+    {
+        var video = Add(new Media { Id = Guid.NewGuid(), FilePath = "/media/V.mp4", Title = "V", Format = "MP4", Type = MediaType.Video, Status = MediaStatus.Ready, Duration = TimeSpan.FromSeconds(30) });
+        Line(video.Id, duration: TimeSpan.Zero);
+        Line(Still("Next").Id);
+
+        Assert.True(await _service.PlayNowAsync());
+
+        Assert.Equal(["V"], PlayedTitles());
+        Assert.Empty(SkippedLogs());
+        Assert.Equal(TimeSpan.FromSeconds(30), AdChannels.RunsFor(_played[0]));
+    }
+
+    /// <summary>The same line for a video whose length is unknown has nothing to run for: passed over.</summary>
+    [Fact]
+    public async Task PlayNowAsync_AVideoOfUnknownLengthWithAZeroDuration_IsPassedOver()
+    {
+        var video = Add(new Media { Id = Guid.NewGuid(), FilePath = "/media/V.mp4", Title = "V", Format = "MP4", Type = MediaType.Video, Status = MediaStatus.Ready });
+        Line(video.Id, duration: TimeSpan.Zero);
+        Line(Still("Next").Id);
+
+        Assert.True(await _service.PlayNowAsync());
+
+        Assert.Equal(["Next"], PlayedTitles());
+        Assert.Contains(SkippedLogs(), m => m.Contains("no length", StringComparison.Ordinal));
+    }
+
     // --- shuffled, as a new playlist is: the same line can come up twice running ---
+
+    /// <summary>A new playlist's own settings (Shuffle, no-repeat 3): a press refused while a song
+    /// loads leaves no line in the no-repeat window, so the line chance gives next is still free.</summary>
+    [Fact]
+    public async Task PlayNowAsync_WhileASongIsLoading_Shuffled_LeavesTheNoRepeatWindowAlone()
+    {
+        var fresh = new MediaPool { Name = "New playlist" };
+        _pool.SelectionMode = fresh.SelectionMode;
+        _pool.NoRepeatCount = fresh.NoRepeatCount;
+        Line(Still("A").Id);
+        Line(Still("B").Id);
+        _random.Rule = _ => 0;   // the first line still free
+        var loading = true;
+        ASongLoadingUntil(() => loading);
+
+        Assert.False(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+        loading = false;
+        Assert.True(await _service.PlayNowAsync().WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Equal(PoolSelectionMode.Shuffle, _pool.SelectionMode);
+        Assert.Equal(["A"], PlayedTitles());
+    }
 
     /// <summary>A new playlist's own settings (Shuffle, no-repeat 3, wider than two lines): once both
     /// lines are in the window the pick is plain chance, and the Broken one can come up twice running.

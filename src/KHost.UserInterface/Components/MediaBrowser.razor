@@ -19,7 +19,7 @@
                             @switch (ImportService.Phase)
                             {
                                 case ImportPhase.Finding:
-                                    <span class="kh-media-importer__phase">Finding songs… @ImportService.FoundCount found</span>
+                                    <span class="kh-media-importer__phase">Finding songs… @ImportService.FoundCount files found</span>
                                     break;
                                 case ImportPhase.Checking:
                                     <span class="kh-media-importer__phase">Checking for songs already in the library… @ImportService.CheckedCount / @ImportService.TotalCount</span>

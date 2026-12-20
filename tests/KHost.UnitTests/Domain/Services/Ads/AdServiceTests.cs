@@ -2,6 +2,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.Messaging;
+using KHost.Domain.Services.Playback;
 using KHost.Abstractions.Messaging.Messages;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -24,7 +25,7 @@ public class AdServiceTests : IDisposable
         public void Advance(TimeSpan by) => _now += by;
     }
 
-    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
+    private readonly IPlaybackService _playback = Substitute.For<IPlaybackService, ISongLoading>();
     private readonly IMediaPoolService _pools = Substitute.For<IMediaPoolService>();
     private readonly IMediaService _media = Substitute.For<IMediaService>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
@@ -448,6 +449,19 @@ public class AdServiceTests : IDisposable
     public async Task ComposeAsync_AnEntryPointingAtNothing_IsNull()
         => Assert.Null(await _service.ComposeAsync(new MediaPoolEntry()));
 
+    /// <summary>A zero on the line is no length at all (only a plugin's save can write one): the
+    /// still falls back to the default, as with no Duration.</summary>
+    [Fact]
+    public async Task ComposeAsync_AZeroDurationOnTheLine_CountsAsUnset()
+    {
+        _options.DefaultDuration = TimeSpan.FromSeconds(10);
+        var still = Library("card.png", "PNG", duration: null);
+
+        var ad = await _service.ComposeAsync(new MediaPoolEntry { MediaId = still.Id, Duration = TimeSpan.Zero });
+
+        Assert.Equal(TimeSpan.FromSeconds(10), ad!.Duration);
+    }
+
     [Fact]
     public async Task ComposeAsync_AVideoWithNoDuration_IsNull()
     {
@@ -677,6 +691,19 @@ public class AdServiceTests : IDisposable
         Assert.False(await _service.PlayNowAsync());
 
         await _pools.DidNotReceive().SelectNextAsync(Arg.Any<Guid>(), Arg.Any<Guid?>());
+    }
+
+    // Playback refuses an ad for the whole of a song's load, before CurrentPerformance is set.
+    [Fact]
+    public async Task PlayNowAsync_WhileASongIsLoading_RefusesWithoutChoosing()
+    {
+        ConfigureVenue(AdTriggerMode.HostOnly);
+        ((ISongLoading)_playback).SongIsLoading.Returns(true);
+
+        Assert.False(await _service.PlayNowAsync());
+
+        await _pools.DidNotReceive().SelectNextAsync(Arg.Any<Guid>(), Arg.Any<Guid?>());
+        await _playback.DidNotReceive().PlayAdAsync(Arg.Any<AdPlayback>());
     }
 
     [Fact]

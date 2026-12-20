@@ -16,8 +16,9 @@ namespace KHost.Common.Lyrics;
 public static class LyricSidecar
 {
     /// <summary>A lyrics file runs to tens of kilobytes; past this a plugin reading one is reading
-    /// something else.</summary>
-    public const long DefaultLargestBytes = 1024 * 1024;
+    /// something else. What <see cref="ReadAsync"/> reads up to when given no limit: 1 MiB.</summary>
+    // A property, not a const: a const is copied into every plugin built against it.
+    public static long DefaultLargestBytes { get; } = 1024 * 1024;
 
     private static readonly HashSet<string> PlainMedia = new(
         MediaFormats.AudioExtensions.Concat(MediaFormats.VideoExtensions),
@@ -27,8 +28,10 @@ public static class LyricSidecar
     /// <paramref name="extensions"/> present, or null.</summary>
     /// <param name="mediaPath">The song: a plain audio or video file. Anything else (a <c>.cdg</c>, a
     /// zipped pair, another plugin's container) has none.</param>
-    /// <param name="extensions">Leading-dot extensions, most preferred first (<c>".ass", ".ssa"</c>).</param>
-    /// <returns>Null as well when the song is the audio half of an MP3+G pair.</returns>
+    /// <param name="extensions">Extensions, most preferred first (<c>".ass", ".ssa"</c>); one given
+    /// without its leading dot gets one.</param>
+    /// <returns>Null as well when the song is the audio half of an MP3+G pair. Never throws for a
+    /// file-system reason.</returns>
     public static string? Find(string mediaPath, params IReadOnlyList<string> extensions)
         => Find(mediaPath, OperatingSystem.IsLinux(), extensions);
 
@@ -37,12 +40,15 @@ public static class LyricSidecar
     /// <param name="mediaPath">As for <see cref="Find(string, IReadOnlyList{string})"/>.</param>
     /// <param name="caseSensitiveDisk">True where <c>Song.LRC</c> and <c>Song.lrc</c> are two files.</param>
     /// <param name="extensions">As for <see cref="Find(string, IReadOnlyList{string})"/>.</param>
-    public static string? Find(string mediaPath, bool caseSensitiveDisk, params IReadOnlyList<string> extensions)
+    internal static string? Find(string mediaPath, bool caseSensitiveDisk, params IReadOnlyList<string> extensions)
     {
         ArgumentNullException.ThrowIfNull(extensions);
 
         if (string.IsNullOrWhiteSpace(mediaPath) || !PlainMedia.Contains(Path.GetExtension(mediaPath)))
             return null;
+
+        // The listing compares against Path.GetExtension, which keeps the dot.
+        extensions = [.. extensions.Select(e => e.StartsWith('.') ? e : "." + e)];
 
         var found = Beside(mediaPath, caseSensitiveDisk, extensions);
         if (found is null) return null;
@@ -51,17 +57,24 @@ public static class LyricSidecar
         return Beside(mediaPath, caseSensitiveDisk, [MediaFormats.KaraokeGraphicsExtension]) is null ? found : null;
     }
 
-    /// <summary>Reads <paramref name="path"/> whole, or null when it is empty, missing or larger than
-    /// <paramref name="largestBytes"/>.</summary>
+    /// <summary>Reads <paramref name="path"/> whole, or null when it is empty, missing (gone by the
+    /// time it is read included) or larger than <paramref name="largestBytes"/>.</summary>
+    /// <param name="path">The lyrics file, usually what <see cref="Find(string, IReadOnlyList{string})"/> gave.</param>
+    /// <param name="largestBytes">The largest file read; null for <see cref="DefaultLargestBytes"/> (1 MiB).</param>
+    /// <param name="cancellationToken">Stops the read.</param>
     /// <remarks>The size is checked before anything is read, so a stray large file never lands in
     /// memory. Turn the bytes into text with <see cref="LyricText.Decode"/>, or hand them to a parser
     /// that reads its own declared encoding (XML).</remarks>
-    public static async Task<byte[]?> ReadAsync(string path, long largestBytes = DefaultLargestBytes, CancellationToken cancellationToken = default)
+    /// <exception cref="UnauthorizedAccessException">The file is there but may not be read.</exception>
+    /// <exception cref="IOException">The file is there but could not be read now, for example while
+    /// another program holds it open on Windows.</exception>
+    public static async Task<byte[]?> ReadAsync(string path, long? largestBytes = null, CancellationToken cancellationToken = default)
     {
         var info = new FileInfo(path);
-        if (!info.Exists || info.Length == 0 || info.Length > largestBytes) return null;
+        if (!info.Exists || info.Length == 0 || info.Length > (largestBytes ?? DefaultLargestBytes)) return null;
 
-        return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        try { return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
     private static string? Beside(string mediaPath, bool caseSensitiveDisk, IReadOnlyList<string> extensions)
@@ -81,9 +94,15 @@ public static class LyricSidecar
         // The name is compared, never used as a search pattern: a song called "Why?" would otherwise
         // match "Whys.lrc".
         var stem = Path.GetFileNameWithoutExtension(mediaPath);
-        var siblings = Directory.EnumerateFiles(directory)
-            .Where(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        List<string> siblings;
+        try
+        {
+            siblings = Directory.EnumerateFiles(directory)
+                .Where(f => string.Equals(Path.GetFileNameWithoutExtension(f), stem, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+        // A folder that can be entered but not listed, or that went away: no lyrics file, as on any disk.
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
 
         foreach (var extension in extensions)
         {

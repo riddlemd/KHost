@@ -5800,12 +5800,14 @@ public class PlaybackServiceTests : IDisposable
         var load = _service.LoadAsync(performance, media);
         await WaitUntilAsync(() => _breakMusic.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IBreakMusicService.SuspendAsync)));
         Assert.Null(_service.CurrentPerformance);
+        Assert.True(((ISongLoading)_service).SongIsLoading);   // what the ad service asks before choosing
 
         Assert.False(await _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Duration = TimeSpan.FromSeconds(10) })
             .WaitAsync(TimeSpan.FromSeconds(5)));
 
         suspending.SetResult();
         await load.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(((ISongLoading)_service).SongIsLoading);
         await _service.PlayAsync();
 
         Assert.False(_service.IsPlayingAd);
@@ -6140,6 +6142,50 @@ public class PlaybackServiceTests : IDisposable
         Assert.Equal(PlaybackState.Stopped, _service.State);
     }
 
+    /// <summary>The host presses the megaphone during an ad, then Stop while the first ad is cut and
+    /// the second not yet up (the bed still suspending, the screen slow to take a stop). The Stop is
+    /// ignored like any Stop during an ad's start: taken, it ended the new ad mid-start and the start
+    /// carried on into a Playing clock with nothing up and its voiceover never closed.</summary>
+    [Fact]
+    public async Task StopAsync_WhileAnAdReplacesAnother_LeavesTheNewAdToRunOut()
+    {
+        _mediaStreams.BuildImageUrl(Arg.Any<Guid>()).Returns("http://host/media/image/x");
+        Assert.True(await _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Audio = CreateAudio(), Duration = TimeSpan.FromSeconds(10) }));
+
+        var bed = (KHost.Domain.Services.BreakMusic.IYieldsTheBackgroundChannel)_breakMusic;
+        var suspending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bed.SuspendForBackgroundAudioAsync(Arg.Any<CancellationToken>()).Returns(_ => suspending.Task);
+        var voice2 = CreateAudio();
+        voice2.FilePath = "/media/voice2.mp3";
+        var opening = HoldTheStreamOpening(voice2.FilePath);
+
+        var second = _service.PlayAdAsync(new AdPlayback { Visual = CreateStillAd(), Audio = voice2, Duration = TimeSpan.FromSeconds(10) });
+        await WaitUntilAsync(() => bed.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(KHost.Domain.Services.BreakMusic.IYieldsTheBackgroundChannel.SuspendForBackgroundAudioAsync)));
+        Assert.False(_service.IsPlayingAd);
+
+        var stopSent = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _screenServer.BroadcastCommandAsync(Arg.Any<StopCommand>()).Returns(_ => stopSent.Task);
+        var stop = _service.StopAsync();
+
+        suspending.SetResult();
+        await WaitUntilAsync(() => StreamOpenedFor(voice2.FilePath));
+        stopSent.SetResult();
+        await stop.WaitAsync(TimeSpan.FromSeconds(5));
+        opening.SetResult(VoiceoverSession());
+        Assert.True(await second.WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.True(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Playing, _service.State);
+        await _screenServer.DidNotReceive().BroadcastCommandAsync(Arg.Any<StopCommand>());
+
+        _clock.Advance(TimeSpan.FromSeconds(11));
+        await _service.TickAsync();
+
+        Assert.False(_service.IsPlayingAd);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        await _mediaStreams.Received().CloseAsync("voice");
+    }
+
     // --- an ad replacing a video ad ---
 
     /// <summary>The megaphone pressed during a video ad, the next entry a still. The video is stopped
@@ -6304,6 +6350,14 @@ public class PlaybackServiceTests : IDisposable
 
         Assert.True(await _service.PlayAdAsync(ad));
         Assert.True(_service.IsPlayingAd);
+
+        _clock.Advance(TimeSpan.FromSeconds(9));
+        await _service.TickAsync();
+        Assert.True(_service.IsPlayingAd);
+
+        _clock.Advance(TimeSpan.FromSeconds(2));
+        await _service.TickAsync();
+        Assert.False(_service.IsPlayingAd);
     }
 
     /// <summary>A still, with or without a voiceover, keeps the entry's duration over any file's.</summary>

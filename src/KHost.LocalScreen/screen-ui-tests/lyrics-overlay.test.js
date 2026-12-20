@@ -2,7 +2,9 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadScreen, stubCanvas, stubContext2d } = require('./load-screen.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const { loadScreen, plain, stubCanvas, stubContext2d } = require('./load-screen.js');
 
 /// A frame queue the test runs by hand; ids start at 1, since the overlay reads 0 as "no frame".
 function fakeFrames(screen) {
@@ -204,4 +206,21 @@ test('createLyricsOverlay_ACentredLinesMidLineLeadIn_ShowsItsDotsOverItsSyllable
 
     assert.equal(dots.length, 3);
     near(dots.reduce((a, b) => a + b, 0) / 3, 324.6, 'the dots\' middle');
+});
+
+// A timing with no frame size gets one fallback frame, the same on the screen as in the burn-in,
+// named once per language rather than restated at each use.
+test('the fallback frame is named once and matches the burn-in painter', () => {
+    const painter = fs.readFileSync(
+        path.join(__dirname, '..', '..', 'KHost.Domain', 'Services', 'BurnIn', 'TimedLyricsPainter.cs'), 'utf8');
+    const named = painter.match(/DefaultFrameWidth = (\d+), DefaultFrameHeight = (\d+);/);
+    assert.ok(named, 'TimedLyricsPainter names its fallback frame');
+
+    assert.deepEqual(plain(loadScreen().$('DEFAULT_FRAME')), { width: Number(named[1]), height: Number(named[2]) });
+
+    const scripts = path.join(__dirname, '..', 'screen-ui');
+    for (const name of fs.readdirSync(scripts).filter((f) => f.endsWith('.js') && !f.endsWith('.min.js'))) {
+        const source = fs.readFileSync(path.join(scripts, name), 'utf8').replace(/^const DEFAULT_FRAME = .*$/m, '');
+        assert.doesNotMatch(source, /\|\|\s*(640|360)\b|width:\s*640\b/, `${name} restates the fallback frame`);
+    }
 });

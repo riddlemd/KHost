@@ -79,7 +79,8 @@ internal sealed class ConsoleWindowStore : IDisposable
 
     public void Dispose()
     {
-        _timer.Dispose();
+        // Waits for a write already running, so its warning lands before the shell closes the log.
+        _timer.DisposeAsync().AsTask().GetAwaiter().GetResult();
         Flush();
     }
 
@@ -99,7 +100,12 @@ internal sealed class ConsoleWindowStore : IDisposable
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(placement));
+
+            // Written whole beside it, then moved over it: quitting or a power cut mid-write leaves the old
+            // placement rather than half a file.
+            var temporary = _path + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(placement));
+            File.Move(temporary, _path, overwrite: true);
         }
         catch (Exception ex)
         {

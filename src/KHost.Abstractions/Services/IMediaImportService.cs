@@ -16,11 +16,12 @@ public enum ImportState
     Cancelling = 2
 }
 
-/// <summary>What a running import is busy with. A run goes through them in order, and an import of
-/// files already chosen skips <see cref="Finding"/>.</summary>
+/// <summary>What a running import is busy with. A run goes through them in order, and every run starts
+/// in <see cref="Finding"/>: for files chosen directly, that only sets aside paired audio.</summary>
 public enum ImportPhase
 {
-    /// <summary>Walking the chosen folders to list the songs below them.</summary>
+    /// <summary>Walking the chosen folders to list the files below them, and setting aside the audio
+    /// half of each karaoke pair.</summary>
     Finding = 0,
 
     /// <summary>Setting aside what the library already holds, a batch at a time.</summary>
@@ -39,8 +40,9 @@ public enum ImportPhase
 /// the audio half of a karaoke pair becomes part of its graphics file's row rather than a row of its
 /// own. A host singleton, callable from any thread. Announces
 /// <see cref="KHost.Abstractions.Messaging.Messages.MediaImportChanged"/> as the run starts,
-/// progresses (at most a few times a second), is cancelled and finishes; each row it creates
-/// announces <see cref="KHost.Abstractions.Messaging.Messages.MediaLibraryChanged"/>.</remarks>
+/// progresses (at most a few times a second), is cancelled and finishes, and
+/// <see cref="KHost.Abstractions.Messaging.Messages.MediaLibraryChanged"/> on the same pace while it
+/// creates rows and once at the end.</remarks>
 public interface IMediaImportService
 {
     /// <summary>Where the current run stands.</summary>
@@ -87,9 +89,10 @@ public interface IMediaImportService
 
     /// <summary>Starts importing <paramref name="filePaths"/> in the background and returns at once.
     /// </summary>
-    /// <remarks>Ignored while a run is already going, or when nothing is left once paired audio is
-    /// set aside. Watch <see cref="State"/> or the announcements for the outcome; a failure on one
-    /// file is counted in <see cref="FailedCount"/>, never thrown.</remarks>
+    /// <remarks>Ignored while a run is already going, or when nothing is chosen. Paired audio is set
+    /// aside inside the run, so a selection of only the audio half of a pair starts a run that imports
+    /// nothing. Watch <see cref="State"/> or the announcements for the outcome; a failure on one file
+    /// is counted in <see cref="FailedCount"/>, never thrown.</remarks>
     Task StartAsync(IEnumerable<string> filePaths);
 
     /// <summary>Starts an import of every supported file at any depth below <paramref name="folders"/>,

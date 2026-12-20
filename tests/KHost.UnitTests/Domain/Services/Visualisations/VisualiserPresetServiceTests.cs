@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Domain.Services.Visualisations;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -85,6 +86,40 @@ public class VisualiserPresetServiceTests : IDisposable
 
         Assert.True(again.Replaced);
         Assert.Contains("0.5", await _service.ReadImportedAsync("Swirl"));
+    }
+
+    /// <summary>On Windows a screen fetching the preset or a virus scan holds the file a moment; the
+    /// import waits that out. A folder in the file's place, taken away shortly, stands in for it.</summary>
+    [Fact]
+    public async Task ImportAsync_OverAFileHeldForAMoment_LandsOnceItIsLetGo()
+    {
+        BriefFileHolds.AsOnWindows.Value = true;
+
+        var target = Path.Combine(_directory, "Swirl.json");
+        Directory.CreateDirectory(target);
+        var letGo = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            Directory.Delete(target);
+        });
+
+        var result = await ImportAsync("Swirl.json", Preset);
+        await letGo;
+
+        Assert.Null(result.Error);
+        Assert.Equal(Preset, await _service.ReadImportedAsync("Swirl"));
+        Assert.Equal([target], Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task ImportAsync_AFileThatCannotBeReplaced_LeavesNoStagingFileBehind()
+    {
+        var target = Path.Combine(_directory, "Swirl.json");
+        Directory.CreateDirectory(target);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => ImportAsync("Swirl.json", Preset));
+
+        Assert.Empty(Directory.GetFiles(_directory));
     }
 
     [Theory]

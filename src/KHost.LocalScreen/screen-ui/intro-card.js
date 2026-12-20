@@ -27,7 +27,7 @@ function introCardFirstPageAt(timing) {
 /// `from` is where the words' clock starts, below zero while a lead-in holds the song back.
 function introCardBand(lyrics, firstPageAt, from = 0) {
     const bounds = (lyrics && lyrics.bounds) || null;
-    const height = (bounds && bounds.height) || 360;
+    const height = (bounds && bounds.height) || DEFAULT_FRAME.height;
     const gap = height * 0.03;
     let top = 0;
     let bottom = height;
@@ -79,8 +79,8 @@ function createIntroCard(layer, clock) {
         const width = layer.clientWidth || 0;
         const height = layer.clientHeight || 0;
         const bounds = (lyrics && lyrics.bounds) || null;
-        const logicalW = (bounds && bounds.width) || 640;
-        const logicalH = (bounds && bounds.height) || 360;
+        const logicalW = (bounds && bounds.width) || DEFAULT_FRAME.width;
+        const logicalH = (bounds && bounds.height) || DEFAULT_FRAME.height;
         const scale = Math.min(width / logicalW, height / logicalH);
         const offsetX = (width - logicalW * scale) / 2;
         const offsetY = (height - logicalH * scale) / 2;

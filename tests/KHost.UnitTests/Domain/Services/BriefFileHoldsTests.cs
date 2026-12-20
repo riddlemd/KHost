@@ -38,6 +38,8 @@ public class BriefFileHoldsTests
     [Fact]
     public void ASharingViolation_IsTriedAgain_UntilItClears()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         var done = false;
 
         BriefFileHolds.Retry(FailingTimes(3, () => new IOException("in use"), () => done = true), Wait);
@@ -50,6 +52,8 @@ public class BriefFileHoldsTests
     [Fact]
     public void AccessDenied_IsTriedAgain_UntilItClears()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         var done = false;
 
         BriefFileHolds.Retry(FailingTimes(2, () => new UnauthorizedAccessException("denied"), () => done = true), Wait);
@@ -61,6 +65,8 @@ public class BriefFileHoldsTests
     [Fact]
     public void AHoldThatNeverClears_IsThrownAfterTheLastTry()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         var runs = 0;
 
         var thrown = Assert.Throws<IOException>(() => BriefFileHolds.Retry(() =>
@@ -77,6 +83,8 @@ public class BriefFileHoldsTests
     [Fact]
     public void AMissingFile_IsThrownAtOnce()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         var runs = 0;
 
         Assert.Throws<FileNotFoundException>(() => BriefFileHolds.Retry(() =>
@@ -92,6 +100,8 @@ public class BriefFileHoldsTests
     [Fact]
     public void AMissingFolder_IsThrownAtOnce()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         Assert.Throws<DirectoryNotFoundException>(() =>
             BriefFileHolds.Retry(() => throw new DirectoryNotFoundException("gone"), Wait));
 
@@ -101,6 +111,8 @@ public class BriefFileHoldsTests
     [Fact]
     public void AnythingElse_IsThrownAtOnce()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         Assert.Throws<InvalidOperationException>(() =>
             BriefFileHolds.Retry(() => throw new InvalidOperationException(), Wait));
 
@@ -110,6 +122,8 @@ public class BriefFileHoldsTests
     [Fact]
     public async Task RetryAsync_TriesAgainOverAHold_ThenThrowsAMissingFileAtOnce()
     {
+        BriefFileHolds.AsOnWindows.Value = true;
+
         var done = false;
         await BriefFileHolds.RetryAsync(FailingTimes(2, () => new IOException("in use"), () => done = true), WaitAsync);
 
@@ -119,6 +133,30 @@ public class BriefFileHoldsTests
         await Assert.ThrowsAsync<FileNotFoundException>(() =>
             BriefFileHolds.RetryAsync(() => throw new FileNotFoundException(), WaitAsync));
         Assert.Equal(2, _waits.Count);
+    }
+
+    /// <summary>macOS and Linux let a held file be renamed or unlinked, so a refusal there is no
+    /// hold, and waiting would only stall the caller (a click on the console, for one).</summary>
+    [Fact]
+    public void OffWindows_ARefusal_IsThrownAtOnce()
+    {
+        if (OperatingSystem.IsWindows()) return; // There a refusal may be a hold.
+
+        var runs = 0;
+
+        Assert.Throws<IOException>(() => BriefFileHolds.Retry(() =>
+        {
+            runs++;
+            throw new IOException("Permission denied");
+        }, Wait));
+        Assert.Throws<UnauthorizedAccessException>(() => BriefFileHolds.Retry(() =>
+        {
+            runs++;
+            throw new UnauthorizedAccessException("Access denied");
+        }, Wait));
+
+        Assert.Equal(2, runs);
+        Assert.Empty(_waits);
     }
 
     /// <summary>A real held file on Windows: a replace over it is refused while it is open, and the

@@ -154,6 +154,82 @@ public class MediaImportServiceTests
         await WaitForIdleAsync();
     }
 
+    /// <summary>A run that ends keeps its figures for the console to report, and its phase is back to
+    /// Finding, as the contract says it is while idle.</summary>
+    [Fact]
+    public async Task ARunThatEnds_KeepsItsCounts_AndIsBackToFinding()
+    {
+        _parser.LoadAndParseAsync(Arg.Any<string>(), Arg.Any<MediaType>())
+            .Returns(call => new Media { FilePath = call.Arg<string>(), Title = "A" });
+
+        await _service.StartAsync(["/a.mp4", "/b.mp4"]);
+        await WaitForIdleAsync();
+
+        Assert.Equal(ImportPhase.Finding, _service.Phase);
+        Assert.Equal(2, _service.CheckedCount);
+        Assert.Equal(2, _service.TotalCount);
+        Assert.Equal(2, _service.ImportedCount);
+        Assert.Equal(0, _service.FailedCount);
+        Assert.Null(_service.CurrentFilePath);
+    }
+
+    /// <summary>A cancelled run keeps the rows it made and their count, and its phase is back to Finding.</summary>
+    [Fact]
+    public async Task ARunThatIsCancelled_KeepsWhatItImported_AndIsBackToFinding()
+    {
+        // Held in the save, which a cancel cannot interrupt, so the first file lands and the second never starts.
+        var save = new TaskCompletionSource<Media>();
+        _parser.LoadAndParseAsync(Arg.Any<string>(), Arg.Any<MediaType>())
+            .Returns(call => new Media { FilePath = call.Arg<string>(), Title = "A" });
+        _repository.CreateAsync(Arg.Any<Media>()).Returns(_ => save.Task);
+
+        await _service.StartAsync(["/a.mp4", "/b.mp4"]);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (_repository.ReceivedCalls().All(call => call.GetMethodInfo().Name != nameof(IMediaRepository.CreateAsync))
+               && DateTime.UtcNow < deadline)
+            await Task.Delay(10);
+        _service.Cancel();
+        save.SetResult(new Media { FilePath = "/a.mp4", Title = "A" });
+        await WaitForIdleAsync();
+
+        Assert.Equal(ImportPhase.Finding, _service.Phase);
+        Assert.Equal(1, _service.ImportedCount);
+        Assert.Equal(2, _service.CheckedCount);
+        Assert.Null(_service.CurrentFilePath);
+        await _parser.DidNotReceive().LoadAndParseAsync("/b.mp4", Arg.Any<MediaType>());
+    }
+
+    /// <summary>Pairing runs inside the run, so a selection of only the audio half of a pair starts a
+    /// run that imports nothing.</summary>
+    [Fact]
+    public async Task StartAsync_OnlyTheAudioHalfOfAPair_StartsARunThatImportsNothing()
+    {
+        var folder = Directory.CreateTempSubdirectory("khost-import-pair-");
+        try
+        {
+            File.WriteAllText(Path.Combine(folder.FullName, "song.cdg"), "g");
+            var audio = Path.Combine(folder.FullName, "song.mp3");
+            File.WriteAllText(audio, "a");
+
+            // Held before the end, so the run is seen running.
+            var measure = new TaskCompletionSource<IReadOnlyList<Media>>();
+            _repository.GetWithoutFileSizeAsync().Returns(measure.Task);
+
+            await _service.StartAsync([audio]);
+            Assert.Equal(ImportState.Running, _service.State);
+            measure.SetResult([]);
+            await WaitForIdleAsync();
+
+            Assert.Equal(0, _service.ImportedCount);
+            Assert.Equal(0, _service.FailedCount);
+            await _parser.DidNotReceiveWithAnyArgs().LoadAndParseAsync(default!, default);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     /// <summary>The bug this exists for: the finally block used to set Idle, then dispose and null
     /// the field unconditionally, so a StartAsync that raced into the gap had its brand-new CTS
     /// disposed and its own field entry wiped out from under it. The field is poked directly to

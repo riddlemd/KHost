@@ -134,6 +134,43 @@ public sealed class ConsoleWindowFitTests
         Assert.Equal(new WindowRect(0, 0, 1280, 672), opening.Bounds);
     }
 
+    /// <summary>A monitor left of and above the primary has a negative origin in both axes.</summary>
+    [Fact]
+    public void Open_StoredRectOnAMonitorLeftOfAndAboveThePrimary_StaysThere()
+    {
+        var leftAbove = new WindowRect(-2560, -400, 2560, 1400);
+        var stored = new ConsoleWindowPlacement(-2700, -300, 1200, 800, false);
+
+        var opening = ConsoleWindowFit.Open(stored, [Desktop, leftAbove]);
+
+        // Pulled in off its left edge, kept on that monitor.
+        Assert.Equal(new WindowRect(-2560, -300, 1200, 800), opening.Bounds);
+        Assert.False(opening.Maximise);
+    }
+
+    /// <summary>A menu bar or a top taskbar: the title bar must come out from under it.</summary>
+    [Fact]
+    public void Open_StoredRectAboveAWorkAreaStartingBelowABar_IsPulledDown()
+    {
+        var stored = new ConsoleWindowPlacement(200, 0, 1200, 800, false);
+
+        var opening = ConsoleWindowFit.Open(stored, [new WindowRect(0, 34, 1470, 922)]);
+
+        Assert.Equal(new WindowRect(200, 34, 1200, 800), opening.Bounds);
+    }
+
+    /// <summary>A maximised rect saved by an older build, or a monitor whose scale went up since.</summary>
+    [Fact]
+    public void Open_StoredMaximisedLargerThanItsMonitor_ShrinksAndStillMaximises()
+    {
+        var stored = new ConsoleWindowPlacement(0, 0, 2400, 1300, true);
+
+        var opening = ConsoleWindowFit.Open(stored, [ScaledLaptop]);
+
+        Assert.Equal(new WindowRect(0, 0, 1280, 672), opening.Bounds);
+        Assert.True(opening.Maximise);
+    }
+
     [Theory]
     [InlineData(300, 120, 1100, 700, true)]
     [InlineData(-1500, 40, 1200, 800, true)]   // on a monitor to the left of the primary

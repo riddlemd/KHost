@@ -76,6 +76,14 @@ public sealed class LyricSidecarTests : IDisposable
     public void ABlankPath_FindsNothing()
         => Assert.Null(LyricSidecar.Find("", ".lrc"));
 
+    // The case-rule overload is a test seam: public, it would freeze into the plugin contract.
+    [Fact]
+    public void OnlyTheOneFind_IsPublic()
+        => Assert.Equal(
+            [typeof(string), typeof(IReadOnlyList<string>)],
+            Assert.Single(typeof(LyricSidecar).GetMethods(), m => m.Name == nameof(LyricSidecar.Find))
+                .GetParameters().Select(p => p.ParameterType));
+
     [Fact]
     public void OnACaseSensitiveDisk_ANameInAnotherCase_IsFound()
     {
@@ -100,6 +108,60 @@ public sealed class LyricSidecarTests : IDisposable
         Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk: true, ".lrc"));
     }
 
+    // Only Linux reaches the listing here; elsewhere the exact name already matches in any case.
+    [Fact]
+    public void AnExtensionGivenWithoutItsDot_IsFound()
+    {
+        var song = Touch("Song.mp3");
+        Touch("song.LRC");
+
+        Assert.NotNull(LyricSidecar.Find(song, "lrc"));
+        Assert.NotNull(LyricSidecar.Find(song, caseSensitiveDisk: true, "lrc"));
+    }
+
+    // Only the last extension is the song's own.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASongNameWithDots_FindsItsOwnFileOnly(bool caseSensitiveDisk)
+    {
+        var song = Touch("Mr. Brightside (Live).mp3");
+        Touch("Mr.lrc");
+        Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk, ".lrc"));
+
+        var lrc = Touch("Mr. Brightside (Live).lrc");
+        Assert.Equal(Path.GetFileName(lrc), Path.GetFileName(LyricSidecar.Find(song, caseSensitiveDisk, ".lrc")), ignoreCase: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFolderNamedLikeTheLyricsFile_IsNotIt(bool caseSensitiveDisk)
+    {
+        var song = Touch("Song.mp3");
+        Directory.CreateDirectory(Path.Combine(_dir.FullName, "Song.lrc"));
+
+        Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk, ".lrc"));
+    }
+
+    // A folder that can be entered but not listed has no lyrics file to offer, as on any disk.
+    [Fact]
+    public void OnACaseSensitiveDisk_AFolderThatCannotBeListed_GivesNull()
+    {
+        if (OperatingSystem.IsWindows()) return; // Unix file modes only
+
+        var song = Touch("Song.mp3");
+        File.SetUnixFileMode(_dir.FullName, UnixFileMode.UserExecute | UnixFileMode.UserWrite);
+        try
+        {
+            Assert.Null(LyricSidecar.Find(song, caseSensitiveDisk: true, ".lrc"));
+        }
+        finally
+        {
+            File.SetUnixFileMode(_dir.FullName, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     [Fact]
     public async Task ReadAsync_GivesTheBytes()
     {
@@ -118,6 +180,39 @@ public sealed class LyricSidecarTests : IDisposable
     public async Task ReadAsync_AMissingFile_GivesNull()
         => Assert.Null(await LyricSidecar.ReadAsync(Path.Combine(_dir.FullName, "gone.lrc"), cancellationToken: TestContext.Current.CancellationToken));
 
+    // A link whose file was deleted looks present until it is opened: the same as a file that goes
+    // between the size check and the read.
+    [Fact]
+    public async Task ReadAsync_AFileGoneByTheTimeItIsRead_GivesNull()
+    {
+        if (OperatingSystem.IsWindows()) return; // links need extra rights there
+
+        var link = Path.Combine(_dir.FullName, "Song.lrc");
+        File.CreateSymbolicLink(link, Path.Combine(_dir.FullName, "deleted.lrc"));
+        Assert.True(new FileInfo(link).Exists);
+
+        Assert.Null(await LyricSidecar.ReadAsync(link, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    // As documented: there but not readable is not "missing", so the host's log can say why.
+    [Fact]
+    public async Task ReadAsync_AnUnreadableFile_Throws()
+    {
+        if (OperatingSystem.IsWindows()) return; // Unix file modes only
+
+        var path = Touch("Song.lrc", "[00:01.00]Words");
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        try
+        {
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(
+                () => LyricSidecar.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        }
+    }
+
     [Fact]
     public async Task ReadAsync_AFileOverTheLimit_GivesNull()
     {
@@ -125,5 +220,27 @@ public sealed class LyricSidecarTests : IDisposable
 
         Assert.Null(await LyricSidecar.ReadAsync(path, largestBytes: 100, TestContext.Current.CancellationToken));
         Assert.NotNull(await LyricSidecar.ReadAsync(path, largestBytes: 101, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task ReadAsync_WithNoLimitGiven_ReadsUpToTheDefault()
+    {
+        var path = Touch("Song.lrc", new string('x', (int)LyricSidecar.DefaultLargestBytes));
+        Assert.NotNull(await LyricSidecar.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
+
+        File.AppendAllText(path, "x");
+        Assert.Null(await LyricSidecar.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
+    }
+
+    // A const, or a constant as a parameter's default, is copied into every plugin built against it,
+    // so the host could never change the limit for them.
+    [Fact]
+    public void TheDefaultLimit_IsNotCompiledIntoPlugins()
+    {
+        Assert.Null(typeof(LyricSidecar).GetField(nameof(LyricSidecar.DefaultLargestBytes)));
+
+        var largestBytes = typeof(LyricSidecar).GetMethod(nameof(LyricSidecar.ReadAsync))!
+            .GetParameters().Single(p => p.Name == "largestBytes");
+        Assert.Null(largestBytes.DefaultValue);
     }
 }

@@ -43,6 +43,9 @@ public sealed class TimedLyricsPainter
     // Where a line with no position of its own goes, in the timing's units: the screen's defaults.
     private const double DefaultLineX = 40, DefaultLineY = 40, DefaultLineWidth = 520, DefaultLineHeight = 48;
 
+    // The frame a timing with no size of its own is laid out in: the screen's DEFAULT_FRAME.
+    private const double DefaultFrameWidth = 640, DefaultFrameHeight = 360;
+
     private readonly TimedLyrics _lyrics;
     private readonly float _scale, _offsetX, _offsetY;
     private readonly double?[] _handovers;
@@ -61,8 +64,8 @@ public sealed class TimedLyricsPainter
 
         // The whole logical page fitted, not just its height: a frame is whatever shape the encode
         // is, and scaling by height alone on a narrow one runs the words off the side.
-        var logicalWidth = lyrics.Bounds.Width > 0 ? lyrics.Bounds.Width : 640;
-        var logicalHeight = lyrics.Bounds.Height > 0 ? lyrics.Bounds.Height : 360;
+        var logicalWidth = lyrics.Bounds.Width > 0 ? lyrics.Bounds.Width : DefaultFrameWidth;
+        var logicalHeight = lyrics.Bounds.Height > 0 ? lyrics.Bounds.Height : DefaultFrameHeight;
         _scale = (float)Math.Min(width / logicalWidth, height / logicalHeight);
         _offsetX = (float)((width - logicalWidth * _scale) / 2);
         _offsetY = (float)((height - logicalHeight * _scale) / 2);
@@ -437,7 +440,7 @@ public sealed class TimedLyricsPainter
         if (line.Source.Alignment is LyricAlignment.Center or LyricAlignment.End)
         {
             var frameLeft = _lyrics.Bounds.X;
-            var frameRight = frameLeft + (_lyrics.Bounds.Width > 0 ? _lyrics.Bounds.Width : 640);
+            var frameRight = frameLeft + (_lyrics.Bounds.Width > 0 ? _lyrics.Bounds.Width : DefaultFrameWidth);
             from = rtl ? Math.Min(from, frameRight) : Math.Max(from, frameLeft);
         }
 
