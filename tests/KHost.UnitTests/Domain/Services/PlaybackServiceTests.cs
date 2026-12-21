@@ -1033,9 +1033,25 @@ public class PlaybackServiceTests : IDisposable
 
         ConnectScreens(0);
 
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
+
         await _service.PlayAsync();
 
+        // With nothing connected no play can reach a screen anyway; what the refusal keeps back
+        // is the console being told the song started. The broker hands it on after the screens'
+        // own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
         await _screenServer.DidNotReceive().BroadcastCommandAsync(Arg.Any<PlayCommand>());
+
+        // The control: the same Play with a screen connected does both.
+        ConnectScreens(1);
+        await _service.PlayAsync();
+
+        Assert.True(await WaitForBroadcastAsync<PlayCommand>());
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.True(Volatile.Read(ref announced) > 0, "the console was never told the song started");
     }
 
     [Fact]
