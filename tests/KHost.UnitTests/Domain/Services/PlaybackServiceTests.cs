@@ -1058,15 +1058,31 @@ public class PlaybackServiceTests : IDisposable
     public async Task PlayAsync_WithNoScreens_LeavesThePerformanceQueued()
     {
         var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromSeconds(30);
         await _service.LoadAsync(performance, media);
 
         ConnectScreens(0);
 
         await _service.PlayAsync();
 
-        // The position timer never starts, so nothing can run the turn out and dequeue it.
+        // Well past the song's end: a clock started without a screen would run the turn out here
+        // and dequeue the singer, who never sang a note.
+        await PlayToAsync(_service, TimeSpan.FromMinutes(2));
+
         await _performanceService.DidNotReceive().DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         Assert.Same(performance, _service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Equal(TimeSpan.Zero, _service.Position);
+
+        // The control: with a screen connected, the same Play and the same run of time end the turn.
+        ConnectScreens(1);
+        await _service.SyncDisplaySessionAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync();
+
+        await PlayToAsync(_service, TimeSpan.FromMinutes(2));
+
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+        Assert.Null(_service.CurrentPerformance);
     }
 
     [Fact]
