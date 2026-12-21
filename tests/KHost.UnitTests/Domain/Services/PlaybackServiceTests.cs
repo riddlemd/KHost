@@ -753,10 +753,17 @@ public class PlaybackServiceTests : IDisposable
     [Fact]
     public async Task PlayAsync_DoesNothing_WhenNoMediaLoaded()
     {
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
+
         await _service.PlayAsync();
 
         Assert.Equal(PlaybackState.Stopped, _service.State);
-        await _queueService.DidNotReceive().MoveUserToStartAsync(Arg.Any<Guid>());
+        Assert.Null(_service.CurrentlyPerformingUserId);
+
+        // The broker hands it on after the screens' own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
     }
 
     [Fact]
@@ -788,16 +795,23 @@ public class PlaybackServiceTests : IDisposable
     public async Task PlayAsync_IsNoOp_WhenAlreadyPlaying()
     {
         var (performance, media) = CreatePerformance();
-        var user = new KHostUser { Id = performance.SingerId, Name = "Alice" };
-        _queueService.Users.Returns(new[] { user }.AsReadOnly());
 
         await _service.LoadAsync(performance, media);
         await _service.PlayAsync();
-        _queueService.ClearReceivedCalls();
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<PlayCommand>());
+
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
 
         await _service.PlayAsync();
 
-        await _queueService.DidNotReceive().MoveUserToStartAsync(Arg.Any<Guid>());
+        // A second Play would tell the screens to play again and the console the song started again.
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<PlayCommand>());
+        Assert.Equal(PlaybackState.Playing, _service.State);
+
+        // The broker hands it on after the screens' own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
     }
 
     [Fact]
