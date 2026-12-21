@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services.BreakMusic;
@@ -1059,18 +1060,39 @@ public class BreakMusicServiceTests : IDisposable
         Assert.Equal(1, raised);
     }
 
-    // A provider still winding down must not redraw the console with its own track.
+    // A provider still winding down must not redraw the console with its own track. The redraw is
+    // announced off the broker's chain, so the count is taken once a change from the active
+    // provider, published after the foreign one, has landed. Each publish carries a tag through
+    // the execution context, which the handler's Task.Run and its announcement inherit, so the
+    // wait is for that announcement in particular and a late one from the foreign change shows.
     [Fact]
     public async Task TrackChangedOnAnotherProvider_IsIgnored()
     {
         await _service.InitializeAsync();
 
-        var raised = 0;
-        using var subscription = _broker.Subscribe<BreakMusicChanged>(_ => raised++);
+        var from = new AsyncLocal<string?>();
+        var announcedFor = new ConcurrentQueue<string?>();
+        var activeLanded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = _broker.Subscribe<BreakMusicChanged>(_ =>
+        {
+            announcedFor.Enqueue(from.Value);
+            if (from.Value == "active")
+                activeLanded.TrySetResult();
+        });
 
-        await _broker.PublishAsync(new BreakMusicTrackChanged("SomeOtherProvider"));
+        await PublishTaggedAsync(from, "foreign", new BreakMusicTrackChanged("SomeOtherProvider"));
+        await PublishTaggedAsync(from, "active", new BreakMusicTrackChanged(nameof(LibraryBreakMusicProvider)));
+        await activeLanded.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.Equal(0, raised);
+        Assert.Equal(["active"], announcedFor);
+    }
+
+    /// <summary>Publishes with <paramref name="from"/> set for this call only: an async method's
+    /// change to an <see cref="AsyncLocal{T}"/> does not reach its caller.</summary>
+    private async Task PublishTaggedAsync(AsyncLocal<string?> from, string tag, BreakMusicTrackChanged message)
+    {
+        from.Value = tag;
+        await _broker.PublishAsync(message);
     }
 
     [Fact]
