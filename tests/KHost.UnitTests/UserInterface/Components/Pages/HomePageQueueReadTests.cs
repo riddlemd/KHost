@@ -1,4 +1,5 @@
 using Bunit;
+using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -7,6 +8,7 @@ using KHost.UserInterface.Components.Pages;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.UserInterface.Components.Pages;
 
@@ -19,6 +21,7 @@ public class HomePageQueueReadTests : BunitContext
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly KHostUser _ann = new() { Id = Guid.NewGuid(), Name = "Ann" };
     private readonly KHostUser _bob = new() { Id = Guid.NewGuid(), Name = "Bob" };
+    private readonly FakeTimeProvider _clock = new();
     private CountingQueuedPerformances? _asks;
 
     public HomePageQueueReadTests()
@@ -55,8 +58,11 @@ public class HomePageQueueReadTests : BunitContext
         Services.AddSingleton(venues);
         Services.AddSingleton<IControlState>(new ControlState());
 
-        // The real shared read, counting how often a panel asks it.
-        Services.AddScoped<QueuedPerformances>();
+        // The real shared read, counting how often a panel asks it. Its clock stands still, so the
+        // three panels' asks share one read however slowly a loaded machine runs them (on the real
+        // clock a gap over QueuedPerformances.MaxAge made a second read and failed the test).
+        Services.AddScoped(sp => new QueuedPerformances(
+            sp.GetRequiredService<IPerformanceService>(), sp.GetRequiredService<IMessageBroker>(), _clock));
         Services.AddScoped<IQueuedPerformances>(sp => _asks = new CountingQueuedPerformances(sp.GetRequiredService<QueuedPerformances>()));
     }
 

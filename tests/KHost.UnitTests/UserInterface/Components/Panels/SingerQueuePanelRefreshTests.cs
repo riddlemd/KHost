@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Bunit;
+using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
@@ -9,6 +10,7 @@ using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
@@ -26,6 +28,7 @@ public class SingerQueuePanelRefreshTests : BunitContext
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Venue _venue = new() { Id = Guid.NewGuid(), Name = "Bar" };
     private readonly KHostUser _ann = new() { Id = Guid.NewGuid(), Name = "Ann" };
+    private readonly FakeTimeProvider _clock = new();
 
     public SingerQueuePanelRefreshTests()
     {
@@ -41,6 +44,12 @@ public class SingerQueuePanelRefreshTests : BunitContext
         Services.AddSingleton(_venues);
         Services.AddSingleton(_performances);
         Services.AddSingleton(Substitute.For<IPlaybackService>());
+
+        // The shared queue read on a clock the test moves. The defaults' copy keeps a read for a
+        // second of real time, so a panel asking again inside that second never reaches
+        // ReadQueuedAsync and an extra read could not be seen. Registered after the defaults.
+        Services.AddScoped<IQueuedPerformances>(sp => new QueuedPerformances(
+            sp.GetRequiredService<IPerformanceService>(), sp.GetRequiredService<IMessageBroker>(), _clock));
     }
 
     [Fact]
@@ -79,6 +88,8 @@ public class SingerQueuePanelRefreshTests : BunitContext
         panel.Find(RemoveSelector).Click();
         await _dialogs.Received(1).ConfirmIfAsync(false, Arg.Any<Func<Task>>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Action?>());
         _performances.ClearReceivedCalls();
+        // Past the shared read's keep time, so a re-read at the click would reach the service.
+        _clock.Advance(QueuedPerformances.MaxAge);
 
         this.UseAppSettings(new AppSettings { PromptBeforeRemovingSinger = true });
         panel.Find(RemoveSelector).Click();
@@ -94,6 +105,8 @@ public class SingerQueuePanelRefreshTests : BunitContext
         panel.WaitForAssertion(() => Assert.Equal("1 song queued", panel.Find(QueuedSelector).GetAttribute("title")));
         _performances.ClearReceivedCalls();
         _venues.ClearReceivedCalls();
+        // Past the shared read's keep time, so a re-read on PlaybackChanged would reach the service.
+        _clock.Advance(QueuedPerformances.MaxAge);
 
         await _broker.PublishAsync(new PlaybackChanged());
 
