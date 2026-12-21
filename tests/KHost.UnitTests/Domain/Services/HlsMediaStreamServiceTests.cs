@@ -10,6 +10,12 @@ namespace KHost.UnitTests.Domain.Services;
 
 public class HlsMediaStreamServiceTests : IDisposable
 {
+    /// <summary>The file <see cref="OpenEmptySessionAsync"/> opens, in the folder above every session's own.</summary>
+    private const string Anchor = "anchor.txt";
+
+    /// <summary>A row standing for <see cref="Anchor"/>'s full path, which is only known per test.</summary>
+    private const string AnchorByItsFullPath = "<the anchor's full path>";
+
     private readonly string _workingDirectory =
         Path.Combine(Path.GetTempPath(), $"khost-stream-tests-{Guid.NewGuid():n}");
 
@@ -534,14 +540,39 @@ public class HlsMediaStreamServiceTests : IDisposable
         => await Assert.ThrowsAsync<FileNotFoundException>(
             () => _service.OpenAsync(Path.Combine(_workingDirectory, "nope.mp4")));
 
+    /// <summary>The guard behind the <c>/media/{session}/{file}</c> route. Each row asks a live
+    /// session for a name that points at a real file (one level above the session's folder, by
+    /// <c>..</c> or by its full path, or inside a sub-folder), so only the name check stands
+    /// between the request and that file.</summary>
     [Theory]
-    [InlineData("../../../etc/passwd")]
-    [InlineData("..\\..\\secrets.txt")]
-    [InlineData("sub/dir.ts")]
-    [InlineData("/etc/passwd")]
+    [InlineData("../" + Anchor)]
+    [InlineData(AnchorByItsFullPath)]
+    [InlineData("sub/lead.ogg")]
+    [InlineData("..\\" + Anchor)]
+    [InlineData("sub\\lead.ogg")]
+    [InlineData(" ")]
     [InlineData("")]
-    public void ResolveArtifact_RejectsAnythingThatIsNotABareFileName(string fileName)
-        => Assert.Null(_service.ResolveArtifact("any-session", fileName));
+    public async Task ResolveArtifact_RejectsAnythingThatIsNotABareFileName(string row)
+    {
+        // Writes the anchor file into the folder above the session's own.
+        var session = await OpenEmptySessionAsync();
+        var anchor = Path.Combine(_workingDirectory, Anchor);
+        var fileName = row == AnchorByItsFullPath ? anchor : row;
+
+        // The file the name reaches is there, wherever this OS takes the name (a backslash is a
+        // separator on Windows and part of the name elsewhere).
+        var reached = Path.Combine(session.WorkingDirectory!, fileName);
+        var placed = TryPlaceFileAt(reached);
+        Assert.True(placed || string.IsNullOrWhiteSpace(fileName), $"Could not put a file at '{reached}'.");
+        Assert.True(File.Exists(anchor));
+
+        // Control: the session is live, so a refusal below is the name check's, not the lookup's.
+        var bare = Path.Combine(session.WorkingDirectory!, "lead.ogg");
+        await File.WriteAllTextAsync(bare, "x");
+        Assert.Equal(bare, _service.ResolveArtifact(session.Id, "lead.ogg"));
+
+        Assert.Null(_service.ResolveArtifact(session.Id, fileName));
+    }
 
     [Fact]
     public void ResolveArtifact_ReturnsNullForAnUnknownSession()
@@ -638,10 +669,26 @@ public class HlsMediaStreamServiceTests : IDisposable
     private async Task<MediaStreamSession> OpenEmptySessionAsync()
     {
         Directory.CreateDirectory(_workingDirectory);
-        var anchor = Path.Combine(_workingDirectory, "anchor.txt");
+        var anchor = Path.Combine(_workingDirectory, Anchor);
         await File.WriteAllTextAsync(anchor, "x");
 
         return await _service.OpenWithoutEncodeAsync(anchor);
+    }
+
+    /// <summary>Writes a file at <paramref name="path"/>, making its folder; false where the OS
+    /// cannot hold one there (the session's folder itself, a blank name on Windows).</summary>
+    private static bool TryPlaceFileAt(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "x");
+            return File.Exists(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public void Dispose()
