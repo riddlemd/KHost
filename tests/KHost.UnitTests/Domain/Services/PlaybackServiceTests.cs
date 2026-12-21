@@ -1186,13 +1186,28 @@ public class PlaybackServiceTests : IDisposable
     public async Task ScreenDisconnect_IsIgnored_WhenNotPlaying()
     {
         var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromMinutes(3);
         await _service.LoadAsync(performance, media);
+
+        // Cued past the intro before Play, so the loss handler's rewind to the start would show.
+        await _service.SeekAsync(TimeSpan.FromSeconds(45));
+        Assert.Equal(TimeSpan.FromSeconds(45), _service.Position);
+
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
 
         ConnectScreens(0);
         RaiseScreenDisconnected();
 
-        Assert.False(await WaitForStateAsync(PlaybackState.Paused));
+        // The loss handler runs detached; running the same sync here waits its turn behind it.
+        await _service.SyncDisplaySessionAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
         Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Equal(TimeSpan.FromSeconds(45), _service.Position);
+
+        // The broker hands it on after the screens' own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
     }
 
     [Fact]
