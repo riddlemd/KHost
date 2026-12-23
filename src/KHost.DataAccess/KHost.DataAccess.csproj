@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="KHost.UnitTests" />
+    <InternalsVisibleTo Include="KHost.IntegrationTests" />
     <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 

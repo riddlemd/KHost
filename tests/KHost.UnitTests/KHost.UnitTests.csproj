@@ -66,6 +66,7 @@
   <ItemGroup>
     <Using Include="NSubstitute" />
     <Using Include="Xunit" />
+    <Using Include="KHost.Tests.Shared" />
   </ItemGroup>
 
 </Project>

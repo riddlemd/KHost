@@ -2,7 +2,7 @@ using KHost.DataAccess.Contexts;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
-namespace KHost.UnitTests.DataAccess;
+namespace KHost.Tests.Shared;
 
 /// <summary>A substitute tests the expression tree, not the query; case and paging show here only.</summary>
 /// <remarks>The connection stays open; an in-memory database lives only as long as its connection.</remarks>

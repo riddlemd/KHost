@@ -21,6 +21,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="xunit.v3.mtp-off" />
@@ -31,6 +32,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\KHost.DataAccess\KHost.DataAccess.csproj" />
     <ProjectReference Include="..\..\src\KHost.Domain\KHost.Domain.csproj" />
     <ProjectReference Include="..\..\src\KHost.Secrets\KHost.Secrets.csproj" />
   </ItemGroup>
@@ -42,6 +44,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="KHost.Tests.Shared" />
   </ItemGroup>
 
 </Project>
