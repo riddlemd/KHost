@@ -46,6 +46,21 @@ public class LibraryBreakMusicProviderTests : IDisposable
         _display.StopBackgroundAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
             .Returns(call => { _sent.Add(new StopBackgroundCommand { FadeDuration = call.ArgAt<TimeSpan?>(0) }); return Task.CompletedTask; });
 
+        // The song's channel and its level are recorded too, so a test asking that the bed left
+        // them alone can see it if it did not.
+        _display.PauseAsync(Arg.Any<CancellationToken>())
+            .Returns(_ => { _sent.Add(new PauseCommand()); return Task.CompletedTask; });
+        _display.StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>())
+            .Returns(call => { _sent.Add(new StopCommand { FadeDuration = call.ArgAt<TimeSpan?>(0) }); return Task.CompletedTask; });
+        _display.SetVolumeAsync(Arg.Any<float>(), Arg.Any<CancellationToken>())
+            .Returns(call => { _sent.Add(new SetVolumeCommand { Volume = call.ArgAt<float>(0) }); return Task.CompletedTask; });
+
+        // Anything that reaches the screens directly, a channel level included, lands here as well.
+        _screenServer.BroadcastCommandAsync(Arg.Any<IScreenCommand>())
+            .Returns(call => { _sent.Add(call.Arg<IScreenCommand>()); return Task.CompletedTask; });
+        _screenServer.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>())
+            .Returns(call => { _sent.Add(call.Arg<IScreenCommand>()); return Task.FromResult(true); });
+
         _streams.OpenAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(new MediaStreamSession
             {
@@ -660,6 +675,7 @@ public class LibraryBreakMusicProviderTests : IDisposable
         await _provider.SetVolumeAsync(0.3f);
 
         Assert.Empty(_sent);
+        await _display.DidNotReceive().SetVolumeAsync(Arg.Any<float>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -670,7 +686,10 @@ public class LibraryBreakMusicProviderTests : IDisposable
 
         await _provider.StartAsync();
 
-        Assert.DoesNotContain(_sent, c => c is SetBackgroundVolumeCommand);
+        // Control: the track did reach the display, so its volume could have gone with it.
+        Assert.Contains(_sent, c => c is LoadBackgroundCommand);
+        Assert.DoesNotContain(_sent, c => c is SetVolumeCommand or SetBackgroundVolumeCommand);
+        await _display.DidNotReceive().SetVolumeAsync(Arg.Any<float>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -679,5 +698,7 @@ public class LibraryBreakMusicProviderTests : IDisposable
         await _provider.PauseAsync();
 
         Assert.IsType<PauseBackgroundCommand>(Assert.Single(_sent));
+        await _display.DidNotReceive().PauseAsync(Arg.Any<CancellationToken>());
+        await _display.DidNotReceive().StopAsync(Arg.Any<TimeSpan?>(), Arg.Any<CancellationToken>());
     }
 }

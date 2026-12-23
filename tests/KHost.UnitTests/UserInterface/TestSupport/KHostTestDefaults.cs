@@ -127,6 +127,9 @@ internal static class KHostTestDefaults
         // Mixer help off, as it ships (Beta); a fixture testing it registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.MixerHelp.IMixerHelp>());
 
+        // The OS file dialog never opens in a test; a fixture testing Browse registers its own.
+        context.Services.AddSingleton(Substitute.For<KHost.UserInterface.Services.INativeFilePicker>());
+
         // The real clock, as the host registers it; a fixture timing something registers a fake after this.
         context.Services.AddSingleton(TimeProvider.System);
 

@@ -753,10 +753,17 @@ public class PlaybackServiceTests : IDisposable
     [Fact]
     public async Task PlayAsync_DoesNothing_WhenNoMediaLoaded()
     {
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
+
         await _service.PlayAsync();
 
         Assert.Equal(PlaybackState.Stopped, _service.State);
-        await _queueService.DidNotReceive().MoveUserToStartAsync(Arg.Any<Guid>());
+        Assert.Null(_service.CurrentlyPerformingUserId);
+
+        // The broker hands it on after the screens' own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
     }
 
     [Fact]
@@ -788,16 +795,23 @@ public class PlaybackServiceTests : IDisposable
     public async Task PlayAsync_IsNoOp_WhenAlreadyPlaying()
     {
         var (performance, media) = CreatePerformance();
-        var user = new KHostUser { Id = performance.SingerId, Name = "Alice" };
-        _queueService.Users.Returns(new[] { user }.AsReadOnly());
 
         await _service.LoadAsync(performance, media);
         await _service.PlayAsync();
-        _queueService.ClearReceivedCalls();
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<PlayCommand>());
+
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
 
         await _service.PlayAsync();
 
-        await _queueService.DidNotReceive().MoveUserToStartAsync(Arg.Any<Guid>());
+        // A second Play would tell the screens to play again and the console the song started again.
+        await _screenServer.Received(1).BroadcastCommandAsync(Arg.Any<PlayCommand>());
+        Assert.Equal(PlaybackState.Playing, _service.State);
+
+        // The broker hands it on after the screens' own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
     }
 
     [Fact]
@@ -1019,24 +1033,56 @@ public class PlaybackServiceTests : IDisposable
 
         ConnectScreens(0);
 
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
+
         await _service.PlayAsync();
 
+        // With nothing connected no play can reach a screen anyway; what the refusal keeps back
+        // is the console being told the song started. The broker hands it on after the screens'
+        // own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
         await _screenServer.DidNotReceive().BroadcastCommandAsync(Arg.Any<PlayCommand>());
+
+        // The control: the same Play with a screen connected does both.
+        ConnectScreens(1);
+        await _service.PlayAsync();
+
+        Assert.True(await WaitForBroadcastAsync<PlayCommand>());
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.True(Volatile.Read(ref announced) > 0, "the console was never told the song started");
     }
 
     [Fact]
     public async Task PlayAsync_WithNoScreens_LeavesThePerformanceQueued()
     {
         var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromSeconds(30);
         await _service.LoadAsync(performance, media);
 
         ConnectScreens(0);
 
         await _service.PlayAsync();
 
-        // The position timer never starts, so nothing can run the turn out and dequeue it.
+        // Well past the song's end: a clock started without a screen would run the turn out here
+        // and dequeue the singer, who never sang a note.
+        await PlayToAsync(_service, TimeSpan.FromMinutes(2));
+
         await _performanceService.DidNotReceive().DequeueAsync(Arg.Any<Guid>(), Arg.Any<Guid>());
         Assert.Same(performance, _service.CurrentPerformance);
+        Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Equal(TimeSpan.Zero, _service.Position);
+
+        // The control: with a screen connected, the same Play and the same run of time end the turn.
+        ConnectScreens(1);
+        await _service.SyncDisplaySessionAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.PlayAsync();
+
+        await PlayToAsync(_service, TimeSpan.FromMinutes(2));
+
+        await _performanceService.Received(1).DequeueAsync(performance.SingerId, performance.Id);
+        Assert.Null(_service.CurrentPerformance);
     }
 
     [Fact]
@@ -1140,13 +1186,28 @@ public class PlaybackServiceTests : IDisposable
     public async Task ScreenDisconnect_IsIgnored_WhenNotPlaying()
     {
         var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromMinutes(3);
         await _service.LoadAsync(performance, media);
+
+        // Cued past the intro before Play, so the loss handler's rewind to the start would show.
+        await _service.SeekAsync(TimeSpan.FromSeconds(45));
+        Assert.Equal(TimeSpan.FromSeconds(45), _service.Position);
+
+        var announced = 0;
+        using var subscription = _broker.Subscribe<PlaybackChanged>(_ => Interlocked.Increment(ref announced));
 
         ConnectScreens(0);
         RaiseScreenDisconnected();
 
-        Assert.False(await WaitForStateAsync(PlaybackState.Paused));
+        // The loss handler runs detached; running the same sync here waits its turn behind it.
+        await _service.SyncDisplaySessionAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
         Assert.Equal(PlaybackState.Stopped, _service.State);
+        Assert.Equal(TimeSpan.FromSeconds(45), _service.Position);
+
+        // The broker hands it on after the screens' own handler, so give a stray one time to land.
+        await WaitForAsync(() => Volatile.Read(ref announced) > 0);
+        Assert.Equal(0, Volatile.Read(ref announced));
     }
 
     [Fact]

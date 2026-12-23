@@ -1,12 +1,15 @@
 using Bunit;
+using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Monetary;
 using KHost.Domain.Services.Messaging;
 using KHost.UserInterface.Components.Panels;
+using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
@@ -27,6 +30,7 @@ public class SelectedSingerInfoPanelRefreshTests : BunitContext
     private readonly Performance _first;
     private readonly Performance _second;
     private readonly Venue _venue = new() { Id = Guid.NewGuid(), Name = "Bar" };
+    private readonly FakeTimeProvider _clock = new();
 
     public SelectedSingerInfoPanelRefreshTests()
     {
@@ -50,6 +54,12 @@ public class SelectedSingerInfoPanelRefreshTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaSearchService>());
         Services.AddSingleton(Substitute.For<IUserGroupsService>());
         Services.AddSingleton(_tips);
+
+        // The shared queue read on a clock the test moves. The defaults' copy keeps a read for a
+        // second of real time, so a panel asking again inside that second never reaches
+        // ReadQueuedAsync and an extra read could not be seen. Registered after the defaults.
+        Services.AddScoped<IQueuedPerformances>(sp => new QueuedPerformances(
+            sp.GetRequiredService<IPerformanceService>(), sp.GetRequiredService<IMessageBroker>(), _clock));
     }
 
     [Fact]
@@ -85,6 +95,7 @@ public class SelectedSingerInfoPanelRefreshTests : BunitContext
     {
         Render<SelectedSingerInfoPanel>();
         ClearAllCalls();
+        _clock.Advance(QueuedPerformances.MaxAge);
 
         await _broker.PublishAsync(new PlaybackChanged());
 
@@ -140,6 +151,8 @@ public class SelectedSingerInfoPanelRefreshTests : BunitContext
     {
         var panel = Render<SelectedSingerInfoPanel>();
         ClearAllCalls();
+        // Past the shared read's keep time, so a queue re-read on TipsChanged would reach the service.
+        _clock.Advance(QueuedPerformances.MaxAge);
 
         _tips.GetByUserIdAsync(_singer.Id).Returns([new Tip { UserId = _singer.Id, AmountInCents = 500, CreatedDate = DateTime.UtcNow.AddYears(-1) }]);
         await _broker.PublishAsync(new TipsChanged());

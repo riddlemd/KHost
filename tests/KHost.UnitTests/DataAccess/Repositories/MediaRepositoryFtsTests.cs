@@ -254,10 +254,13 @@ public class MediaRepositoryFtsTests : IDisposable
     public async Task SearchAsync_DeletedRow_NoLongerReturned()
     {
         await SeedDefaultLibraryAsync();
+        Guid rhapsodyId;
 
         using (var ctx = await _factory.CreateDbContextAsync())
         {
             var rhapsody = ctx.Media.Single(m => m.Title == "Bohemian Rhapsody");
+            rhapsodyId = rhapsody.Id;
+            Assert.Equal(1, await FtsRowsAsync(ctx, rhapsodyId));
             ctx.Media.Remove(rhapsody);
             await ctx.SaveChangesAsync();
         }
@@ -265,7 +268,15 @@ public class MediaRepositoryFtsTests : IDisposable
         var result = await _repository.SearchAsync("rhap");
 
         Assert.Equal(0, result.TotalCount);
+        // The search joins the index back to Media, so it hides a leftover index row: count it directly.
+        using (var ctx = await _factory.CreateDbContextAsync())
+            Assert.Equal(0, await FtsRowsAsync(ctx, rhapsodyId));
     }
+
+    private static Task<long> FtsRowsAsync(DefaultContext ctx, Guid mediaId) =>
+        ctx.Database
+            .SqlQuery<long>($"""SELECT COUNT(*) AS "Value" FROM "media_fts" WHERE "media_id" = {mediaId}""")
+            .SingleAsync();
 
     [Fact]
     public async Task SearchAsync_UpdatedRow_ReflectsNewTitle()

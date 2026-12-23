@@ -46,12 +46,33 @@ public partial class RazorStyleConventionTests
         Assert.True(offenders.Count == 0, $"Use kh-form-select on these selects:{Environment.NewLine}{string.Join(Environment.NewLine, offenders)}");
     }
 
+    // The rule's own checks: Razor takes a style attribute in either kind of quote.
+    [Theory]
+    [InlineData("<div style=\"color: red\"></div>")]
+    [InlineData("<div style='color: red'></div>")]
+    [InlineData("<div style = 'width: @(Pct)%'></div>")]
+    [InlineData("<div style='--kh-x: @(Pct)%; color: red'></div>")]
+    public void LiteralDeclarations_FlagsALiteralStyleInEitherQuote(string markup)
+    {
+        Assert.NotEmpty(LiteralDeclarations(markup));
+    }
+
+    [Theory]
+    [InlineData("<div style=\"--kh-x: @(Pct.ToString(\"F1\"))%\"></div>")]
+    [InlineData("<div style='--kh-x: @(Pct)%'></div>")]
+    [InlineData("<div style=\"@Style\"></div>")]
+    [InlineData("<div style='@Style'></div>")]
+    public void LiteralDeclarations_PassesCustomPropertiesAndBareExpressions(string markup)
+    {
+        Assert.Empty(LiteralDeclarations(markup));
+    }
+
     // A bare `@Expr` value is built in C# and cannot be read from markup; the code-behind owns it.
-    private static IEnumerable<string> LiteralDeclarations(string text)
+    internal static IEnumerable<string> LiteralDeclarations(string text)
     {
         foreach (Match start in StyleAttribute().Matches(text))
         {
-            var value = ReadValue(text, start.Index + start.Length);
+            var value = ReadValue(text, start.Index + start.Length, start.Groups["quote"].Value[0]);
             foreach (var declaration in value.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 if (declaration.StartsWith("--", StringComparison.Ordinal) || BareExpression().IsMatch(declaration))
@@ -62,11 +83,12 @@ public partial class RazorStyleConventionTests
     }
 
     // Razor expressions can hold quotes of their own (`@(x.ToString("F1"))`), so the closing quote
-    // is the first one outside a balanced `@( ... )`. Each expression collapses to `@()`.
-    private static string ReadValue(string text, int index)
+    // is the first one (of the kind that opened the value) outside a balanced `@( ... )`. Each
+    // expression collapses to `@()`.
+    private static string ReadValue(string text, int index, char quote)
     {
         var value = new StringBuilder();
-        while (index < text.Length && text[index] != '"')
+        while (index < text.Length && text[index] != quote)
         {
             if (text[index] == '@' && index + 1 < text.Length && text[index + 1] == '(')
             {
@@ -110,7 +132,7 @@ public partial class RazorStyleConventionTests
     [GeneratedRegex(@"^\s*@code\s*\{", RegexOptions.Multiline)]
     private static partial Regex CodeBlock();
 
-    [GeneratedRegex(@"\sstyle\s*=\s*""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\sstyle\s*=\s*(?<quote>[""'])", RegexOptions.IgnoreCase)]
     private static partial Regex StyleAttribute();
 
     [GeneratedRegex(@"<select\b[^>]*\bclass\s*=\s*""[^""]*\bkh-form-control\b", RegexOptions.IgnoreCase)]

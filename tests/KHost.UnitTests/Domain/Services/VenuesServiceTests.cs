@@ -29,11 +29,13 @@ public class VenuesServiceTests : IDisposable
 
     private void SetupRepositoryDefaults()
     {
+        // The store keeps its own copies, as a database does: an edit to a venue the caller holds
+        // reaches it only through UpdateAsync, and every read hands out a fresh copy.
         _repository.CreateAsync(Arg.Any<Venue>())
             .Returns(call =>
             {
                 var venue = call.Arg<Venue>();
-                _venueStore.Add(venue);
+                _venueStore.Add(CopyOf(venue));
                 return Task.FromResult(venue);
             });
 
@@ -41,11 +43,18 @@ public class VenuesServiceTests : IDisposable
             .Returns(call =>
             {
                 var id = call.Arg<Guid>();
-                return Task.FromResult(_venueStore.FirstOrDefault(v => v.Id == id));
+                return Task.FromResult(_venueStore.FirstOrDefault(v => v.Id == id) is { } stored ? CopyOf(stored) : null);
             });
 
         _repository.UpdateAsync(Arg.Any<Venue>())
-            .Returns(Task.CompletedTask);
+            .Returns(call =>
+            {
+                var venue = call.Arg<Venue>();
+                var index = _venueStore.FindIndex(v => v.Id == venue.Id);
+                if (index >= 0)
+                    _venueStore[index] = CopyOf(venue);
+                return Task.CompletedTask;
+            });
 
         _repository.DeleteAsync(Arg.Any<Guid>())
             .Returns(call =>
@@ -65,7 +74,7 @@ public class VenuesServiceTests : IDisposable
                 if (pageNumber < 1) pageNumber = 1;
                 if (pageSize < 1) pageSize = 50;
                 if (pageSize > 1000) pageSize = 1000;
-                var items = _venueStore.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
+                var items = _venueStore.Skip((pageNumber - 1) * pageSize).Take(pageSize).Select(CopyOf).ToList();
                 var result = new PaginatedResult<Venue>
                 {
                     Items = items,
@@ -89,7 +98,7 @@ public class VenuesServiceTests : IDisposable
                     ? _venueStore
                     : _venueStore.Where(v => v.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                                              v.Notes.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
-                var items = filtered.Skip((pageNumber - 1) * pageSize).Take(pageSize).ToList();
+                var items = filtered.Skip((pageNumber - 1) * pageSize).Take(pageSize).Select(CopyOf).ToList();
                 var result = new PaginatedResult<Venue>
                 {
                     Items = items,
@@ -142,33 +151,21 @@ public class VenuesServiceTests : IDisposable
     [Fact]
     public async Task UpdateAsync_ChangesNameAndNotes()
     {
-        var venue = new Venue { Name = "Original", Notes = "", Enabled = true };
-        var created = await _service.CreateAsync(venue);
+        var created = await _service.CreateAsync(new Venue { Name = "Original", Notes = "", Enabled = true });
 
-        created.Name = "Updated";
-        created.Notes = "Some notes";
-        created.Enabled = false;
-        await _service.UpdateAsync(created);
+        // Edited on a copy read back from the store, as the console's Edit Venue does.
+        var edited = (await _service.ReadAsync(created.Id))!;
+        edited.Name = "Updated";
+        edited.Notes = "Some notes";
+        edited.Enabled = false;
+        await _service.UpdateAsync(edited);
 
         var updated = await _service.ReadAsync(created.Id);
         Assert.NotNull(updated);
+        Assert.NotSame(edited, updated);
         Assert.Equal("Updated", updated!.Name);
         Assert.Equal("Some notes", updated.Notes);
         Assert.False(updated.Enabled);
-    }
-
-    [Fact]
-    public async Task UpdateAsync_UpdatesVenue()
-    {
-        var venue = new Venue { Name = "Real", Notes = "", Enabled = true };
-        var created = await _service.CreateAsync(venue);
-
-        created.Name = "Updated";
-        await _service.UpdateAsync(created);
-
-        var updated = await _service.ReadAsync(created.Id);
-        Assert.NotNull(updated);
-        Assert.Equal("Updated", updated!.Name);
     }
 
     [Theory]
@@ -299,10 +296,12 @@ public class VenuesServiceTests : IDisposable
     [Fact]
     public async Task SearchAsync_MatchesOnNotes()
     {
+        // The keyword arrives by an update, so the search finds it only if the update was saved.
         var alpha = new Venue { Name = "Alpha", Notes = "", Enabled = true };
         var created = await _service.CreateAsync(alpha);
-        created.Notes = "has a keyword here";
-        await _service.UpdateAsync(created);
+        var edited = (await _service.ReadAsync(created.Id))!;
+        edited.Notes = "has a keyword here";
+        await _service.UpdateAsync(edited);
 
         var beta = new Venue { Name = "Beta", Notes = "", Enabled = true };
         await _service.CreateAsync(beta);
@@ -446,6 +445,18 @@ public class VenuesServiceTests : IDisposable
     }
 
     private VenuesService MakeService() => new(_logger, _repository, _cacheService, _broker, _signups);
+
+    private static Venue CopyOf(Venue venue) => new()
+    {
+        Id = venue.Id,
+        Name = venue.Name,
+        NameFolded = venue.NameFolded,
+        Notes = venue.Notes,
+        Address = venue.Address,
+        Phone = venue.Phone,
+        Enabled = venue.Enabled,
+        Settings = venue.Settings.Clone(),
+    };
 
     private void CacheReturns(Guid id) =>
         _cacheService.LoadAsync<Guid?>("selected-venue").Returns(id);
