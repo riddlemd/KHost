@@ -33,7 +33,7 @@ public class EditVenueScreenLayoutTests : BunitContext
     // ── The table ──
 
     /// <summary>Classic: singer and song on the top's left, code and card on its right; lyric bar and
-    /// marquee below; up next and the logo off. No gap line: a component's place says its side.</summary>
+    /// marquee below; up next and both logos off. No gap line: a component's place says its side.</summary>
     [Fact]
     public void TheTable_ListsEachRowLeftToRight_ThenWhatIsOff()
     {
@@ -43,7 +43,7 @@ public class EditVenueScreenLayoutTests : BunitContext
         [
             "row:Top", "SingerName", "SongTitle", "GuestQrCode", "BreakMusicCard",
             "row:Bottom", "LyricProgress", "Marquee",
-            "row:Off", "UpNext", "VenueLogo",
+            "row:Off", "UpNext", "VenueLogo", "HostLogo",
         ], Lines(cut));
         Assert.Empty(cut.FindAll("tr[data-gap]"));
         Assert.Equal(

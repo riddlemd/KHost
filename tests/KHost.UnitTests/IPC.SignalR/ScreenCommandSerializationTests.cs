@@ -177,6 +177,11 @@ public class ScreenCommandSerializationTests
             Item = ScreenItem.VenueLogo,
             Content = new VenueLogoContent { ImageUrl = "http://host/media/image/logo" },
         },
+        [$"{nameof(SetScreenComponentCommand)}:{nameof(HostLogoContent)}"] = new SetScreenComponentCommand
+        {
+            Item = ScreenItem.HostLogo,
+            Content = new HostLogoContent { ImageUrl = "http://host/media/image/kj" },
+        },
         [$"{nameof(SetScreenComponentCommand)}:nothing"] = new SetScreenComponentCommand { Item = ScreenItem.LyricProgress, Content = null },
     };
 
