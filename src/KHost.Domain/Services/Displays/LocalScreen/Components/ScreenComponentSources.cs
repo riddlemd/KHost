@@ -19,6 +19,7 @@ internal static class ScreenComponentSources
         new UpNextSource(),
         new BreakMusicCardSource(),
         new VenueLogoSource(),
+        new HostLogoSource(),
     ];
 
     /// <summary>The source's content, or null for a component the layout leaves off (a draft

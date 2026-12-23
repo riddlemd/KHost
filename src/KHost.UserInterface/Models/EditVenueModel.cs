@@ -92,6 +92,8 @@ public class EditVenueModel : IValidatableObject
     public bool CrossfadeIntoBreakMusic { get; set; }
     public Guid? AdPoolId { get; set; }
     public Guid? BrandingImageMediaId { get; set; }
+    public Guid? VenueLogoMediaId { get; set; }
+    public Guid? HostLogoMediaId { get; set; }
 
     // Three is only the dialog's starting point. A venue saved before the marquee existed has no
     // key here and reads back as zero, a valid message-only band, not something to correct.
@@ -272,6 +274,8 @@ public class EditVenueModel : IValidatableObject
             CrossfadeIntoBreakMusic = settings.CrossfadeIntoBreakMusic,
             AdPoolId = settings.AdPoolId,
             BrandingImageMediaId = settings.BrandingImageMediaId,
+            VenueLogoMediaId = settings.VenueLogoMediaId,
+            HostLogoMediaId = settings.HostLogoMediaId,
 
             Layout = layout,
             // Zero is ambiguous (never set vs. a deliberate message-only band) except while the
@@ -386,6 +390,8 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.CrossfadeIntoBreakMusic = CrossfadeIntoBreakMusic;
         venue.Settings.AdPoolId = AdPoolId;
         venue.Settings.BrandingImageMediaId = BrandingImageMediaId;
+        venue.Settings.VenueLogoMediaId = VenueLogoMediaId;
+        venue.Settings.HostLogoMediaId = HostLogoMediaId;
         venue.Settings.MarqueeSingerCount = Math.Clamp(MarqueeSingerCount, 0, 20);
         venue.Settings.MarqueeMessage = MarqueeMessage;
         venue.Settings.MarqueeEntryFormat = MarqueeEntryFormat;

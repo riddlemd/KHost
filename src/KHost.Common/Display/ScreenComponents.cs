@@ -69,7 +69,10 @@ public static class ScreenComponents
             ScreenComponentKind.Badge, ScreenMoments.BetweenSingers, HasSize: true,
             NothingThen: "Break music never plays during a song."),
         new(ScreenItem.VenueLogo, "venue-logo", "Venue logo",
-            "The venue's branding image, small.",
+            "The venue's logo, small.",
+            ScreenComponentKind.Badge, ScreenMoments.All, HasSize: true),
+        new(ScreenItem.HostLogo, "host-logo", "Host logo",
+            "The host's logo, small.",
             ScreenComponentKind.Badge, ScreenMoments.All, HasSize: true),
     ];
 

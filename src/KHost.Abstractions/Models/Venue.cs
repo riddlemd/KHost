@@ -199,6 +199,16 @@ public class Venue : RepositoryModel
         /// <summary>Shown on screen whenever nothing is playing. Null leaves the screen blank.</summary>
         public Guid? BrandingImageMediaId { get; set; }
 
+        /// <summary>The venue's logo, a library picture drawn small by the Venue logo screen component.
+        /// Null shows no venue logo.</summary>
+        public Guid? VenueLogoMediaId { get; set; }
+
+        /// <summary>The host's (the KJ company's) logo, a library picture drawn small by the Host logo
+        /// screen component. Null shows no host logo.</summary>
+        /// <remarks>A venue setting like any other, so a host keeps their own through their overrides
+        /// and it follows them to every venue.</remarks>
+        public Guid? HostLogoMediaId { get; set; }
+
         /// <summary>The one ad playlist that may fire. Null means this venue runs no ads.</summary>
         public Guid? AdPoolId { get; set; }
 

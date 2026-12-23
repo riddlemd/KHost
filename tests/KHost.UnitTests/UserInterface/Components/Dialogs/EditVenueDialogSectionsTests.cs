@@ -19,7 +19,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     public static TheoryData<string, string[]> AreaSections() => new()
     {
         { "Venue", [] },
-        { "Screen", ["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"] },
+        { "Screen", ["Theme", "Colors", "Layout", "Backgrounds", "Logos", "Marquee", "Lyric progress", "QR codes", "“Up next” card"] },
         { "Songs & music", ["Playback", "Lyrics", "Word filter", "Break music", "Ads"] },
         { "Queue & singers", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"] },
         { "Hosting dashboard", [] },
@@ -106,7 +106,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         cut.Find($"{AreaButton}[data-area='screen']").Click();
 
         var jumps = cut.FindAll(".kh-venue-edit-dialog__jump");
-        Assert.Equal(["Theme", "Colors", "Layout", "Backgrounds", "Marquee", "Lyric progress", "QR codes", "“Up next” card"],
+        Assert.Equal(["Theme", "Colors", "Layout", "Backgrounds", "Logos", "Marquee", "Lyric progress", "QR codes", "“Up next” card"],
             jumps.Select(j => j.TextContent.Trim()));
 
         jumps.Single(j => j.TextContent.Trim() == "Marquee").Click();
@@ -154,6 +154,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     {
         { "Venue", ["Night ends at", "Notes"] },
         { "Backgrounds", ["Placeholder image", "Visualisation playlist"] },
+        { "Logos", ["Venue logo", "Host logo"] },
         {
             "Marquee",
             [

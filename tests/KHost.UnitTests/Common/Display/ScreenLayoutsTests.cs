@@ -352,6 +352,49 @@ public class ScreenLayoutsTests
                 copy.LyricProgressPosition, copy.LyricProgressSize));
     }
 
+    // --- the host logo, newer than every layout saved before it ---
+
+    /// <summary>A venue that never saved a layout, a new venue and no venue: the host logo is off.</summary>
+    [Fact]
+    public void HostLogo_IsOff_InEveryDefaultLayout()
+    {
+        Assert.Equal(ScreenSlot.Off, ScreenLayouts.Resolve(null).Find(ScreenItem.HostLogo).Slot);
+        Assert.Equal(ScreenSlot.Off, ScreenLayouts.Resolve(new Venue.VenueSettings()).Find(ScreenItem.HostLogo).Slot);
+        Assert.Equal(ScreenSlot.Off, ScreenLayouts.FromLegacy(new Venue.VenueSettings { MarqueeEnabled = true, BreakMusicCardEnabled = true }).Find(ScreenItem.HostLogo).Slot);
+    }
+
+    [Fact]
+    public void HostLogo_IsOff_InEveryTemplate()
+        => Assert.All(ScreenLayouts.Templates, template => Assert.Equal(ScreenSlot.Off, template.Layout.Find(ScreenItem.HostLogo).Slot));
+
+    /// <summary>A layout saved before the host logo existed has no entry for it: it reads as off, and
+    /// everything the venue placed stays where it was.</summary>
+    [Fact]
+    public void HostLogo_ALayoutSavedBeforeIt_ReadsItAsOff_AndKeepsTheRest()
+    {
+        var saved = new ScreenLayout
+        {
+            Items =
+            [
+                At(ScreenItem.SingerName, ScreenSlot.Top, 0),
+                At(ScreenItem.VenueLogo, ScreenSlot.Top, 1, size: ScreenItemSize.Small),
+                At(ScreenItem.Marquee, ScreenSlot.Bottom, 0),
+            ],
+            TopGap = 1,
+        };
+
+        var layout = ScreenLayouts.Resolve(new Venue.VenueSettings { ScreenLayout = saved });
+
+        var host = layout.Find(ScreenItem.HostLogo);
+        Assert.Equal(ScreenSlot.Off, host.Slot);
+        // Placed later, it shows whenever it has a picture, as any component never placed does.
+        Assert.Equal(ScreenMoments.All, host.Moments);
+        Assert.Equal([ScreenItem.SingerName, ScreenItem.VenueLogo], RowOf(layout, ScreenSlot.Top));
+        Assert.Equal(ScreenItemSize.Small, layout.Find(ScreenItem.VenueLogo).Size);
+        Assert.Equal([ScreenItem.Marquee], RowOf(layout, ScreenSlot.Bottom));
+        Assert.True(layout.SameAs(saved));
+    }
+
     // --- templates ---
 
     [Fact]

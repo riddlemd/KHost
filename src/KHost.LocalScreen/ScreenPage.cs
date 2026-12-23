@@ -36,6 +36,7 @@ public static class ScreenPage
         "components/up-next.js",
         "components/break-music-card.js",
         "components/venue-logo.js",
+        "components/host-logo.js",
         "screen-layout.js",
         "lead-in.js",
         "stem-mixer.js",

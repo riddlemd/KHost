@@ -232,25 +232,90 @@ public class ScreenComponentSourcesTests
         var id = Guid.NewGuid();
         _library.ReadAsync(id).Returns(new Media { Id = id, Title = "Logo", FilePath = "/logo.png", Format = "PNG" });
 
-        var logo = Assert.IsType<VenueLogoContent>(await new VenueLogoSource().ReadAsync(Context(brandingId: id)));
+        var logo = Assert.IsType<VenueLogoContent>(await new VenueLogoSource().ReadAsync(Context(venueLogoId: id)));
 
         Assert.Equal($"http://host/media/image/{id}", logo.ImageUrl);
     }
 
-    /// <summary>A branding row pointing at a song would reach the screen as a URL serving nothing.</summary>
+    /// <summary>A logo row pointing at a song would reach the screen as a URL serving nothing.</summary>
     [Fact]
     public async Task VenueLogo_NotAnImage_ShowsNothing()
     {
         var id = Guid.NewGuid();
         _library.ReadAsync(id).Returns(new Media { Id = id, Title = "Song", FilePath = "/song.mp4", Format = "MP4" });
 
-        Assert.Null(await new VenueLogoSource().ReadAsync(Context(brandingId: id)));
+        Assert.Null(await new VenueLogoSource().ReadAsync(Context(venueLogoId: id)));
     }
 
     [Fact]
-    public async Task VenueLogo_NoBranding_ShowsNothing()
+    public async Task VenueLogo_NoLogo_ShowsNothing()
     {
         Assert.Null(await new VenueLogoSource().ReadAsync(Context()));
+    }
+
+    /// <summary>The placeholder image is the idle card's; the logo is its own setting.</summary>
+    [Fact]
+    public async Task VenueLogo_OnlyAPlaceholderImage_ShowsNothing()
+    {
+        var placeholder = Guid.NewGuid();
+        _library.ReadAsync(placeholder).Returns(new Media { Id = placeholder, Title = "Card", FilePath = "/card.png", Format = "PNG" });
+
+        Assert.Null(await new VenueLogoSource().ReadAsync(Context(brandingId: placeholder)));
+    }
+
+    [Fact]
+    public async Task VenueLogo_BesideADifferentPlaceholderImage_IsTheLogo()
+    {
+        var placeholder = Guid.NewGuid();
+        var logoId = Guid.NewGuid();
+        _library.ReadAsync(Arg.Any<Guid>()).Returns(call => new Media { Id = call.Arg<Guid>(), Title = "Picture", FilePath = "/p.png", Format = "PNG" });
+
+        var logo = Assert.IsType<VenueLogoContent>(await new VenueLogoSource().ReadAsync(Context(brandingId: placeholder, venueLogoId: logoId)));
+
+        Assert.Equal($"http://host/media/image/{logoId}", logo.ImageUrl);
+    }
+
+    // --- host logo ---
+
+    [Fact]
+    public async Task HostLogo_AnImage_IsSentAsAUrlTheScreenCanLoad()
+    {
+        var id = Guid.NewGuid();
+        _library.ReadAsync(id).Returns(new Media { Id = id, Title = "KJ Co", FilePath = "/kj.png", Format = "PNG" });
+
+        var logo = Assert.IsType<HostLogoContent>(await new HostLogoSource().ReadAsync(Context(hostLogoId: id)));
+
+        Assert.Equal($"http://host/media/image/{id}", logo.ImageUrl);
+    }
+
+    [Fact]
+    public async Task HostLogo_NotAnImage_ShowsNothing()
+    {
+        var id = Guid.NewGuid();
+        _library.ReadAsync(id).Returns(new Media { Id = id, Title = "Song", FilePath = "/song.mp4", Format = "MP4" });
+
+        Assert.Null(await new HostLogoSource().ReadAsync(Context(hostLogoId: id)));
+    }
+
+    [Fact]
+    public async Task HostLogo_NoLogo_ShowsNothing()
+    {
+        var other = Guid.NewGuid();
+        _library.ReadAsync(Arg.Any<Guid>()).Returns(call => new Media { Id = call.Arg<Guid>(), Title = "Picture", FilePath = "/p.png", Format = "PNG" });
+
+        // Neither the venue's logo nor its placeholder image stands in for the host's.
+        Assert.Null(await new HostLogoSource().ReadAsync(Context(brandingId: other, venueLogoId: other)));
+    }
+
+    /// <summary>Through the shared gate like every component: off in the layout, nothing is read.</summary>
+    [Fact]
+    public async Task HostLogo_LeftOffInTheLayout_ReadsNothing()
+    {
+        var id = Guid.NewGuid();
+        _library.ReadAsync(id).Returns(new Media { Id = id, Title = "KJ Co", FilePath = "/kj.png", Format = "PNG" });
+
+        Assert.Null(await new HostLogoSource().ReadPlacedAsync(Context(hostLogoId: id)));
+        Assert.IsType<HostLogoContent>(await new HostLogoSource().ReadPlacedAsync(Context(hostLogoId: id, layout: Placed(ScreenItem.HostLogo, ScreenMoments.All))));
     }
 
     // --- lyric bar ---
@@ -277,6 +342,7 @@ public class ScreenComponentSourcesTests
         { ScreenItem.BreakMusicCard, new BreakMusicTrackChanged("Library"), true  },
         { ScreenItem.BreakMusicCard, new UpNextChanged(),                   false },
         { ScreenItem.VenueLogo,      new PlaybackChanged(),                 false },
+        { ScreenItem.HostLogo,       new PlaybackChanged(),                 false },
         { ScreenItem.LyricProgress,  new PlaybackChanged(),                 false },
     };
 
@@ -307,9 +373,14 @@ public class ScreenComponentSourcesTests
         Assert.Equal(0, changed);
     }
 
-    private ScreenComponentContext Context(bool performing = false, ScreenLayout? layout = null, Guid? brandingId = null)
+    private ScreenComponentContext Context(bool performing = false, ScreenLayout? layout = null, Guid? brandingId = null,
+        Guid? venueLogoId = null, Guid? hostLogoId = null)
     {
-        var venue = new Venue { Name = "The Bar", Settings = new Venue.VenueSettings { BrandingImageMediaId = brandingId } };
+        var venue = new Venue
+        {
+            Name = "The Bar",
+            Settings = new Venue.VenueSettings { BrandingImageMediaId = brandingId, VenueLogoMediaId = venueLogoId, HostLogoMediaId = hostLogoId },
+        };
         return new ScreenComponentContext(venue, ScreenLayouts.Normalise(layout ?? new ScreenLayout()), _services, performing);
     }
 

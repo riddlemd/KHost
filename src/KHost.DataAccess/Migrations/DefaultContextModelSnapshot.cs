@@ -698,6 +698,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("EstimatedWaitRounding");
 
+                            b1.Property<Guid?>("HostLogoMediaId");
+
                             b1.Property<string>("IntroOutlineColor");
 
                             b1.Property<string>("IntroTextColor");
@@ -833,6 +835,8 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<string>("ThemeTextColor");
 
                             b1.Property<bool>("TippingEnabled");
+
+                            b1.Property<Guid?>("VenueLogoMediaId");
 
                             b1.Property<Guid?>("VisualisationPlaylistId");
 

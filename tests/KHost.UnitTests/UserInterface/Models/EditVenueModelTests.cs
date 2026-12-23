@@ -303,6 +303,37 @@ public class EditVenueModelTests
             (model.VisualisationPlaylistId, model.BrandingImageMediaId, model.BrandingImageScaling));
     }
 
+    /// <summary>Each logo is its own setting, read and written apart from the placeholder image.</summary>
+    [Fact]
+    public void Logos_RoundTrip_ApartFromThePlaceholderImage()
+    {
+        var placeholder = Guid.NewGuid();
+        var venueLogo = Guid.NewGuid();
+        var hostLogo = Guid.NewGuid();
+        var model = EditVenueModel.From(new Venue
+        {
+            Name = "Room",
+            Settings = new Venue.VenueSettings { BrandingImageMediaId = placeholder, VenueLogoMediaId = venueLogo, HostLogoMediaId = hostLogo },
+        });
+
+        Assert.Equal((placeholder, venueLogo, hostLogo), (model.BrandingImageMediaId, model.VenueLogoMediaId, model.HostLogoMediaId));
+
+        model.HostLogoMediaId = null;
+        var target = new Venue { Name = "Room" };
+        model.ApplyTo(target);
+
+        Assert.Equal((placeholder, venueLogo, (Guid?)null),
+            (target.Settings.BrandingImageMediaId, target.Settings.VenueLogoMediaId, target.Settings.HostLogoMediaId));
+    }
+
+    [Fact]
+    public void From_ANewVenue_HasNoLogos()
+    {
+        var model = EditVenueModel.From(null);
+
+        Assert.Equal(((Guid?)null, (Guid?)null), (model.VenueLogoMediaId, model.HostLogoMediaId));
+    }
+
     /// <summary>An existing venue's own choices, "none" included, are never overridden.</summary>
     [Fact]
     public void From_AnExistingVenueWithNoPlaylistOrImage_StaysOnNone()
@@ -405,6 +436,8 @@ public class EditVenueModelTests
         SkipSingerPlaces = 3,
         QueueRotation = new QueueRotationConfig { StrategyId = "weighted-fair" },
         BrandingImageMediaId = Guid.NewGuid(),
+        VenueLogoMediaId = Guid.NewGuid(),
+        HostLogoMediaId = Guid.NewGuid(),
         AdPoolId = Guid.NewGuid(),
         BreakMusicPoolId = Guid.NewGuid(),
         BreakMusicDuringSong = BreakMusicDuringSong.KeepPlayingSilent,

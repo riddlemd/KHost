@@ -38,6 +38,7 @@ test('registry_HoldsEveryComponentInTheHostsOrderWithItsKindAndMoments', () => {
         { key: 'up-next', band: false, sized: true, moments: ['between', 'singing'], hiddenIn: ['next-singer-card'] },
         { key: 'break-music-card', band: false, sized: true, moments: ['between'], hiddenIn: none },
         { key: 'venue-logo', band: false, sized: true, moments: ['between', 'singing'], hiddenIn: none },
+        { key: 'host-logo', band: false, sized: true, moments: ['between', 'singing'], hiddenIn: none },
     ]);
 });
 
@@ -414,6 +415,39 @@ test('venueLogo_FailedOnce_TheSamePictureSentAgain_IsTriedAgain', () => {
 
     draw({ imageUrl: url });
     assert.equal(loads, 2, 'a logo that loaded is not fetched again on every redraw');
+});
+
+test('hostLogo_Image_IsTheHostsAndHidesWhenItWillNotLoad', () => {
+    let refreshed = 0;
+    const { element, draw } = component('host-logo', { refresh: () => { refreshed++; } });
+
+    assert.equal(draw({ imageUrl: 'kj.png' }), true);
+    assert.deepEqual([element.tagName, element.className, element.getAttribute('src'), element.alt, element.hidden], ['img', 'kh-logo', 'kj.png', '', false]);
+
+    element.dispatch('error');
+    assert.deepEqual([element.hidden, refreshed], [true, 1], 'a broken image is nothing to show; the layout is asked to look again');
+
+    draw({ imageUrl: 'kj.png' });
+    assert.equal(element.hidden, false, 'the same picture sent again gets another chance');
+    assert.equal(draw(null), false);
+    assert.equal(draw({ imageUrl: '' }), false);
+});
+
+test('hostLogo_AndVenueLogo_AreTwoComponents_EachWithItsOwnElement', () => {
+    const screen = loadScreen();
+    const dom = createFakeDom();
+    const venue = screen.screenComponent('venue-logo');
+    const host = screen.screenComponent('host-logo');
+
+    assert.notEqual(venue, host);
+    const venueImage = venue.create(dom.doc, {});
+    const hostImage = host.create(dom.doc, {});
+    venue.update(venueImage, { imageUrl: 'venue.png' });
+    host.update(hostImage, { imageUrl: 'kj.png' });
+
+    assert.deepEqual([venueImage.getAttribute('src'), hostImage.getAttribute('src')], ['venue.png', 'kj.png']);
+    hostImage.dispatch('error');
+    assert.deepEqual([venueImage.hidden, hostImage.hidden], [false, true], 'one failing picture leaves the other up');
 });
 
 test('lyricProgress_Component_DrawsTheHostsProgressIntoTheElementTheLayoutGives', () => {

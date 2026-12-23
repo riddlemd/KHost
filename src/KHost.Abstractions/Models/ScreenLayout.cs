@@ -91,8 +91,11 @@ public enum ScreenItem
     /// <summary>The card naming the break music while it plays.</summary>
     BreakMusicCard = 6,
 
-    /// <summary>The venue's branding image, small.</summary>
+    /// <summary>The venue's logo, small.</summary>
     VenueLogo = 7,
+
+    /// <summary>The host's (the KJ company's) logo, small.</summary>
+    HostLogo = 8,
 }
 
 /// <summary>Which row a component is in.</summary>
