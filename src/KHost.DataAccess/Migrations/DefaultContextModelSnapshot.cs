@@ -736,6 +736,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<string>("MarqueeMessage");
 
+                            b1.Property<string>("MarqueeNoSongFormat");
+
                             b1.Property<bool>("MarqueePinLabel");
 
                             b1.Property<int>("MarqueePosition");

@@ -10,19 +10,48 @@ public class MarqueeEntrySegmenterTests
 {
     private static readonly UpNextEntry Turn = new() { Position = 2, Singer = "Ann", Title = "Jolene", Artist = "Dolly Parton" };
 
+    private static readonly UpNextEntry NoSong = Turn with { Title = null, Artist = null };
+
+    /// <summary>A singer with no song keeps their number, so the room sees who goes before them.</summary>
     [Fact]
-    public void ComposeSegments_NothingQueued_IsTheSingerAloneWhateverTheFormat()
+    public void ComposeSegments_NothingQueued_ReadsAsTheDefaultNoSongFormat()
         => Assert.Equal(
-            [("Ann", MarqueeSegmentKind.Singer)],
-            Runs(Turn with { Title = null, Artist = null }, "{position}. {song} by {artist}"));
+            [("2", MarqueeSegmentKind.Other), (". ", MarqueeSegmentKind.Other), ("Ann", MarqueeSegmentKind.Singer)],
+            Runs(NoSong, "{position}. {song} by {artist}"));
+
+    [Fact]
+    public void ComposeSegments_NothingQueuedWithTheVenuesOwnFormat_UsesIt()
+        => Assert.Equal(
+            [("Ann", MarqueeSegmentKind.Singer), (" is up at #", MarqueeSegmentKind.Other), ("2", MarqueeSegmentKind.Other)],
+            Runs(NoSong, null, "{singer} is up at #{position}"));
+
+    /// <summary>A song tag typed into the no-song wording has nothing to show, so it draws nothing.</summary>
+    [Fact]
+    public void ComposeSegments_NothingQueuedWithASongTagInItsFormat_DrawsNoSong()
+        => Assert.Equal([("Ann", MarqueeSegmentKind.Singer), (" ", MarqueeSegmentKind.Other)], Runs(NoSong, null, "{singer} {song}"));
+
+    /// <summary>The no-song wording never touches a singer who has a song.</summary>
+    [Fact]
+    public void ComposeSegments_ASongQueued_IgnoresTheNoSongFormat()
+        => Assert.Equal(
+            [("Jolene", MarqueeSegmentKind.Song), (" - ", MarqueeSegmentKind.Other), ("Ann", MarqueeSegmentKind.Singer)],
+            Runs(Turn, "{song} - {singer}", "#{position} {singer}"));
+
+    /// <summary>The two defaults read alike, the no-song one without the song.</summary>
+    [Fact]
+    public void TheDefaults_NumberEverySinger()
+    {
+        Assert.Equal("{position}. {song} - {singer}", MarqueeText.DefaultEntryFormat);
+        Assert.Equal("{position}. {singer}", MarqueeText.DefaultNoSongFormat);
+    }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void ComposeSegments_NoFormat_UsesTheDefaultSongThenSinger(string? format)
+    public void ComposeSegments_NoFormat_UsesTheDefaultPlaceSongThenSinger(string? format)
         => Assert.Equal(
-            [("Jolene", MarqueeSegmentKind.Song), (" - ", MarqueeSegmentKind.Other), ("Ann", MarqueeSegmentKind.Singer)],
+            [("2", MarqueeSegmentKind.Other), (". ", MarqueeSegmentKind.Other), ("Jolene", MarqueeSegmentKind.Song), (" - ", MarqueeSegmentKind.Other), ("Ann", MarqueeSegmentKind.Singer)],
             Runs(Turn, format));
 
     /// <summary>Tags are found in whatever order and case the venue wrote them.</summary>
@@ -80,6 +109,9 @@ public class MarqueeEntrySegmenterTests
             Assert.Equal(
                 MarqueeText.ComposeEntry(turn, format),
                 string.Concat(MarqueeEntrySegmenter.ComposeSegments(turn, format).Select(s => s.Text)));
+            Assert.Equal(
+                MarqueeText.ComposeEntry(turn, format, "#{position} {singer} {song}"),
+                string.Concat(MarqueeEntrySegmenter.ComposeSegments(turn, format, "#{position} {singer} {song}").Select(s => s.Text)));
         }
     }
 
@@ -94,6 +126,6 @@ public class MarqueeEntrySegmenterTests
     public void ResolveGlyph_EachShape_IsItsGlyph(MarqueeDividerShape shape, string? glyph)
         => Assert.Equal(glyph, MarqueeEntrySegmenter.ResolveGlyph(shape));
 
-    private static List<(string Text, MarqueeSegmentKind Kind)> Runs(UpNextEntry entry, string? format)
-        => MarqueeEntrySegmenter.ComposeSegments(entry, format).Select(s => (s.Text, s.Kind)).ToList();
+    private static List<(string Text, MarqueeSegmentKind Kind)> Runs(UpNextEntry entry, string? format, string? noSongFormat = null)
+        => MarqueeEntrySegmenter.ComposeSegments(entry, format, noSongFormat).Select(s => (s.Text, s.Kind)).ToList();
 }

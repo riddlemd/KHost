@@ -415,6 +415,7 @@ public class EditVenueModelTests
         MarqueeSingerCount = 7,
         MarqueeMessage = "Two-for-one Tuesdays",
         MarqueeEntryFormat = "{song}",
+        MarqueeNoSongFormat = "#{position} {singer}",
         MarqueePosition = MarqueePosition.Top,
         MarqueeBackgroundColor = "#123456",
         MarqueeTextColor = "#abcdef",

@@ -157,7 +157,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         {
             "Marquee",
             [
-                "Message", "Entry format", "Singers to show",
+                "Message", "Entry format", "Entry format (no song)", "Singers to show",
                 "Text size", "Scroll speed", "Divider", "Hold “Up next” at the edge instead of scrolling it",
             ]
         },

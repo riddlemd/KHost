@@ -163,7 +163,7 @@ public class LocalScreenDisplayProviderBurstTests : IDisposable
     // real divider (a "•", not ", ") never enters into what this compares.
     private static string Named(SetScreenComponentCommand marquee)
         => marquee.Content is MarqueeContent content
-            ? string.Join(", ", content.Entries.Where(s => s.Kind != MarqueeSegmentKind.Separator).Select(s => s.Text))
+            ? string.Join(", ", content.Entries.Where(s => s.Kind == MarqueeSegmentKind.Singer).Select(s => s.Text))
             : "";
 
     private async Task RotateAsync()
