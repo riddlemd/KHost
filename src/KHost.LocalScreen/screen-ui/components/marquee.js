@@ -44,8 +44,16 @@ function measureMarquee(parts) {
     const first = track.firstElementChild;
     if (!first || band.hidden) return;
 
-    const copyWidth = first.getBoundingClientRect().width;
     const width = (viewport && viewport.clientWidth) || band.clientWidth;
+    if (parts.once) {
+        measureMarqueeOnce(parts, width);
+        return;
+    }
+    band.dataset.repeat = 'fill';
+    band.style.removeProperty('--marquee-enter');
+    parts.passEnter = undefined;
+
+    const copyWidth = first.getBoundingClientRect().width;
 
     // A copy with no width yet, or a band with none, is nothing to divide by. Two is right as soon
     // as one copy is wider than the band anyway.
@@ -84,6 +92,46 @@ function measureMarquee(parts) {
     parts.distance = distance;
 }
 
+/// Once per pass: one copy enters at the band's far edge and crosses all of it before the next
+/// pass, so a short line is not tiled across the band. A pass is the band's width plus the copy's.
+/// The band first shows with the text at its near edge, as the tiled band does; new words or a new
+/// pace keep the text where it stands on the screen rather than sending it back.
+function measureMarqueeOnce(parts, width) {
+    const { band, track } = parts;
+
+    band.dataset.repeat = 'once';
+    band.style.setProperty('--marquee-copies', '1');
+
+    const enter = Math.max(0, width);
+    const distance = enter + track.scrollWidth;
+    const seconds = Math.max(MARQUEE_LAP_MIN_SECONDS, distance / parts.speed);
+    const duration = `${seconds}s`;
+    const durationChanged = duration !== band.style.getPropertyValue('--marquee-duration');
+    const enterChanged = `${enter}px` !== band.style.getPropertyValue('--marquee-enter');
+    band.style.setProperty('--marquee-duration', duration);
+    band.style.setProperty('--marquee-enter', `${enter}px`);
+
+    if (parts.restart || durationChanged || enterChanged) {
+        // Where the text's start stands on the band now: the far edge at the start of a pass, zero
+        // at the near edge. A band just shown, or one coming from the tiled mode, starts at zero.
+        const running = parts.passEnter !== undefined && marqueeIsRunning(parts);
+        const standsAt = running ? parts.passEnter - marqueePixelsAlong(parts) : 0;
+        parts.restart = false;
+        track.style.animation = 'none';
+        void track.offsetWidth;
+        track.style.animation = '';
+        const along = Math.min(Math.max(enter - standsAt, 0), distance);
+        const lead = distance > 0 ? (along / distance) * seconds : 0;
+        track.style.animationDelay = lead > 0 ? `-${Number(lead.toFixed(3))}s` : '0s';
+    }
+    parts.distance = distance;
+    parts.passEnter = enter;
+}
+
+function marqueeIsRunning(parts) {
+    return typeof parts.track.getAnimations === 'function' && parts.track.getAnimations().length > 0;
+}
+
 /// How many pixels into its current lap the band's scroll is: zero when nothing is running (a band
 /// just shown, or reduced motion holding it still).
 function marqueePixelsAlong(parts) {
@@ -113,7 +161,7 @@ registerComponent('marquee', {
         band.appendChild(pin);
         band.appendChild(viewport);
 
-        const parts = { doc, band, track, viewport, signature: null, speed: MARQUEE_SPEED, restart: false };
+        const parts = { doc, band, track, viewport, signature: null, speed: MARQUEE_SPEED, restart: false, once: false };
         marqueeParts.set(band, parts);
 
         // The band's width is not fixed: a resized window or a badge placed beside it leaves the
@@ -183,10 +231,15 @@ registerComponent('marquee', {
         // Rebuilt only when what it reads actually changed: swapping in identical nodes still restarts
         // the scroll, which showed as the band jumping back every few seconds. The glyph is in here
         // too: a shape-only edit leaves entries untouched but draws a different character.
-        const signature = JSON.stringify([entries, pinned, content.message || '', glyph]);
+        // Once per pass is one copy crossing the whole band; the tiled band starts from two and
+        // measures how many more it takes to cover it.
+        const once = content.oncePerPass === true;
+        const signature = JSON.stringify([entries, pinned, content.message || '', glyph, once]);
         if (signature !== parts.signature) {
             parts.signature = signature;
-            parts.track.replaceChildren(build(), build());
+            if (once !== parts.once) parts.passEnter = undefined;
+            parts.once = once;
+            parts.track.replaceChildren(...(once ? [build()] : [build(), build()]));
             parts.restart = true;
         }
 

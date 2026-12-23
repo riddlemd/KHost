@@ -174,6 +174,20 @@ public class ScreenPreviewMessagesTests
             MarqueeEntries(model).SkipWhile(e => e.Kind != "separator").Skip(1).TakeWhile(e => e.Kind != "separator"));
     }
 
+    /// <summary>The preview scrolls the band as the screen will: once per pass when the venue says so.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheMarquee_CarriesOncePerPass(bool once)
+    {
+        var model = Model();
+        model.MarqueeOncePerPass = once;
+
+        var marquee = Contents(ScreenPreviewMessages.Build(model))["marquee"]!;
+
+        Assert.Equal(once, (bool?)marquee["oncePerPass"]);
+    }
+
     /// <summary>The preview names the host picked tonight, as the screen will.</summary>
     [Fact]
     public void TheMarquee_NamesThePickedHost()

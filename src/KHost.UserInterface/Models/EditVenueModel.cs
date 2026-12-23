@@ -118,6 +118,8 @@ public class EditVenueModel : IValidatableObject
 
     public bool MarqueePinLabel { get; set; }
 
+    public bool MarqueeOncePerPass { get; set; }
+
     // Unlike font size/scroll speed, zero is a real opacity (fully transparent), so this cannot
     // reuse "zero means the screen decides" — the dialog shows the screen's own default resolved,
     // the same way it already does for the two colors below.
@@ -292,6 +294,7 @@ public class EditVenueModel : IValidatableObject
                 ? settings.MarqueeScrollSpeed
                 : DefaultMarqueeScrollSpeed,
             MarqueePinLabel = settings.MarqueePinLabel,
+            MarqueeOncePerPass = settings.MarqueeOncePerPass,
             // Null is "the screen decides", which a number input cannot say either.
             MarqueeBackgroundOpacity = settings.MarqueeBackgroundOpacity ?? DefaultMarqueeBackgroundOpacity,
             MarqueeSingerColor = OwnUnlessOldDefault(settings.MarqueeSingerColor, ScreenColorDefaults.MarqueeText),
@@ -392,6 +395,7 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.MarqueeFontSizePixels = Math.Clamp(MarqueeFontSizePixels, 12, 96);
         venue.Settings.MarqueeScrollSpeed = Math.Clamp(MarqueeScrollSpeed, 15, 400);
         venue.Settings.MarqueePinLabel = MarqueePinLabel;
+        venue.Settings.MarqueeOncePerPass = MarqueeOncePerPass;
         venue.Settings.MarqueeBackgroundOpacity = Math.Clamp(MarqueeBackgroundOpacity, 0, 100);
         venue.Settings.MarqueeSingerColor = ScreenColors.HexOrNull(MarqueeSingerColor);
         venue.Settings.MarqueeSongColor = ScreenColors.HexOrNull(MarqueeSongColor);

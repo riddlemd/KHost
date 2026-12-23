@@ -220,6 +220,81 @@ test('marquee_WideBand_TilesEnoughCopiesToCoverIt', () => {
     assert.equal(element.style.getPropertyValue('--marquee-copies'), '5');
 });
 
+/// A band 1000px wide whose one copy is `copyWidth` across, scrolling at 100px a second.
+function oncePerPassBand(copyWidth) {
+    const { element, draw } = component('marquee');
+    const track = scrollingTrack(element);
+    element.querySelector('.kh-marquee__viewport').clientWidth = 1000;
+    track.scrollWidth = copyWidth;
+    return { element, track, draw: (message) => draw({ message, scrollSpeed: 100, oncePerPass: true }) };
+}
+
+test('marquee_OncePerPass_DrawsOneCopyThatCrossesTheWholeBand', () => {
+    const { element, track, draw } = oncePerPassBand(300);
+
+    draw('1. Ana');
+
+    assert.equal(track.children.length, 1, 'one copy, not tiled across the band');
+    assert.equal(element.dataset.repeat, 'once');
+    assert.equal(element.style.getPropertyValue('--marquee-copies'), '1');
+    assert.equal(element.style.getPropertyValue('--marquee-enter'), '1000px', 'enters at the far edge');
+    assert.equal(element.style.getPropertyValue('--marquee-duration'), '13s', 'the band and the copy: 1300px at 100px a second');
+});
+
+test('marquee_OncePerPass_FirstShowsWithTheTextAtTheNearEdge', () => {
+    const { track, draw } = oncePerPassBand(300);
+
+    draw('1. Ana');
+
+    // 1000px of the 1300px pass is the text coming in from the far edge: skipped, as the tiled band
+    // first shows its text at the near edge too.
+    assert.equal(track.style.animationDelay, '-10s');
+});
+
+test('marquee_OncePerPass_NewWords_KeepTheTextWhereItStands', () => {
+    const { element, track, draw } = oncePerPassBand(300);
+    draw('1. Ana');
+
+    // 1050px into the 1300px pass: the text's start is 50px past the near edge.
+    track.lapProgress = 1050 / 1300;
+    track.scrollWidth = 500;
+    draw('1. Ana • 2. Bo');
+
+    assert.equal(element.style.getPropertyValue('--marquee-duration'), '15s');
+    assert.equal(track.style.animationDelay, '-10.5s', 'still 50px past the near edge, 1050px into the new 1500px pass');
+});
+
+test('marquee_SwitchingBetweenModes_RetilesAndStartsAtTheNearEdge', () => {
+    const { element, draw } = component('marquee');
+    const track = scrollingTrack(element);
+    element.querySelector('.kh-marquee__viewport').clientWidth = 1000;
+    track.scrollWidth = 600;
+
+    draw({ message: 'Hi', scrollSpeed: 100 });
+    assert.equal(element.dataset.repeat, 'fill');
+    assert.equal(track.children.length, 2);
+
+    track.lapProgress = 0.5;
+    draw({ message: 'Hi', scrollSpeed: 100, oncePerPass: true });
+    assert.equal(track.children.length, 1);
+    assert.equal(track.style.animationDelay, '-10s', 'a tiled lap says nothing of where one copy stands: 1000px of 1300px');
+
+    draw({ message: 'Hi', scrollSpeed: 100 });
+    assert.equal(element.dataset.repeat, 'fill');
+    assert.equal(element.style.getPropertyValue('--marquee-enter'), '', 'the tiled band has no far edge to enter from');
+    assert.equal(track.children.length, 2);
+});
+
+test('indexHtml_OncePerPass_ScrollsFromTheFarEdgeAndHoldsStillForReducedMotion', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'screen-ui', 'index.html'), 'utf8');
+
+    assert.match(html, /\.kh-marquee\[data-repeat="once"\] \.kh-marquee__track \{ animation-name: marquee-pass; \}/);
+    assert.match(html, /@keyframes marquee-pass \{\s*from \{ transform: translateX\(var\(--marquee-enter, 100vw\)\); \}\s*to\s+\{ transform: translateX\(-100%\); \}/);
+    // The once rule outranks the plain one, so reduced motion must name it too or the text is left off-screen.
+    const reduced = html.slice(html.indexOf('@media (prefers-reduced-motion: reduce)'));
+    assert.match(reduced.slice(0, reduced.indexOf('{ animation: none; }')), /\.kh-marquee\[data-repeat="once"\] \.kh-marquee__track\s*$/);
+});
+
 test('guestQrCode_Code_DrawsItsPictureQuietZoneAndCaption', () => {
     const { element, draw } = component('guest-qr-code');
     const [image, caption] = element.children;

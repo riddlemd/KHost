@@ -310,6 +310,23 @@ public class MarqueeSourceTests
     }
 
     [Fact]
+    public async Task ReadAsync_CarriesOncePerPass()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeOncePerPass = true });
+
+        Assert.True((await BuildAsync()).OncePerPass);
+    }
+
+    /// <summary>A venue that never chose keeps today's band, repeated to fill it.</summary>
+    [Fact]
+    public async Task ReadAsync_NeverChosen_RepeatsToFillTheBand()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
+
+        Assert.False((await BuildAsync()).OncePerPass);
+    }
+
+    [Fact]
     public async Task ReadAsync_NoScrollSpeedChosen_LeavesItToTheScreen()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });

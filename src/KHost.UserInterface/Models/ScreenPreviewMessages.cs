@@ -227,6 +227,7 @@ public static class ScreenPreviewMessages
             FontSizePixels = settings.MarqueeFontSizePixels,
             ScrollSpeed = settings.MarqueeScrollSpeed,
             PinLabel = settings.MarqueePinLabel,
+            OncePerPass = settings.MarqueeOncePerPass,
         };
     }
 

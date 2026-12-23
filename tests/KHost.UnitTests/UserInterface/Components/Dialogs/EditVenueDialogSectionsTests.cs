@@ -159,6 +159,7 @@ public class EditVenueDialogSectionsTests : BunitContext
             [
                 "Message", "Entry format", "Entry format (no song)", "Singers to show",
                 "Text size", "Scroll speed", "Divider", "Hold “Up next” at the edge instead of scrolling it",
+                "Show the line once per pass instead of repeating it",
             ]
         },
         { "Playback", ["Stop fade", "Stop after the last lyric", "Default backing vocals volume"] },
