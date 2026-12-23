@@ -363,7 +363,8 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     /// <remarks>Every property is carried, not only the one being changed. Rebuilt by hand because
     /// the command is a class and cannot be <c>with</c>-ed, which is how <c>Tempo</c> came to be
     /// silently dropped here for any screen reached on a non-loopback address: the stream was
-    /// retimed and the words, which scale by it, drifted away from it.
+    /// retimed and the words, which scale by it, drifted away from it. <c>ShortPieces</c>,
+    /// <c>Reload</c> and <c>SongVolume</c> went missing the same way later.
     ///
     /// <para>Internal so <c>LoadMediaCommandRewriteTests</c> can hold it to that by reflection —
     /// the next property added to the command fails that test rather than going missing.</para>
@@ -375,6 +376,9 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
         Tempo = load.Tempo,
         Stems = load.Stems,
         IsGraphicsOnly = load.IsGraphicsOnly,
+        ShortPieces = load.ShortPieces,
+        Reload = load.Reload,
+        SongVolume = load.SongVolume,
     };
 
     private sealed class SessionAuth

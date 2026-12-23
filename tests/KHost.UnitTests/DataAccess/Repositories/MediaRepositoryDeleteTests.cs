@@ -56,15 +56,17 @@ public class MediaRepositoryDeleteTests : IDisposable
         Assert.Null(await _repository.ReadAsync(media.Id));
     }
 
+    // Counts the index rows directly: every search joins media_fts back to Media, so a leftover
+    // index row for a deleted song would never show up in a search result.
     [Fact]
     public async Task DeleteAsync_AlsoClearsTheFtsIndex()
     {
         var media = await SeedAsync();
+        Assert.Equal(1, await FtsRowsAsync(media.Id));
 
         await _repository.DeleteAsync(media.Id);
 
-        var result = await _repository.SearchAsync("bohemian");
-        Assert.Equal(0, result.TotalCount);
+        Assert.Equal(0, await FtsRowsAsync(media.Id));
     }
 
     [Fact]
@@ -161,6 +163,14 @@ public class MediaRepositoryDeleteTests : IDisposable
         context.MediaPools.Add(pool);
         await context.SaveChangesAsync();
         return pool.Id;
+    }
+
+    private async Task<long> FtsRowsAsync(Guid mediaId)
+    {
+        using var context = await _factory.CreateDbContextAsync();
+        return await context.Database
+            .SqlQuery<long>($"""SELECT COUNT(*) AS "Value" FROM "media_fts" WHERE "media_id" = {mediaId}""")
+            .SingleAsync();
     }
 
     private async Task<List<MediaPoolEntry>> LinesAsync(Guid poolId)

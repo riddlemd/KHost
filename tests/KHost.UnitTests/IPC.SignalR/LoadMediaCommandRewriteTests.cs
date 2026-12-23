@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Reflection;
 using KHost.Abstractions.Models;
 using KHost.IPC.SignalR.Contracts;
@@ -15,9 +16,22 @@ public class LoadMediaCommandRewriteTests
         StreamStartOffset = TimeSpan.FromSeconds(42),
         Tempo = -30,
         Stems = [new StemSource(0, AudioTrackRole.Music, "http://127.0.0.1:5251/media/s1/stem0.ogg", 100)],
-        // Not the default, or a rewrite that drops it would still compare equal.
+        // Every property away from its default, or a rewrite that drops it would still compare
+        // equal: WithStreamUrl_CarriesEveryPropertyTheCommandHas checks this sample first.
         IsGraphicsOnly = true,
+        ShortPieces = [new ShortPiece(10, 40), new ShortPiece(70, 95)],
+        Reload = true,
+        SongVolume = 60,
     };
+
+    private static PropertyInfo[] Properties() =>
+        typeof(LoadMediaCommand).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+
+    /// <summary>Equal values, and lists with equal items (a rewrite may copy a list).</summary>
+    private static bool Same(object? a, object? b) =>
+        a is IEnumerable left and not string && b is IEnumerable right and not string
+            ? left.Cast<object?>().SequenceEqual(right.Cast<object?>())
+            : Equals(a, b);
 
     [Fact]
     public void WithStreamUrl_ChangesTheUrlAndNothingElse()
@@ -39,12 +53,23 @@ public class LoadMediaCommandRewriteTests
     public void WithStreamUrl_CarriesEveryPropertyTheCommandHas()
     {
         var original = Populated();
+
+        // A property the sample leaves at its default would pass even when the rewrite drops it,
+        // so the next property added to the command fails here until the sample gives it a value.
+        var defaults = new LoadMediaCommand();
+        var unset = Properties()
+            .Where(property => Same(property.GetValue(original), property.GetValue(defaults)))
+            .Select(property => property.Name)
+            .ToList();
+        Assert.True(
+            unset.Count == 0,
+            $"Populated() leaves these at their defaults: {string.Join(", ", unset)}. Give each a value that isn't.");
+
         var rewritten = ScreenServerService.WithStreamUrl(original, "http://192.168.1.10:5251/x.m3u8");
 
-        var dropped = typeof(LoadMediaCommand)
-            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+        var dropped = Properties()
             .Where(property => property.Name != nameof(LoadMediaCommand.StreamUrl))
-            .Where(property => !Equals(property.GetValue(original), property.GetValue(rewritten)))
+            .Where(property => !Same(property.GetValue(original), property.GetValue(rewritten)))
             .Select(property => property.Name)
             .ToList();
 

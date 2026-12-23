@@ -837,53 +837,49 @@ public class SingerQueueServiceTests : IDisposable
         Assert.Null(_service.SelectedUserId);
     }
 
-    /// <summary>Regression: PruneDeletedSingersAsync runs on its own Task.Run off the broker and
-    /// used to mutate _userIds with no lock while a foreground call (RefreshAsync -&gt; NotifyAsync
-    /// -&gt; ResolveAsync) enumerated it, which throws "Collection was modified". Timing-based
-    /// interleaving didn't reproduce this reliably (a completed-task substitute never actually
-    /// yields), so this pins the race deterministically: the foreground's enumerator is left open
-    /// mid-loop on a gate, and prune is given a window to mutate the same list before it resumes.
-    /// Under the fix, prune's own lock acquisition simply queues behind the paused caller's, so
-    /// the mutation cannot happen until the enumeration is already done.</summary>
+    /// <summary>The prune (<c>ReconcileSingersAsync</c>) runs on its own Task.Run off the broker
+    /// and works from a read of the users it started with. Under the queue's lock, a singer added
+    /// meanwhile waits for it; without the lock, the add lands mid-prune, the prune's read never
+    /// named the newcomer, and it takes them out of the queue as a deleted user. The prune is
+    /// held inside that read, so the add arrives at exactly that point.</summary>
     [Fact]
-    public async Task AddUserAsync_ConcurrentWithSingerPruning_DoesNotThrowCollectionModified()
+    public async Task AddUserAsync_WhileAPruneIsReading_WaitsForItAndKeepsTheNewSinger()
     {
         var carol = await EnqueueAsync("Carol");
         var zoeId = Guid.NewGuid();
-        await _service.AddUserAsync(zoeId); // an orphan id: nobody in _userDb answers for it, so prune finds it missing
+        await _service.AddUserAsync(zoeId); // an orphan id: nobody in _userDb answers for it, so the prune drops it
+        var dave = new KHostUser { Name = "Dave" };
+        _userDb[dave.Id] = dave;
 
-        var pausedOnce = 0;
-        var pauseGate = new TaskCompletionSource();
-        var resumeGate = new TaskCompletionSource();
-
-        // Only the very first read (the foreground's, below) pauses; prune's own read must not
-        // stall on the same gate or neither side ever proceeds.
+        // Only the next read, the prune's, is held; every later one answers at once.
+        var holdNextRead = 1;
+        var pruneReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releasePrune = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _usersRepository.ReadManyAsync(Arg.Any<IEnumerable<Guid>>()).Returns(async callInfo =>
         {
-            if (Interlocked.Exchange(ref pausedOnce, 1) == 0)
+            var answer = ReadFromUserDb((IEnumerable<Guid>)callInfo[0]);
+
+            if (Interlocked.Exchange(ref holdNextRead, 0) == 1)
             {
-                pauseGate.TrySetResult();
-                await resumeGate.Task;
+                pruneReading.SetResult();
+                await releasePrune.Task;
             }
 
-            return ReadFromUserDb((IEnumerable<Guid>)callInfo[0]);
+            return answer;
         });
 
-        // ResolveAsync's read of [carol, zoe] pauses mid-resolve, still holding the lock.
-        var refreshTask = _service.RefreshAsync();
-
-        await pauseGate.Task;
-
-        // Prune's gathering loop no longer pauses (the switch already flipped) and removes Zoe
-        // from the very list the foreach above is still enumerating.
         _broker.Announce(new UsersChanged());
-        await Task.Delay(50);
+        await pruneReading.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
-        resumeGate.SetResult();
+        var add = _service.AddUserAsync(dave.Id);
+        Assert.False(add.IsCompleted, "The add went ahead while the prune was still working from its read");
 
-        await refreshTask;
+        releasePrune.SetResult();
+        await add.WaitAsync(TimeSpan.FromSeconds(5));
+        await _service.Reconciling.WaitAsync(TimeSpan.FromSeconds(5));
 
-        await WaitForQueueAsync(() => _service.Users.Count == 1 && _service.Users[0].Id == carol.Id);
+        Assert.Equal([carol.Id, dave.Id], _service.Users.Select(u => u.Id));
+        await _performanceService.DidNotReceive().ReadBySingerIdAsync(dave.Id, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<PerformanceFilter>(), Arg.Any<DateTime?>());
     }
 
     /// <summary>Fires on every user edit, not just deletes, so a rename must not empty the room.</summary>
