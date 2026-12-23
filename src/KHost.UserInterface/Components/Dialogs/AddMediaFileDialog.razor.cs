@@ -3,6 +3,8 @@ using KHost.Abstractions.Services;
 using KHost.DataAccess.Repositories;
 using Microsoft.AspNetCore.Components;
 using KHost.Common.Media;
+using KHost.UserInterface.Services;
+using Riftway;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
@@ -12,6 +14,7 @@ public partial class AddMediaFileDialog
     [Inject] private IMediaFileParsingService Parser { get; set; } = default!;
     [Inject] private IMediaService Media { get; set; } = default!;
     [Inject] private IMediaRepository MediaRepository { get; set; } = default!;
+    [Inject] private INativeFilePicker FilePicker { get; set; } = default!;
 
     [Parameter] public bool IsOpen { get; set; }
     [Parameter] public EventCallback OnAdded { get; set; }
@@ -26,7 +29,13 @@ public partial class AddMediaFileDialog
     private MediaType _type = MediaType.Audio;
     private string? _error;
     private bool _busy;
+    private bool _browsing;
     private bool _prevIsOpen;
+
+    private const string BrowseTitle = "Browse for the file";
+
+    // Only the console window runs on the host's own screen; a browser tab types the path.
+    private bool CanBrowse => RendererInfo.Name == INativeFilePicker.ConsoleWindowRenderer;
 
     protected override void OnParametersSet()
     {
@@ -37,9 +46,66 @@ public partial class AddMediaFileDialog
             _scaling = ImageScaling.Fit;
             _error = null;
             _busy = false;
+            _browsing = false;
         }
 
         _prevIsOpen = IsOpen;
+    }
+
+    private async Task BrowseAsync()
+    {
+        _browsing = true;
+
+        try
+        {
+            if (await FilePicker.PickFileAsync(BrowseOptions(_type, _path)) is { } picked)
+            {
+                _path = picked;
+                _error = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _browsing = false;
+        }
+    }
+
+    /// <summary>The dialog Browse opens: the chosen type's files first, any file as the fallback, starting where
+    /// the typed path points.</summary>
+    internal static OpenDialogOptions BrowseOptions(MediaType type, string typedPath)
+    {
+        var (name, extensions) = FilesOf(type);
+
+        return new OpenDialogOptions
+        {
+            Title = "Add a File",
+            DefaultPath = StartIn(typedPath),
+            Filters = [new FileFilter(name, [.. extensions.Select(e => e.TrimStart('.'))]), new FileFilter("All Files", "*")],
+        };
+    }
+
+    // Karaoke is what the folder importer takes as a song: the .cdg half of a pair, a zipped pair, or a video.
+    private static (string Name, IReadOnlyList<string> Extensions) FilesOf(MediaType type) => type switch
+    {
+        MediaType.Audio => ("Audio", MediaFormats.AudioExtensions),
+        MediaType.Video => ("Video", MediaFormats.VideoExtensions),
+        MediaType.Image => ("Images", MediaFormats.ImageExtensions),
+        _ => ("Karaoke", [MediaFormats.KaraokeGraphicsExtension, MediaFormats.KaraokeArchiveExtension, .. MediaFormats.VideoExtensions]),
+    };
+
+    /// <summary>The typed file or folder when it is there, else the folder it names when that is; null leaves the
+    /// start to the OS.</summary>
+    internal static string? StartIn(string typedPath)
+    {
+        var path = typedPath.Trim().Trim('"');
+        if (File.Exists(path) || Directory.Exists(path)) return path;
+
+        var folder = Path.GetDirectoryName(path);
+        return Directory.Exists(folder) ? folder : null;
     }
 
     private async Task AddAsync()
