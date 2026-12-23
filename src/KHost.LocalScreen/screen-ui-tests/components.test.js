@@ -135,7 +135,7 @@ test('marquee_FontSize_IsClampedAndUnsetAtZero', () => {
         ['96px', '12px', '40px', '96px', '12px', '']);
 });
 
-test('marquee_LapDuration_FollowsTheSpeedWithAFloor', () => {
+test('marquee_LapDuration_FollowsTheSpeed', () => {
     const { element, draw } = component('marquee');
     const track = element.querySelector('.kh-marquee__track');
     const durationFor = (scrollWidth, scrollSpeed) => {
@@ -146,7 +146,7 @@ test('marquee_LapDuration_FollowsTheSpeedWithAFloor', () => {
 
     assert.equal(durationFor(1800, 90), '10s', 'one copy of two is 900px at 90px a second');
     assert.equal(durationFor(1800, 0), '10s', 'unset is the default speed');
-    assert.equal(durationFor(100, 90), '4s', 'a short lap is held to the floor');
+    assert.equal(durationFor(180, 90), '1s', 'a short line moves at the chosen speed too, not held to a minimum lap');
     assert.equal(durationFor(8000, 1000), '10s', 'a speed past the cap is held to it');
 });
 
@@ -262,6 +262,28 @@ test('marquee_OncePerPass_NewWords_KeepTheTextWhereItStands', () => {
 
     assert.equal(element.style.getPropertyValue('--marquee-duration'), '15s');
     assert.equal(track.style.animationDelay, '-10.5s', 'still 50px past the near edge, 1050px into the new 1500px pass');
+});
+
+/// The venue's speed is pixels a second whatever the mode or the line's length: a lap's distance
+/// over its duration is always the chosen speed.
+test('marquee_EveryModeAndLength_MovesAtTheVenuesSpeed', () => {
+    const pace = (oncePerPass, copyWidth) => {
+        const { element, draw } = component('marquee');
+        const track = element.querySelector('.kh-marquee__track');
+        element.querySelector('.kh-marquee__viewport').clientWidth = 1280;
+        // The track as drawn: one copy once per pass, two (the fake page measures no copy width, so
+        // no more are tiled) when repeating.
+        track.scrollWidth = oncePerPass ? copyWidth : copyWidth * 2;
+        draw({ message: `Hi ${copyWidth}`, scrollSpeed: 200, oncePerPass });
+        assert.equal(element.style.getPropertyValue('--marquee-copies'), oncePerPass ? '1' : '2');
+        const seconds = parseFloat(element.style.getPropertyValue('--marquee-duration'));
+        const distance = oncePerPass ? 1280 + copyWidth : copyWidth;
+        return Math.round(distance / seconds);
+    };
+
+    for (const once of [false, true])
+        for (const width of [270, 900, 2400])
+            assert.equal(pace(once, width), 200, `${once ? 'once per pass' : 'repeating'}, a ${width}px line`);
 });
 
 test('marquee_SwitchingBetweenModes_RetilesAndStartsAtTheNearEdge', () => {

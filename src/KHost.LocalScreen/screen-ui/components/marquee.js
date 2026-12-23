@@ -17,8 +17,13 @@ const MARQUEE_COPIES_MAX = 12;
 const MARQUEE_FONT_SIZE_MIN_PX = 12;
 const MARQUEE_FONT_SIZE_MAX_PX = 96;
 
-// A floor on one lap, so a short line at a high speed does not flicker past.
-const MARQUEE_LAP_MIN_SECONDS = 4;
+// How long a lap takes at the venue's speed. No floor: a short line held to a minimum lap time
+// crawled below the chosen speed (a 270px line held to 4s moved at 67px a second when 200 was
+// chosen), so the band's pace depended on how long the line was. A copy with no width yet has
+// nothing to cross and takes a nominal second.
+function marqueeLapSeconds(distance, speed) {
+    return distance > 0 ? distance / speed : 1;
+}
 
 // A drag reports every frame, and re-tiling replaces the track's children, which restarts the scroll.
 const MARQUEE_RETILE_SETTLE_MS = 150;
@@ -71,7 +76,7 @@ function measureMarquee(parts) {
     // One copy's width: the distance a lap actually travels, which is what the venue's speed is in
     // pixels a second of.
     const distance = track.scrollWidth / copies;
-    const seconds = Math.max(MARQUEE_LAP_MIN_SECONDS, distance / parts.speed);
+    const seconds = marqueeLapSeconds(distance, parts.speed);
     const duration = `${seconds}s`;
     const durationChanged = duration !== band.style.getPropertyValue('--marquee-duration');
     band.style.setProperty('--marquee-duration', duration);
@@ -104,7 +109,7 @@ function measureMarqueeOnce(parts, width) {
 
     const enter = Math.max(0, width);
     const distance = enter + track.scrollWidth;
-    const seconds = Math.max(MARQUEE_LAP_MIN_SECONDS, distance / parts.speed);
+    const seconds = marqueeLapSeconds(distance, parts.speed);
     const duration = `${seconds}s`;
     const durationChanged = duration !== band.style.getPropertyValue('--marquee-duration');
     const enterChanged = `${enter}px` !== band.style.getPropertyValue('--marquee-enter');
