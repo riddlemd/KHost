@@ -16,8 +16,17 @@
 
             <div class="kh-venue-settings__field">
                 <label for="add-media-path" class="kh-form-label">Full path to the file</label>
-                <input id="add-media-path" class="kh-form-control" autocomplete="off" spellcheck="false"
-                       placeholder="/Users/you/Music/house-bed.mp3" @bind="_path" @bind:event="oninput" />
+                <div class="kh-add-media-dialog__path">
+                    <input id="add-media-path" class="kh-form-control" autocomplete="off" spellcheck="false"
+                           placeholder="/Users/you/Music/house-bed.mp3" @bind="_path" @bind:event="oninput" />
+                    @if (CanBrowse)
+                    {
+                        <button class="kh-button kh-button--secondary kh-add-media-dialog__browse" type="button"
+                                title="@BrowseTitle" aria-label="@BrowseTitle" @onclick="BrowseAsync" disabled="@_browsing">
+                            <Icon Name="folder2-open" />
+                        </button>
+                    }
+                </div>
             </div>
 
             <div class="kh-venue-settings__row">
