@@ -422,6 +422,7 @@ public class EditVenueModelTests
         MarqueeFontSizePixels = 40,
         MarqueeScrollSpeed = 120,
         MarqueePinLabel = true,
+        MarqueeOncePerPass = true,
         MarqueeBackgroundOpacity = 55,
         MarqueeSingerColor = "#111111",
         MarqueeSongColor = "#222222",

@@ -144,6 +144,7 @@ public class ScreenCommandSerializationTests
                 FontSizePixels = 36,
                 ScrollSpeed = 140,
                 PinLabel = true,
+                OncePerPass = true,
             },
         },
         [$"{nameof(SetScreenComponentCommand)}:{nameof(QrCodeContent)}"] = new SetScreenComponentCommand

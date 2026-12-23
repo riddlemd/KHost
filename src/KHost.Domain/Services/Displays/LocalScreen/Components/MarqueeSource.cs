@@ -79,6 +79,7 @@ internal sealed class MarqueeSource : IScreenComponentSource
             FontSizePixels = settings.MarqueeFontSizePixels,
             ScrollSpeed = settings.MarqueeScrollSpeed,
             PinLabel = settings.MarqueePinLabel,
+            OncePerPass = settings.MarqueeOncePerPass,
         };
     }
 

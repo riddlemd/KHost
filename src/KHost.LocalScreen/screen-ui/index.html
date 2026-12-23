@@ -822,10 +822,20 @@
             to   { transform: translateX(calc(-100% / var(--marquee-copies, 2))); }
         }
 
+        /* Once per pass: the one copy enters at the band's far edge (its width, measured) and leaves
+           past the near one before the next pass begins. */
+        .kh-marquee[data-repeat="once"] .kh-marquee__track { animation-name: marquee-pass; }
+
+        @keyframes marquee-pass {
+            from { transform: translateX(var(--marquee-enter, 100vw)); }
+            to   { transform: translateX(-100%); }
+        }
+
         /* A scrolling band is the worst case for anyone who asked the OS to stop motion, so it
            holds still and shows the text from the start instead of hiding it. */
         @media (prefers-reduced-motion: reduce) {
-            .kh-marquee__track { animation: none; }
+            .kh-marquee__track,
+            .kh-marquee[data-repeat="once"] .kh-marquee__track { animation: none; }
         }
 
         /* What the layout says of a component at this moment. Off takes no room (it is parked);

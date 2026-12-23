@@ -639,6 +639,10 @@ public sealed class MarqueeContent : ScreenComponentContent
 
     /// <summary>Holds the "Up next" label at the leading edge instead of scrolling it past.</summary>
     public bool PinLabel { get; init; }
+
+    /// <summary>One copy crosses the whole band before the next pass, instead of copies following
+    /// each other to fill it.</summary>
+    public bool OncePerPass { get; init; }
 }
 
 /// <summary>The guest QR code, with the venue's defaults resolved; the screen decides nothing itself.</summary>

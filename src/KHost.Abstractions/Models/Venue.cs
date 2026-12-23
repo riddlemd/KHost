@@ -269,6 +269,10 @@ public class Venue : RepositoryModel
         /// <summary>Pins "Up next" at the leading edge, unscrolled; a modifier, not a style.</summary>
         public bool MarqueePinLabel { get; set; }
 
+        /// <summary>Shows the line once per pass: it crosses the whole band before coming round
+        /// again, instead of repeating back to back to fill the band. Off is the tiled band.</summary>
+        public bool MarqueeOncePerPass { get; set; }
+
         /// <summary>Percent of the band that is color rather than picture; null takes the screen's
         /// own default, which is what most venues want. Unlike the pixel and speed settings above,
         /// zero is a real choice (fully transparent), so it cannot double as "unset".</summary>
