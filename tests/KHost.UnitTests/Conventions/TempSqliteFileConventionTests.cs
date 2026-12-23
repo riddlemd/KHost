@@ -20,12 +20,19 @@ public partial class TempSqliteFileConventionTests
         Assert.Empty(Offenders(PooledFileConnectionString()));
     }
 
+    /// <summary>Every test project's sources and the helpers they share: the database tests live in
+    /// KHost.IntegrationTests, so a scan of the unit tests alone would see none of them.</summary>
     private static List<string> Offenders(Regex pattern)
     {
         var testsRoot = Path.Combine(RepositoryRoot(), "tests");
-
-        return Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories)
+        var sources = Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .ToList();
+
+        foreach (var project in new[] { "KHost.UnitTests", "KHost.IntegrationTests", "Shared" })
+            Assert.Contains(sources, path => Path.GetRelativePath(testsRoot, path).StartsWith(project + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+
+        return sources
             .Where(path => !path.EndsWith($"{Path.DirectorySeparatorChar}TempSqliteFileConventionTests.cs"))
             .Where(path => !path.EndsWith($"{Path.DirectorySeparatorChar}TempSqliteFile.cs"))
             .SelectMany(path => File.ReadLines(path)
