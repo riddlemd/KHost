@@ -10,7 +10,7 @@ Projects (`src/`):
 - `IPC.SignalR` (UI↔Screen), `Secrets` (per-OS secret store behind `ISecretStore`: owner-only files on macOS (`FileSecretStore`, `cache/secrets/`, because a keychain item answers only the build that wrote it and so is lost on every update; `Secrets:Store` = `Keychain` opts back in), Credential Manager on Windows, the Secret Service on Linux; `Interop/` is ported from Git Credential Manager — keep it textually close to upstream), `LrcLib`, `Telemetry`, `ServiceDefaults` (HTTP client defaults: decompression + standard resilience; OpenTelemetry that exports only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set).
 - `tools/`: `KHost.CatalogSync`, the CLI that writes entries into the plugin catalog (`plugins.json` in `riddlemd/KHost.Releases`).
 - `build/`: `KHost.Analyzers`, a netstandard2.0 Roslyn analyzer referenced only at build time.
-- `tests/`: `KHost.UnitTests` — hermetic, no skips. `KHost.IntegrationTests` — needs ffmpeg/ffprobe; the OS secret-store tests skip on any other platform, and each hardware video encoder's tests skip on a machine that cannot run that encoder.
+- `tests/`: `KHost.UnitTests` — hermetic, no skips. `KHost.IntegrationTests` — real ffmpeg/ffprobe, OS secret stores, and the real database schema (`[Trait("Category", "Database")]`: in-memory SQLite, needs nothing installed, run by CI and the release workflow); the OS secret-store tests skip on any other platform, and each hardware video encoder's tests skip on a machine that cannot run that encoder.
 
 ## Commands
 
@@ -19,7 +19,8 @@ dotnet run --project src/KHost.UserInterface                # run the app (nativ
 dotnet run --project src/KHost.UserInterface -- --headless  # no window; console served at http://localhost:5251
 dotnet build KHost.slnx "-p:BaseOutputPath=./obj/_build"    # build (redirected so VS's bin/ isn't locked)
 dotnet test tests/KHost.UnitTests                           # --filter "FullyQualifiedName~Name" to narrow
-dotnet test tests/KHost.IntegrationTests                    # drives real ffmpeg; fails without it (KHOST_SKIP_ENVIRONMENT_TESTS=1 to accept)
+dotnet test tests/KHost.IntegrationTests --filter Category=Database  # real schema, in-memory SQLite; what CI runs
+dotnet test tests/KHost.IntegrationTests                    # also drives real ffmpeg; fails without it (KHOST_SKIP_ENVIRONMENT_TESTS=1 to accept)
 
 dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's GitHub release to KHost.Releases/plugins.json
 
@@ -556,7 +557,8 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
 
 - xunit v3 + NSubstitute; bunit for components. The package is `xunit.v3.mtp-off`, not `xunit.v3`: it stays on VSTest, so the `dotnet test` commands here and in CI (`--filter`, `--blame-hang-timeout`, `--logger trx`) work as written; plain `xunit.v3` won't start under the .NET 10 SDK's `dotnet test`. Skip at run time with `Assert.Skip`/`SkipUnless`/`SkipWhen` (integration tests only). xUnit1051 (pass `TestContext.Current.CancellationToken`) is off on purpose in both test projects.
 - The screen page's scripts: `npm test` in `src/KHost.LocalScreen/screen-ui-tests` (`node --test`, no packages), loading `screen-ui/*.js` in `index.html`'s tag order into one `vm` context; test the factories that take injected clocks, canvases and senders.
-- Anything outside the process (an external binary like ffmpeg, a live network device) → `KHost.IntegrationTests`. `KHost.UnitTests` stays skip-free. In-process I/O (temp files, in-memory SQLite) stays in unit tests.
+- Anything outside the process (an external binary like ffmpeg, a live network device) → `KHost.IntegrationTests`. `KHost.UnitTests` stays skip-free. Temp files stay in unit tests.
+- **A test that runs a real repository against SQLite is an integration test**: `KHost.IntegrationTests`, `[Trait("Category", "Database")]`, never `KHost.UnitTests` (unit tests fake the repository and check the rules). Every repository write path (create, update, delete) has one, with fully filled records, lists inside JSON settings included: a venue's delete failed for a month because only its save was ever run against the real schema.
 - **A test's file database goes through `TempSqliteFile`** (`NewPath`, `ConnectionString`, `Delete`): pooling off, and every SQLite side file deleted. A hand-built path with a pooled connection left `-wal`/`-shm` behind on every run (issue #23); `TempSqliteFileConventionTests` fails on either. Other loose files go in `TestDataRoot.Folder`, deleted when the run ends.
 - **A dialog with more than one way to save (Edit Venue's split Save) is tested refused, then saved the other way**, both ways round: the second save writes only its own. Each save builds what it stores afresh from what the dialog opened on; never fill a copy the dialog keeps between saves.
 - Substitutes in field initializers.

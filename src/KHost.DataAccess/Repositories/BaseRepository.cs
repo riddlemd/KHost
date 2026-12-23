@@ -153,7 +153,9 @@ internal abstract partial class BaseRepository<T> : IRepository<T> where T : Rep
     {
         using var context = await ContextFactory.CreateDbContextAsync();
 
-        var entity = await context.Set<T>().FirstOrDefaultAsync(e => e.Id == id);
+        // Tracked on purpose: the app's contexts default to no tracking, and removing an untracked
+        // row whose JSON holds a list (a venue's screen layout) throws on the list's hidden keys.
+        var entity = await context.Set<T>().AsTracking().FirstOrDefaultAsync(e => e.Id == id);
 
         if (entity is null)
         {
