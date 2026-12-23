@@ -247,6 +247,10 @@ public class Venue : RepositoryModel
         /// <summary>Up-next line; tags like <c>{song}</c> replace per singer. Blank uses a default.</summary>
         public string? MarqueeEntryFormat { get; set; }
 
+        /// <summary>Up-next line for a singer with no song queued; tags as the entry format. Blank uses
+        /// a default that shows their place in the queue.</summary>
+        public string? MarqueeNoSongFormat { get; set; }
+
         /// <summary>Which edge of the screen the marquee band sits against.</summary>
         public MarqueePosition MarqueePosition { get; set; }
 

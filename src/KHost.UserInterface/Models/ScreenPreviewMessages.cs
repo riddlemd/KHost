@@ -25,11 +25,12 @@ public static class ScreenPreviewMessages
     /// <summary>The words the preview sings, as their own timing: two pages, two voices.</summary>
     internal static readonly TimedLyrics SampleWords = BuildSampleWords();
 
-    /// <summary>Who is up next in the preview, and with what.</summary>
-    internal static readonly IReadOnlyList<(string Singer, string Song, string Artist)> SampleQueue =
+    /// <summary>Who is up next in the preview, and with what. Priya has put in no song yet, as a real
+    /// queue often holds someone, so the band shows how such a singer reads.</summary>
+    internal static readonly IReadOnlyList<(string Singer, string? Song, string? Artist)> SampleQueue =
     [
         ("Marco", "Paper Comets", "Lila Reyes"),
-        ("Priya", "Glass Elevator", "The Overpass"),
+        ("Priya", null, null),
         ("Dee", "Midnight Laundromat", "Sunday Static"),
     ];
 
@@ -208,14 +209,14 @@ public static class ScreenPreviewMessages
             if (index > 0 && glyph is not null)
                 entries.Add(new MarqueeSegment { Text = "", Kind = MarqueeSegmentKind.Separator });
             var entry = new UpNextEntry { Position = index + 1, Singer = singer, Title = song, Artist = artist };
-            entries.AddRange(MarqueeEntrySegmenter.ComposeSegments(entry, settings.MarqueeEntryFormat));
+            entries.AddRange(MarqueeEntrySegmenter.ComposeSegments(entry, settings.MarqueeEntryFormat, settings.MarqueeNoSongFormat));
         }
 
         return new MarqueeContent
         {
             Entries = entries,
-            // The made-up queue has one song per singer.
-            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count, SampleQueue.Count, hostName),
+            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count,
+                SampleQueue.Count(queued => queued.Song is not null), hostName),
             BackgroundColor = colors.MarqueeBackground,
             TextColor = colors.MarqueeText,
             SingerColor = colors.MarqueeSinger,

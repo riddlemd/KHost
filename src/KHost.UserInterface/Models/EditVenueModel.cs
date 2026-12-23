@@ -104,6 +104,9 @@ public class EditVenueModel : IValidatableObject
     [MaxLength(255, ErrorMessage = "The entry format cannot exceed 255 characters.")]
     public string? MarqueeEntryFormat { get; set; }
 
+    [MaxLength(255, ErrorMessage = "The no-song format cannot exceed 255 characters.")]
+    public string? MarqueeNoSongFormat { get; set; }
+
     public string? MarqueeBackgroundColor { get; set; }
     public string? MarqueeTextColor { get; set; }
 
@@ -276,6 +279,7 @@ public class EditVenueModel : IValidatableObject
                 : DefaultMarqueeSingerCount,
             MarqueeMessage = settings.MarqueeMessage,
             MarqueeEntryFormat = settings.MarqueeEntryFormat,
+            MarqueeNoSongFormat = settings.MarqueeNoSongFormat,
             MarqueeBackgroundColor = OwnUnlessOldDefault(settings.MarqueeBackgroundColor, ScreenColorDefaults.MarqueeBackground),
             MarqueeTextColor = OwnUnlessOldDefault(settings.MarqueeTextColor, ScreenColorDefaults.MarqueeText),
             // Zero is "the screen decides", which a number input cannot say. It shows the size the
@@ -382,6 +386,7 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.MarqueeSingerCount = Math.Clamp(MarqueeSingerCount, 0, 20);
         venue.Settings.MarqueeMessage = MarqueeMessage;
         venue.Settings.MarqueeEntryFormat = MarqueeEntryFormat;
+        venue.Settings.MarqueeNoSongFormat = string.IsNullOrWhiteSpace(MarqueeNoSongFormat) ? null : MarqueeNoSongFormat;
         venue.Settings.MarqueeBackgroundColor = ScreenColors.HexOrNull(MarqueeBackgroundColor);
         venue.Settings.MarqueeTextColor = ScreenColors.HexOrNull(MarqueeTextColor);
         venue.Settings.MarqueeFontSizePixels = Math.Clamp(MarqueeFontSizePixels, 12, 96);

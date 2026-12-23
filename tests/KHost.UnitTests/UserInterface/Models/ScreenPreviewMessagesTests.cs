@@ -137,7 +137,7 @@ public class ScreenPreviewMessagesTests
         Assert.Contains(entries, e => e.Item1 == "separator");
     }
 
-    /// <summary>The preview's counts come from its made-up queue: three singers, one song each.</summary>
+    /// <summary>The preview's counts come from its made-up queue: three singers, one with no song yet.</summary>
     [Fact]
     public void TheMarquee_CountsTheMadeUpQueue()
     {
@@ -146,7 +146,32 @@ public class ScreenPreviewMessagesTests
 
         var marquee = Contents(ScreenPreviewMessages.Build(model))["marquee"]!;
 
-        Assert.Equal("3 singers, 3 songs", (string?)marquee["message"]);
+        Assert.Equal("3 singers, 2 songs", (string?)marquee["message"]);
+    }
+
+    /// <summary>The made-up queue holds a singer with no song, worded as the screen words one, so the
+    /// preview shows what such a singer gets before the room does.</summary>
+    [Fact]
+    public void TheMarquee_ShowsTheSingerWithNoSongAsTheScreenWill()
+    {
+        var model = Model();
+        var (singer, song, _) = ScreenPreviewMessages.SampleQueue[1];
+        Assert.Null(song);
+        Assert.Equal(
+            [("other", "2"), ("other", ". "), ("singer", singer)],
+            MarqueeEntries(model).SkipWhile(e => e.Kind != "separator").Skip(1).TakeWhile(e => e.Kind != "separator"));
+    }
+
+    [Fact]
+    public void TheMarquee_UsesTheVenuesNoSongFormat()
+    {
+        var model = Model();
+        model.MarqueeNoSongFormat = "#{position} {singer}";
+
+        var (singer, _, _) = ScreenPreviewMessages.SampleQueue[1];
+        Assert.Equal(
+            [("other", "#"), ("other", "2"), ("other", " "), ("singer", singer)],
+            MarqueeEntries(model).SkipWhile(e => e.Kind != "separator").Skip(1).TakeWhile(e => e.Kind != "separator"));
     }
 
     /// <summary>The preview names the host picked tonight, as the screen will.</summary>
@@ -170,8 +195,8 @@ public class ScreenPreviewMessagesTests
 
         var (singer, song, _) = ScreenPreviewMessages.SampleQueue[0];
         Assert.Equal(
-            [("song", song), ("other", " - "), ("singer", singer)],
-            MarqueeEntries(model).Take(3));
+            [("other", "1"), ("other", ". "), ("song", song), ("other", " - "), ("singer", singer)],
+            MarqueeEntries(model).Take(5));
     }
 
     [Fact]
