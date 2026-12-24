@@ -2,6 +2,8 @@ using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Services;
 using Microsoft.Extensions.DependencyInjection;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
@@ -34,6 +36,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
 
     // Resolved on use: playback is built from the display providers, which reach the queue.
     private readonly IServiceProvider _services;
+    private readonly INightLog? _nightLog;
     private IPlaybackService? Playback => _services.GetService<IPlaybackService>();
 
     public IdleSingerRemover(
@@ -45,8 +48,10 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
         IPerformanceService performances,
         IPinnedSingers pins,
         IServiceProvider services,
-        TimeProvider time)
+        TimeProvider time,
+        INightLog? nightLog = null)
     {
+        _nightLog = nightLog;
         _logger = logger;
         _venues = venues;
         _queue = queue;
@@ -122,7 +127,8 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
                 _logger.LogInformation("Removing {Singer} from the queue: no songs for {Minutes} minutes", singer.Name, minutes);
                 _emptySince.Remove(singer.Id);
                 idle.Remove(singer.Id);
-                await _queue.RemoveUserAsync(singer.Id);
+                using (_nightLog?.Scope(NightEventKind.SingerRemovedIdle))
+                    await _queue.RemoveUserAsync(singer.Id);
             }
 
             // Anyone who left the queue, or has a song again, starts from zero next time.

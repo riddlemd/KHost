@@ -22,6 +22,7 @@ internal class DefaultContext : DbContext
     public DbSet<VisualisationEntry> VisualisationEntries { get; set; }
     public DbSet<HostSettings> HostSettings { get; set; }
     public DbSet<MediaSongVolume> MediaSongVolumes { get; set; }
+    public DbSet<NightEvent> NightEvents { get; set; }
 
     public DefaultContext(DbContextOptions<DefaultContext> options) : base(options)
     {
@@ -341,6 +342,18 @@ internal class DefaultContext : DbContext
                 .WithOne()
                 .HasForeignKey<MediaSongVolume>(e => e.MediaId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<NightEvent>(entity =>
+        {
+            entity.Property(e => e.SingerName).HasMaxLength(255);
+            entity.Property(e => e.SongTitle).HasMaxLength(500);
+            entity.Property(e => e.SongArtist).HasMaxLength(500);
+            entity.Property(e => e.Note).HasMaxLength(1000);
+
+            // Read a night at a time. No foreign keys, as for a performance: deleting a singer, a
+            // song or a venue leaves the record of the night standing.
+            entity.HasIndex(e => e.OccurredAt);
         });
 
         modelBuilder.Entity<Performance>(entity =>

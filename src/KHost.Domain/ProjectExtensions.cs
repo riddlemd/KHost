@@ -28,6 +28,8 @@ using KHost.Domain.Services.VideoEncoding;
 using KHost.LrcLib;
 using Microsoft.Extensions.DependencyInjection;
 
+using KHost.Domain.Services.NightLog;
+
 namespace KHost.Domain
 {
     public static class ProjectExtensions
@@ -235,6 +237,11 @@ namespace KHost.Domain
                 sp => (IStartsWithTheHost)sp.GetRequiredService<IPlaybackService>());
             serviceCollection.AddSingleton<IMediaSearchService, MediaSearchService>();
             serviceCollection.AddSingleton<IRemoteSignups, RemoteSignups>();
+
+            // The night log: written from the services above, so it takes none of them up front.
+            serviceCollection.AddSingleton<NightLogService>();
+            serviceCollection.AddSingleton<INightLog>(sp => sp.GetRequiredService<NightLogService>());
+            serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<NightLogService>());
             serviceCollection.AddSingleton<IHostsService, HostsService>();
             serviceCollection.AddSingleton<IVenuesService, VenuesService>();
             serviceCollection.AddSingleton<IUsersService, UsersService>();
