@@ -71,18 +71,29 @@ public class NightLogDialogTests : BunitContext
     }
 
     [Fact]
-    public void Rows_AreTonightsEventsInOrder_WithBreakMusicHiddenAtFirst()
+    public void Rows_AreTonightsEventsNewestFirst_WithBreakMusicHiddenAtFirst()
     {
         var cut = RenderDialog();
         var rows = RowTexts(cut);
 
         Assert.Equal(5, rows.Count);
-        Assert.Equal("KHost started", rows[0]);
-        Assert.StartsWith("Ann Lee · Joined the queue", rows[1]);
-        Assert.Contains("first time", rows[1]);
+        Assert.StartsWith("Luis · Tipped", rows[0]);
         Assert.StartsWith("Ann Lee · Sang “Midnight Highway” – The Static Lines", rows[2]);
         Assert.Contains("3:48 · waited 13 min", rows[2]);
+        Assert.StartsWith("Ann Lee · Joined the queue", rows[3]);
+        Assert.Contains("first time", rows[3]);
+        Assert.Equal("KHost started", rows[4]);
         Assert.DoesNotContain(rows, r => r.Contains("Warm Up"));
+    }
+
+    [Fact]
+    public void HourHeadings_RunNewestFirstToo()
+    {
+        _log.Record(new NightEvent { Kind = NightEventKind.SignupsLocked, OccurredAt = Now.UtcDateTime.AddMinutes(-1) });
+
+        var hours = RenderDialog().FindAll(".kh-night-log-dialog__hour").Select(h => h.TextContent.Trim()).ToList();
+
+        Assert.Equal(["5 AM", "3 AM", "2 AM"], hours);
     }
 
     [Fact]
@@ -132,6 +143,7 @@ public class NightLogDialogTests : BunitContext
 
         var now = System.Text.RegularExpressions.Regex.Replace(cut.Find(".kh-night-log-dialog__row--now .kh-night-log-dialog__event").TextContent, @"\s+", " ").Trim();
         Assert.Equal("Ann Lee · Singing now “Copper Moon” – Neon Harbor on now", now);
+        Assert.Contains("kh-night-log-dialog__row--now", cut.FindAll(".kh-night-log-dialog__row")[0].ClassList);
     }
 
     [Fact]

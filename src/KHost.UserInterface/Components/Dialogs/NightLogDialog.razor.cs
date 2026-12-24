@@ -84,9 +84,9 @@ public partial class NightLogDialog : IDisposable
             .OrderBy(s => s.Item2, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    /// <summary>The events the chips, singer and search let through, oldest first.</summary>
+    /// <summary>The events the chips, singer and search let through, newest first.</summary>
     internal List<NightEvent> Shown()
-        => [.. _events.Where(e => _shown.Contains(NightLogText.CategoryOf(e.Kind))
+        => [.. _events.OrderByDescending(e => e.OccurredAt).Where(e => _shown.Contains(NightLogText.CategoryOf(e.Kind))
                 && (_singer is null || e.SingerId == _singer)
                 && Matches(e))];
 

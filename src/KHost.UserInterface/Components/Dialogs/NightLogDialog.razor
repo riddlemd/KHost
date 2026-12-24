@@ -98,6 +98,24 @@
                 <table class="@(_rootClassName)__table">
                     <tbody>
                         @{ string? hour = null; }
+                        @* Newest first: the song on the mic leads, under its own hour. *@
+                        @if (NowSinging is { } now)
+                        {
+                            hour = Local(now.StartedAt).ToString("h tt", System.Globalization.CultureInfo.CurrentCulture);
+                            <tr class="@(_rootClassName)__hour"><td colspan="3">@hour</td></tr>
+                            <tr class="@(_rootClassName)__row @(_rootClassName)__row--songs @(_rootClassName)__row--now">
+                                <td class="@(_rootClassName)__time">@Clock(now.StartedAt)</td>
+                                <td class="@(_rootClassName)__icon" title="Songs"><Icon Name="music-note" /></td>
+                                <td class="@(_rootClassName)__event">
+                                    @if (!string.IsNullOrWhiteSpace(now.Singer))
+                                    {
+                                        <span class="@(_rootClassName)__who">@now.Singer</span><text> · </text>
+                                    }
+                                    Singing now @now.Song
+                                    <span class="@(_rootClassName)__pill">on now</span>
+                                </td>
+                            </tr>
+                        }
                         @foreach (var e in rows)
                         {
                             var local = Local(e.OccurredAt);
@@ -126,21 +144,6 @@
                                     {
                                         <div class="@(_rootClassName)__detail">@detail</div>
                                     }
-                                </td>
-                            </tr>
-                        }
-                        @if (NowSinging is { } now)
-                        {
-                            <tr class="@(_rootClassName)__row @(_rootClassName)__row--songs @(_rootClassName)__row--now">
-                                <td class="@(_rootClassName)__time">@Clock(now.StartedAt)</td>
-                                <td class="@(_rootClassName)__icon" title="Songs"><Icon Name="music-note" /></td>
-                                <td class="@(_rootClassName)__event">
-                                    @if (!string.IsNullOrWhiteSpace(now.Singer))
-                                    {
-                                        <span class="@(_rootClassName)__who">@now.Singer</span><text> · </text>
-                                    }
-                                    Singing now @now.Song
-                                    <span class="@(_rootClassName)__pill">on now</span>
                                 </td>
                             </tr>
                         }
