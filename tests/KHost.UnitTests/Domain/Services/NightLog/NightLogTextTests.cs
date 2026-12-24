@@ -106,13 +106,33 @@ public class NightLogTextTests
         var totals = NightLogTotals.From(night);
 
         Assert.Equal(Eight, totals.StartedAt);
-        Assert.Equal(2, totals.SongsSung);
+        Assert.Equal(4, totals.SongsSung);
         Assert.Equal(2, totals.Singers);
         Assert.Equal(1, totals.FirstTimers);
         Assert.Equal(TimeSpan.FromSeconds(528), totals.Singing);
         Assert.Equal(TimeSpan.FromSeconds(450), totals.AverageWait);
         Assert.Equal(1, totals.Stopped);
         Assert.Equal(1500, totals.TipsInCents);
+    }
+
+    /// <summary>Each singer's row counts every turn taken off the queue; the strip under it must add up the same.</summary>
+    [Fact]
+    public void SongsSung_CountsStoppedTurnsLikeEachSingersRow()
+    {
+        // Given one song sung through, one stopped part way and one stopped before it started
+        NightEvent[] night =
+        [
+            Sung(10, 228),
+            new() { Kind = NightEventKind.SongStopped, OccurredAt = Eight.AddMinutes(20), SingerId = Guid.NewGuid(), PlayedSeconds = 90 },
+            new() { Kind = NightEventKind.SongStopped, OccurredAt = Eight.AddMinutes(30), SingerId = Guid.NewGuid(), PlayedSeconds = 0 },
+        ];
+
+        // When the night is totalled
+        var totals = NightLogTotals.From(night);
+
+        // Then all three count as sung, and the one that played part way also counts as stopped early
+        Assert.Equal(3, totals.SongsSung);
+        Assert.Equal(1, totals.Stopped);
     }
 
     [Fact]
