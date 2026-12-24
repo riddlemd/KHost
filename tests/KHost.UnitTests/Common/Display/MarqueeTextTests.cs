@@ -10,8 +10,8 @@ public class MarqueeTextTests
         => new() { Position = position, Singer = singer, Title = title, Artist = artist };
 
     [Fact]
-    public void ComposeEntry_NoFormat_ReadsSongThenSinger()
-        => Assert.Equal("Africa - Ada", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), null));
+    public void ComposeEntry_NoFormat_ReadsPlaceSongThenSinger()
+        => Assert.Equal("1. Africa - Ada", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), null));
 
     [Fact]
     public void ComposeEntry_EveryTag_IsReplacedWithoutRegardToCase()
@@ -19,16 +19,32 @@ public class MarqueeTextTests
             "2. Africa by Toto (Ada)",
             MarqueeText.ComposeEntry(Entry("Ada", "Africa", "Toto", position: 2), "{Position}. {SONG} by {artist} ({singer})"));
 
-    /// <summary>A format naming a song would promise one a singer with nothing queued does not have.</summary>
+    /// <summary>A format naming a song would promise one a singer with nothing queued does not have, so
+    /// they read as the no-song format, which keeps their place in the queue.</summary>
     [Fact]
-    public void ComposeEntry_NothingQueued_NamesTheSingerAlone()
-        => Assert.Equal("Ada", MarqueeText.ComposeEntry(Entry("Ada"), "{song} - {singer}"));
+    public void ComposeEntry_NothingQueued_ReadsAsTheDefaultNoSongFormat()
+        => Assert.Equal("3. Ada", MarqueeText.ComposeEntry(Entry("Ada", position: 3), "{song} - {singer}"));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void ComposeEntry_NothingQueuedAndNoNoSongFormat_UsesTheDefault(string? blank)
+        => Assert.Equal("3. Ada", MarqueeText.ComposeEntry(Entry("Ada", position: 3), null, blank));
+
+    [Fact]
+    public void ComposeEntry_NothingQueued_UsesTheVenuesNoSongFormat()
+        => Assert.Equal("#3 Ada ", MarqueeText.ComposeEntry(Entry("Ada", position: 3), null, "#{position} {singer} {song}"));
+
+    [Fact]
+    public void ComposeEntry_ASongQueued_IgnoresTheNoSongFormat()
+        => Assert.Equal("Africa - Ada", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), "{song} - {singer}", "#{position} {singer}"));
 
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     public void ComposeEntry_BlankFormat_UsesTheDefault(string blank)
-        => Assert.Equal("Africa - Ada", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), blank));
+        => Assert.Equal("1. Africa - Ada", MarqueeText.ComposeEntry(Entry("Ada", "Africa"), blank));
 
     [Fact]
     public void ComposeEntry_NoArtist_LeavesThatTagEmpty()

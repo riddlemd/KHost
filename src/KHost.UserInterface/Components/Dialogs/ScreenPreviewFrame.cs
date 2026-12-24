@@ -75,9 +75,11 @@ internal sealed class ScreenPreviewFrame<TOwner> : IAsyncDisposable where TOwner
     {
         if (!IsAttached) return;
 
-        var logoUrl = model.BrandingImageMediaId is { } id ? MediaImageEndpoints.PathFor(id) : null;
+        // Each logo from its own setting; the placeholder image is the idle card's, never a logo.
+        var venueLogoUrl = model.VenueLogoMediaId is { } venueLogo ? MediaImageEndpoints.PathFor(venueLogo) : null;
+        var hostLogoUrl = model.HostLogoMediaId is { } hostLogo ? MediaImageEndpoints.PathFor(hostLogo) : null;
         var changed = new JsonArray();
-        foreach (var message in ScreenPreviewMessages.Build(model, logoUrl, hostName))
+        foreach (var message in ScreenPreviewMessages.Build(model, venueLogoUrl, hostName, hostLogoUrl))
         {
             var key = ScreenPreviewMessages.KeyOf(message);
             var json = message.ToJsonString();

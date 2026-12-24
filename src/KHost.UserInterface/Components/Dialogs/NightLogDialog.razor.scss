@@ -1,0 +1,243 @@
+// Tonight's events in one scrolling list, the night's totals and a small chart above it.
+.kh-night-log-dialog {
+
+    // One badge, two halves, as on Performance History: songs in the theme's main color, singers in
+    // its info color. The header is uppercase and spaced; a figure isn't.
+    &__totals {
+        display: inline-flex;
+        margin-left: 0.8em;
+        vertical-align: middle;
+        overflow: hidden;
+        border: 1px solid var(--kh-border-bright);
+        border-radius: 5px;
+        font-size: 0.75rem;
+        font-weight: 500;
+        line-height: 1.55;
+        letter-spacing: 0;
+        text-transform: none;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__totals-songs,
+    &__totals-singers {
+        padding: 0 0.5em;
+    }
+
+    &__totals-songs {
+        background: var(--kh-primary-active);
+        color: var(--kh-primary-bright);
+    }
+
+    &__totals-singers {
+        border-left: 1px solid var(--kh-border-bright);
+        background: var(--kh-badge-info-bg);
+        color: var(--kh-badge-info-text);
+    }
+
+    &__live {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35em;
+        margin-left: 0.8em;
+        vertical-align: middle;
+        font-size: 0.7rem;
+        font-weight: 600;
+        letter-spacing: 0;
+        text-transform: none;
+        color: var(--kh-success);
+
+        &::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--kh-success);
+        }
+    }
+
+    &__stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 18px;
+        font-size: 0.8rem;
+        color: var(--kh-text-secondary);
+
+        > span {
+            white-space: nowrap;
+        }
+
+        b {
+            color: var(--kh-text);
+        }
+    }
+
+    &__chart {
+        margin-top: 10px;
+
+        svg {
+            display: block;
+            width: 100%;
+            height: 40px;
+        }
+
+        rect {
+            fill: var(--kh-primary-bright);
+            opacity: 0.75;
+        }
+    }
+
+    &__chart-caption {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.7rem;
+        color: var(--kh-text-muted);
+    }
+
+    &__tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        margin: 10px -1em 0;
+        padding: 8px 1em;
+        border-top: 1px solid var(--kh-border);
+        border-bottom: 1px solid var(--kh-border);
+    }
+
+    &__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35em;
+        padding: 2px 10px;
+        border: 1px solid var(--kh-border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--kh-text-secondary);
+        font-size: 0.78rem;
+        white-space: nowrap;
+        cursor: pointer;
+
+        &--on {
+            border-color: var(--kh-border-bright);
+            background: var(--kh-primary-subtle);
+            color: var(--kh-text);
+        }
+    }
+
+    &__chip-count {
+        color: var(--kh-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__grow {
+        flex: 1 1 0;
+    }
+
+    // Chip-sized, so the filters sit on the chips' line rather than towering over it.
+    &__singer,
+    &__search {
+        width: auto;
+        min-width: 0;
+        max-width: 11em;
+        height: auto;
+        min-height: 0;
+        padding-top: 2px;
+        padding-bottom: 2px;
+        font-size: 0.8rem;
+        line-height: 1.5;
+    }
+
+    // Cancels .kh-dialog__body's 1em on the sides and bottom, so rows meet the dialog's edges.
+    &__scroll {
+        max-height: 46vh;
+        overflow-y: auto;
+        margin: 0 -1em -1em;
+    }
+
+    &__table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+
+        td {
+            padding: 5px 8px;
+            border-bottom: 1px solid var(--kh-border);
+            vertical-align: top;
+        }
+    }
+
+    &__hour td {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 3px 1em;
+        background: var(--kh-bg-card-dark);
+        color: var(--kh-text-muted);
+        font-size: 0.7rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+
+    &__time {
+        width: 1%;
+        padding-left: 1em !important;
+        color: var(--kh-text-muted);
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__icon {
+        width: 1%;
+        color: var(--kh-text-secondary);
+        text-align: center;
+    }
+
+    &__event {
+        padding-right: 1em !important;
+    }
+
+    &__row--songs &__icon {
+        color: var(--kh-primary-bright);
+    }
+
+    &__row--songs td {
+        background: var(--kh-primary-dim);
+    }
+
+    &__row--tips &__icon,
+    &__row--problems &__icon,
+    &__row--problems &__event {
+        color: var(--kh-warning);
+    }
+
+    &__row--breakmusicandads &__icon {
+        color: var(--kh-success);
+    }
+
+    &__who {
+        font-weight: 600;
+    }
+
+    &__detail {
+        font-size: 0.78rem;
+        color: var(--kh-text-secondary);
+    }
+
+    &__pill {
+        margin-left: 6px;
+        padding: 0 6px;
+        border: 1px solid var(--kh-border);
+        border-radius: 999px;
+        background: var(--kh-primary-subtle);
+        color: var(--kh-primary-bright);
+        font-size: 0.7rem;
+        white-space: nowrap;
+    }
+
+    &__empty {
+        padding: 20px;
+        text-align: center;
+        color: var(--kh-text-secondary);
+    }
+}

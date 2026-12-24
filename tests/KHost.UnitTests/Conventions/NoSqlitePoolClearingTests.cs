@@ -13,9 +13,15 @@ public partial class NoSqlitePoolClearingTests
     public void TestSources_NeverClearSqlitePools()
     {
         var testsRoot = Path.Combine(RepositoryRoot(), "tests");
-
-        var offenders = Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories)
+        var sources = Directory.EnumerateFiles(testsRoot, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .ToList();
+
+        // Every test project and the helpers they share: the database tests live in KHost.IntegrationTests.
+        foreach (var project in new[] { "KHost.UnitTests", "KHost.IntegrationTests", "Shared" })
+            Assert.Contains(sources, path => Path.GetRelativePath(testsRoot, path).StartsWith(project + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+
+        var offenders = sources
             .Where(path => PoolClearCall().IsMatch(File.ReadAllText(path)))
             .Select(path => Path.GetRelativePath(testsRoot, path))
             .ToList();

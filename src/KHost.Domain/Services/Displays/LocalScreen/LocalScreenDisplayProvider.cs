@@ -951,7 +951,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     {
         var venue = await read.VenueAsync();
 
-        if (venue is null || await VenueBrandingImage.ReadAsync(venue, _services) is not { } branding)
+        if (venue is null || await VenueBrandingImage.ReadAsync(venue.Settings.BrandingImageMediaId, _services) is not { } branding)
         {
             if (!onlyACard)
                 await SendAsync(new HideImageCommand());

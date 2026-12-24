@@ -74,6 +74,7 @@ public class ScreenPreviewMessagesTests
 
         Assert.Equal(("bottom", 0), ((string?)items["marquee"]["row"], (int)items["marquee"]["order"]!));
         Assert.Equal("off", (string?)items["venue-logo"]["row"]);
+        Assert.Equal("off", (string?)items["host-logo"]["row"]);
     }
 
     [Fact]
@@ -82,9 +83,10 @@ public class ScreenPreviewMessagesTests
         var model = Model();
         model.QrCodeSource = "any";
         model.QrCodeSafeZone = 3;
-        model.BrandingImageMediaId = Guid.NewGuid();
+        model.VenueLogoMediaId = Guid.NewGuid();
+        model.HostLogoMediaId = Guid.NewGuid();
 
-        var content = Contents(ScreenPreviewMessages.Build(model, logoUrl: "/media/image/logo"));
+        var content = Contents(ScreenPreviewMessages.Build(model, venueLogoUrl: "/media/image/logo", hostLogoUrl: "/media/image/kj"));
 
         Assert.Equal(
             (ScreenPreviewMessages.SampleTitle, ScreenPreviewMessages.SampleArtist),
@@ -94,6 +96,7 @@ public class ScreenPreviewMessagesTests
         Assert.Equal(ScreenPreviewMessages.SampleQueue[0].Song, (string?)content["up-next"]!["song"]);
         Assert.NotNull((string?)content["break-music-card"]!["title"]);
         Assert.Equal("/media/image/logo", (string?)content["venue-logo"]!["imageUrl"]);
+        Assert.Equal("/media/image/kj", (string?)content["host-logo"]!["imageUrl"]);
 
         var code = content["guest-qr-code"]!;
         Assert.StartsWith("data:image/svg+xml,", (string?)code["imageUrl"]);
@@ -109,14 +112,46 @@ public class ScreenPreviewMessagesTests
     {
         var model = Model();
         model.QrCodeSource = null;
-        model.BrandingImageMediaId = null;
+        model.VenueLogoMediaId = null;
+        model.HostLogoMediaId = null;
 
         var content = Contents(ScreenPreviewMessages.Build(model));
 
         Assert.Null(content["guest-qr-code"]);
         Assert.Null(content["venue-logo"]);
+        Assert.Null(content["host-logo"]);
         Assert.NotNull(ScreenPreviewMessages.NothingShownReason(ScreenItem.GuestQrCode, model));
-        Assert.NotNull(ScreenPreviewMessages.NothingShownReason(ScreenItem.VenueLogo, model));
+        Assert.Equal("No venue logo chosen", ScreenPreviewMessages.NothingShownReason(ScreenItem.VenueLogo, model));
+        Assert.Equal("No host logo chosen", ScreenPreviewMessages.NothingShownReason(ScreenItem.HostLogo, model));
+    }
+
+    /// <summary>The placeholder image is the idle card's: it no longer stands in for the venue's logo.</summary>
+    [Fact]
+    public void ThePlaceholderImage_IsNotTheVenueLogo()
+    {
+        var model = Model();
+        model.BrandingImageMediaId = Guid.NewGuid();
+        model.VenueLogoMediaId = null;
+
+        var content = Contents(ScreenPreviewMessages.Build(model, venueLogoUrl: "/media/image/logo"));
+
+        Assert.Null(content["venue-logo"]);
+        Assert.Equal("No venue logo chosen", ScreenPreviewMessages.NothingShownReason(ScreenItem.VenueLogo, model));
+    }
+
+    /// <summary>Each logo draws from its own setting: one chosen leaves the other empty.</summary>
+    [Fact]
+    public void EachLogo_ShowsOnlyWhenItsOwnSettingIsChosen()
+    {
+        var model = Model();
+        model.VenueLogoMediaId = null;
+        model.HostLogoMediaId = Guid.NewGuid();
+
+        var content = Contents(ScreenPreviewMessages.Build(model, venueLogoUrl: "/media/image/logo", hostLogoUrl: "/media/image/kj"));
+
+        Assert.Null(content["venue-logo"]);
+        Assert.Equal("/media/image/kj", (string?)content["host-logo"]!["imageUrl"]);
+        Assert.Null(ScreenPreviewMessages.NothingShownReason(ScreenItem.HostLogo, model));
     }
 
     [Fact]
@@ -137,7 +172,7 @@ public class ScreenPreviewMessagesTests
         Assert.Contains(entries, e => e.Item1 == "separator");
     }
 
-    /// <summary>The preview's counts come from its made-up queue: three singers, one song each.</summary>
+    /// <summary>The preview's counts come from its made-up queue: three singers, one with no song yet.</summary>
     [Fact]
     public void TheMarquee_CountsTheMadeUpQueue()
     {
@@ -146,7 +181,46 @@ public class ScreenPreviewMessagesTests
 
         var marquee = Contents(ScreenPreviewMessages.Build(model))["marquee"]!;
 
-        Assert.Equal("3 singers, 3 songs", (string?)marquee["message"]);
+        Assert.Equal("3 singers, 2 songs", (string?)marquee["message"]);
+    }
+
+    /// <summary>The made-up queue holds a singer with no song, worded as the screen words one, so the
+    /// preview shows what such a singer gets before the room does.</summary>
+    [Fact]
+    public void TheMarquee_ShowsTheSingerWithNoSongAsTheScreenWill()
+    {
+        var model = Model();
+        var (singer, song, _) = ScreenPreviewMessages.SampleQueue[1];
+        Assert.Null(song);
+        Assert.Equal(
+            [("other", "2"), ("other", ". "), ("singer", singer)],
+            MarqueeEntries(model).SkipWhile(e => e.Kind != "separator").Skip(1).TakeWhile(e => e.Kind != "separator"));
+    }
+
+    [Fact]
+    public void TheMarquee_UsesTheVenuesNoSongFormat()
+    {
+        var model = Model();
+        model.MarqueeNoSongFormat = "#{position} {singer}";
+
+        var (singer, _, _) = ScreenPreviewMessages.SampleQueue[1];
+        Assert.Equal(
+            [("other", "#"), ("other", "2"), ("other", " "), ("singer", singer)],
+            MarqueeEntries(model).SkipWhile(e => e.Kind != "separator").Skip(1).TakeWhile(e => e.Kind != "separator"));
+    }
+
+    /// <summary>The preview scrolls the band as the screen will: once per pass when the venue says so.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheMarquee_CarriesOncePerPass(bool once)
+    {
+        var model = Model();
+        model.MarqueeOncePerPass = once;
+
+        var marquee = Contents(ScreenPreviewMessages.Build(model))["marquee"]!;
+
+        Assert.Equal(once, (bool?)marquee["oncePerPass"]);
     }
 
     /// <summary>The preview names the host picked tonight, as the screen will.</summary>
@@ -170,8 +244,8 @@ public class ScreenPreviewMessagesTests
 
         var (singer, song, _) = ScreenPreviewMessages.SampleQueue[0];
         Assert.Equal(
-            [("song", song), ("other", " - "), ("singer", singer)],
-            MarqueeEntries(model).Take(3));
+            [("other", "1"), ("other", ". "), ("song", song), ("other", " - "), ("singer", singer)],
+            MarqueeEntries(model).Take(5));
     }
 
     [Fact]

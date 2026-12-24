@@ -1,6 +1,8 @@
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Services;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.Domain.Services;
@@ -52,11 +54,13 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
 
     // Resolved on use: playback is built from the display providers, which reach the queue.
     private readonly IServiceProvider _services;
+    private readonly INightLog? _nightLog;
     private IPlaybackService? Playback => _services.GetService<IPlaybackService>();
 
     public TipMoves(IMessageBroker broker, ISingerQueueService queue, IShowNightClock showNight,
-        IServiceProvider services, TimeProvider time)
+        IServiceProvider services, TimeProvider time, INightLog? nightLog = null)
     {
+        _nightLog = nightLog;
         _broker = broker;
         _queue = queue;
         _showNight = showNight;
@@ -105,6 +109,7 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
         var onTheMic = OnTheMic(singerId);
 
         bool marked;
+        TipMove? mark = null;
         lock (_gate)
         {
             var now = _time.GetUtcNow();
@@ -118,10 +123,17 @@ public sealed class TipMoves : ITipMoves, IStartsWithTheHost, IDisposable
                   && _tips.TryGetValue(singerId, out var tip) && Fresh(tip, now);
 
             if (marked)
-                _marks[singerId] = new TipMove(_moves[singerId].Total, _tips[singerId].Total, _tips[singerId].At);
+                _marks[singerId] = mark = new TipMove(_moves[singerId].Total, _tips[singerId].Total, _tips[singerId].At);
         }
 
-        if (marked) Announce();
+        if (mark is not null)
+        {
+            _nightLog?.Record(new NightEvent
+            {
+                Kind = NightEventKind.MovedUpForTip, SingerId = singerId, Places = mark.Places, AmountInCents = mark.AmountInCents,
+            });
+            Announce();
+        }
     }
 
     /// <summary>Within the window, and on tonight's side of the cut-off.</summary>

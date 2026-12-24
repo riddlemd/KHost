@@ -9,6 +9,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.DataAccess.Models;
+using KHost.UnitTests.Domain.Services.NightLog;
 
 namespace KHost.UnitTests.Domain.Services;
 
@@ -26,6 +28,7 @@ public class PerformanceServiceTests
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Venue _venue = new() { Name = "Test Venue" };
     private readonly PerformanceService _service;
+    private readonly RecordingNightLog _nightLog = new();
 
     public PerformanceServiceTests()
     {
@@ -150,7 +153,7 @@ public class PerformanceServiceTests
 
         _venuesService.ReadSelectedVenueAsync().Returns(_venue);
 
-        _service = new PerformanceService(_logger, _repository, _mediaService, _usersService, _venuesService, _interactions, _downloadsService, _services, _broker);
+        _service = new PerformanceService(_logger, _repository, _mediaService, _usersService, _venuesService, _interactions, _downloadsService, _services, _broker, _nightLog);
     }
 
     [Fact]
@@ -1595,5 +1598,36 @@ public class PerformanceServiceTests
 
         await _usersService.Received(1).DeleteAsync(jordan.Id);
         await queue.DidNotReceiveWithAnyArgs().AddAndSelectUserAsync(default);
+    }
+
+    // --- night log ---
+
+    [Fact]
+    public async Task NightLog_ASongQueued_IsRecordedWithWhoAskedAndHowItIsSung()
+    {
+        var singerId = Guid.NewGuid();
+        var mediaId = Guid.NewGuid();
+
+        await _service.TryCreateAndEnqueueAsync(
+            new Performance { SingerId = singerId, MediaId = mediaId, SungAs = "DJ P", Pitch = 1 }, EnqueueOrigin.Remote);
+
+        var queued = Assert.Single(_nightLog.Events);
+        Assert.Equal(NightEventKind.SongQueued, queued.Kind);
+        Assert.Equal(singerId, queued.SingerId);
+        Assert.Equal(mediaId, queued.MediaId);
+        Assert.Equal("remote sign-up · as “DJ P” · key +1", queued.Note);
+    }
+
+    [Fact]
+    public async Task NightLog_AQueuedSongDeleted_IsRemoved_ButHistoryDeletedIsNot()
+    {
+        var queued = await _service.CreateAndEnqueueAsync(new Performance { SingerId = Guid.NewGuid(), MediaId = Guid.NewGuid() });
+        var sung = new Performance { Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = Guid.NewGuid() };
+        _performanceDb.Add(sung);
+
+        await _service.DeleteAsync(queued!.Id);
+        await _service.DeleteAsync(sung.Id);
+
+        Assert.Equal([NightEventKind.SongQueued, NightEventKind.SongRemoved], _nightLog.Events.Select(e => e.Kind));
     }
 }

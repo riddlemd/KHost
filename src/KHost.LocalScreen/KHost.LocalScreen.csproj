@@ -83,6 +83,7 @@
     <EmbeddedResource Include="screen-ui\components\up-next.js" LogicalName="screen-ui/components/up-next.js" />
     <EmbeddedResource Include="screen-ui\components\break-music-card.js" LogicalName="screen-ui/components/break-music-card.js" />
     <EmbeddedResource Include="screen-ui\components\venue-logo.js" LogicalName="screen-ui/components/venue-logo.js" />
+    <EmbeddedResource Include="screen-ui\components\host-logo.js" LogicalName="screen-ui/components/host-logo.js" />
     <EmbeddedResource Include="screen-ui\screen-layout.js" LogicalName="screen-ui/screen-layout.js" />
     <EmbeddedResource Include="screen-ui\lead-in.js" LogicalName="screen-ui/lead-in.js" />
     <EmbeddedResource Include="screen-ui\stem-mixer.js" LogicalName="screen-ui/stem-mixer.js" />

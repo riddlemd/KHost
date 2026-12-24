@@ -50,11 +50,15 @@ jobs:
       # Redirected like the README says, so the test step below finds the same output.
       - run: dotnet build KHost.slnx "-p:BaseOutputPath=./obj/_build"
 
-      # Hermetic: no ffmpeg, no network, no OS keychain. The integration suite is not run here.
+      # Hermetic: no ffmpeg, no network, no OS keychain.
       - run: dotnet test tests/KHost.UnitTests "-p:BaseOutputPath=./obj/_build" --no-build --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+
+      # The integration suite's database tests: real schema, in-memory SQLite, nothing to install.
+      # The rest of that suite needs ffmpeg and is run on dev machines.
+      - run: dotnet test tests/KHost.IntegrationTests "-p:BaseOutputPath=./obj/_build" --no-build --filter Category=Database --logger "trx;LogFileName=database.trx" --results-directory TestResults
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: unit-test-results-${{ matrix.os }}
-          path: TestResults/unit.trx
+          path: TestResults/*.trx

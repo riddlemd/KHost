@@ -1,0 +1,38 @@
+// One line under the Singer Queue's list; the whole strip is the button.
+.kh-night-log-strip {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-width: 0;
+    padding: 7px 12px;
+    border: 0;
+    border-top: 1px solid var(--kh-border);
+    background: var(--kh-bg-card-dark);
+    color: var(--kh-text-secondary);
+    font-size: 0.75rem;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+
+    b {
+        color: var(--kh-text);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    &:hover &__go {
+        text-decoration: underline;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--kh-success);
+        outline-offset: -2px;
+    }
+
+    &__go {
+        margin-left: auto;
+        color: var(--kh-text);
+    }
+}

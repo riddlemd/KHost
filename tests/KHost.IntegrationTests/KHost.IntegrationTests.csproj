@@ -14,13 +14,18 @@
     <!-- A run with blame-hang-timeout dumps a hung test host as a mini dump (~60 MB), not the
          default full one (~8 GB each, 270 GB of TestResults in a week: issue #23). -->
     <VSTestBlameHangDumpType Condition="'$(VSTestBlameHangDumpType)' == ''">mini</VSTestBlameHangDumpType>
+    <!-- Riftway's runtime arrives through the UI and the screen; a test host is never a Chromium app. -->
+    <RiftwayMacBundle>false</RiftwayMacBundle>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The console's pages and panels, rendered over a real database (Category=Database). -->
+    <PackageReference Include="bunit" />
     <PackageReference Include="coverlet.collector">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="xunit.v3.mtp-off" />
@@ -30,18 +35,28 @@
     </PackageReference>
   </ItemGroup>
 
+  <!-- The console's assembly is an ASP.NET Core app; with the shared framework named here, NuGet
+       takes its packages (Microsoft.Extensions.Validation among them) from it, as the unit tests do. -->
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\KHost.DataAccess\KHost.DataAccess.csproj" />
     <ProjectReference Include="..\..\src\KHost.Domain\KHost.Domain.csproj" />
     <ProjectReference Include="..\..\src\KHost.Secrets\KHost.Secrets.csproj" />
+    <ProjectReference Include="..\..\src\KHost.UserInterface\KHost.UserInterface.csproj" />
   </ItemGroup>
 
   <!-- Shared test helpers, compiled into both test projects. -->
   <ItemGroup>
-    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\**\*.cs" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
+    <Using Include="NSubstitute" />
     <Using Include="Xunit" />
+    <Using Include="KHost.Tests.Shared" />
   </ItemGroup>
 
 </Project>

@@ -66,6 +66,10 @@ jobs:
 
       - run: dotnet test tests/KHost.UnitTests "-p:BaseOutputPath=./obj/_build" --no-build --logger "trx;LogFileName=unit.trx" --results-directory TestResults
 
+      # The integration suite's database tests: real schema, in-memory SQLite, nothing to install.
+      # The rest of that suite needs ffmpeg and is run on dev machines.
+      - run: dotnet test tests/KHost.IntegrationTests "-p:BaseOutputPath=./obj/_build" --no-build --filter Category=Database --logger "trx;LogFileName=database.trx" --results-directory TestResults
+
       # vpk must match the Velopack version Riftway.AutoUpdater ships, or the packages it writes may not be readable.
       - run: dotnet tool install -g vpk --version 1.2.161
 

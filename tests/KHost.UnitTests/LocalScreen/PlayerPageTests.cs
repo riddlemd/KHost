@@ -106,7 +106,7 @@ public class PlayerPageTests
         Assert.True(layout > registry, "the layout would read a registry that is not defined yet");
         Assert.True(built > layout, "the player would build a layout that is not defined yet");
 
-        foreach (var key in new[] { "marquee", "lyric-progress", "guest-qr-code", "song-title", "singer-name", "up-next", "break-music-card", "venue-logo" })
+        foreach (var key in new[] { "marquee", "lyric-progress", "guest-qr-code", "song-title", "singer-name", "up-next", "break-music-card", "venue-logo", "host-logo" })
         {
             var registered = page.IndexOf($"registerComponent('{key}'", StringComparison.Ordinal);
             Assert.True(registered > registry, $"{key} registers before the registry exists, or not at all");

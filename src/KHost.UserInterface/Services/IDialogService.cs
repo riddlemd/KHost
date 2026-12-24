@@ -44,6 +44,9 @@ public interface IDialogService
     /// <summary>The sound board: pads that play short clips on this computer only.</summary>
     Task ShowSoundBoardAsync(Action? onClose = null);
 
+    /// <summary>Tonight's night log.</summary>
+    Task ShowNightLogAsync(Action? onClose = null);
+
     /// <summary>Mixer help (Beta): the music channel's moves for the song on now.</summary>
     Task ShowMixerHelpAsync(Guid mediaId, Guid performanceId, string songTitle, string artist, string singer, Action? onClose = null);
 

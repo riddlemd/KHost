@@ -7,6 +7,8 @@ using System.Text.Json.Nodes;
 using KHost.Common.Display;
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services.Hosts;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
@@ -22,6 +24,7 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
 
     private readonly IRemoteSignups _signups;
     private readonly IHostsService? _hosts;
+    private readonly INightLog? _nightLog;
 
     // Every venue handed out with a host's overrides on it, against its settings as handed out: a save
     // of one sends each change to whoever it belongs to. Weak, so a read
@@ -29,9 +32,10 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
     private readonly ConditionalWeakTable<Venue, MergedRead> _merged = new();
 
     public VenuesService(ILogger<VenuesService> logger, IVenuesRepository repository, ICacheService cacheService, IMessageBroker broker, IRemoteSignups signups,
-        IHostsService? hosts = null)
+        IHostsService? hosts = null, INightLog? nightLog = null)
         : base(logger, repository, broker, new VenuesChanged())
     {
+        _nightLog = nightLog;
         _broker = broker;
         _cacheService = cacheService;
         _signups = signups;
@@ -59,6 +63,7 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
 
         SelectedVenueId = id;
         Logger.LogInformation("Selected venue restored: {VenueId}", id);
+        await RecordVenueAsync(id);
         _broker.Announce(new SelectedVenueChanged());
     }
 
@@ -107,8 +112,25 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
             Logger.LogInformation("Venue selection cleared");
 
         await _cacheService.SaveAsync(_cacheKey, venueId);
+        await RecordVenueAsync(venueId);
 
         _broker.Announce(new SelectedVenueChanged());
+    }
+
+    /// <summary>Notes the venue in the night log, by name, since the log outlives a rename.</summary>
+    private async Task RecordVenueAsync(Guid? venueId)
+    {
+        if (_nightLog is null) return;
+
+        try
+        {
+            var name = venueId is { } id ? (await Repository.ReadAsync(id))?.Name : null;
+            _nightLog.Record(new NightEvent { Kind = NightEventKind.VenueSelected, VenueId = venueId, Note = name });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Could not note the venue in the night log");
+        }
     }
 
     public override Task<Venue> CreateAsync(Venue entity)

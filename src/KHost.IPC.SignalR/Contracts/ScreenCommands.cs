@@ -594,6 +594,7 @@ public sealed class SetScreenStateCommand : ScreenCommandBase
 [JsonDerivedType(typeof(SingerNameContent), "singerName")]
 [JsonDerivedType(typeof(UpNextContent), "upNext")]
 [JsonDerivedType(typeof(VenueLogoContent), "venueLogo")]
+[JsonDerivedType(typeof(HostLogoContent), "hostLogo")]
 public abstract class ScreenComponentContent { }
 
 /// <summary>The marquee band. Singers arrive as names; a screen has no library to resolve ids.</summary>
@@ -639,6 +640,10 @@ public sealed class MarqueeContent : ScreenComponentContent
 
     /// <summary>Holds the "Up next" label at the leading edge instead of scrolling it past.</summary>
     public bool PinLabel { get; init; }
+
+    /// <summary>One copy crosses the whole band before the next pass, instead of copies following
+    /// each other to fill it.</summary>
+    public bool OncePerPass { get; init; }
 }
 
 /// <summary>The guest QR code, with the venue's defaults resolved; the screen decides nothing itself.</summary>
@@ -694,8 +699,15 @@ public sealed class UpNextContent : ScreenComponentContent
     public string? Song { get; init; }
 }
 
-/// <summary>The venue's branding image.</summary>
+/// <summary>The venue's logo.</summary>
 public sealed class VenueLogoContent : ScreenComponentContent
+{
+    /// <summary>Where the screen loads the picture from.</summary>
+    public required string ImageUrl { get; init; }
+}
+
+/// <summary>The host's (the KJ company's) logo.</summary>
+public sealed class HostLogoContent : ScreenComponentContent
 {
     /// <summary>Where the screen loads the picture from.</summary>
     public required string ImageUrl { get; init; }
