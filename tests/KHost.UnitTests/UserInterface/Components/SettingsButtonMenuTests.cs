@@ -46,6 +46,13 @@ public class SettingsButtonMenuTests : BunitContext
         Assert.DoesNotContain(MenuItems(), i => i.TextContent.Contains("Keyboard Shortcuts"));
     }
 
+    /// <summary>The night log opens from the Singer Queue's bottom strip only, not the main menu.</summary>
+    [Fact]
+    public void TheMenu_NoLongerOffersTheLog()
+    {
+        Assert.DoesNotContain(MenuItems(), i => i.TextContent.Trim() == "Log");
+    }
+
     [Fact]
     public void TheMenu_StillOffersAbout()
     {
