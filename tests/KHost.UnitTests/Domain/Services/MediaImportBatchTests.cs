@@ -234,10 +234,21 @@ public class MediaImportBatchTests
         _parser.LoadAndParseAsync(all[0], Arg.Any<MediaType>()).Returns(hung.Task);
 
         await _service.StartAsync(all);
-        await EventuallyAsync(() => _parser.ReceivedCalls().Any());
-        _time.Advance(TimeSpan.FromMinutes(5));
 
-        await EventuallyAsync(() => _service.State == ImportState.Idle);
+        // The timeout's timer starts only after the parser call returns, so a single early Advance can land before
+        // it exists and never fire. Small steps, capped at the old single jump, so a far longer timeout still fails.
+        var advanced = TimeSpan.Zero;
+        await EventuallyAsync(() =>
+        {
+            if (advanced < TimeSpan.FromMinutes(5))
+            {
+                _time.Advance(TimeSpan.FromSeconds(5));
+                advanced += TimeSpan.FromSeconds(5);
+            }
+
+            return _service.State == ImportState.Idle;
+        });
+
         Assert.Equal(2, _service.ImportedCount);
         Assert.Equal(1, _service.FailedCount);
     }
