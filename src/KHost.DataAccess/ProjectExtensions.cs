@@ -27,6 +27,7 @@ namespace KHost.DataAccess
             serviceCollection.AddSingleton<ITipsRepository, TipsRepository>();
             serviceCollection.AddSingleton<IHostSettingsRepository, HostSettingsRepository>();
             serviceCollection.AddSingleton<IMediaSongVolumeRepository, MediaSongVolumeRepository>();
+            serviceCollection.AddSingleton<INightEventsRepository, NightEventsRepository>();
             serviceCollection.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
             serviceCollection.AddSingleton<IRetiredVenueSettingsReader, RetiredVenueSettingsReader>();
 

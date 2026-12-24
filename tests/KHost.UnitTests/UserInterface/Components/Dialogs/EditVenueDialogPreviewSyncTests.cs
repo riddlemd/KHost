@@ -10,8 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
 /// <summary>What Edit Venue's two previews (Screen layout, "Up next") are sent when a control that
-/// writes the venue without the form hearing changes it: a color, the theme preset, the placeholder
-/// image. Both previews share screen-preview.js; every "post" is recorded.</summary>
+/// writes the venue without the form hearing changes it: a color, the theme preset, a logo. Both previews share screen-preview.js; every "post" is recorded.</summary>
 public class EditVenueDialogPreviewSyncTests : BunitContext
 {
     private readonly IMediaService _media = Substitute.For<IMediaService>();
@@ -81,17 +80,36 @@ public class EditVenueDialogPreviewSyncTests : BunitContext
         cut.WaitForAssertion(() => Assert.True(Posts().Count > before));
     }
 
+    /// <summary>The previews draw the Venue logo from its own setting (no longer the placeholder image).</summary>
     [Fact]
-    public void APlaceholderImage_IsSentToThePreviews()
+    public void AVenueLogo_IsSentToThePreviews()
     {
         var cut = Render();
         cut.WaitForAssertion(() => Assert.NotEmpty(Posts()));
-        var before = Posts().Count;
 
-        cut.Find(".kh-media-picker .kh-combobox__input").Focus();
+        PickCard(cut, logo: 0);
+
+        cut.WaitForAssertion(() => Assert.Contains(Posts(), p => p.Contains("\"venue-logo\"", StringComparison.Ordinal)
+            && p.Contains($"/media/image/{_card.Id}", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public void AHostLogo_IsSentToThePreviews()
+    {
+        var cut = Render();
+        cut.WaitForAssertion(() => Assert.NotEmpty(Posts()));
+
+        PickCard(cut, logo: 1);
+
+        cut.WaitForAssertion(() => Assert.Contains(Posts(), p => p.Contains("\"host-logo\"", StringComparison.Ordinal)
+            && p.Contains($"/media/image/{_card.Id}", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>Picks the card in one of the Logos section's pickers (0 venue, 1 host).</summary>
+    private static void PickCard(IRenderedComponent<EditVenueDialog> cut, int logo)
+    {
+        cut.FindAll(".kh-logo-picker .kh-combobox__input")[logo].Focus();
         cut.FindAll(".kh-combobox__option").Single(o => o.TextContent.Trim() == "Card").Click();
-
-        cut.WaitForAssertion(() => Assert.True(Posts().Count > before));
     }
 
     private List<string> Posts()

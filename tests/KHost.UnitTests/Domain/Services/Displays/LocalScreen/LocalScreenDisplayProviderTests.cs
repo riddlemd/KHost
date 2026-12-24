@@ -2274,6 +2274,25 @@ public class LocalScreenDisplayProviderTests
     [Fact]
     public async Task ALogoPlaced_IsSentTheVenuesPicture()
     {
+        Branding();
+        var settings = (await _venues.ReadSelectedVenueAsync())!.Settings;
+        var logo = Picture();
+        settings.VenueLogoMediaId = logo;
+        settings.ScreenLayout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.VenueLogo, Slot = ScreenSlot.Top, Moments = ScreenMoments.All }],
+        };
+        using var provider = DrawingProvider();
+
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForComponentAsync<VenueLogoContent>(ScreenItem.VenueLogo, sent => sent.ImageUrl.Contains(logo.ToString())));
+    }
+
+    /// <summary>The placeholder image stays the idle card and no longer doubles as the logo.</summary>
+    [Fact]
+    public async Task ALogoPlaced_AtAVenueWithOnlyAPlaceholderImage_IsSentNothing_WhileTheCardStillShows()
+    {
         var card = Branding();
         var settings = (await _venues.ReadSelectedVenueAsync())!.Settings;
         settings.ScreenLayout = new ScreenLayout
@@ -2284,7 +2303,50 @@ public class LocalScreenDisplayProviderTests
 
         _realBroker.Announce(new SelectedVenueChanged());
 
-        Assert.True(await WaitForComponentAsync<VenueLogoContent>(ScreenItem.VenueLogo, logo => logo.ImageUrl.Contains(card.ToString())));
+        Assert.True(await WaitForSentAsync<ShowImageCommand>(image => image.Url.Contains(card.ToString())));
+        Assert.True(await WaitForComponentAsync(ScreenItem.VenueLogo));
+        Assert.All(Components(ScreenItem.VenueLogo), command => Assert.Null(command.Content));
+    }
+
+    [Fact]
+    public async Task AHostLogoPlaced_IsSentTheHostsPicture()
+    {
+        Branding();
+        var settings = (await _venues.ReadSelectedVenueAsync())!.Settings;
+        var logo = Picture();
+        settings.HostLogoMediaId = logo;
+        settings.ScreenLayout = new ScreenLayout
+        {
+            Items = [new() { Item = ScreenItem.HostLogo, Slot = ScreenSlot.Bottom, Moments = ScreenMoments.All }],
+        };
+        using var provider = DrawingProvider();
+
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForComponentAsync<HostLogoContent>(ScreenItem.HostLogo, sent => sent.ImageUrl.Contains(logo.ToString())));
+    }
+
+    /// <summary>Off in every layout a venue has today: a host logo chosen shows nowhere until placed.</summary>
+    [Fact]
+    public async Task AHostLogoChosen_ButNotPlaced_IsSentNothing()
+    {
+        Branding();
+        var settings = (await _venues.ReadSelectedVenueAsync())!.Settings;
+        settings.HostLogoMediaId = Picture();
+        using var provider = DrawingProvider();
+
+        _realBroker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitForComponentAsync(ScreenItem.HostLogo));
+        Assert.All(Components(ScreenItem.HostLogo), command => Assert.Null(command.Content));
+    }
+
+    /// <summary>A picture in the library, for a logo.</summary>
+    private Guid Picture()
+    {
+        var id = Guid.NewGuid();
+        _library.ReadAsync(id).Returns(new Media { Id = id, Title = "Logo", FilePath = "/logo.png", Format = "PNG" });
+        return id;
     }
 
     private IServiceProvider ServicesWith(IScreenLayoutDraftService drafts) => new ServiceCollection()

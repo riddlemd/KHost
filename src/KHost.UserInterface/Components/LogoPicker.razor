@@ -1,0 +1,16 @@
+@using KHost.Abstractions.Models
+@using KHost.UserInterface.Endpoints
+
+<div class="kh-logo-picker">
+    <label class="kh-form-label">@Label@(LabelExtra)</label>
+    <MediaPicker Types="[MediaType.Image]" MediaId="MediaId" MediaIdChanged="OnPickedAsync"
+                 Placeholder="None" BrowseId="@($"{IdPrefix}-browse")"
+                 BrowseTitle="Browse for a picture to add to the library" />
+
+    @if (MediaId is { } id)
+    {
+        <div class="kh-logo-picker__preview">
+            <img class="kh-logo-picker__image" src="@MediaImageEndpoints.PathFor(id)" alt="@Label" />
+        </div>
+    }
+</div>

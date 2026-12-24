@@ -14,6 +14,9 @@ using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.Domain.Services.ShortMode;
+using KHost.Domain.Services.NightLog;
+using KHost.UnitTests.Domain.Services.NightLog;
+using KHost.DataAccess.Models;
 
 namespace KHost.UnitTests.Domain.Services;
 
@@ -177,7 +180,8 @@ public class PlaybackServiceTests : IDisposable
         TimeProvider? time = null,
         int outroStopSeconds = 0,
         bool crossfadeIntoBreakMusic = false,
-        IBreakMusicService? breakMusic = null)
+        IBreakMusicService? breakMusic = null,
+        INightLog? nightLog = null)
     {
         PlaybackService? built = null;
 
@@ -233,7 +237,8 @@ public class PlaybackServiceTests : IDisposable
         _shortPlans,
         _shortPlayback,
         _adForecast,
-        _songVolumes);
+        _songVolumes,
+        nightLog);
 
         // Kept rather than detached, so a test awaits the conclusion instead of sleeping for it.
         built.DeferConclusion = work =>
@@ -8792,5 +8797,84 @@ public class PlaybackServiceTests : IDisposable
         var bedDown = _breakMusic.ReceivedCalls().Count(c => c.GetMethodInfo().Name.StartsWith("Suspend", StringComparison.Ordinal));
         var bedBack = _breakMusic.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IBreakMusicService.RestoreAsync));
         Assert.True(bedDown <= bedBack, $"break music put down {bedDown} time(s), brought back {bedBack}");
+    }
+
+    // --- night log ---
+
+    [Fact]
+    public async Task NightLog_ASongThatRunsOut_IsRecordedAsSung_FromWhenItStarted()
+    {
+        var log = new RecordingNightLog();
+        var service = MakeService(TimeSpan.Zero, nightLog: log);
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromMilliseconds(1);
+        media.Artist = "The Band";
+        performance.Pitch = -2;
+        ArrangeSinger(performance.SingerId, "Priya");
+
+        await service.LoadAsync(performance, media);
+        var startedAt = Now;
+        await service.PlayAsync();
+
+        _clock.Advance(TimeSpan.FromMilliseconds(20));
+        await service.TickAsync().WaitAsync(TimeSpan.FromSeconds(5));
+
+        var sung = Assert.Single(log.Events, e => e.Kind is NightEventKind.SongSung or NightEventKind.SongStopped);
+        Assert.Equal(NightEventKind.SongSung, sung.Kind);
+        Assert.Equal(startedAt, sung.OccurredAt);
+        Assert.Equal(performance.SingerId, sung.SingerId);
+        Assert.Equal("Media", sung.SongTitle);
+        Assert.Equal("The Band", sung.SongArtist);
+        Assert.Equal("key −2", sung.Note);
+    }
+
+    [Fact]
+    public async Task NightLog_ASongStoppedPartWay_IsRecordedAsStopped()
+    {
+        var log = new RecordingNightLog();
+        var service = MakeService(TimeSpan.Zero, nightLog: log);
+        var (performance, media) = CreatePerformance();
+        media.Duration = TimeSpan.FromMinutes(4);
+
+        await service.LoadAsync(performance, media);
+        await service.PlayAsync();
+        await service.StopAsync();
+
+        var stopped = Assert.Single(log.Events, e => e.Kind is NightEventKind.SongSung or NightEventKind.SongStopped);
+        Assert.Equal(NightEventKind.SongStopped, stopped.Kind);
+        Assert.Equal(240, stopped.SongSeconds);
+    }
+
+    [Fact]
+    public async Task NightLog_ASongStoppedBeforeItPlayed_IsStoppedWithNothingPlayed()
+    {
+        var log = new RecordingNightLog();
+        var service = MakeService(TimeSpan.Zero, nightLog: log);
+        var (performance, media) = CreatePerformance();
+
+        await service.LoadAsync(performance, media);
+        await service.StopAsync();
+
+        var stopped = Assert.Single(log.Events, e => e.Kind is NightEventKind.SongSung or NightEventKind.SongStopped);
+        Assert.Equal(NightEventKind.SongStopped, stopped.Kind);
+        Assert.Equal(0, stopped.PlayedSeconds);
+        Assert.Null(stopped.WaitSeconds);
+    }
+
+    [Fact]
+    public async Task NightLog_ALoadThatFails_IsRecordedAsAProblem()
+    {
+        var log = new RecordingNightLog();
+        var service = MakeService(TimeSpan.Zero, nightLog: log);
+        var (performance, media) = CreatePerformance();
+        _mediaStreams
+            .OpenAsync(Arg.Any<string>(), Arg.Any<TimeSpan>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<AudioMix?>(), Arg.Any<CancellationToken>())
+            .Returns<MediaStreamSession>(_ => throw new KHostException("The file is damaged.", "", "KH-TEST"));
+
+        await Assert.ThrowsAnyAsync<Exception>(() => service.LoadAsync(performance, media));
+
+        var failed = Assert.Single(log.Events);
+        Assert.Equal(NightEventKind.LoadFailed, failed.Kind);
+        Assert.Equal(media.Id, failed.MediaId);
     }
 }

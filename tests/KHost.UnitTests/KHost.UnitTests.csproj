@@ -60,12 +60,13 @@
 
   <!-- Shared test helpers, compiled into both test projects. -->
   <ItemGroup>
-    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\**\*.cs" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="NSubstitute" />
     <Using Include="Xunit" />
+    <Using Include="KHost.Tests.Shared" />
   </ItemGroup>
 
 </Project>

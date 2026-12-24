@@ -25,11 +25,12 @@ public static class ScreenPreviewMessages
     /// <summary>The words the preview sings, as their own timing: two pages, two voices.</summary>
     internal static readonly TimedLyrics SampleWords = BuildSampleWords();
 
-    /// <summary>Who is up next in the preview, and with what.</summary>
-    internal static readonly IReadOnlyList<(string Singer, string Song, string Artist)> SampleQueue =
+    /// <summary>Who is up next in the preview, and with what. Priya has put in no song yet, as a real
+    /// queue often holds someone, so the band shows how such a singer reads.</summary>
+    internal static readonly IReadOnlyList<(string Singer, string? Song, string? Artist)> SampleQueue =
     [
         ("Marco", "Paper Comets", "Lila Reyes"),
-        ("Priya", "Glass Elevator", "The Overpass"),
+        ("Priya", null, null),
         ("Dee", "Midnight Laundromat", "Sunday Static"),
     ];
 
@@ -43,17 +44,19 @@ public static class ScreenPreviewMessages
 
     /// <summary>Every message, in the order the page should take them.</summary>
     /// <param name="model">The dialog's model, unsaved edits included.</param>
-    /// <param name="logoUrl">Where the venue's logo is served from, or null for none.</param>
+    /// <param name="venueLogoUrl">Where the venue's logo is served from, or null for none.</param>
     /// <param name="hostName">The host picked tonight, for the marquee's <c>{host-name}</c>; null for none.</param>
-    public static IReadOnlyList<JsonObject> Build(EditVenueModel model, string? logoUrl = null, string? hostName = null)
+    /// <param name="hostLogoUrl">Where the host's logo is served from, or null for none.</param>
+    public static IReadOnlyList<JsonObject> Build(EditVenueModel model, string? venueLogoUrl = null, string? hostName = null, string? hostLogoUrl = null)
     {
         var settings = SettingsOf(model);
+        var logos = new Logos(venueLogoUrl, hostLogoUrl);
 
         return
         [
             Theme(settings),
             Layout(model),
-            .. ScreenComponents.All.Select(c => Component(c.Key, ContentOf(c.Item, model, settings, logoUrl, hostName))),
+            .. ScreenComponents.All.Select(c => Component(c.Key, ContentOf(c.Item, model, settings, logos, hostName))),
             TimedLyrics(model),
             NextSinger(model),
         ];
@@ -104,7 +107,8 @@ public static class ScreenPreviewMessages
     {
         ScreenItem.GuestQrCode when string.IsNullOrWhiteSpace(model.QrCodeSource) => "No code chosen under Screen QR codes",
         ScreenItem.LyricProgress when model.LyricProgress == LyricProgress.Off => "Off under Lyric progress",
-        ScreenItem.VenueLogo when model.BrandingImageMediaId is null => "No branding image chosen",
+        ScreenItem.VenueLogo when model.VenueLogoMediaId is null => "No venue logo chosen",
+        ScreenItem.HostLogo when model.HostLogoMediaId is null => "No host logo chosen",
         _ => null,
     };
 
@@ -159,7 +163,7 @@ public static class ScreenPreviewMessages
 
     /// <summary>One component's made-up content, shaped as its <see cref="ScreenComponentContent"/>;
     /// null where the screen would show nothing.</summary>
-    private static JsonObject? ContentOf(ScreenItem item, EditVenueModel model, Venue.VenueSettings settings, string? logoUrl, string? hostName)
+    private static JsonObject? ContentOf(ScreenItem item, EditVenueModel model, Venue.VenueSettings settings, Logos logos, string? hostName)
     {
         if (NothingShownReason(item, model) is not null) return null;
 
@@ -178,7 +182,8 @@ public static class ScreenPreviewMessages
             ScreenItem.SingerName => new SingerNameContent { Name = SampleSinger },
             ScreenItem.UpNext => new UpNextContent { Singer = nextSinger, Song = nextSong },
             ScreenItem.BreakMusicCard => new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbour Lights" },
-            ScreenItem.VenueLogo when logoUrl is not null => new VenueLogoContent { ImageUrl = logoUrl },
+            ScreenItem.VenueLogo when logos.Venue is not null => new VenueLogoContent { ImageUrl = logos.Venue },
+            ScreenItem.HostLogo when logos.Host is not null => new HostLogoContent { ImageUrl = logos.Host },
             // The lyric bar draws from the words (timed-lyrics' progress), never from content.
             _ => null,
         };
@@ -208,14 +213,14 @@ public static class ScreenPreviewMessages
             if (index > 0 && glyph is not null)
                 entries.Add(new MarqueeSegment { Text = "", Kind = MarqueeSegmentKind.Separator });
             var entry = new UpNextEntry { Position = index + 1, Singer = singer, Title = song, Artist = artist };
-            entries.AddRange(MarqueeEntrySegmenter.ComposeSegments(entry, settings.MarqueeEntryFormat));
+            entries.AddRange(MarqueeEntrySegmenter.ComposeSegments(entry, settings.MarqueeEntryFormat, settings.MarqueeNoSongFormat));
         }
 
         return new MarqueeContent
         {
             Entries = entries,
-            // The made-up queue has one song per singer.
-            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count, SampleQueue.Count, hostName),
+            Message = MarqueeText.ComposeMessage(settings.MarqueeMessage, SampleQueue.Count,
+                SampleQueue.Count(queued => queued.Song is not null), hostName),
             BackgroundColor = colors.MarqueeBackground,
             TextColor = colors.MarqueeText,
             SingerColor = colors.MarqueeSinger,
@@ -226,6 +231,7 @@ public static class ScreenPreviewMessages
             FontSizePixels = settings.MarqueeFontSizePixels,
             ScrollSpeed = settings.MarqueeScrollSpeed,
             PinLabel = settings.MarqueePinLabel,
+            OncePerPass = settings.MarqueeOncePerPass,
         };
     }
 
@@ -345,4 +351,7 @@ public static class ScreenPreviewMessages
 
         return "data:image/svg+xml," + Uri.EscapeDataString(svg.Append("</svg>").ToString());
     }
+
+    /// <summary>Where each logo is served from; null for none.</summary>
+    private readonly record struct Logos(string? Venue, string? Host);
 }

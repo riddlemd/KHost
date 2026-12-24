@@ -14,18 +14,16 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// band through the same rules as the screen.</remarks>
 public static class MarqueeEntrySegmenter
 {
-    /// <summary>One upcoming turn's segments, in reading order. A singer with nothing queued is one
-    /// <see cref="MarqueeSegmentKind.Singer"/> segment, matching <see cref="MarqueeText.ComposeEntry"/>.</summary>
-    public static IReadOnlyList<MarqueeSegment> ComposeSegments(UpNextEntry entry, string? entryFormat)
+    /// <summary>One upcoming turn's segments, in reading order, worded as
+    /// <see cref="MarqueeText.ComposeEntry(UpNextEntry, string?, string?)"/> words it: a singer with
+    /// nothing queued uses the venue's no-song format, so their place in the queue still shows.</summary>
+    public static IReadOnlyList<MarqueeSegment> ComposeSegments(UpNextEntry entry, string? entryFormat, string? noSongFormat = null)
     {
-        if (entry.Title is null)
-            return [new MarqueeSegment { Text = entry.Singer, Kind = MarqueeSegmentKind.Singer }];
-
-        var format = string.IsNullOrWhiteSpace(entryFormat) ? MarqueeText.DefaultEntryFormat : entryFormat;
+        var format = MarqueeText.FormatFor(entry, entryFormat, noSongFormat);
 
         (string Tag, MarqueeSegmentKind Kind, string Value)[] tags =
         [
-            ("{song}", MarqueeSegmentKind.Song, entry.Title),
+            ("{song}", MarqueeSegmentKind.Song, entry.Title ?? ""),
             ("{artist}", MarqueeSegmentKind.Song, entry.Artist ?? ""),
             ("{singer}", MarqueeSegmentKind.Singer, entry.Singer),
             ("{position}", MarqueeSegmentKind.Other, entry.Position.ToString()),

@@ -38,6 +38,7 @@ test('registry_HoldsEveryComponentInTheHostsOrderWithItsKindAndMoments', () => {
         { key: 'up-next', band: false, sized: true, moments: ['between', 'singing'], hiddenIn: ['next-singer-card'] },
         { key: 'break-music-card', band: false, sized: true, moments: ['between'], hiddenIn: none },
         { key: 'venue-logo', band: false, sized: true, moments: ['between', 'singing'], hiddenIn: none },
+        { key: 'host-logo', band: false, sized: true, moments: ['between', 'singing'], hiddenIn: none },
     ]);
 });
 
@@ -135,7 +136,7 @@ test('marquee_FontSize_IsClampedAndUnsetAtZero', () => {
         ['96px', '12px', '40px', '96px', '12px', '']);
 });
 
-test('marquee_LapDuration_FollowsTheSpeedWithAFloor', () => {
+test('marquee_LapDuration_FollowsTheSpeed', () => {
     const { element, draw } = component('marquee');
     const track = element.querySelector('.kh-marquee__track');
     const durationFor = (scrollWidth, scrollSpeed) => {
@@ -146,7 +147,7 @@ test('marquee_LapDuration_FollowsTheSpeedWithAFloor', () => {
 
     assert.equal(durationFor(1800, 90), '10s', 'one copy of two is 900px at 90px a second');
     assert.equal(durationFor(1800, 0), '10s', 'unset is the default speed');
-    assert.equal(durationFor(100, 90), '4s', 'a short lap is held to the floor');
+    assert.equal(durationFor(180, 90), '1s', 'a short line moves at the chosen speed too, not held to a minimum lap');
     assert.equal(durationFor(8000, 1000), '10s', 'a speed past the cap is held to it');
 });
 
@@ -218,6 +219,103 @@ test('marquee_WideBand_TilesEnoughCopiesToCoverIt', () => {
 
     assert.equal(track.children.length, 5, 'four to cover a 1000px band with 300px copies, one more arriving');
     assert.equal(element.style.getPropertyValue('--marquee-copies'), '5');
+});
+
+/// A band 1000px wide whose one copy is `copyWidth` across, scrolling at 100px a second.
+function oncePerPassBand(copyWidth) {
+    const { element, draw } = component('marquee');
+    const track = scrollingTrack(element);
+    element.querySelector('.kh-marquee__viewport').clientWidth = 1000;
+    track.scrollWidth = copyWidth;
+    return { element, track, draw: (message) => draw({ message, scrollSpeed: 100, oncePerPass: true }) };
+}
+
+test('marquee_OncePerPass_DrawsOneCopyThatCrossesTheWholeBand', () => {
+    const { element, track, draw } = oncePerPassBand(300);
+
+    draw('1. Ana');
+
+    assert.equal(track.children.length, 1, 'one copy, not tiled across the band');
+    assert.equal(element.dataset.repeat, 'once');
+    assert.equal(element.style.getPropertyValue('--marquee-copies'), '1');
+    assert.equal(element.style.getPropertyValue('--marquee-enter'), '1000px', 'enters at the far edge');
+    assert.equal(element.style.getPropertyValue('--marquee-duration'), '13s', 'the band and the copy: 1300px at 100px a second');
+});
+
+test('marquee_OncePerPass_FirstShowsWithTheTextAtTheNearEdge', () => {
+    const { track, draw } = oncePerPassBand(300);
+
+    draw('1. Ana');
+
+    // 1000px of the 1300px pass is the text coming in from the far edge: skipped, as the tiled band
+    // first shows its text at the near edge too.
+    assert.equal(track.style.animationDelay, '-10s');
+});
+
+test('marquee_OncePerPass_NewWords_KeepTheTextWhereItStands', () => {
+    const { element, track, draw } = oncePerPassBand(300);
+    draw('1. Ana');
+
+    // 1050px into the 1300px pass: the text's start is 50px past the near edge.
+    track.lapProgress = 1050 / 1300;
+    track.scrollWidth = 500;
+    draw('1. Ana • 2. Bo');
+
+    assert.equal(element.style.getPropertyValue('--marquee-duration'), '15s');
+    assert.equal(track.style.animationDelay, '-10.5s', 'still 50px past the near edge, 1050px into the new 1500px pass');
+});
+
+/// The venue's speed is pixels a second whatever the mode or the line's length: a lap's distance
+/// over its duration is always the chosen speed.
+test('marquee_EveryModeAndLength_MovesAtTheVenuesSpeed', () => {
+    const pace = (oncePerPass, copyWidth) => {
+        const { element, draw } = component('marquee');
+        const track = element.querySelector('.kh-marquee__track');
+        element.querySelector('.kh-marquee__viewport').clientWidth = 1280;
+        // The track as drawn: one copy once per pass, two (the fake page measures no copy width, so
+        // no more are tiled) when repeating.
+        track.scrollWidth = oncePerPass ? copyWidth : copyWidth * 2;
+        draw({ message: `Hi ${copyWidth}`, scrollSpeed: 200, oncePerPass });
+        assert.equal(element.style.getPropertyValue('--marquee-copies'), oncePerPass ? '1' : '2');
+        const seconds = parseFloat(element.style.getPropertyValue('--marquee-duration'));
+        const distance = oncePerPass ? 1280 + copyWidth : copyWidth;
+        return Math.round(distance / seconds);
+    };
+
+    for (const once of [false, true])
+        for (const width of [270, 900, 2400])
+            assert.equal(pace(once, width), 200, `${once ? 'once per pass' : 'repeating'}, a ${width}px line`);
+});
+
+test('marquee_SwitchingBetweenModes_RetilesAndStartsAtTheNearEdge', () => {
+    const { element, draw } = component('marquee');
+    const track = scrollingTrack(element);
+    element.querySelector('.kh-marquee__viewport').clientWidth = 1000;
+    track.scrollWidth = 600;
+
+    draw({ message: 'Hi', scrollSpeed: 100 });
+    assert.equal(element.dataset.repeat, 'fill');
+    assert.equal(track.children.length, 2);
+
+    track.lapProgress = 0.5;
+    draw({ message: 'Hi', scrollSpeed: 100, oncePerPass: true });
+    assert.equal(track.children.length, 1);
+    assert.equal(track.style.animationDelay, '-10s', 'a tiled lap says nothing of where one copy stands: 1000px of 1300px');
+
+    draw({ message: 'Hi', scrollSpeed: 100 });
+    assert.equal(element.dataset.repeat, 'fill');
+    assert.equal(element.style.getPropertyValue('--marquee-enter'), '', 'the tiled band has no far edge to enter from');
+    assert.equal(track.children.length, 2);
+});
+
+test('indexHtml_OncePerPass_ScrollsFromTheFarEdgeAndHoldsStillForReducedMotion', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'screen-ui', 'index.html'), 'utf8');
+
+    assert.match(html, /\.kh-marquee\[data-repeat="once"\] \.kh-marquee__track \{ animation-name: marquee-pass; \}/);
+    assert.match(html, /@keyframes marquee-pass \{\s*from \{ transform: translateX\(var\(--marquee-enter, 100vw\)\); \}\s*to\s+\{ transform: translateX\(-100%\); \}/);
+    // The once rule outranks the plain one, so reduced motion must name it too or the text is left off-screen.
+    const reduced = html.slice(html.indexOf('@media (prefers-reduced-motion: reduce)'));
+    assert.match(reduced.slice(0, reduced.indexOf('{ animation: none; }')), /\.kh-marquee\[data-repeat="once"\] \.kh-marquee__track\s*$/);
 });
 
 test('guestQrCode_Code_DrawsItsPictureQuietZoneAndCaption', () => {
@@ -317,6 +415,39 @@ test('venueLogo_FailedOnce_TheSamePictureSentAgain_IsTriedAgain', () => {
 
     draw({ imageUrl: url });
     assert.equal(loads, 2, 'a logo that loaded is not fetched again on every redraw');
+});
+
+test('hostLogo_Image_IsTheHostsAndHidesWhenItWillNotLoad', () => {
+    let refreshed = 0;
+    const { element, draw } = component('host-logo', { refresh: () => { refreshed++; } });
+
+    assert.equal(draw({ imageUrl: 'kj.png' }), true);
+    assert.deepEqual([element.tagName, element.className, element.getAttribute('src'), element.alt, element.hidden], ['img', 'kh-logo', 'kj.png', '', false]);
+
+    element.dispatch('error');
+    assert.deepEqual([element.hidden, refreshed], [true, 1], 'a broken image is nothing to show; the layout is asked to look again');
+
+    draw({ imageUrl: 'kj.png' });
+    assert.equal(element.hidden, false, 'the same picture sent again gets another chance');
+    assert.equal(draw(null), false);
+    assert.equal(draw({ imageUrl: '' }), false);
+});
+
+test('hostLogo_AndVenueLogo_AreTwoComponents_EachWithItsOwnElement', () => {
+    const screen = loadScreen();
+    const dom = createFakeDom();
+    const venue = screen.screenComponent('venue-logo');
+    const host = screen.screenComponent('host-logo');
+
+    assert.notEqual(venue, host);
+    const venueImage = venue.create(dom.doc, {});
+    const hostImage = host.create(dom.doc, {});
+    venue.update(venueImage, { imageUrl: 'venue.png' });
+    host.update(hostImage, { imageUrl: 'kj.png' });
+
+    assert.deepEqual([venueImage.getAttribute('src'), hostImage.getAttribute('src')], ['venue.png', 'kj.png']);
+    hostImage.dispatch('error');
+    assert.deepEqual([venueImage.hidden, hostImage.hidden], [false, true], 'one failing picture leaves the other up');
 });
 
 test('lyricProgress_Component_DrawsTheHostsProgressIntoTheElementTheLayoutGives', () => {

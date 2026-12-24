@@ -1,4 +1,5 @@
 @using KHost.Abstractions.Models
+@using KHost.Common.Display
 @using KHost.UserInterface.Models
 
 <VenueSettingsSection Title="Marquee">
@@ -28,11 +29,22 @@
                 <label for="marquee-entry-format" class="kh-form-label">Entry format<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeEntryFormat)" /></label>
                 <InputText id="marquee-entry-format" class="kh-form-control"
                            @bind-Value="Model.MarqueeEntryFormat"
-                           placeholder="{song} - {singer}" />
+                           placeholder="@MarqueeText.DefaultEntryFormat" />
                 <ValidationMessage For="() => Model.MarqueeEntryFormat" />
                 <p class="kh-note">
                     Tags: <code>{song}</code>, <code>{artist}</code>, <code>{singer}</code>, <code>{position}</code>.
-                    Left blank, entries read <code>{song} - {singer}</code>.
+                    Left blank, entries read <code>@MarqueeText.DefaultEntryFormat</code>.
+                </p>
+            </div>
+
+            <div class="kh-venue-settings__field">
+                <label for="marquee-no-song-format" class="kh-form-label">Entry format (no song)<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeNoSongFormat)" /></label>
+                <InputText id="marquee-no-song-format" class="kh-form-control"
+                           @bind-Value="Model.MarqueeNoSongFormat"
+                           placeholder="@MarqueeText.DefaultNoSongFormat" />
+                <ValidationMessage For="() => Model.MarqueeNoSongFormat" />
+                <p class="kh-note">
+                    For a singer with no song queued. Left blank, it reads <code>@MarqueeText.DefaultNoSongFormat</code>.
                 </p>
             </div>
 
@@ -76,6 +88,12 @@
                 <span class="kh-form-check-label">Hold &ldquo;Up next&rdquo; at the edge instead of scrolling it<HostOverrideTag Field="@nameof(EditVenueModel.MarqueePinLabel)" /></span>
                 <input id="venue-marquee-pin-label" type="checkbox" class="kh-form-check-input"
                        @bind="Model.MarqueePinLabel" />
+            </label>
+
+            <label class="kh-venue-settings__row kh-form-check">
+                <span class="kh-form-check-label">Show the line once per pass instead of repeating it<HostOverrideTag Field="@nameof(EditVenueModel.MarqueeOncePerPass)" /></span>
+                <input id="venue-marquee-once-per-pass" type="checkbox" class="kh-form-check-input"
+                       @bind="Model.MarqueeOncePerPass" />
             </label>
         </VenueSettingsGroup>
     }

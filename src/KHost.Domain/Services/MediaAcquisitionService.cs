@@ -3,6 +3,8 @@ using KHost.Abstractions.Services;
 using KHost.Common.Media;
 using System.Collections.Concurrent;
 using KHost.DataAccess.Repositories;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -10,6 +12,7 @@ namespace KHost.Domain.Services;
 
 public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
 {
+    private readonly INightLog? _nightLog;
     private readonly IMediaRepository _repository;
     private readonly IMediaService _mediaService;
     private readonly IOptionsMonitor<ServiceOptions> _options;
@@ -28,9 +31,11 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
         IMediaRepository repository,
         IMediaService mediaService,
         IOptionsMonitor<ServiceOptions> options,
-        IDownloadsService downloadsService)
+        IDownloadsService downloadsService,
+        INightLog? nightLog = null)
         : base(logger)
     {
+        _nightLog = nightLog;
         _repository = repository;
         _mediaService = mediaService;
         _options = options;
@@ -155,7 +160,11 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
     public Task CompleteImportAsync(Guid mediaId) => SettleAsync(mediaId, MediaStatus.Ready, DownloadState.Completed);
 
     public Task FailImportAsync(Guid mediaId, string? reason = null)
-        => SettleAsync(mediaId, MediaStatus.Broken, DownloadState.Failed, reason);
+    {
+        _nightLog?.Record(new NightEvent { Kind = NightEventKind.DownloadFailed, MediaId = mediaId, Note = reason });
+
+        return SettleAsync(mediaId, MediaStatus.Broken, DownloadState.Failed, reason);
+    }
 
     public async Task DiscardImportAsync(Guid mediaId)
     {

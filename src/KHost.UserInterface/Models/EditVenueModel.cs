@@ -92,6 +92,8 @@ public class EditVenueModel : IValidatableObject
     public bool CrossfadeIntoBreakMusic { get; set; }
     public Guid? AdPoolId { get; set; }
     public Guid? BrandingImageMediaId { get; set; }
+    public Guid? VenueLogoMediaId { get; set; }
+    public Guid? HostLogoMediaId { get; set; }
 
     // Three is only the dialog's starting point. A venue saved before the marquee existed has no
     // key here and reads back as zero, a valid message-only band, not something to correct.
@@ -104,6 +106,9 @@ public class EditVenueModel : IValidatableObject
     [MaxLength(255, ErrorMessage = "The entry format cannot exceed 255 characters.")]
     public string? MarqueeEntryFormat { get; set; }
 
+    [MaxLength(255, ErrorMessage = "The no-song format cannot exceed 255 characters.")]
+    public string? MarqueeNoSongFormat { get; set; }
+
     public string? MarqueeBackgroundColor { get; set; }
     public string? MarqueeTextColor { get; set; }
 
@@ -114,6 +119,8 @@ public class EditVenueModel : IValidatableObject
     public int MarqueeScrollSpeed { get; set; } = 90;
 
     public bool MarqueePinLabel { get; set; }
+
+    public bool MarqueeOncePerPass { get; set; }
 
     // Unlike font size/scroll speed, zero is a real opacity (fully transparent), so this cannot
     // reuse "zero means the screen decides" — the dialog shows the screen's own default resolved,
@@ -267,6 +274,8 @@ public class EditVenueModel : IValidatableObject
             CrossfadeIntoBreakMusic = settings.CrossfadeIntoBreakMusic,
             AdPoolId = settings.AdPoolId,
             BrandingImageMediaId = settings.BrandingImageMediaId,
+            VenueLogoMediaId = settings.VenueLogoMediaId,
+            HostLogoMediaId = settings.HostLogoMediaId,
 
             Layout = layout,
             // Zero is ambiguous (never set vs. a deliberate message-only band) except while the
@@ -276,6 +285,7 @@ public class EditVenueModel : IValidatableObject
                 : DefaultMarqueeSingerCount,
             MarqueeMessage = settings.MarqueeMessage,
             MarqueeEntryFormat = settings.MarqueeEntryFormat,
+            MarqueeNoSongFormat = settings.MarqueeNoSongFormat,
             MarqueeBackgroundColor = OwnUnlessOldDefault(settings.MarqueeBackgroundColor, ScreenColorDefaults.MarqueeBackground),
             MarqueeTextColor = OwnUnlessOldDefault(settings.MarqueeTextColor, ScreenColorDefaults.MarqueeText),
             // Zero is "the screen decides", which a number input cannot say. It shows the size the
@@ -288,6 +298,7 @@ public class EditVenueModel : IValidatableObject
                 ? settings.MarqueeScrollSpeed
                 : DefaultMarqueeScrollSpeed,
             MarqueePinLabel = settings.MarqueePinLabel,
+            MarqueeOncePerPass = settings.MarqueeOncePerPass,
             // Null is "the screen decides", which a number input cannot say either.
             MarqueeBackgroundOpacity = settings.MarqueeBackgroundOpacity ?? DefaultMarqueeBackgroundOpacity,
             MarqueeSingerColor = OwnUnlessOldDefault(settings.MarqueeSingerColor, ScreenColorDefaults.MarqueeText),
@@ -379,14 +390,18 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.CrossfadeIntoBreakMusic = CrossfadeIntoBreakMusic;
         venue.Settings.AdPoolId = AdPoolId;
         venue.Settings.BrandingImageMediaId = BrandingImageMediaId;
+        venue.Settings.VenueLogoMediaId = VenueLogoMediaId;
+        venue.Settings.HostLogoMediaId = HostLogoMediaId;
         venue.Settings.MarqueeSingerCount = Math.Clamp(MarqueeSingerCount, 0, 20);
         venue.Settings.MarqueeMessage = MarqueeMessage;
         venue.Settings.MarqueeEntryFormat = MarqueeEntryFormat;
+        venue.Settings.MarqueeNoSongFormat = string.IsNullOrWhiteSpace(MarqueeNoSongFormat) ? null : MarqueeNoSongFormat;
         venue.Settings.MarqueeBackgroundColor = ScreenColors.HexOrNull(MarqueeBackgroundColor);
         venue.Settings.MarqueeTextColor = ScreenColors.HexOrNull(MarqueeTextColor);
         venue.Settings.MarqueeFontSizePixels = Math.Clamp(MarqueeFontSizePixels, 12, 96);
         venue.Settings.MarqueeScrollSpeed = Math.Clamp(MarqueeScrollSpeed, 15, 400);
         venue.Settings.MarqueePinLabel = MarqueePinLabel;
+        venue.Settings.MarqueeOncePerPass = MarqueeOncePerPass;
         venue.Settings.MarqueeBackgroundOpacity = Math.Clamp(MarqueeBackgroundOpacity, 0, 100);
         venue.Settings.MarqueeSingerColor = ScreenColors.HexOrNull(MarqueeSingerColor);
         venue.Settings.MarqueeSongColor = ScreenColors.HexOrNull(MarqueeSongColor);

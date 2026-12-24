@@ -4,8 +4,9 @@ using KHost.IPC.SignalR.Contracts;
 
 namespace KHost.Domain.Services.Displays.LocalScreen.Components;
 
-/// <summary>The venue's branding image, small; nothing for a venue with none, or one whose branding
-/// row is not a picture.</summary>
+/// <summary>The venue's logo (<see cref="Venue.VenueSettings.VenueLogoMediaId"/>), small; nothing for
+/// a venue with none, or one whose logo row is not a picture. Not the placeholder image, which is
+/// the idle card's.</summary>
 internal sealed class VenueLogoSource : IScreenComponentSource
 {
     public ScreenItem Item => ScreenItem.VenueLogo;
@@ -14,7 +15,7 @@ internal sealed class VenueLogoSource : IScreenComponentSource
     public IDisposable Watch(IMessageBroker broker, Action changed) => new SubscriptionSet();
 
     public async Task<ScreenComponentContent?> ReadAsync(ScreenComponentContext context, CancellationToken cancellationToken = default)
-        => await VenueBrandingImage.ReadAsync(context.Venue, context.Services) is { } branding
-            ? new VenueLogoContent { ImageUrl = branding.Url }
+        => await VenueBrandingImage.ReadAsync(context.Venue?.Settings.VenueLogoMediaId, context.Services) is { } logo
+            ? new VenueLogoContent { ImageUrl = logo.Url }
             : null;
 }

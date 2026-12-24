@@ -60,7 +60,7 @@ internal sealed class MarqueeSource : IScreenComponentSource
             if (index > 0 && glyph is not null)
                 segments.Add(new MarqueeSegment { Text = "", Kind = MarqueeSegmentKind.Separator });
 
-            segments.AddRange(MarqueeEntrySegmenter.ComposeSegments(entry, settings.MarqueeEntryFormat));
+            segments.AddRange(MarqueeEntrySegmenter.ComposeSegments(entry, settings.MarqueeEntryFormat, settings.MarqueeNoSongFormat));
         }
 
         return new MarqueeContent
@@ -79,6 +79,7 @@ internal sealed class MarqueeSource : IScreenComponentSource
             FontSizePixels = settings.MarqueeFontSizePixels,
             ScrollSpeed = settings.MarqueeScrollSpeed,
             PinLabel = settings.MarqueePinLabel,
+            OncePerPass = settings.MarqueeOncePerPass,
         };
     }
 

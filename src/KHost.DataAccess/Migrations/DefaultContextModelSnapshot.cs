@@ -598,6 +598,68 @@ namespace KHost.DataAccess.Migrations
                     b.ToTable("MediaSongVolumes");
                 });
 
+            modelBuilder.Entity("KHost.DataAccess.Models.NightEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("AmountInCents")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("FirstTime")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("MediaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("Places")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PlayedSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("SingerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SingerName")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SongArtist")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("SongSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SongTitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("VenueId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("WaitSeconds")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.ToTable("NightEvents");
+                });
+
             modelBuilder.Entity("KHost.DataAccess.Models.UserGroupMembership", b =>
                 {
                     b.Property<Guid>("GroupId")
@@ -698,6 +760,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("EstimatedWaitRounding");
 
+                            b1.Property<Guid?>("HostLogoMediaId");
+
                             b1.Property<string>("IntroOutlineColor");
 
                             b1.Property<string>("IntroTextColor");
@@ -735,6 +799,10 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<bool>("MarqueeHideDuringSong");
 
                             b1.Property<string>("MarqueeMessage");
+
+                            b1.Property<string>("MarqueeNoSongFormat");
+
+                            b1.Property<bool>("MarqueeOncePerPass");
 
                             b1.Property<bool>("MarqueePinLabel");
 
@@ -829,6 +897,8 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<string>("ThemeTextColor");
 
                             b1.Property<bool>("TippingEnabled");
+
+                            b1.Property<Guid?>("VenueLogoMediaId");
 
                             b1.Property<Guid?>("VisualisationPlaylistId");
 

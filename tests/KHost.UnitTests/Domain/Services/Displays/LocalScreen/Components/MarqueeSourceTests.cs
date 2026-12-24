@@ -141,18 +141,18 @@ public class MarqueeSourceTests
 
         var command = await BuildAsync();
 
-        Assert.Equal(["Ada", "Grace"], Turns(command));
+        Assert.Equal(["1. Ada", "2. Grace"], Turns(command));
     }
 
     /// <summary>The room is looking for the song as much as the name, so the band leads with it.</summary>
     [Fact]
-    public async Task ReadAsync_SingerHasASongQueued_ReadsSongThenSinger()
+    public async Task ReadAsync_SingerHasASongQueued_ReadsPlaceSongThenSinger()
     {
         var ada = Singer("Ada");
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, ada);
         Queued(ada, "Bohemian Rhapsody");
 
-        Assert.Equal(["Bohemian Rhapsody - Ada"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Bohemian Rhapsody - Ada"], Turns(await BuildAsync()));
     }
 
     /// <summary>A host's own wording replaces "{song} - {singer}", tag for tag.</summary>
@@ -183,6 +183,41 @@ public class MarqueeSourceTests
         Assert.Equal(["1. Africa - Ada", "2. Wonderwall - Grace"], Turns(await BuildAsync()));
     }
 
+    /// <summary>A singer with no song keeps their number, so the room can see who goes before them.</summary>
+    [Fact]
+    public async Task ReadAsync_ASingerWithNoSong_StillShowsTheirPosition()
+    {
+        var ada = Singer("Ada");
+        var bob = Singer("Bob");
+        var grace = Singer("Grace");
+        Arrange(
+            new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 3, MarqueeEntryFormat = "{position}. {singer} - {song}" },
+            ada, bob, grace);
+        Queued(ada, "Africa");
+        Queued(grace, "Wonderwall");
+
+        Assert.Equal(["1. Ada - Africa", "2. Bob", "3. Grace - Wonderwall"], Turns(await BuildAsync()));
+    }
+
+    [Fact]
+    public async Task ReadAsync_ASingerWithNoSong_UsesTheVenuesNoSongFormat()
+    {
+        var ada = Singer("Ada");
+        var bob = Singer("Bob");
+        Arrange(
+            new Venue.VenueSettings
+            {
+                MarqueeEnabled = true,
+                MarqueeSingerCount = 2,
+                MarqueeEntryFormat = "{position}. {singer} - {song}",
+                MarqueeNoSongFormat = "#{position} {singer} (pick a song!)",
+            },
+            ada, bob);
+        Queued(ada, "Africa");
+
+        Assert.Equal(["1. Ada - Africa", "#2 Bob (pick a song!)"], Turns(await BuildAsync()));
+    }
+
     /// <summary>Tags read the same regardless of how a host capitalises them while typing.</summary>
     [Fact]
     public async Task ReadAsync_EntryFormatTagsAreCaseInsensitive()
@@ -208,16 +243,16 @@ public class MarqueeSourceTests
             ada);
         Queued(ada, "Bohemian Rhapsody");
 
-        Assert.Equal(["Bohemian Rhapsody - Ada"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Bohemian Rhapsody - Ada"], Turns(await BuildAsync()));
     }
 
     /// <summary>A singer with nothing queued must still show, or the band disagrees with the queue.</summary>
     [Fact]
-    public async Task ReadAsync_SingerHasNoSongQueued_NamesThemAlone()
+    public async Task ReadAsync_SingerHasNoSongQueued_NamesThemWithTheirPlace()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, Singer("Ada"));
 
-        Assert.Equal(["Ada"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Ada"], Turns(await BuildAsync()));
     }
 
     /// <summary>Each singer gets their own song, not the first one in the queue.</summary>
@@ -230,18 +265,18 @@ public class MarqueeSourceTests
         Queued(ada, "Africa");
         Queued(grace, "Wonderwall");
 
-        Assert.Equal(["Africa - Ada", "Wonderwall - Grace"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Africa - Ada", "2. Wonderwall - Grace"], Turns(await BuildAsync()));
     }
 
     /// <summary>A media row that has lost its title must not read as " - Ada".</summary>
     [Fact]
-    public async Task ReadAsync_QueuedSongHasNoTitle_NamesTheSingerAlone()
+    public async Task ReadAsync_QueuedSongHasNoTitle_ReadsAsNoSong()
     {
         var ada = Singer("Ada");
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, ada);
         Queued(ada, "   ");
 
-        Assert.Equal(["Ada"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Ada"], Turns(await BuildAsync()));
     }
 
     /// <summary>The band is one line; a pasted message keeps its words and loses its shape.</summary>
@@ -272,6 +307,23 @@ public class MarqueeSourceTests
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
 
         Assert.False((await BuildAsync()).PinLabel);
+    }
+
+    [Fact]
+    public async Task ReadAsync_CarriesOncePerPass()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeOncePerPass = true });
+
+        Assert.True((await BuildAsync()).OncePerPass);
+    }
+
+    /// <summary>A venue that never chose keeps today's band, repeated to fill it.</summary>
+    [Fact]
+    public async Task ReadAsync_NeverChosen_RepeatsToFillTheBand()
+    {
+        Arrange(new Venue.VenueSettings { MarqueeEnabled = true });
+
+        Assert.False((await BuildAsync()).OncePerPass);
     }
 
     [Fact]
@@ -310,7 +362,7 @@ public class MarqueeSourceTests
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 5 }, Singer("Ada"));
 
-        Assert.Equal(["Ada"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Ada"], Turns(await BuildAsync()));
     }
 
     /// <summary>Zero is "the screen decides", and the screen is what holds that default.</summary>
@@ -378,7 +430,7 @@ public class MarqueeSourceTests
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 3 }, ada, grace);
         Singing(ada);
 
-        Assert.Equal(["Grace"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Grace"], Turns(await BuildAsync()));
     }
 
     /// <summary>Dropping the singer must not cost the venue a slot on the band.</summary>
@@ -391,7 +443,7 @@ public class MarqueeSourceTests
             ada, Singer("Grace"), Singer("Linus"));
         Singing(ada);
 
-        Assert.Equal(["Grace", "Linus"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Grace", "2. Linus"], Turns(await BuildAsync()));
     }
 
     /// <summary>Nothing playing is the ordinary case: the whole queue is up next.</summary>
@@ -402,7 +454,7 @@ public class MarqueeSourceTests
             new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 2 },
             Singer("Ada"), Singer("Grace"));
 
-        Assert.Equal(["Ada", "Grace"], Turns(await BuildAsync()));
+        Assert.Equal(["1. Ada", "2. Grace"], Turns(await BuildAsync()));
     }
 
     /// <summary>A one-singer room has nothing up next; the screen hides, not a bare label.</summary>
@@ -566,7 +618,7 @@ public class MarqueeSourceTests
 
         // The room is watching someone who typed their own name into a phone; the band saying the
         // account name would be naming a person nobody in the room is looking for.
-        Assert.Equal("Africa - DJ P", Assert.Single(Turns(command)));
+        Assert.Equal("1. Africa - DJ P", Assert.Single(Turns(command)));
     }
 
     [Fact]
@@ -578,7 +630,7 @@ public class MarqueeSourceTests
 
         var command = await BuildAsync();
 
-        Assert.Equal("Africa - Priya", Assert.Single(Turns(command)));
+        Assert.Equal("1. Africa - Priya", Assert.Single(Turns(command)));
     }
 
     [Fact]
@@ -590,7 +642,7 @@ public class MarqueeSourceTests
 
         var command = await BuildAsync();
 
-        Assert.Equal("Africa - Priya", Assert.Single(Turns(command)));
+        Assert.Equal("1. Africa - Priya", Assert.Single(Turns(command)));
     }
 
     // --- structured segments, so a display can color a singer's name apart from a song's title ---
@@ -598,7 +650,7 @@ public class MarqueeSourceTests
     /// <summary>The default format's song then singer, each in its own kind, with the literal
     /// " - " between them kept as plain text so it takes the band's own color, not either one's.</summary>
     [Fact]
-    public async Task ReadAsync_SingerHasASong_SegmentsSongThenSinger()
+    public async Task ReadAsync_SingerHasASong_SegmentsPlaceSongThenSinger()
     {
         var ada = Singer("Ada");
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, ada);
@@ -607,19 +659,20 @@ public class MarqueeSourceTests
         var entries = (await BuildAsync()).Entries;
 
         Assert.Equal(
-            [(MarqueeSegmentKind.Song, "Bohemian Rhapsody"), (MarqueeSegmentKind.Other, " - "), (MarqueeSegmentKind.Singer, "Ada")],
+            [(MarqueeSegmentKind.Other, "1"), (MarqueeSegmentKind.Other, ". "), (MarqueeSegmentKind.Song, "Bohemian Rhapsody"), (MarqueeSegmentKind.Other, " - "), (MarqueeSegmentKind.Singer, "Ada")],
             entries.Select(s => (s.Kind, s.Text)));
     }
 
-    /// <summary>Nothing queued is one plain singer segment — there is no song run to color.</summary>
+    /// <summary>Nothing queued reads as the default no-song entry: their place, then the singer, and no
+    /// song run to color.</summary>
     [Fact]
-    public async Task ReadAsync_SingerHasNoSong_SegmentsSingerAlone()
+    public async Task ReadAsync_SingerHasNoSong_SegmentsTheirPlaceThenSinger()
     {
         Arrange(new Venue.VenueSettings { MarqueeEnabled = true, MarqueeSingerCount = 1 }, Singer("Ada"));
 
         var entries = (await BuildAsync()).Entries;
 
-        Assert.Equal([(MarqueeSegmentKind.Singer, "Ada")], entries.Select(s => (s.Kind, s.Text)));
+        Assert.Equal([(MarqueeSegmentKind.Other, "1"), (MarqueeSegmentKind.Other, ". "), (MarqueeSegmentKind.Singer, "Ada")], entries.Select(s => (s.Kind, s.Text)));
     }
 
     /// <summary>Two turns carry one separator between them, and none at either end.</summary>
@@ -632,7 +685,9 @@ public class MarqueeSourceTests
 
         Assert.Equal(
             [MarqueeSegmentKind.Singer, MarqueeSegmentKind.Separator, MarqueeSegmentKind.Singer],
-            entries.Select(s => s.Kind));
+            entries.Where(s => s.Kind is MarqueeSegmentKind.Singer or MarqueeSegmentKind.Separator).Select(s => s.Kind));
+        Assert.NotEqual(MarqueeSegmentKind.Separator, entries[0].Kind);
+        Assert.NotEqual(MarqueeSegmentKind.Separator, entries[^1].Kind);
     }
 
     /// <summary>The venue's own line is "other" wording; it never becomes a segment array of its

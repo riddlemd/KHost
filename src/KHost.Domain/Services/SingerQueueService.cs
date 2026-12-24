@@ -5,6 +5,8 @@ using KHost.Abstractions.Models.QueueRotation;
 using KHost.Abstractions.Services;
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services.QueueRotation;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
@@ -23,6 +25,7 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
     private readonly IQueueRotationStrategyFactory _rotationStrategyFactory;
     private readonly IShowNightClock _showNight;
     private readonly IMessageBroker _broker;
+    private readonly INightLog? _nightLog;
     private readonly List<Guid> _userIds = [];
     // A singleton with no other synchronization: ReconcileSingersAsync runs on its own
     // Task.Run off a broker subscription and would otherwise mutate _userIds while a UI call
@@ -61,8 +64,10 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
         IAnalyticsService analytics,
         IQueueRotationStrategyFactory rotationStrategyFactory,
         IShowNightClock showNight,
-        IMessageBroker broker)
+        IMessageBroker broker,
+        INightLog? nightLog = null)
     {
+        _nightLog = nightLog;
         _logger = logger;
         _cacheService = cacheService;
         _performanceService = performanceService;
@@ -269,7 +274,8 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
         await _lock.WaitAsync();
         try
         {
-            _userIds.Remove(userId);
+            if (_userIds.Remove(userId))
+                _nightLog?.Record(new NightEvent { Kind = NightEventKind.SingerLeft, SingerId = userId });
 
             if (SelectedUserId == userId)
                 SelectedUserId = null;
@@ -332,6 +338,7 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
             if (idx >= 0 && idx < _userIds.Count - 1 && !(idx == 0 && IsTopSlotLocked))
             {
                 (_userIds[idx], _userIds[idx + 1]) = (_userIds[idx + 1], _userIds[idx]);
+                _nightLog?.Record(new NightEvent { Kind = NightEventKind.SingerMovedDown, SingerId = userId, Places = 1 });
 
                 _logger.LogDebug("User {UserId} moved down from position {OldIndex} to {NewIndex}", userId, idx, idx + 1);
             }
@@ -405,6 +412,9 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
             _userIds.Insert(clampedIndex, userId);
             places = idx - clampedIndex;
 
+            if (places < 0)
+                _nightLog?.Record(new NightEvent { Kind = NightEventKind.SingerMovedDown, SingerId = userId, Places = -places });
+
             _logger.LogDebug("User {UserId} moved to index {NewIndex}", userId, clampedIndex);
 
             await NotifyLockedAsync();
@@ -463,6 +473,7 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
             }
 
             _logger.LogInformation("Singer queue cleared on close");
+            _nightLog?.Record(new NightEvent { Kind = NightEventKind.QueueCleared, Note = "KHost closing" });
         }
         else
         {
@@ -649,6 +660,7 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
         _userIds.Add(userId);
 
         _logger.LogInformation("User {UserId} added to queue", userId);
+        _nightLog?.Record(new NightEvent { Kind = NightEventKind.SingerJoined, SingerId = userId });
 
         var config = await ReadRotationConfigAsync();
 

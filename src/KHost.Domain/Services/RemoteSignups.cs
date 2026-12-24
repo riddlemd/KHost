@@ -1,5 +1,7 @@
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services;
@@ -17,7 +19,7 @@ public interface IRemoteSignups
 /// <remarks>A change is announced as <see cref="SelectedVenueChanged"/>: it is what everything that
 /// shows or enforces sign-ups already listens to (the screen's QR code, the KaraFun plugin's remote,
 /// which reads the answer from <c>Venue.VenueSettings.AllowGuestRemote</c> on the selected venue).</remarks>
-public sealed class RemoteSignups(IMessageBroker broker, ILogger<RemoteSignups> logger) : IRemoteSignups
+public sealed class RemoteSignups(IMessageBroker broker, ILogger<RemoteSignups> logger, INightLog? nightLog = null) : IRemoteSignups
 {
     private volatile bool _open = true;
 
@@ -29,6 +31,7 @@ public sealed class RemoteSignups(IMessageBroker broker, ILogger<RemoteSignups> 
 
         _open = open;
         logger.LogInformation("Remote sign-ups {State}", open ? "opened" : "closed");
+        nightLog?.Record(new NightEvent { Kind = open ? NightEventKind.SignupsOpened : NightEventKind.SignupsLocked });
 
         await broker.PublishAsync(new SelectedVenueChanged());
     }

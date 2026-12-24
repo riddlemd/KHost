@@ -199,6 +199,16 @@ public class Venue : RepositoryModel
         /// <summary>Shown on screen whenever nothing is playing. Null leaves the screen blank.</summary>
         public Guid? BrandingImageMediaId { get; set; }
 
+        /// <summary>The venue's logo, a library picture drawn small by the Venue logo screen component.
+        /// Null shows no venue logo.</summary>
+        public Guid? VenueLogoMediaId { get; set; }
+
+        /// <summary>The host's (the KJ company's) logo, a library picture drawn small by the Host logo
+        /// screen component. Null shows no host logo.</summary>
+        /// <remarks>A venue setting like any other, so a host keeps their own through their overrides
+        /// and it follows them to every venue.</remarks>
+        public Guid? HostLogoMediaId { get; set; }
+
         /// <summary>The one ad playlist that may fire. Null means this venue runs no ads.</summary>
         public Guid? AdPoolId { get; set; }
 
@@ -247,6 +257,10 @@ public class Venue : RepositoryModel
         /// <summary>Up-next line; tags like <c>{song}</c> replace per singer. Blank uses a default.</summary>
         public string? MarqueeEntryFormat { get; set; }
 
+        /// <summary>Up-next line for a singer with no song queued; tags as the entry format. Blank uses
+        /// a default that shows their place in the queue.</summary>
+        public string? MarqueeNoSongFormat { get; set; }
+
         /// <summary>Which edge of the screen the marquee band sits against.</summary>
         public MarqueePosition MarqueePosition { get; set; }
 
@@ -264,6 +278,10 @@ public class Venue : RepositoryModel
 
         /// <summary>Pins "Up next" at the leading edge, unscrolled; a modifier, not a style.</summary>
         public bool MarqueePinLabel { get; set; }
+
+        /// <summary>Shows the line once per pass: it crosses the whole band before coming round
+        /// again, instead of repeating back to back to fill the band. Off is the tiled band.</summary>
+        public bool MarqueeOncePerPass { get; set; }
 
         /// <summary>Percent of the band that is color rather than picture; null takes the screen's
         /// own default, which is what most venues want. Unlike the pixel and speed settings above,

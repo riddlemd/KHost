@@ -1,0 +1,18 @@
+@using KHost.UserInterface.Models
+
+@* The pictures the Venue logo and Host logo screen components draw; placed under Layout. *@
+<VenueSettingsSection Title="Logos">
+    <div class="kh-venue-settings__field">
+        <LogoPicker IdPrefix="venue-logo" Label="Venue logo"
+                    MediaId="Model.VenueLogoMediaId" MediaIdChanged="PickVenueLogo">
+            <LabelExtra><HostOverrideTag Field="@nameof(EditVenueModel.VenueLogoMediaId)" /></LabelExtra>
+        </LogoPicker>
+    </div>
+
+    <div class="kh-venue-settings__field">
+        <LogoPicker IdPrefix="host-logo" Label="Host logo"
+                    MediaId="Model.HostLogoMediaId" MediaIdChanged="PickHostLogo">
+            <LabelExtra><HostOverrideTag Field="@nameof(EditVenueModel.HostLogoMediaId)" /></LabelExtra>
+        </LogoPicker>
+    </div>
+</VenueSettingsSection>

@@ -96,6 +96,14 @@ public class DialogService : IDialogService
         return Task.CompletedTask;
     }
 
+    public Task ShowNightLogAsync(Action? onClose = null)
+    {
+        _logger.LogDebug("Dialog requested: {DialogType}", nameof(NightLogDialog));
+        Show(new NightLogDialog.DialogRequest(onClose), onClose);
+
+        return Task.CompletedTask;
+    }
+
     public Task ShowSoundBoardAsync(Action? onClose = null)
     {
         _logger.LogDebug("Dialog requested: {DialogType}", nameof(SoundBoardDialog));

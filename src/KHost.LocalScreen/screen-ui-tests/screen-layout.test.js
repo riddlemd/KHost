@@ -90,7 +90,7 @@ test('screenLayoutNormalise_KeepsOnlyWhatEachComponentMayTake', () => {
     }));
 
     assert.deepEqual(layout.items.map((e) => e.key),
-        ['marquee', 'lyric-progress', 'guest-qr-code', 'song-title', 'singer-name', 'up-next', 'break-music-card', 'venue-logo'],
+        ['marquee', 'lyric-progress', 'guest-qr-code', 'song-title', 'singer-name', 'up-next', 'break-music-card', 'venue-logo', 'host-logo'],
         'every component the page knows, in the host\'s order; an unknown one is left out');
     assert.equal(layout.items[0].row, 'off', 'a row it does not know is off');
     assert.deepEqual([layout.items[1].row, layout.items[1].order, layout.items[1].size, layout.items[1].moments], ['top', 3, 'medium', ['singing']],
