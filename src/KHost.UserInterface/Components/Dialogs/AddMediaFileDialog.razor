@@ -18,7 +18,7 @@
                 <label for="add-media-path" class="kh-form-label">Full path to the file</label>
                 <div class="kh-add-media-dialog__path">
                     <input id="add-media-path" class="kh-form-control" autocomplete="off" spellcheck="false"
-                           placeholder="/Users/you/Music/house-bed.mp3" @bind="_path" @bind:event="oninput" />
+                           placeholder="@PathExample(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS())" @bind="_path" @bind:event="oninput" />
                     @if (CanBrowse)
                     {
                         <button class="kh-button kh-button--secondary kh-add-media-dialog__browse" type="button"
