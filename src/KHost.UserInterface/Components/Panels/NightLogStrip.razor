@@ -2,10 +2,10 @@
 @using KHost.Domain.Services.NightLog
 
 @* The bottom of the Singer Queue: tonight's songs and singers, and the way into the Night Log. *@
-<button type="button" class="kh-night-log-strip" title="Open the Night Log" aria-label="@Label"
+<button type="button" class="kh-night-log-strip" title="Open the Log" aria-label="@Label"
         @onclick="OpenAsync">
     <Icon Name="journal-text" Class="kh-night-log-strip__icon" />
     <span class="kh-night-log-strip__figure"><b>@_totals.SongsSung</b> sung</span>
     <span class="kh-night-log-strip__figure"><b>@_totals.Singers</b> @(_totals.Singers == 1 ? "singer" : "singers")</span>
-    <span class="kh-night-log-strip__go">Night Log <Icon Name="chevron-right" /></span>
+    <span class="kh-night-log-strip__go">Log <Icon Name="chevron-right" /></span>
 </button>
