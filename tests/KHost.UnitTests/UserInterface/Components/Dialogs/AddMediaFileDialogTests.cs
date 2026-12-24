@@ -167,6 +167,35 @@ public class AddMediaFileDialogTests : BunitContext
         cut.WaitForAssertion(() => Assert.False(cut.Find(BrowseButton).HasAttribute("disabled")));
     }
 
+    [Theory]
+    [InlineData(true, false, @"C:\Users\you\Music\house-bed.mp3")]
+    [InlineData(false, true, "/Users/you/Music/house-bed.mp3")]
+    [InlineData(false, false, "/home/you/Music/house-bed.mp3")]
+    public void PathExample_IsInTheComputersOwnForm(bool windows, bool macOS, string expected)
+    {
+        // Given the computer KHost runs on
+        // When the example path is made for it
+        var example = AddMediaFileDialog.PathExample(windows, macOS);
+
+        // Then it is a path in that computer's form
+        Assert.Equal(expected, example);
+    }
+
+    [Fact]
+    public void ThePathBox_ShowsThisComputersExample()
+    {
+        // Given the dialog in a browser tab
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
+
+        // When it opens
+        var cut = RenderOpen();
+
+        // Then the path box's hint is this computer's example
+        Assert.Equal(
+            AddMediaFileDialog.PathExample(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()),
+            cut.Find("#add-media-path").GetAttribute("placeholder"));
+    }
+
     private IRenderedComponent<AddMediaFileDialog> RenderInConsole()
     {
         SetRendererInfo(new RendererInfo(INativeFilePicker.ConsoleWindowRenderer, isInteractive: true));

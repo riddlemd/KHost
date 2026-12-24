@@ -74,6 +74,12 @@ public partial class AddMediaFileDialog
         }
     }
 
+    /// <summary>An example path in the form of the computer KHost runs on, where the file must be.</summary>
+    internal static string PathExample(bool windows, bool macOS)
+        => windows ? @"C:\Users\you\Music\house-bed.mp3"
+            : macOS ? "/Users/you/Music/house-bed.mp3"
+            : "/home/you/Music/house-bed.mp3";
+
     /// <summary>The dialog Browse opens: the chosen type's files first, any file as the fallback, starting where
     /// the typed path points.</summary>
     internal static OpenDialogOptions BrowseOptions(MediaType type, string typedPath)
