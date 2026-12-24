@@ -215,6 +215,45 @@ class ScanTests(unittest.TestCase):
             client.scan("Windows installer", path)
 
 
+class OutcomeTests(unittest.TestCase):
+    """How the run ends: the notes always give the counts, so only a file many engines flag fails it."""
+
+    def test_nothing_flagged_passes_quietly(self):
+        # Given two clean files
+        reports = [report("Windows installer", SHA_A), report("Windows portable", SHA_B)]
+        # When the outcome is worked out
+        code, message = vt.outcome(reports)
+        # Then the run passes with nothing to annotate
+        self.assertEqual((code, message), (0, None))
+
+    def test_up_to_the_allowed_engines_on_a_file_is_a_warning(self):
+        # Given one file flagged by exactly as many engines as are allowed
+        reports = [report("Windows installer", SHA_A), report("Windows portable", SHA_B, flagged=vt.MAX_DETECTIONS, total=56)]
+        # When the outcome is worked out
+        code, message = vt.outcome(reports)
+        # Then the run passes, with a warning naming the file and its count
+        self.assertEqual(code, 0)
+        self.assertTrue(message.startswith("::warning::"))
+        self.assertIn(f"Windows portable ({vt.MAX_DETECTIONS}/56)", message)
+
+    def test_one_engine_over_the_allowed_on_any_file_fails(self):
+        # Given one file within the allowance and another one engine over it
+        reports = [report("Windows installer", SHA_A, flagged=1), report("Windows portable", SHA_B, flagged=vt.MAX_DETECTIONS + 1, total=56)]
+        # When the outcome is worked out
+        code, message = vt.outcome(reports)
+        # Then the run fails, with an error naming both flagged files
+        self.assertEqual(code, 1)
+        self.assertTrue(message.startswith("::error::"))
+        self.assertIn(f"Windows portable ({vt.MAX_DETECTIONS + 1}/56)", message)
+        self.assertIn("Windows installer (1/60)", message)
+
+    def test_five_engines_are_allowed_per_file(self):
+        # Given the shipped allowance
+        # When it is read
+        # Then it is five, the number agreed for unsigned builds
+        self.assertEqual(vt.MAX_DETECTIONS, 5)
+
+
 class MainTests(unittest.TestCase):
     def run_main(self, known_bad, notes="## Download\n\ntable\n\n**Full Changelog**: x"):
         """The whole command against the fake API, with a stand-in `gh` that serves and records the notes."""
@@ -260,10 +299,50 @@ esac
         self.assertNotIn("\n\n", notes.replace("\r\n", "\r"))
 
     @unittest.skipIf(os.name == "nt", "the stand-in gh is a shell script")
-    def test_a_flagged_file_is_written_up_and_exits_1(self):
-        code, notes, _ = self.run_main(known_bad=2)
+    def test_a_file_flagged_by_more_engines_than_allowed_is_written_up_and_exits_1(self):
+        # Given a file six engines flag
+        # When the scan runs
+        code, notes, _ = self.run_main(known_bad=6)
+        # Then the notes give the count and the run fails
         self.assertEqual(code, 1)
+        self.assertIn("(6 of 61 engines flag it)", notes)
+
+    @unittest.skipIf(os.name == "nt", "the stand-in gh is a shell script")
+    def test_a_file_flagged_by_a_few_engines_is_still_written_up_but_exits_0(self):
+        # Given a file two engines flag
+        # When the scan runs
+        code, notes, _ = self.run_main(known_bad=2)
+        # Then the notes still give the count, and the run passes
+        self.assertEqual(code, 0)
         self.assertIn("(2 of 61 engines flag it)", notes)
+
+    def run_main_without_the_release_page(self, known_bad):
+        """The whole command against the fake API, with only the notes update stood in, so it runs on every OS."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        setup = os.path.join(tmp.name, "KHost.App-win-Setup.exe")
+        with open(setup, "wb") as f:
+            f.write(b"setup bytes")
+        fake = FakeVirusTotal(known={hashlib.sha256(b"setup bytes").hexdigest(): (known_bad, 61)})
+        self.addCleanup(fake.close)
+        env = {"VT_API_KEY": "k", "VT_API_URL": fake.url, "VT_GAP_SECONDS": "0", "VT_POLL_SECONDS": "0"}
+        written = []
+        real = vt.update_release
+        vt.update_release = lambda repo, tag, reports, env: written.extend(reports)
+        try:
+            code = vt.main(["--tag", "v9.9.9", "--repo", "o/r", "--file", f"Windows installer={setup}"], env=env)
+        finally:
+            vt.update_release = real
+        return code, written
+
+    def test_the_exit_code_follows_the_allowance(self):
+        # Given one file within the allowance and one over it
+        # When each is scanned
+        within, written = self.run_main_without_the_release_page(known_bad=vt.MAX_DETECTIONS)
+        over, _ = self.run_main_without_the_release_page(known_bad=vt.MAX_DETECTIONS + 1)
+        # Then only the one over it fails the run, and the release page gets the count either way
+        self.assertEqual((within, over), (0, 1))
+        self.assertEqual([r.flagged for r in written], [vt.MAX_DETECTIONS])
 
     def test_no_key_skips_without_failing(self):
         env = {k: v for k, v in os.environ.items() if k != "VT_API_KEY"}

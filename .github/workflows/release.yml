@@ -117,7 +117,8 @@ jobs:
       # The two Windows files on VirusTotal, linked under the download table. The Mac files join the same line
       # when they are uploaded from a Mac (build/virustotal.py, run by hand there). Without the VT_API_KEY secret
       # this only prints a notice. A detection doesn't stop the release, which is already published: the notes
-      # give the count and the run ends red, so someone checks the reports for a false positive.
+      # give the count either way. Up to 5 engines on a file is a warning; more ends the run red, so someone
+      # checks the reports for a false positive.
       - name: VirusTotal
         shell: pwsh
         timeout-minutes: 75
