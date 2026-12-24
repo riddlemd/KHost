@@ -4,7 +4,7 @@ namespace KHost.Domain.Services.NightLog;
 
 /// <summary>The figures across the top of the Night log, worked out from the night's events.</summary>
 /// <param name="StartedAt">The first event tonight, UTC; null with none.</param>
-/// <param name="SongsSung">Songs sung through (not stopped early).</param>
+/// <param name="SongsSung">Turns that ended, stopped ones included: the count each singer's row shows.</param>
 /// <param name="Singers">Everyone who joined, queued, sang or was tipped.</param>
 /// <param name="FirstTimers">Singers who joined having never sung before.</param>
 /// <param name="Singing">Time songs played, stopped ones included.</param>
@@ -45,7 +45,7 @@ public sealed record NightLogTotals(
 
         return new NightLogTotals(
             events.Count == 0 ? null : events.Min(e => e.OccurredAt),
-            sung.Count,
+            sung.Count + stopped.Count,
             singers,
             firstTimers,
             TimeSpan.FromSeconds(sung.Concat(stopped).Sum(e => e.PlayedSeconds ?? 0)),
