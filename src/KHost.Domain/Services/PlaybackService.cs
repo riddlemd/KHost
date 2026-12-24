@@ -12,6 +12,8 @@ using KHost.Domain.Services.Ads;
 using KHost.Domain.Services.ShortMode;
 
 using KHost.Domain.Services.BreakMusic;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 
 namespace KHost.Domain.Services;
 
@@ -106,7 +108,15 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// <summary>What an end is ending, taken when the end begins.</summary>
     /// <remarks>Read live instead, an end that a load (or another ad) overtook ended the song that
     /// slipped in: dequeued it unheard, or ran it out as an ad.</remarks>
-    private readonly record struct Ending(Performance? Performance, AdPlayback? Ad, long Loads);
+    private readonly record struct Ending(Performance? Performance, AdPlayback? Ad, long Loads, SongTurn? Turn = null);
+
+    /// <summary>How a singer's turn went, taken with its <see cref="Ending"/> for the night log.</summary>
+    private sealed record SongTurn(Media? Media, string? SingerName, DateTime? StartedAt, TimeSpan Reached,
+        TimeSpan? LastWordEnd, bool StoppedAfterLastLyric, bool RanToTheEnd);
+
+    // When the loaded turn first played, UTC; null until it does. Cleared with each reset.
+    private DateTime? _turnStartedAt;
+    private readonly INightLog? _nightLog;
 
     private readonly AdGapForecast _adForecast;
 
@@ -272,9 +282,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         IShortModePlans? shortPlans = null,
         IShortPlayback? shortPlayback = null,
         AdGapForecast? adForecast = null,
-        ISongVolumes? songVolumes = null)
+        ISongVolumes? songVolumes = null,
+        INightLog? nightLog = null)
         : base(logger)
     {
+        _nightLog = nightLog;
         _adForecast = adForecast ?? new AdGapForecast();
         _shortPlans = shortPlans;
         _shortPlayback = shortPlayback;
@@ -534,7 +546,9 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             _sessionActivity = _analytics.StartActivity(AnalyticActivities.Session);
             _sessionActivity.SetTag("media_id", media.Id);
 
-            await _singerQueueService.MoveUserToStartAsync(performance.SingerId);
+            // The song's own doing, not the host moving them up: kept out of the night log.
+            using (_nightLog?.Scope(recordAs: null))
+                await _singerQueueService.MoveUserToStartAsync(performance.SingerId);
             _singerQueueService.LockTopSlot();
 
             Logger.LogInformation("Loading media '{Title}' for performance {PerformanceId}", media.Title, performance.Id);
@@ -542,8 +556,18 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             // A display that draws the words loads them itself, inside this call.
             await LoadFromStartAsync(media, budget);
         }
-        catch
+        catch (Exception ex)
         {
+            _nightLog?.Record(new NightEvent
+            {
+                Kind = NightEventKind.LoadFailed,
+                SingerId = performance.SingerId,
+                MediaId = media.Id,
+                SongTitle = media.Title,
+                SongArtist = string.IsNullOrWhiteSpace(media.Artist) ? null : media.Artist,
+                Note = ex is KHostException ? ex.Message : null,
+            });
+
             // A load that dies here must still leave the console recoverable: remove stays disabled for
             // the current performance, play works for every row, and stop covers a state that never played.
             await AbandonLoadAsync();
@@ -723,6 +747,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         }
 
         Logger.LogInformation("Playing ad '{Title}'", ad.Visual?.Title ?? ad.Audio?.Title);
+        _nightLog?.Record(new NightEvent { Kind = NightEventKind.AdPlayed, SongTitle = ad.Visual?.Title ?? ad.Audio?.Title });
 
         _program = program;
 
@@ -808,6 +833,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _clock.Start();
 
         _analytics.RecordPlaybackStateTransition(PlaybackState.Playing);
+
+        // The first play only: a pause and resume, or a park after a lost display, is the same turn.
+        if (CurrentPerformance is not null)
+            _turnStartedAt ??= _time.GetUtcNow().UtcDateTime;
 
         Logger.LogInformation("Playback started for user {UserId}", CurrentPerformance?.SingerId);
 
@@ -1280,6 +1309,8 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         _clock.Stop();
         _clock.Reset();
 
+        _turnStartedAt = null;
+
         _sessionActivity?.Dispose();
         _sessionActivity = null;
 
@@ -1549,7 +1580,10 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     }
 
     /// <summary>What is up now, for an end about to begin.</summary>
-    private Ending WhatIsEnding() => new(CurrentPerformance, _ads.Current, Interlocked.Read(ref _loads));
+    private Ending WhatIsEnding(bool ranToTheEnd = false) => new(CurrentPerformance, _ads.Current, Interlocked.Read(ref _loads),
+        CurrentPerformance is null
+            ? null
+            : new SongTurn(CurrentMedia, CurrentSingerName, _turnStartedAt, Position, _lastWordEnd, _outroStopTaken, ranToTheEnd));
 
     /// <summary>Whether something newer has taken the main channel since <paramref name="ending"/>
     /// began: a song's load, or (for an ad) another ad replacing it or a load cutting it.</summary>
@@ -1572,7 +1606,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
                 ending.Ad is not null ? "an ad" : "a song");
 
             if (ending.Performance is { } overtaken)
-                await WrapUpTurnAsync(overtaken);
+                await WrapUpTurnAsync(ending, overtaken);
 
             return;
         }
@@ -1632,7 +1666,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         if (ending.Performance is not { } currentPerformance)
             return;
 
-        await WrapUpTurnAsync(currentPerformance);
+        await WrapUpTurnAsync(ending, currentPerformance);
 
         // The host may have loaded the next song while this one was being wrapped up above. Its
         // suspend found the bed already down, so it stays down for that song, whose own end
@@ -1659,9 +1693,11 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
 
     /// <summary>What follows a singer's turn: the song off the queue, the queue rotated, and the gap
     /// offered (an ad may take it).</summary>
-    private async Task WrapUpTurnAsync(Performance performance)
+    private async Task WrapUpTurnAsync(Ending ending, Performance performance)
     {
         Logger.LogInformation("Performance {PerformanceId} ended for user {UserId}", performance.Id, performance.SingerId);
+
+        RecordTurn(ending.Turn, performance);
 
         // Each step below is guarded on its own: a transient database error on the dequeue would
         // otherwise skip the rotation, the gap's ad and the bed, leaving the room silent.
@@ -1680,6 +1716,33 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
             PerformanceEnded?.Invoke(this, gap);
             return gap.WhenFilledAsync();
         }, "fill the gap after the song");
+    }
+
+    /// <summary>Writes the turn into the night log: sung, or stopped early (before it started included).</summary>
+    private void RecordTurn(SongTurn? turn, Performance performance)
+    {
+        if (_nightLog is null || turn is null) return;
+
+        var length = turn.Media?.Duration;
+        var played = turn.StartedAt is null ? TimeSpan.Zero : turn.Reached;
+        var sung = turn.StartedAt is not null
+            && NightLogRules.WasSung(turn.RanToTheEnd, turn.StoppedAfterLastLyric, turn.Reached, turn.LastWordEnd, length);
+
+        _nightLog.Record(new NightEvent
+        {
+            Kind = sung ? NightEventKind.SongSung : NightEventKind.SongStopped,
+            OccurredAt = turn.StartedAt ?? _time.GetUtcNow().UtcDateTime,
+            SingerId = performance.SingerId,
+            MediaId = performance.MediaId,
+            SongTitle = turn.Media?.Title,
+            SongArtist = string.IsNullOrWhiteSpace(turn.Media?.Artist) ? null : turn.Media.Artist,
+            PlayedSeconds = (int)Math.Round(Math.Max(played.TotalSeconds, 0)),
+            SongSeconds = length is { } full ? (int)Math.Round(full.TotalSeconds) : null,
+            WaitSeconds = turn.StartedAt is { } started && performance.CreatedDate != default
+                ? (int)Math.Max(0, Math.Round((started - performance.CreatedDate).TotalSeconds))
+                : null,
+            Note = NightLogNotes.ForSung(performance, _singerQueueService.Users.FirstOrDefault(u => u.Id == performance.SingerId)?.Name),
+        });
     }
 
     /// <summary>One step of a song's end; a failure is logged and the end carries on.</summary>
@@ -1779,7 +1842,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     {
         if (!_clock.TryClaim(generation)) return;
 
-        var ending = WhatIsEnding();
+        var ending = WhatIsEnding(ranToTheEnd: true);
 
         try
         {

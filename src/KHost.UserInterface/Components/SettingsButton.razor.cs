@@ -276,6 +276,12 @@ public partial class SettingsButton : IAsyncDisposable
     private List<SettingsPage> VisiblePages()
         => [.. _allPages.Where(page => page.Applies?.Invoke(this) ?? true)];
 
+    private async Task OpenNightLogAsync()
+    {
+        CloseMenu();
+        await DialogService.ShowNightLogAsync();
+    }
+
     private void NavigateTo(string route)
     {
         CloseMenu();

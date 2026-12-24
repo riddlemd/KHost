@@ -77,6 +77,7 @@ internal static class KHostTestDefaults
 
         // Moving a queued song to another singer: a fixture testing it registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.IQueuedSongMover>());
+        context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.NightLog.INightLog>());
 
         // Every file at its own level unless a test says otherwise.
         var songVolume = Substitute.For<KHost.Domain.Services.Playback.ISongVolumeControl>();

@@ -1,0 +1,152 @@
+@inherits DialogBase
+@implements IDisposable
+@using KHost.DataAccess.Models
+@using KHost.Domain.Services.NightLog
+
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
+    <Header>
+        <Icon Name="journal-text" /> Night Log
+        @{ var badge = $"{_totals.SongsSung} sung tonight · {_totals.Singers} singers"; }
+        <span class="@(_rootClassName)__totals" title="@badge" aria-label="@badge">
+            <span class="@(_rootClassName)__totals-songs"><Icon Name="music-note" /> @_totals.SongsSung</span>
+            <span class="@(_rootClassName)__totals-singers"><Icon Name="person" /> @_totals.Singers</span>
+        </span>
+        <span class="@(_rootClassName)__live" title="Updates as the night goes on">Live</span>
+    </Header>
+    <Body>
+        <div class="@(_rootClassName)__stats">
+            @if (_totals.StartedAt is { } started)
+            {
+                <span>Tonight <b>@Clock(started) – now</b> (@NightLogText.HoursAndMinutes(Now - started))</span>
+            }
+            <span><b>@_totals.SongsSung</b> sung</span>
+            <span><b>@_totals.Singers</b> @(_totals.Singers == 1 ? "singer" : "singers")@if (_totals.FirstTimers > 0) { <text> · <b>@_totals.FirstTimers</b> first time</text> }</span>
+            <span><b>@NightLogText.HoursAndMinutes(_totals.Singing)</b> of singing</span>
+            @if (_totals.AverageWait is { } wait)
+            {
+                <span>Average wait <b>@NightLogText.Minutes((int)wait.TotalSeconds)</b></span>
+            }
+            @if (_totals.Stopped > 0)
+            {
+                <span><b>@_totals.Stopped</b> stopped early</span>
+            }
+            @if (_totals.TipsInCents > 0)
+            {
+                <span><b>@TipsText</b> in tips</span>
+            }
+        </div>
+
+        @if (_slots.Count > 0)
+        {
+            var most = Math.Max(1, _slots.Max());
+            <div class="@(_rootClassName)__chart" title="Songs sung in each 15 minutes">
+                <svg viewBox="0 0 @_slots.Count 10" preserveAspectRatio="none" aria-hidden="true">
+                    @for (var i = 0; i < _slots.Count; i++)
+                    {
+                        var height = _slots[i] * 10.0 / most;
+                        <rect x="@Svg(i + 0.15)" y="@Svg(10 - height)" width="0.7" height="@Svg(height)">
+                            <title>@SlotTitle(i)</title>
+                        </rect>
+                    }
+                </svg>
+                <div class="@(_rootClassName)__chart-caption">
+                    <span>@(_totals.StartedAt is { } from ? Clock(from) : "")</span>
+                    <span>Songs sung per 15 minutes</span>
+                    <span>now</span>
+                </div>
+            </div>
+        }
+
+        <div class="@(_rootClassName)__tools">
+            @foreach (var category in Categories)
+            {
+                var on = _shown.Contains(category);
+                <button type="button" class="@(_rootClassName)__chip @(on ? $"{_rootClassName}__chip--on" : null)"
+                        aria-pressed="@(on ? "true" : "false")" data-category="@category"
+                        title="@(on ? "Hide" : "Show") @NightLogText.LabelOf(category).ToLowerInvariant()"
+                        @onclick="() => Toggle(category)">
+                    <Icon Name="@NightLogText.IconOf(category)" /> @NightLogText.LabelOf(category)
+                    <span class="@(_rootClassName)__chip-count">@CountOf(category)</span>
+                </button>
+            }
+            <span class="@(_rootClassName)__grow"></span>
+            <select class="kh-form-select @(_rootClassName)__singer" aria-label="Singer" @bind="SingerFilter">
+                <option value="">All singers</option>
+                @foreach (var singer in _singers)
+                {
+                    <option value="@singer.Id">@singer.Name</option>
+                }
+            </select>
+            <input type="search" class="kh-form-control @(_rootClassName)__search" placeholder="Search" aria-label="Search the night log"
+                   value="@_search" @oninput="Search" />
+            @if (AllowExport)
+            {
+                <button type="button" class="kh-button @(_rootClassName)__export" title="Save tonight's log as a CSV file" @onclick="ExportCsvAsync">
+                    <Icon Name="filetype-csv" /> Export CSV
+                </button>
+            }
+        </div>
+
+        <div class="@(_rootClassName)__scroll">
+            @{ var rows = Shown(); }
+            @if (rows.Count == 0 && NowSinging is null)
+            {
+                <p class="@(_rootClassName)__empty">@(_events.Count == 0 ? "Nothing has happened yet tonight." : "Nothing matches.")</p>
+            }
+            else
+            {
+                <table class="@(_rootClassName)__table">
+                    <tbody>
+                        @{ string? hour = null; }
+                        @foreach (var e in rows)
+                        {
+                            var local = Local(e.OccurredAt);
+                            var thisHour = local.ToString("h tt", System.Globalization.CultureInfo.CurrentCulture);
+                            if (thisHour != hour)
+                            {
+                                hour = thisHour;
+                                <tr class="@(_rootClassName)__hour"><td colspan="3">@hour</td></tr>
+                            }
+                            var category = NightLogText.CategoryOf(e.Kind);
+                            var line = NightLogText.Describe(e);
+                            <tr class="@(_rootClassName)__row @(_rootClassName)__row--@category.ToString().ToLowerInvariant()" data-kind="@e.Kind">
+                                <td class="@(_rootClassName)__time">@local.ToString("t")</td>
+                                <td class="@(_rootClassName)__icon" title="@NightLogText.LabelOf(category)"><Icon Name="@NightLogText.IconOf(category)" /></td>
+                                <td class="@(_rootClassName)__event">
+                                    @if (!string.IsNullOrWhiteSpace(e.SingerName))
+                                    {
+                                        <span class="@(_rootClassName)__who">@e.SingerName</span><text> · </text>
+                                    }
+                                    @line.Text
+                                    @if (e is { Kind: NightEventKind.SingerJoined, FirstTime: true })
+                                    {
+                                        <span class="@(_rootClassName)__pill">first time</span>
+                                    }
+                                    @if (line.Detail is { } detail)
+                                    {
+                                        <div class="@(_rootClassName)__detail">@detail</div>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (NowSinging is { } now)
+                        {
+                            <tr class="@(_rootClassName)__row @(_rootClassName)__row--songs @(_rootClassName)__row--now">
+                                <td class="@(_rootClassName)__time">@Clock(now.StartedAt)</td>
+                                <td class="@(_rootClassName)__icon" title="Songs"><Icon Name="music-note" /></td>
+                                <td class="@(_rootClassName)__event">
+                                    @if (!string.IsNullOrWhiteSpace(now.Singer))
+                                    {
+                                        <span class="@(_rootClassName)__who">@now.Singer</span><text> · </text>
+                                    }
+                                    Singing now @now.Song
+                                    <span class="@(_rootClassName)__pill">on now</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </Body>
+</Dialog>

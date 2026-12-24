@@ -1,5 +1,7 @@
 using KHost.DataAccess.Repositories;
 using KHost.Domain.Services.MediaLifetime;
+using KHost.DataAccess.Models;
+using KHost.Domain.Services.NightLog;
 using KHost.Abstractions.Interactions;
 using KHost.Abstractions.Interactions.Requests;
 using KHost.Abstractions.Models;
@@ -23,6 +25,7 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
     private readonly IVenuesService _venuesService;
     private readonly IInteractionDispatcher _interactions;
     private readonly IDownloadsService _downloadsService;
+    private readonly INightLog? _nightLog;
     private readonly SemaphoreSlim _enqueueLock = new(1, 1);
 
     public PerformanceService(
@@ -34,9 +37,11 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         IInteractionDispatcher interactions,
         IDownloadsService downloadsService,
         IServiceProvider services,
-        IMessageBroker broker)
+        IMessageBroker broker,
+        INightLog? nightLog = null)
         : base(logger, repository, broker, new PerformancesChanged())
     {
+        _nightLog = nightLog;
         _services = services;
         _mediaService = mediaService;
         _usersService = usersService;
@@ -51,9 +56,14 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
     {
         // Read before the row is gone: once it is deleted there is nothing left to look its
         // media id up from.
-        var mediaId = (await Repository.ReadAsync(id))?.MediaId;
+        var removing = await Repository.ReadAsync(id);
+        var mediaId = removing?.MediaId;
 
         var deleted = await base.DeleteAsync(id);
+
+        // A queued turn going is a song taken off a list; deleting history is not a night event.
+        if (deleted && removing is { QueuePosition: not null })
+            _nightLog?.Record(new NightEvent { Kind = NightEventKind.SongRemoved, SingerId = removing.SingerId, MediaId = removing.MediaId });
 
         // Another turn may still be waiting on the same download: two guests' picks of a song that
         // is still arriving share one row.
@@ -148,6 +158,9 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
 
         // Filled here, not by each of the five callers (two in plugins): a line each is what goes missing.
         // A caller with its own name to record (a remote nickname) has already set it; this leaves it.
+        // The name a caller asked for (a remote nickname), before it is filled with the singer's own.
+        var askedAs = performance.SungAs;
+
         if (string.IsNullOrWhiteSpace(performance.SungAs))
             performance.SungAs = (await _usersService.ReadAsync(performance.SingerId))?.Name;
 
@@ -183,6 +196,13 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
         }
 
         Logger.LogInformation("Enqueued media {MediaId} for singer {SingerId} at position {Position}", performance.MediaId, performance.SingerId, performance.QueuePosition);
+        _nightLog?.Record(new NightEvent
+        {
+            Kind = NightEventKind.SongQueued,
+            SingerId = performance.SingerId,
+            MediaId = performance.MediaId,
+            Note = NightLogNotes.ForQueued(performance, askedAs, origin),
+        });
 
         AnnounceChange();
 
@@ -580,6 +600,16 @@ public class PerformanceService : BaseRepositoryService<Performance, IPerformanc
 
             Logger.LogInformation("Moved performance {PerformanceId} from singer {FromId} to singer {ToId} at position {Position}",
                 performanceId, from, singerId, current.QueuePosition);
+
+            var fromName = (await _usersService.ReadAsync(from))?.Name;
+            _nightLog?.Record(new NightEvent
+            {
+                Kind = NightEventKind.SongMoved,
+                SingerId = singerId,
+                SingerName = sungAs,
+                MediaId = current.MediaId,
+                Note = string.IsNullOrWhiteSpace(fromName) ? null : $"from {fromName}",
+            });
 
             song = current;
         }
