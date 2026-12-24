@@ -34,8 +34,8 @@ public class NightLogStripTests : BunitContext
     {
         var strip = Render<NightLogStrip>();
 
-        Assert.Equal("2 sung 2 singers Night Log", Text(strip));
-        Assert.Equal("Night Log: 2 sung tonight, 2 singers", strip.Find(".kh-night-log-strip").GetAttribute("aria-label"));
+        Assert.Equal("2 sung 2 singers Log", Text(strip));
+        Assert.Equal("Log: 2 sung tonight, 2 singers", strip.Find(".kh-night-log-strip").GetAttribute("aria-label"));
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class NightLogStripTests : BunitContext
         log.Record(new NightEvent { Kind = NightEventKind.SingerJoined, SingerId = Guid.NewGuid() });
         Services.AddSingleton<INightLog>(log);
 
-        Assert.Equal("0 sung 1 singer Night Log", Text(Render<NightLogStrip>()));
+        Assert.Equal("0 sung 1 singer Log", Text(Render<NightLogStrip>()));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class NightLogStripTests : BunitContext
         _log.Record(new NightEvent { Kind = NightEventKind.SongSung, SingerId = Guid.NewGuid() });
         Services.GetRequiredService<IMessageBroker>().Announce(new NightLogChanged());
 
-        strip.WaitForAssertion(() => Assert.Equal("3 sung 3 singers Night Log", Text(strip)));
+        strip.WaitForAssertion(() => Assert.Equal("3 sung 3 singers Log", Text(strip)));
     }
 
     [Fact]

@@ -20,7 +20,7 @@ public partial class NightLogStrip : IDisposable
     private bool _reading;
     private bool _readAgain;
 
-    private string Label => $"Night Log: {_totals.SongsSung} sung tonight, {_totals.Singers} {(_totals.Singers == 1 ? "singer" : "singers")}";
+    private string Label => $"Log: {_totals.SongsSung} sung tonight, {_totals.Singers} {(_totals.Singers == 1 ? "singer" : "singers")}";
 
     protected override async Task OnInitializedAsync()
     {

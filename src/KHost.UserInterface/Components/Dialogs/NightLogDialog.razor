@@ -5,7 +5,7 @@
 
 <Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="OnClose">
     <Header>
-        <Icon Name="journal-text" /> Night Log
+        <Icon Name="journal-text" /> Log
         @{ var badge = $"{_totals.SongsSung} sung tonight · {_totals.Singers} singers"; }
         <span class="@(_rootClassName)__totals" title="@badge" aria-label="@badge">
             <span class="@(_rootClassName)__totals-songs"><Icon Name="music-note" /> @_totals.SongsSung</span>
@@ -77,7 +77,7 @@
                     <option value="@singer.Id">@singer.Name</option>
                 }
             </select>
-            <input type="search" class="kh-form-control @(_rootClassName)__search" placeholder="Search" aria-label="Search the night log"
+            <input type="search" class="kh-form-control @(_rootClassName)__search" placeholder="Search" aria-label="Search the log"
                    value="@_search" @oninput="Search" />
             @if (AllowExport)
             {
