@@ -3,4 +3,20 @@
     &__error {
         margin: 0;
     }
+
+    // The path keeps the row's width; Browse takes only what its glyph needs.
+    &__path {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+
+        .kh-form-control {
+            flex: 1;
+            min-width: 0;
+        }
+    }
+
+    &__browse {
+        flex-shrink: 0;
+    }
 }

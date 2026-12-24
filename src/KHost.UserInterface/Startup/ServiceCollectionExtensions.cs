@@ -29,6 +29,7 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IAppInfoService, AppInfoService>();
         services.AddSingleton<IExternalLinkService, ExternalLinkService>();
         services.AddSingleton<IFileRevealService, FileRevealService>();
+        services.AddSingleton<INativeFilePicker, NativeFilePicker>();
         services.AddSingleton<IMediaFolderReader, MediaFolderReader>();
         services.AddSingleton<IDisplaySwitcher, DisplaySwitcher>();
         services.AddSingleton<IDialogService, DialogService>();
