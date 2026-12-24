@@ -163,7 +163,7 @@ public class LocalScreenProviderTests
     {
         var screens = Substitute.For<IScreenServer>();
         screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
-        var provider = AskingProvider(screens, []);
+        var provider = AskingProvider(screens, [], AnsweredAsk);
         var screen = StartLongLivedProcess();
         var pid = screen.Id;
         provider.Track("Screen 1", screen);
@@ -179,7 +179,7 @@ public class LocalScreenProviderTests
     {
         var screens = Substitute.For<IScreenServer>();
         var killed = new List<int>();
-        var provider = AskingProvider(screens, killed);
+        var provider = AskingProvider(screens, killed, AnsweredAsk);
         var screen = StartLongLivedProcess();
         var pid = screen.Id;
         // The screen closing its own window, as the real one does on the command.
@@ -199,7 +199,7 @@ public class LocalScreenProviderTests
         var screens = Substitute.For<IScreenServer>();
         screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
         var killed = new List<int>();
-        var provider = AskingProvider(screens, killed);
+        var provider = AskingProvider(screens, killed, AnsweredAsk);
         var screen = StartLongLivedProcess();
         var pid = screen.Id;
         provider.Track("Screen 1", screen);
@@ -286,7 +286,7 @@ public class LocalScreenProviderTests
             NullLogger<LocalScreenProvider>.Instance,
             screens)
         {
-            AskTimeout = Ask,
+            AskTimeout = AnsweredAsk,
             QuitGrace = Grace,
             Kill = process =>
             {
@@ -509,15 +509,18 @@ public class LocalScreenProviderTests
     // Short bounds keep these quick; the shipped ones are 1 s and 3 s.
     private static readonly TimeSpan Ask = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan Grace = TimeSpan.FromMilliseconds(800);
+    // A send that answers still runs on the thread pool, which a full test run can starve past Ask;
+    // the tests about what follows an answer give it this long, so a late thread can't turn it into a miss.
+    private static readonly TimeSpan AnsweredAsk = TimeSpan.FromSeconds(10);
 
-    private static LocalScreenProvider AskingProvider(IScreenServer screens, List<int> killed)
+    private static LocalScreenProvider AskingProvider(IScreenServer screens, List<int> killed, TimeSpan? ask = null)
         => new(
             Options.Create(new LocalScreenProvider.ServiceOptions()),
             new NoOpKeyStore(),
             NullLogger<LocalScreenProvider>.Instance,
             screens)
         {
-            AskTimeout = Ask,
+            AskTimeout = ask ?? Ask,
             QuitGrace = Grace,
             Kill = process => { killed.Add(process.Id); process.Kill(entireProcessTree: true); },
         };

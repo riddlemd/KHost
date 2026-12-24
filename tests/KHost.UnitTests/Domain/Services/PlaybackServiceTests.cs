@@ -24,6 +24,9 @@ public class PlaybackServiceTests : IDisposable
     private readonly ISingerQueueService _queueService = Substitute.For<ISingerQueueService>();
     private readonly IPerformanceService _performanceService = Substitute.For<IPerformanceService>();
     private readonly IVenuesService _venuesService = Substitute.For<IVenuesService>();
+    // The screens redraw on a real 50 ms settle and read the venue then, so their reads are kept off
+    // the playback service's substitute, whose calls the tests count.
+    private readonly IVenuesService _screenVenues = Substitute.For<IVenuesService>();
 
     // The options the last MakeService built, so a test can change a setting mid-song as a save does.
     private PlaybackService.ServiceOptions _options = new();
@@ -77,6 +80,7 @@ public class PlaybackServiceTests : IDisposable
         _mediaGate.EvaluateAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>()).Returns(PlaybackGateResult.Ok);
 
         _venuesService.ReadSelectedVenueAsync().Returns(_ => _venue);
+        _screenVenues.ReadSelectedVenueAsync().Returns(_ => _venue);
 
         // Playback refuses to start with no screen attached, so the default fixture has one.
         ConnectScreens(1);
@@ -112,7 +116,7 @@ public class PlaybackServiceTests : IDisposable
             _screenServer,
             [],
             _broker,
-            _venuesService,
+            _screenVenues,
             services: services);
 
         foreach (var screen in _connectedScreens)
