@@ -16,8 +16,9 @@ Environment:
                never fails because the key isn't set up yet.
   GH_TOKEN     for `gh release edit` (in GitHub Actions; on a Mac, `gh auth` is enough).
 
-Exit codes: 0 scanned clean (or skipped: no key); 1 a file was flagged by at least one engine (the notes
-still say so, with the count); 2 the scan or the notes update failed.
+Exit codes: 0 scanned clean, or no file flagged by more than MAX_DETECTIONS (5) engines (a warning names
+any that were), or skipped: no key; 1 a file was flagged by more than 5 engines (the notes still say so,
+with the count); 2 the scan or the notes update failed.
 
 Free API limits (4 requests a minute, 500 a day, files up to 650 MB) fit a release of four files:
 requests are spaced 16 seconds apart, and a 429 answer is waited out and retried.
@@ -42,6 +43,9 @@ HEADING = "**VirusTotal scans**"
 ORDER = ["Windows installer", "Windows portable", "Mac installer", "Mac portable"]
 # Uploads up to 32 MB may go straight to /files; bigger ones need a one-time upload URL.
 DIRECT_UPLOAD_LIMIT = 32 * 1024 * 1024
+# The scan is for the people downloading, who read the counts in the notes. An unsigned build draws the odd
+# false positive from a lone engine, so only more than this many on one file ends the run red.
+MAX_DETECTIONS = 5
 
 
 class ScanError(Exception):
@@ -260,12 +264,23 @@ def main(argv=None, env=None):
     for r in reports:
         verdict = f"{r.flagged} of {r.total} engines flag it" if r.flagged else f"no detections ({r.total} engines)"
         print(f"{r.label}: {verdict} - {r.url}")
+    code, message = outcome(reports)
+    if message:
+        print(message)
+    return code
+
+
+def outcome(reports, allowed=MAX_DETECTIONS):
+    """The exit code and the annotation for these results: a few engines flagging a file is a warning, more fail."""
     flagged = [r for r in reports if r.flagged]
-    if flagged:
-        print("::error::VirusTotal flagged " + ", ".join(f"{r.label} ({r.flagged}/{r.total})" for r in flagged)
-              + ". The release is published and its notes say so; check the reports for a false positive.")
-        return 1
-    return 0
+    if not flagged:
+        return 0, None
+    summary = ", ".join(f"{r.label} ({r.flagged}/{r.total})" for r in flagged)
+    if all(r.flagged <= allowed for r in flagged):
+        return 0, (f"::warning::VirusTotal: {summary}, within the {allowed} engines allowed per file. "
+                   "The notes give the count and link the reports.")
+    return 1, (f"::error::VirusTotal flagged {summary}, over the {allowed} engines allowed per file. "
+               "The release is published and its notes say so; check the reports for a false positive.")
 
 
 if __name__ == "__main__":
