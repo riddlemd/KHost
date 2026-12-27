@@ -164,6 +164,7 @@
         gap: 14px;
     }
 
+    &__btn--restart,
     &__btn--play,
     &__btn--stop {
         border-radius: 50%;
@@ -219,6 +220,25 @@
         &:disabled {
             opacity: 0.25;
             cursor: default;
+        }
+    }
+
+    // Same size as Stop, in the neutral colours of a secondary control: it is not a danger.
+    &__btn--restart {
+        width: 44px;
+        height: 44px;
+        background: var(--kh-bg-elevated);
+        border: 1px solid var(--kh-border-bright);
+        color: var(--kh-text);
+        font-size: 17px;
+
+        &:hover:not(:disabled) {
+            border-color: var(--kh-primary-bright);
+            color: var(--kh-primary-bright);
+        }
+
+        &:active:not(:disabled) {
+            transform: scale(0.93);
         }
     }
 

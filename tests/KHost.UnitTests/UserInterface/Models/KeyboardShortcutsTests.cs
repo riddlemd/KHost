@@ -39,6 +39,7 @@ public class KeyboardShortcutsTests
     [InlineData("ctrl", "4")]
     [InlineData("ctrl", "alt", "enter")]
     [InlineData("ctrl", "backspace")]
+    [InlineData("ctrl", "alt", "backspace")]
     [InlineData("ctrl", "b")]
     [InlineData("ctrl", "f")]
     [InlineData("esc")]
@@ -63,6 +64,15 @@ public class KeyboardShortcutsTests
         Assert.Contains(search, shortcut => shortcut.Keys.SequenceEqual(["↓"]));
         Assert.Contains(search, shortcut => shortcut.Keys.SequenceEqual(["↑"]));
         Assert.Contains(search, shortcut => shortcut.Keys.SequenceEqual(["enter"]));
+    }
+
+    /// <summary>Every pad row the board answers to (SoundBoard.KeyCodes and SongKeyCodes).</summary>
+    [Fact]
+    public void All_ListsEverySoundBoardRow()
+    {
+        var board = KeyboardShortcuts.All.Single(g => g.Title == "Sound Board").Shortcuts;
+
+        Assert.Equal(["1 … 8", "Q … I", "A … K", "Z … ,"], board.Select(s => s.Keys.Single()));
     }
 
     private static IEnumerable<string[]> AllKeys()

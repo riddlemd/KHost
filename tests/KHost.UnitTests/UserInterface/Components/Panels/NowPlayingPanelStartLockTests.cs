@@ -21,6 +21,7 @@ public class NowPlayingPanelStartLockTests : BunitContext
 {
     private const string PauseResumeSelector = "[data-kh-shortcut='pause-resume']";
     private const string StopSelector = "[data-kh-shortcut='stop']";
+    private const string RestartSelector = "[data-kh-shortcut='restart']";
     private const string SeekSelector = ".kh-now-playing__progress-track--seekable";
 
     private readonly IPlaybackService _playback = Substitute.For<IPlaybackService>();
@@ -119,6 +120,70 @@ public class NowPlayingPanelStartLockTests : BunitContext
         cut.Find(StopSelector).Click();
 
         _playback.DidNotReceive().StopAsync();
+    }
+
+    [Fact]
+    public void JustStarted_RestartDoesNothing()
+    {
+        var cut = RenderThenStart();
+
+        cut.Find(RestartSelector).Click();
+
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+        _playback.DidNotReceive().PlayAsync();
+    }
+
+    /// <summary>Restart jumps to the start and plays, whether the song was playing or paused.</summary>
+    [Theory]
+    [InlineData(PlaybackState.Playing)]
+    [InlineData(PlaybackState.Paused)]
+    [InlineData(PlaybackState.Stopping)]
+    public void Restart_JumpsToTheStartAndPlays(PlaybackState state)
+    {
+        var cut = RenderThenStart();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        _playback.State.Returns(state);
+        _broker.Announce(new PlaybackChanged());
+
+        cut.Find(RestartSelector).Click();
+
+        Received.InOrder(() =>
+        {
+            _playback.SeekAsync(TimeSpan.Zero);
+            _playback.PlayAsync();
+        });
+    }
+
+    /// <summary>With no screen to play on, Restart says so like Play does, and moves nothing.</summary>
+    [Fact]
+    public void Restart_NoScreen_MovesNothing()
+    {
+        var cut = RenderThenStart();
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        _playback.HasConnectedScreenAsync().Returns(false);
+
+        cut.Find(RestartSelector).Click();
+
+        _playback.DidNotReceive().SeekAsync(Arg.Any<TimeSpan>());
+        _playback.DidNotReceive().PlayAsync();
+    }
+
+    /// <summary>With no song loaded the transport gives way to "No song loaded", Restart with it.</summary>
+    [Fact]
+    public void NoSong_NoRestart()
+    {
+        var cut = Render<NowPlayingPanel>();
+
+        Assert.Empty(cut.FindAll(RestartSelector));
+    }
+
+    [Fact]
+    public void Restart_SitsJustLeftOfPlay()
+    {
+        var cut = RenderThenStart();
+
+        Assert.NotNull(cut.Find($"{RestartSelector} + {PauseResumeSelector}"));
+        Assert.NotNull(cut.Find(RestartSelector).QuerySelector(".bi-arrow-counterclockwise"));
     }
 
     /// <summary>The lock counts from when the song actually plays, not from the load before it.</summary>

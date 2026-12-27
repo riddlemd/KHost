@@ -57,7 +57,7 @@
 })();
 
 // Transport: Ctrl/Cmd+Enter plays the next queued song, add Shift to announce the next singer, add
-// Alt to pause or resume; Ctrl/Cmd+Backspace stops. Outside text fields only, where Enter submits and
+// Alt to pause or resume; Ctrl/Cmd+Backspace stops, add Alt to restart the song. Outside text fields only, where Enter submits and
 // Backspace deletes a word. Enter carries no OS/browser default the way a digit or a letter does,
 // which is why the "go" actions get it rather than a letter Chrome or the OS already owns.
 (function () {
@@ -70,7 +70,7 @@
         }
 
         // Not with Shift: Cmd+Shift+Delete clears browsing data in Chrome and empties the Trash.
-        if (event.key === 'Backspace' && !event.altKey && !event.shiftKey) return 'stop';
+        if (event.key === 'Backspace' && !event.shiftKey) return event.altKey ? 'restart' : 'stop';
 
         return null;
     }
@@ -88,7 +88,7 @@
         const target = event.target;
         if (target instanceof HTMLElement) {
             const tag = target.tagName;
-            const skip = name === 'stop'
+            const skip = name === 'stop' || name === 'restart'
                 ? isTextEntry(target)
                 : tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
             if (skip) return;

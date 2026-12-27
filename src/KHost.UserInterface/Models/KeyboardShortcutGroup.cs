@@ -36,9 +36,10 @@ public static class KeyboardShortcuts
             new([Accel, "enter"], "Play the top singer's next song"),
             new([Accel, "shift", "enter"], "Announce the next singer, or hide the card while it is up"),
             new([Accel, "alt", "enter"], "Pause or resume the song"),
+            new([Accel, "alt", "backspace"], "Restart the song from the beginning"),
             new([Accel, "backspace"], "Stop the song or ad"),
         ],
-        "Cmd works as well as Ctrl (Cmd+Option+Enter on a Mac). Outside text fields, where these keys "
+        "Cmd works as well as Ctrl, and Option as Alt on a Mac. Outside text fields, where these keys "
         + "edit text instead. Does nothing while its button would be disabled or hidden."),
 
         new("Singer queue",
@@ -72,5 +73,14 @@ public static class KeyboardShortcuts
             new(["alt", "→"], "In the search box, switch to the next search source"),
         ],
         "Switching source does not search; press Enter to run it. Option works as Alt on a Mac."),
+
+        new("Sound Board",
+        [
+            new(["1 … 8"], "Play a pad in the top row"),
+            new(["Q … I"], "Play a pad in the middle row"),
+            new(["A … K"], "Play a pad in the bottom row"),
+            new(["Z … ,"], "Play a pad in the song row"),
+        ],
+        "While the Sound Board is open, outside text fields. Each pad shows its key; an empty pad does nothing."),
     ];
 }

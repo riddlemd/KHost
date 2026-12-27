@@ -28,7 +28,7 @@ class FakeElement {
 /// A console with one button per transport chord and shortcuts.js listening on the document.
 function consoleWithTransport() {
     const listeners = [];
-    const buttons = new Map(['play-next', 'announce-next-singer', 'pause-resume', 'stop'].map((n) => [n, new FakeElement('BUTTON')]));
+    const buttons = new Map(['play-next', 'announce-next-singer', 'pause-resume', 'stop', 'restart'].map((n) => [n, new FakeElement('BUTTON')]));
     const body = new FakeElement('BODY');
     const doc = {
         body,
@@ -94,6 +94,7 @@ for (const [name, key, mods] of [
     ['announce-next-singer', 'Enter', { shiftKey: true }],
     ['pause-resume', 'Enter', { altKey: true }],
     ['stop', 'Backspace', {}],
+    ['restart', 'Backspace', { altKey: true }],
 ]) {
     test(`${name}_HeldDown_ClicksOnlyForTheFirstPress`, () => {
         const { buttons, press } = consoleWithTransport();
@@ -104,3 +105,21 @@ for (const [name, key, mods] of [
         assert.equal(buttons.get(name).clicks, 1);
     });
 }
+
+test('CtrlAltBackspace_ClicksRestartNotStop', () => {
+    const { buttons, press } = consoleWithTransport();
+
+    press('Backspace', { altKey: true });
+
+    assert.equal(buttons.get('restart').clicks, 1);
+    assert.equal(buttons.get('stop').clicks, 0);
+});
+
+test('CtrlBackspace_ClicksStopNotRestart', () => {
+    const { buttons, press } = consoleWithTransport();
+
+    press('Backspace');
+
+    assert.equal(buttons.get('stop').clicks, 1);
+    assert.equal(buttons.get('restart').clicks, 0);
+});
