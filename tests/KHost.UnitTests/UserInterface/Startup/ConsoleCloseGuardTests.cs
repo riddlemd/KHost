@@ -22,6 +22,7 @@ public class ConsoleCloseGuardTests
     private Func<Task> _onRestart = () => Task.CompletedTask;
     private Action? _onCancel;
     private int _singers = -1, _songs = -1;
+    private Func<bool> _pageCanAsk = () => true;
 
     public ConsoleCloseGuardTests()
     {
@@ -41,7 +42,7 @@ public class ConsoleCloseGuardTests
     }
 
     private ConsoleCloseGuard Guard() => new(_dialogs, _queue, _performances, _intent,
-        () => { _nativeAsked++; return Task.FromResult(_nativeAnswer); }, NullLogger.Instance);
+        () => { _nativeAsked++; return Task.FromResult(_nativeAnswer); }, () => _pageCanAsk(), NullLogger.Instance);
 
     private async Task<bool> CloseOnce(ConsoleCloseGuard guard)
     {
@@ -151,5 +152,87 @@ public class ConsoleCloseGuardTests
 
         Assert.Equal(2, _singers);
         Assert.Equal(0, _songs);
+    }
+
+    /// <summary>The page crashed ("Aw, Snap") or hung: its components still listen, but nobody would see
+    /// the dialog, so the system box asks.</summary>
+    [Theory]
+    [InlineData(CloseChoice.Close, 1)]
+    [InlineData(CloseChoice.Restart, 1)]
+    [InlineData(CloseChoice.None, 0)]
+    public async Task PageCrashedOrHung_AsksTheNativeBoxInstead(CloseChoice answer, int closes)
+    {
+        _pageCanAsk = () => false;
+        _nativeAnswer = answer;
+        var guard = Guard();
+
+        Assert.False(await CloseOnce(guard));
+
+        Assert.Equal(1, _nativeAsked);
+        Assert.Equal(answer, _intent.Choice);
+        Assert.Equal(closes, _closes);
+        await _dialogs.DidNotReceive().ShowCloseKHostAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<Action?>());
+    }
+
+    /// <summary>The page dies with its question up: the next close asks in the box rather than waiting
+    /// forever on an answer that cannot come.</summary>
+    [Fact]
+    public async Task PageDiesWhileItsQuestionIsUp_TheNextCloseAsksTheNativeBox()
+    {
+        var guard = Guard();
+        await CloseOnce(guard);
+
+        _pageCanAsk = () => false;
+        _nativeAnswer = CloseChoice.Close;
+
+        Assert.False(await CloseOnce(guard));
+        Assert.Equal(1, _nativeAsked);
+        Assert.Equal(CloseChoice.Close, _intent.Choice);
+        Assert.Equal(1, _closes);
+    }
+
+    /// <summary>A second close while the box is already up opens no second box.</summary>
+    [Fact]
+    public async Task ASecondCloseWhileTheNativeBoxIsUp_DoesNotOpenAnother()
+    {
+        _pageCanAsk = () => false;
+        var answer = new TaskCompletionSource<CloseChoice>();
+        var guard = new ConsoleCloseGuard(_dialogs, _queue, _performances, _intent,
+            () => { _nativeAsked++; return answer.Task; }, () => _pageCanAsk(), NullLogger.Instance);
+
+        Assert.False(guard.OnClosing(() => _closes++));
+        Assert.False(guard.OnClosing(() => _closes++));
+        answer.SetResult(CloseChoice.None);
+        await guard.Asking;
+
+        Assert.Equal(1, _nativeAsked);
+        Assert.Equal(0, _closes);
+    }
+
+    /// <summary>Cancelled in the box: the next close asks again, in the console if the page is back.</summary>
+    [Fact]
+    public async Task CancelledInTheBox_TheNextCloseAsksAgain_InTheConsoleOnceThePageIsBack()
+    {
+        _pageCanAsk = () => false;
+        var guard = Guard();
+        await CloseOnce(guard);
+
+        _pageCanAsk = () => true;
+        await CloseOnce(guard);
+
+        Assert.Equal(1, _nativeAsked);
+        await _dialogs.Received(1).ShowCloseKHostAsync(Arg.Any<int>(), Arg.Any<int>(), Arg.Any<Func<Task>>(), Arg.Any<Func<Task>>(), Arg.Any<Action?>());
+    }
+
+    /// <summary>A page whose state cannot be read is treated as one that cannot ask.</summary>
+    [Fact]
+    public async Task PageStateThatCannotBeRead_AsksTheNativeBox()
+    {
+        _pageCanAsk = () => throw new InvalidOperationException("window gone");
+        var guard = Guard();
+
+        await CloseOnce(guard);
+
+        Assert.Equal(1, _nativeAsked);
     }
 }

@@ -10,8 +10,9 @@ namespace KHost.UserInterface.Startup;
 /// first time and then asks. The answer goes to <see cref="ICloseIntent"/> for the shutdown steps, and the
 /// window is closed again from code, which this lets through.</para>
 /// <para>A stop the host started itself (an update, the OS) calls <see cref="Approve"/> first, so nobody is
-/// asked and the queue is kept. With no console page to ask in (still loading, or failed), the system's own
-/// message box asks instead, so a broken page never traps the window open.</para>
+/// asked and the queue is kept. With no console page to ask in (still loading, failed, crashed or hung),
+/// the system's own message box asks instead, so a broken page never traps the window open. A page that
+/// dies while its question is up is the same: the next close asks in the box.</para>
 /// </remarks>
 internal sealed class ConsoleCloseGuard
 {
@@ -20,10 +21,12 @@ internal sealed class ConsoleCloseGuard
     private readonly IPerformanceService _performances;
     private readonly ICloseIntent _intent;
     private readonly Func<Task<CloseChoice>> _askNatively;
+    private readonly Func<bool> _pageCanAsk;
     private readonly ILogger _logger;
 
     private volatile bool _approved;
     private int _asking;
+    private int _askingNatively;
 
     internal ConsoleCloseGuard(
         IDialogService dialogs,
@@ -31,6 +34,7 @@ internal sealed class ConsoleCloseGuard
         IPerformanceService performances,
         ICloseIntent intent,
         Func<Task<CloseChoice>> askNatively,
+        Func<bool> pageCanAsk,
         ILogger logger)
     {
         _dialogs = dialogs;
@@ -38,6 +42,7 @@ internal sealed class ConsoleCloseGuard
         _performances = performances;
         _intent = intent;
         _askNatively = askNatively;
+        _pageCanAsk = pageCanAsk;
         _logger = logger;
     }
 
@@ -53,25 +58,52 @@ internal sealed class ConsoleCloseGuard
     {
         if (_approved) return true;
 
-        // Already asking: a second ✕ or Cmd+Q waits on the same question.
-        if (Interlocked.Exchange(ref _asking, 1) == 1) return false;
+        if (Interlocked.Exchange(ref _asking, 1) == 1)
+        {
+            // A question put to a page that has since crashed or hung will never be answered; the box takes
+            // over. Otherwise a second ✕ or Cmd+Q waits on the same question.
+            if (!ConsoleCanAsk() && Interlocked.Exchange(ref _askingNatively, 1) == 0)
+                Asking = AskNativelyAsync(closeWindow);
+            return false;
+        }
 
-        Asking = AskAsync(closeWindow);
+        Asking = ConsoleCanAsk() ? AskAsync(closeWindow) : AskNativelyAsync(closeWindow);
         return false;
+    }
+
+    private bool ConsoleCanAsk()
+    {
+        try
+        {
+            return _dialogs.HasConsole && _pageCanAsk();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not tell whether the console page can ask; asking in the system box");
+            return false;
+        }
+    }
+
+    private async Task AskNativelyAsync(Action closeWindow)
+    {
+        Interlocked.Exchange(ref _askingNatively, 1);
+        try
+        {
+            var choice = await _askNatively();
+            if (choice == CloseChoice.None) Cancelled();
+            else Answer(choice, closeWindow);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not ask whether to close KHost");
+            Cancelled();
+        }
     }
 
     private async Task AskAsync(Action closeWindow)
     {
         try
         {
-            if (!_dialogs.HasConsole)
-            {
-                var choice = await _askNatively();
-                if (choice == CloseChoice.None) Cancelled();
-                else Answer(choice, closeWindow);
-                return;
-            }
-
             var songs = await QueuedSongCountAsync();
             await _dialogs.ShowCloseKHostAsync(
                 _queue.Users.Count,
@@ -113,6 +145,7 @@ internal sealed class ConsoleCloseGuard
     private void Cancelled()
     {
         _logger.LogInformation("KHost stays open: the host cancelled the close");
+        Interlocked.Exchange(ref _askingNatively, 0);
         Interlocked.Exchange(ref _asking, 0);
     }
 }

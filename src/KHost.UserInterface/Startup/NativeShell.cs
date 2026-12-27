@@ -38,6 +38,8 @@ internal static class NativeShell
         var startPath = StartPathAsync(app).GetAwaiter().GetResult();
 
         BrowserWindow? window = null;
+        // Set while Chromium reports the page hung; a crash is read from the page itself.
+        var pageHung = false;
         var placements = new ConsoleWindowStore(AppPaths.DataRoot, app.Logger);
         var closeGuard = new ConsoleCloseGuard(
             app.Services.GetRequiredService<IDialogService>(),
@@ -45,6 +47,7 @@ internal static class NativeShell
             app.Services.GetRequiredService<IPerformanceService>(),
             app.Services.GetRequiredService<ICloseIntent>(),
             () => AskNativelyAsync(window),
+            () => window is { } w && !pageHung && !w.WebContents.IsCrashed(),
             app.Logger);
         shell.Ready += (_, _) =>
         {
@@ -72,6 +75,8 @@ internal static class NativeShell
             // The ✕, Cmd+Q and the Exit menu all land here: held until the host answers "Close KHost?".
             var opened = window;
             window.Closing += (_, e) => e.Cancel = !closeGuard.OnClosing(opened.Close);
+            window.WebContents.Unresponsive += (_, _) => pageHung = true;
+            window.WebContents.Responsive += (_, _) => pageHung = false;
             RememberPlacement(window, placements);
             if (opening?.Maximise == true) window.Maximize();
 
