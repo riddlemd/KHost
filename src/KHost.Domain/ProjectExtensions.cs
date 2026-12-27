@@ -213,6 +213,11 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IPinnedSingers>(sp => sp.GetRequiredService<PinnedSingers>());
             serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<PinnedSingers>());
 
+            // Skip's per-singer count: in memory, built at start so it hears every song start.
+            serviceCollection.AddSingleton<SingerSkips>();
+            serviceCollection.AddSingleton<ISingerSkips>(sp => sp.GetRequiredService<SingerSkips>());
+            serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<SingerSkips>());
+
             // Beta: mixer help. Built at start so it hears each singer's song load.
             serviceCollection.AddSingleton<ISongToneReader, FfmpegSongToneReader>();
             serviceCollection.AddSingleton(sp => new MixerHelpService(

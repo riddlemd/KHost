@@ -1,15 +1,20 @@
 using Bunit;
+using KHost.Abstractions.Messaging;
+using KHost.Abstractions.Messaging.Messages;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services;
 using KHost.UserInterface.Components.Panels;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
-/// <summary>Skip, left of Play next: the singer up next moves down the queue as the venue sets
-/// (<see cref="Venue.VenueSettings.SkipSingerPlaces"/>), keeping their songs.</summary>
+/// <summary>Skip, left of Play next: the singer up next moves by the venue's step for how many times
+/// they have been skipped since they last sang (<see cref="Venue.VenueSettings.SkipSteps"/>,
+/// through a real <see cref="SingerSkips"/>), keeping their songs.</summary>
 public class NowPlayingPanelSkipTests : BunitContext
 {
     private const string SkipSelector = ".kh-now-playing__skip";
@@ -18,6 +23,7 @@ public class NowPlayingPanelSkipTests : BunitContext
     private readonly ISingerQueueService _queue = Substitute.For<ISingerQueueService>();
     private readonly INextSingerCardService _nextSingerCard = Substitute.For<INextSingerCardService>();
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
+    private readonly IPerformanceService _performances = Substitute.For<IPerformanceService>();
     private readonly FakeTimeProvider _clock = new();
     private readonly Venue _venue = new() { Name = "Venue" };
 
@@ -41,6 +47,10 @@ public class NowPlayingPanelSkipTests : BunitContext
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().Returns(_ => _venue);
 
+        // Nobody has sung tonight unless a test says so.
+        _performances.CountSungSinceAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<DateTime>())
+            .Returns(new Dictionary<Guid, int>());
+
         Services.AddSingleton(venues);
         Services.AddSingleton(_playback);
         Services.AddSingleton(_nextSingerCard);
@@ -48,10 +58,12 @@ public class NowPlayingPanelSkipTests : BunitContext
         Services.AddSingleton(_queue);
         Services.AddSingleton(_flash);
         Services.AddSingleton<TimeProvider>(_clock);
-        Services.AddSingleton(Substitute.For<IPerformanceService>());
+        Services.AddSingleton(_performances);
         Services.AddSingleton(Substitute.For<ITimedLyricsService>());
         Services.AddSingleton(Substitute.For<IBreakMusicService>());
         Services.AddSingleton(Substitute.For<IAdService>());
+        Services.AddSingleton<ISingerSkips>(sp => new SingerSkips(sp.GetRequiredService<IMessageBroker>(), _queue, venues,
+            _performances, sp.GetRequiredService<IShowNightClock>(), sp, NullLogger<SingerSkips>.Instance));
     }
 
     [Fact]
@@ -65,26 +77,27 @@ public class NowPlayingPanelSkipTests : BunitContext
         Assert.NotNull(panel.Find(SkipSelector).QuerySelector(".bi-skip-forward"));
     }
 
+    /// <summary>The default steps: a first skip moves them down one place.</summary>
     [Fact]
-    public void VenueDefault_SkipMovesThemToTheEnd()
+    public void VenueDefault_FirstSkipMovesThemDownOne()
     {
         _queue.Users.Returns([_ann, _bob, _cy, _dee]);
 
         var panel = Render<NowPlayingPanel>();
         panel.Find(SkipSelector).Click();
 
-        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_ann.Id, 3));
-        _flash.Received(1).Show("Ann moved to the end of the queue. Bob is up next.", FlashType.Success);
+        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_ann.Id, 1));
+        _flash.Received(1).Show("Ann moved down 1 place (1st skip). Bob is up next.", FlashType.Success);
     }
 
     [Theory]
-    [InlineData(1, 1, "Ann moved down 1 place. Bob is up next.")]
-    [InlineData(2, 2, "Ann moved down 2 places. Bob is up next.")]
-    // Fewer singers behind than the venue's places: the end is as far as there is.
-    [InlineData(5, 3, "Ann moved down 3 places. Bob is up next.")]
-    public void VenueSetsPlaces_SkipMovesThemThatFarDown(int places, int expectedIndex, string expectedFlash)
+    [InlineData(1, 1, "Ann moved down 1 place (1st skip). Bob is up next.")]
+    [InlineData(2, 2, "Ann moved down 2 places (1st skip). Bob is up next.")]
+    // Fewer singers behind than the step's places: the end is as far as there is.
+    [InlineData(5, 3, "Ann moved down 3 places (1st skip). Bob is up next.")]
+    public void StepOfPlaces_SkipMovesThemThatFarDown(int places, int expectedIndex, string expectedFlash)
     {
-        _venue.Settings.SkipSingerPlaces = places;
+        _venue.Settings.SkipSteps = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.Places, Places = places }] };
         _queue.Users.Returns([_ann, _bob, _cy, _dee]);
 
         var panel = Render<NowPlayingPanel>();
@@ -95,43 +108,59 @@ public class NowPlayingPanelSkipTests : BunitContext
     }
 
     [Fact]
-    public void Title_SaysWhoMovesAndHowFar()
+    public void StepToTheEnd_SaysSo()
     {
-        _venue.Settings.SkipSingerPlaces = 2;
+        _venue.Settings.SkipSteps = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.ToEnd }] };
+        _queue.Users.Returns([_ann, _bob, _cy, _dee]);
+
+        var panel = Render<NowPlayingPanel>();
+        panel.Find(SkipSelector).Click();
+
+        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_ann.Id, 3));
+        _flash.Received(1).Show("Ann moved to the end (1st skip). Bob is up next.", FlashType.Success);
+    }
+
+    [Fact]
+    public void StepRemove_TakesThemOutOfTheQueue()
+    {
+        _venue.Settings.SkipSteps = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.Remove }] };
+        _queue.Users.Returns([_ann, _bob, _cy]);
+
+        var panel = Render<NowPlayingPanel>();
+        panel.Find(SkipSelector).Click();
+
+        panel.WaitForAssertion(() => _queue.Received(1).RemoveUserAsync(_ann.Id));
+        _queue.DidNotReceive().MoveUserToIndexAsync(Arg.Any<Guid>(), Arg.Any<int>());
+        _flash.Received(1).Show("Ann taken out of the queue (1st skip). Bob is up next.", FlashType.Success);
+    }
+
+    [Fact]
+    public void Title_SaysWhoAndTheStepTheirSkipWouldTake()
+    {
+        _venue.Settings.SkipSteps = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.Places, Places = 2 }] };
         _queue.Users.Returns([_ann, _bob, _cy]);
 
         var panel = Render<NowPlayingPanel>();
 
         panel.WaitForAssertion(() =>
-            Assert.Equal("Skip Ann: move them down 2 places", panel.Find(SkipSelector).GetAttribute("title")));
+            Assert.Equal("Skip Ann (1st skip): down 2 places", panel.Find(SkipSelector).GetAttribute("title")));
     }
 
-    [Fact]
-    public void Title_ToTheEnd()
-    {
-        _queue.Users.Returns([_ann, _bob]);
-
-        var panel = Render<NowPlayingPanel>();
-
-        panel.WaitForAssertion(() =>
-            Assert.Equal("Skip Ann: move them to the end of the queue", panel.Find(SkipSelector).GetAttribute("title")));
-    }
-
-    /// <summary>Another venue or host picked, or the venue saved: the title follows the new distance.</summary>
+    /// <summary>Another venue or host picked, or the venue saved: the title follows the new steps.</summary>
     [Fact]
     public async Task Title_FollowsAVenueChange()
     {
         _queue.Users.Returns([_ann, _bob, _cy]);
         var panel = Render<NowPlayingPanel>();
         panel.WaitForAssertion(() =>
-            Assert.Equal("Skip Ann: move them to the end of the queue", panel.Find(SkipSelector).GetAttribute("title")));
+            Assert.Equal("Skip Ann (1st skip): down 1 place", panel.Find(SkipSelector).GetAttribute("title")));
 
-        _venue.Settings.SkipSingerPlaces = 2;
-        await Services.GetRequiredService<KHost.Abstractions.Messaging.IMessageBroker>()
-            .PublishAsync(new KHost.Abstractions.Messaging.Messages.SelectedVenueChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+        _venue.Settings.SkipSteps = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.ToEnd }] };
+        await Services.GetRequiredService<IMessageBroker>()
+            .PublishAsync(new SelectedVenueChanged()).WaitAsync(TimeSpan.FromSeconds(5));
 
         panel.WaitForAssertion(() =>
-            Assert.Equal("Skip Ann: move them down 2 places", panel.Find(SkipSelector).GetAttribute("title")), TimeSpan.FromSeconds(5));
+            Assert.Equal("Skip Ann (1st skip): to the end", panel.Find(SkipSelector).GetAttribute("title")), TimeSpan.FromSeconds(5));
     }
 
     /// <summary>The card stays up and follows the queue to whoever is next now (the card service hears
@@ -185,25 +214,31 @@ public class NowPlayingPanelSkipTests : BunitContext
         var panel = Render<NowPlayingPanel>();
         panel.Find(SkipSelector).Click();
         panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(Arg.Any<Guid>(), Arg.Any<int>()));
-        _queue.Users.Returns([_bob, _cy, _ann]);
+        _queue.Users.Returns([_bob, _ann, _cy]);
         _clock.Advance(TimeSpan.FromMilliseconds(300));
         panel.Find(SkipSelector).Click();
 
         _queue.Received(1).MoveUserToIndexAsync(Arg.Any<Guid>(), Arg.Any<int>());
     }
 
+    /// <summary>Ann skipped twice without singing: her second skip takes the second step.</summary>
     [Fact]
-    public void TwoDeliberatePresses_SkipTwoSingers()
+    public void SameSingerSkippedAgain_TakesTheNextStep()
     {
-        _queue.Users.Returns([_ann, _bob, _cy]);
+        _queue.Users.Returns([_ann, _bob, _cy, _dee]);
+        // Bob has sung tonight; Cy hasn't.
+        _performances.CountSungSinceAsync(Arg.Any<IEnumerable<Guid>>(), Arg.Any<DateTime>())
+            .Returns(new Dictionary<Guid, int> { [_bob.Id] = 1 });
 
         var panel = Render<NowPlayingPanel>();
         panel.Find(SkipSelector).Click();
-        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_ann.Id, 2));
-        _queue.Users.Returns([_bob, _cy, _ann]);
+        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_ann.Id, 1));
+
+        // The host puts Ann back on top and skips her again.
         _clock.Advance(TimeSpan.FromSeconds(1));
         panel.Find(SkipSelector).Click();
 
-        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_bob.Id, 2));
+        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_ann.Id, 2));
+        _flash.Received(1).Show("Ann moved behind Cy (2nd skip). Bob is up next.", FlashType.Success);
     }
 }

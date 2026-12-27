@@ -134,4 +134,27 @@ public sealed class NightLogRecordingTests : IDisposable
         Assert.Equal(2, paired.Places);
         Assert.Equal(500, paired.AmountInCents);
     }
+
+    /// <summary>Skip writes one "Skipped" line saying what it did, not a plain move as well.</summary>
+    [Fact]
+    public async Task ASkip_IsRecordedAsASkip_NotAsAMoveDown()
+    {
+        var ann = await JoinAsync("Ann");
+        await JoinAsync("Ben");
+        await JoinAsync("Cy");
+        var services = new ServiceCollection().AddSingleton<KHost.Domain.Services.NightLog.INightLog>(_log).BuildServiceProvider();
+        var venues = Substitute.For<IVenuesService>();
+        venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Room" });
+        using var skips = new SingerSkips(_broker, _queue, venues, _performanceService, Substitute.For<IShowNightClock>(),
+            services, NullLogger<SingerSkips>.Instance);
+
+        await skips.SkipTopSingerAsync();
+
+        var skipped = _log.Events[^1];
+        Assert.Equal(NightEventKind.SingerSkipped, skipped.Kind);
+        Assert.Equal(ann, skipped.SingerId);
+        Assert.Equal(1, skipped.Places);
+        Assert.Equal("moved down 1 place", skipped.Note);
+        Assert.DoesNotContain(NightEventKind.SingerMovedDown, Kinds);
+    }
 }

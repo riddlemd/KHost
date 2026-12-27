@@ -17,7 +17,7 @@ internal sealed class RecordingNightLog : INightLog
 
     public void Record(NightEvent nightEvent)
     {
-        if (_scope.Value is { } frame && nightEvent.Kind is NightEventKind.SingerLeft or NightEventKind.SingerMovedUp)
+        if (_scope.Value is { } frame && nightEvent.Kind is NightEventKind.SingerLeft or NightEventKind.SingerMovedUp or NightEventKind.SingerMovedDown)
         {
             if (frame.RecordAs is not { } kind) return;
             nightEvent.Kind = kind;

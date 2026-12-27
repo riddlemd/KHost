@@ -211,6 +211,7 @@ internal class DefaultContext : DbContext
                 settings.OwnsOne(s => s.QueueRotation);
                 settings.OwnsOne(s => s.ScreenLayout, layout => layout.OwnsMany(l => l.Items));
                 settings.OwnsOne(s => s.LyricWordReplacements, list => list.OwnsMany(l => l.Words));
+                settings.OwnsOne(s => s.SkipSteps, list => list.OwnsMany(l => l.Steps));
             });
 
             entity.HasIndex(e => e.Name)

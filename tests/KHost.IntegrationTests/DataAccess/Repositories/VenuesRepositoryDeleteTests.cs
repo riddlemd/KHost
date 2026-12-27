@@ -37,6 +37,10 @@ public class VenuesRepositoryDeleteTests : IDisposable
                 {
                     Words = [new() { Word = "damn", Replacement = "darn" }],
                 },
+                SkipSteps = new SkipSteps
+                {
+                    Steps = [new() { Kind = SkipStepKind.Places, Places = 2 }, new() { Kind = SkipStepKind.Remove }],
+                },
             },
         });
 

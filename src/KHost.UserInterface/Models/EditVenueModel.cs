@@ -16,8 +16,8 @@ public class EditVenueModel : IValidatableObject
     /// <summary>The idle-singer waits a host picks from, in minutes; 0 is Off.</summary>
     public static readonly int[] IdleSingerMinutesOptions = [0, 1, 5, 10, 15, 20, 25, 30];
 
-    /// <summary>How far Skip moves the singer up next, in places; 0 is to the end.</summary>
-    public static readonly int[] SkipPlacesOptions = [0, 1, 2, 3, 5];
+    /// <summary>The places a "Down N places" skip step can move a singer.</summary>
+    public static readonly int[] SkipStepPlacesOptions = [1, 2, 3, 4, 5];
 
     // The screen's own default look: today's opacity, and the singer/song color with nothing
     // chosen, which is the same one color as the band's own text.
@@ -75,7 +75,9 @@ public class EditVenueModel : IValidatableObject
     public int RemoveIdleSingersAfterMinutes { get; set; }
     public bool ShowIdleSingerCountdown { get; set; } = true;
 
-    public int SkipSingerPlaces { get; set; }
+    /// <summary>What Skip does on a singer's 1st, 2nd, … skip since they last sang; the last step
+    /// repeats. Copies of the venue's steps (or the default three), never fewer than one.</summary>
+    public List<SkipStep> SkipSteps { get; set; } = SkipStepsDefault();
 
     /// <summary>Off for a venue never asked, which is why the setting needed no backfill.</summary>
     public bool AllowAliases { get; set; }
@@ -259,7 +261,8 @@ public class EditVenueModel : IValidatableObject
                 ? settings.RemoveIdleSingersAfterMinutes
                 : 0,
             ShowIdleSingerCountdown = settings.ShowIdleSingerCountdown,
-            SkipSingerPlaces = SkipPlacesOptions.Contains(settings.SkipSingerPlaces) ? settings.SkipSingerPlaces : 0,
+            // Copies, so Cancel discards edits to the steps along with the rest of the model.
+            SkipSteps = [.. SkipStepRules.StepsOrDefault(settings.SkipSteps).Select(Tidy)],
             AllowAliases = settings.AllowAliases,
             ShowQueueToGuests = settings.ShowQueueToGuests,
             // Clone so Cancel discards rotation edits along with the rest of the model.
@@ -374,7 +377,8 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.RemoteSongLimit = RemoteSongLimit;
         venue.Settings.RemoveIdleSingersAfterMinutes = RemoveIdleSingersAfterMinutes;
         venue.Settings.ShowIdleSingerCountdown = ShowIdleSingerCountdown;
-        venue.Settings.SkipSingerPlaces = SkipSingerPlaces;
+        // Never saved empty: a list with no steps is read as the default anyway.
+        venue.Settings.SkipSteps = new Abstractions.Models.SkipSteps { Steps = SkipSteps.Count > 0 ? [.. SkipSteps.Select(Tidy)] : SkipStepsDefault() };
         venue.Settings.AllowAliases = AllowAliases;
         venue.Settings.ShowQueueToGuests = ShowQueueToGuests;
         venue.Settings.QueueRotation = QueueRotation;
@@ -464,6 +468,15 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.ScreenLayout = Layout.Copy();
         ScreenLayouts.WriteLegacy(venue.Settings, Layout);
     }
+
+    private static List<SkipStep> SkipStepsDefault() => SkipStepRules.Default().Steps;
+
+    // A copy with places kept to the choices offered, so a hand-edited value never opens blank.
+    private static SkipStep Tidy(SkipStep step) => new()
+    {
+        Kind = Enum.IsDefined(step.Kind) ? step.Kind : SkipStepKind.ToEnd,
+        Places = Math.Clamp(step.Places, 1, 5),
+    };
 
     /// <summary>The venue setting <paramref name="field"/> writes, or null for a field that is not one.</summary>
     public static string? SettingsKeyOf(string field) => SettingsKeys.GetValueOrDefault(field);

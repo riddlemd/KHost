@@ -29,9 +29,10 @@ public class EditVenueModelTests
 
         foreach (var property in typeof(Venue.VenueSettings).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            // QueueRotation and ScreenLayout are copied, so each gets its own check below rather
-            // than a reference comparison here.
-            if (property.Name is nameof(Venue.VenueSettings.QueueRotation) or nameof(Venue.VenueSettings.ScreenLayout))
+            // QueueRotation, ScreenLayout and SkipSteps are copied, so each gets its own check below
+            // rather than a reference comparison here.
+            if (property.Name is nameof(Venue.VenueSettings.QueueRotation) or nameof(Venue.VenueSettings.ScreenLayout)
+                or nameof(Venue.VenueSettings.SkipSteps))
                 continue;
 
             var expected = property.GetValue(source.Settings);
@@ -42,6 +43,7 @@ public class EditVenueModelTests
         }
 
         Assert.Equal(source.Settings.QueueRotation!.StrategyId, target.Settings.QueueRotation!.StrategyId);
+        Assert.Equal(source.Settings.SkipSteps!.Steps.Select(s => (s.Kind, s.Places)), target.Settings.SkipSteps!.Steps.Select(s => (s.Kind, s.Places)));
         Assert.True(source.Settings.ScreenLayout!.SameAs(target.Settings.ScreenLayout!), "ScreenLayout did not round-trip");
         Assert.True(source.Settings.ScreenLayout!.SameMarginsAs(target.Settings.ScreenLayout!), "the edge margins did not round-trip");
     }
@@ -60,18 +62,56 @@ public class EditVenueModelTests
         Assert.Equal(0, model.RemoveIdleSingersAfterMinutes);
     }
 
-    /// <summary>A skip distance that is no choice (hand-edited) opens as To the end, the default,
-    /// so the select never opens blank.</summary>
-    [Theory]
-    [InlineData(4)]
-    [InlineData(-2)]
-    public void From_ASkipDistanceThatIsNoChoice_OpensAsToTheEnd(int saved)
+    /// <summary>A venue that never saved steps, or saved none, opens on the default three.</summary>
+    [Fact]
+    public void From_NoSkipSteps_OpensOnTheDefaultThree()
     {
-        var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { SkipSingerPlaces = saved } };
+        var never = EditVenueModel.From(new Venue { Name = "Room" });
+        var empty = EditVenueModel.From(new Venue { Name = "Room", Settings = new Venue.VenueSettings { SkipSteps = new SkipSteps() } });
+
+        foreach (var model in new[] { never, empty })
+            Assert.Equal([SkipStepKind.Places, SkipStepKind.BehindFirstWhoHasNotSung, SkipStepKind.ToEnd], model.SkipSteps.Select(s => s.Kind));
+    }
+
+    /// <summary>Today's single Skip setting is replaced for every venue: whatever it said, the venue
+    /// opens on the new default steps.</summary>
+    [Fact]
+    public void From_TheOldSkipSetting_IsNotRead()
+    {
+        var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { SkipSingerPlaces = 3 } };
+
+        Assert.Equal((SkipStepKind.Places, 1), (EditVenueModel.From(venue).SkipSteps[0].Kind, EditVenueModel.From(venue).SkipSteps[0].Places));
+    }
+
+    /// <summary>Hand-edited places outside 1–5 open as the nearest choice, so no select opens blank.</summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(9, 5)]
+    public void From_PlacesOutOfRange_OpenAsTheNearestChoice(int saved, int expected)
+    {
+        var venue = new Venue
+        {
+            Name = "Room",
+            Settings = new Venue.VenueSettings { SkipSteps = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.Places, Places = saved }] } },
+        };
+
+        Assert.Equal(expected, EditVenueModel.From(venue).SkipSteps.Single().Places);
+    }
+
+    /// <summary>Edits in an open dialog never reach the saved venue until Save, and Save copies.</summary>
+    [Fact]
+    public void SkipSteps_AreCopied_BothWays()
+    {
+        var saved = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.Remove }] };
+        var venue = new Venue { Name = "Room", Settings = new Venue.VenueSettings { SkipSteps = saved } };
 
         var model = EditVenueModel.From(venue);
+        model.SkipSteps[0].Kind = SkipStepKind.ToEnd;
+        Assert.Equal(SkipStepKind.Remove, saved.Steps[0].Kind);
 
-        Assert.Equal(0, model.SkipSingerPlaces);
+        model.ApplyTo(venue);
+        model.SkipSteps[0].Kind = SkipStepKind.Places;
+        Assert.Equal(SkipStepKind.ToEnd, venue.Settings.SkipSteps!.Steps.Single().Kind);
     }
 
     /// <summary>A hand-edited rounding naming no choice opens as Off, as App Settings read it, so the
@@ -436,7 +476,7 @@ public class EditVenueModelTests
         RefuseSongQueuedForAnotherSinger = true,
         RemoteSongLimit = 3,
         RemoveIdleSingersAfterMinutes = 15,
-        SkipSingerPlaces = 3,
+        SkipSteps = new SkipSteps { Steps = [new SkipStep { Kind = SkipStepKind.Places, Places = 3 }, new SkipStep { Kind = SkipStepKind.Remove }] },
         QueueRotation = new QueueRotationConfig { StrategyId = "weighted-fair" },
         BrandingImageMediaId = Guid.NewGuid(),
         VenueLogoMediaId = Guid.NewGuid(),
