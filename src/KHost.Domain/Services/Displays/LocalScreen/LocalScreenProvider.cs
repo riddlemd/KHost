@@ -64,7 +64,7 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         // would hold the key this launch overwrites, retry a refused registration all night, and be
         // out of reach of CloseSpawnedScreens.
         if (_processes.TryRemove(screenId, out var earlier))
-            Close([(screenId, earlier)]);
+            Close([(screenId, earlier)], []);
 
         _logger.LogInformation("Launching local screen '{ScreenId}' via {ExePath}", screenId, exePath);
 
@@ -93,7 +93,7 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
     }
 
     /// <summary>Closes the screens this provider started: asked by name to close their windows, then
-    /// killed if still running.</summary>
+    /// killed if still running. A screen an earlier KHost started that registered here is asked too.</summary>
     /// <remarks>Asked by name, never by a broadcast, which would also reach screens running on other
     /// machines.</remarks>
     public void CloseSpawnedScreens()
@@ -107,7 +107,7 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
                 screens.Add((screenId, process));
         }
 
-        Close(screens);
+        Close(screens, AdoptedScreens([.. screens.Select(s => s.ScreenId)]));
     }
 
     public void Dispose() => CloseSpawnedScreens();
@@ -167,15 +167,18 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
     /// about 300 MB behind every time (#23). Nothing here may hold the host up (it runs as KHost quits,
     /// and on a relaunch): the asks get <see cref="AskTimeout"/>, the screens that were asked share one
     /// <see cref="QuitGrace"/>, and whatever is still running then is killed as before.</remarks>
-    private void Close(IReadOnlyList<(string ScreenId, Process Process)> screens)
+    private void Close(IReadOnlyList<(string ScreenId, Process Process)> screens, IReadOnlyList<string> adopted)
     {
         try
         {
             var running = screens.Where(s => !HasExited(s.Process)).ToList();
             foreach (var (screenId, _) in running)
                 _logger.LogInformation("Closing local screen '{ScreenId}'", screenId);
+            foreach (var screenId in adopted)
+                _logger.LogInformation("Closing local screen '{ScreenId}', started by an earlier KHost", screenId);
 
-            var asked = AskToClose([.. running.Select(s => s.ScreenId)]);
+            // One ask for both, so the adopted add nothing to the time the host is held.
+            var asked = AskToClose([.. running.Select(s => s.ScreenId), .. adopted]);
 
             var grace = Stopwatch.StartNew();
             foreach (var (_, process) in running.Where(s => asked.Contains(s.ScreenId)))
@@ -204,6 +207,40 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
                 _keyStore.Revoke(screenId);
                 process.Dispose();
             }
+
+            // With no process to kill, a revoked key is what keeps one that ignored the ask from
+            // registering again.
+            foreach (var screenId in adopted)
+                _keyStore.Revoke(screenId);
+        }
+    }
+
+    /// <summary>Screens registered here that this provider did not start: left by a KHost that went
+    /// without closing them (a crash, a force quit), they kept their key and reconnected.</summary>
+    /// <remarks>Waits at most <see cref="AskTimeout"/>; a server that cannot say gives none.</remarks>
+    private IReadOnlyList<string> AdoptedScreens(IReadOnlyCollection<string> started)
+    {
+        if (_screens is not { } server)
+            return [];
+
+        try
+        {
+            var read = Task.Run(async () =>
+            {
+                var ids = new List<string>();
+                if (server.GetConnectedScreensAsync() is { } connected)
+                    await foreach (var connection in connected)
+                        ids.Add(connection.ScreenId);
+                return ids;
+            });
+            if (!read.Wait(AskTimeout))
+                return [];
+            return [.. read.Result.Where(id => !started.Contains(id)).Distinct()];
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not list the connected local screens");
+            return [];
         }
     }
 
