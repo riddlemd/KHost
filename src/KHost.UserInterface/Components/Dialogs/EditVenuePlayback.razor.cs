@@ -8,11 +8,48 @@ namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "Playback", "Lyrics" and "Word filter" sections (Songs &amp; music
 /// area): how a song stops, its backing level, and its words on this room's screen.</summary>
-public partial class EditVenuePlayback
+public partial class EditVenuePlayback : IDisposable
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
 
     [CascadingParameter] public EditContext? EditContext { get; set; }
+
+    // Starts folded with every dialog: the component is built anew each time Edit Venue opens.
+    private bool _wordsOpen;
+    private EditContext? _watched;
+
+    private string WordCountText => Model.LyricWordReplacements.Count switch
+    {
+        0 => "none",
+        1 => "1 word",
+        var n => $"{n} words",
+    };
+
+    private void ToggleWords() => _wordsOpen = !_wordsOpen;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_watched, EditContext)) return;
+
+        if (_watched is not null) _watched.OnValidationStateChanged -= OpenOnWordError;
+        _watched = EditContext;
+        if (_watched is not null) _watched.OnValidationStateChanged += OpenOnWordError;
+    }
+
+    // A refused row must be in sight to be fixed, so a save it blocks unfolds the list.
+    private void OpenOnWordError(object? sender, ValidationStateChangedEventArgs e)
+    {
+        if (_wordsOpen || _watched is null) return;
+        if (!_watched.GetValidationMessages(new FieldIdentifier(Model, nameof(EditVenueModel.LyricWordReplacements))).Any()) return;
+
+        _wordsOpen = true;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        if (_watched is not null) _watched.OnValidationStateChanged -= OpenOnWordError;
+    }
 
     private void SetStopFade(double seconds)
     {
