@@ -151,6 +151,17 @@ public class DialogService : IDialogService
         return Task.CompletedTask;
     }
 
+    public bool HasConsole => ShowRequested is not null;
+
+    public Task ShowCloseKHostAsync(int singerCount, int songCount, Func<Task> onCloseKHost, Func<Task> onRestart, Action? onCancel = null)
+    {
+        var request = new CloseKHostDialog.DialogRequest(singerCount, songCount, onCloseKHost, onRestart, onCancel);
+        _logger.LogDebug("Dialog requested: {DialogType}", nameof(CloseKHostDialog));
+        Show(request, onCancel);
+
+        return Task.CompletedTask;
+    }
+
     public Task ShowUnsavedChangesAsync(
         Func<Task> onSave,
         Func<Task> onDiscard,

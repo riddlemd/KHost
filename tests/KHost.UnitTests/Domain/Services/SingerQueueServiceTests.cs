@@ -384,151 +384,70 @@ public class SingerQueueServiceTests : IDisposable
         Assert.Equal(b.Id, _service.Users[1].Id);
     }
 
-    [Fact]
-    public async Task ClearAsync_ClearsQueueAndDelegatesPerformanceDelete_WhenVenueSettingIsTrue()
+    // Close in "Close KHost?" clears the queue and its waiting songs, whatever the venue once said.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ClearAsync_ClearsTheQueueAndItsSongs_WhateverTheVenueSaid(bool venueSaidClear)
     {
-        _venuesService.ReadSelectedVenueAsync()
-            .Returns(new Venue { Name = "Test", Settings = new Venue.VenueSettings { ClearQueueOnClose = true } });
-
+        _venuesService.ReadSelectedVenueAsync().Returns(new Venue
+        {
+            Name = "Test",
+            Settings = new Venue.VenueSettings { ClearQueueOnClose = venueSaidClear, ClearQueuedSongsOnClose = venueSaidClear },
+        });
         await EnqueueAsync("Alice");
         await EnqueueAsync("Bob");
 
         await _service.ClearAsync();
+        // ClearAsync announces nothing (KHost is on its way down); a refresh reads the queue it left.
+        await _service.RefreshAsync();
 
+        Assert.Empty(_service.Users);
         Assert.Null(_service.SelectedUserId);
         await _performanceService.Received(1).DeleteAllQueuedAsync();
     }
 
     [Fact]
-    public async Task ClearAsync_DoesNothing_WhenVenueSettingIsFalse()
+    public async Task ClearAsync_WithNoVenueSelected_StillClears()
     {
-        _venuesService.ReadSelectedVenueAsync()
-            .Returns(new Venue { Name = "Test", Settings = new Venue.VenueSettings { ClearQueueOnClose = false } });
-
+        _venuesService.ReadSelectedVenueAsync().Returns((Venue?)null);
         await EnqueueAsync("Alice");
 
         await _service.ClearAsync();
+        // ClearAsync announces nothing (KHost is on its way down); a refresh reads the queue it left.
+        await _service.RefreshAsync();
 
-        Assert.Single(_service.Users);
-        await _performanceService.DidNotReceive().DeleteAllQueuedAsync();
+        Assert.Empty(_service.Users);
+        await _performanceService.Received(1).DeleteAllQueuedAsync();
     }
 
-    private void VenueClosesWith(bool clearQueue, bool? clearSongs = null, bool removeUnsung = false)
-        => _venuesService.ReadSelectedVenueAsync().Returns(new Venue
+    // The singers themselves stay: only the queue and its songs go, never the people.
+    [Fact]
+    public async Task ClearAsync_RemovesNoSinger()
+    {
+        _venuesService.ReadSelectedVenueAsync().Returns(new Venue
         {
             Name = "Test",
-            Settings = new Venue.VenueSettings
-            {
-                ClearQueueOnClose = clearQueue,
-                ClearQueuedSongsOnClose = clearSongs,
-                RemoveUnsungSingersOnClose = removeUnsung,
-            },
+            Settings = new Venue.VenueSettings { RemoveUnsungSingersOnClose = true },
         });
-
-    // The point of the split: tonight's sign-ups keep their songs for next time without the order.
-    [Fact]
-    public async Task ClearAsync_QueueClearedButSongsKept_LeavesTheSongs()
-    {
-        VenueClosesWith(clearQueue: true, clearSongs: false);
         await EnqueueAsync("Alice");
-
-        await _service.ClearAsync();
-
-        Assert.Null(_service.SelectedUserId);
-        await _performanceService.DidNotReceive().DeleteAllQueuedAsync();
-    }
-
-    [Fact]
-    public async Task ClearAsync_QueueKeptButSongsCleared_ClearsOnlyTheSongs()
-    {
-        VenueClosesWith(clearQueue: false, clearSongs: true);
-        await EnqueueAsync("Alice");
-
-        await _service.ClearAsync();
-
-        Assert.Single(_service.Users);
-        await _performanceService.Received(1).DeleteAllQueuedAsync();
-    }
-
-    [Fact]
-    public async Task ClearAsync_RemovingUnsungSingersIsOff_RemovesNobody()
-    {
-        VenueClosesWith(clearQueue: true);
 
         await _service.ClearAsync();
 
         await _usersRepository.DidNotReceive().DeleteUnsungAsync(Arg.Any<IReadOnlyCollection<Guid>>());
     }
 
-    // Afterwards, or a singer whose only songs were cleared tonight would still count as having some.
     [Fact]
-    public async Task ClearAsync_RemovingUnsungSingers_RunsAfterTheSongsAreCleared()
-    {
-        VenueClosesWith(clearQueue: true, clearSongs: true, removeUnsung: true);
-
-        await _service.ClearAsync();
-
-        Received.InOrder(() =>
-        {
-            _performanceService.DeleteAllQueuedAsync();
-            _usersRepository.DeleteUnsungAsync(Arg.Any<IReadOnlyCollection<Guid>>());
-        });
-    }
-
-    // A kept queue holding the id of a deleted singer would resolve to nobody.
-    [Fact]
-    public async Task ClearAsync_QueueKept_SparesTheSingersStillInIt()
-    {
-        VenueClosesWith(clearQueue: false, clearSongs: true, removeUnsung: true);
-        await EnqueueAsync("Alice");
-        var alice = _service.Users.Single().Id;
-
-        await _service.ClearAsync();
-
-        await _usersRepository.Received(1).DeleteUnsungAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(keep => keep.SequenceEqual(new[] { alice })));
-    }
-
-    [Fact]
-    public async Task ClearAsync_QueueCleared_SparesNobodyForBeingQueued()
-    {
-        VenueClosesWith(clearQueue: true, clearSongs: true, removeUnsung: true);
-        await EnqueueAsync("Alice");
-
-        await _service.ClearAsync();
-
-        await _usersRepository.Received(1).DeleteUnsungAsync(
-            Arg.Is<IReadOnlyCollection<Guid>>(keep => keep.Count == 0));
-    }
-
-    // A kept queue and a shutdown that never reached the clear otherwise leave the same log.
-    [Fact]
-    public async Task ClearAsync_NoVenueSelected_SaysTheQueueWasKept()
+    public async Task ClearAsync_SaysWhatItCleared()
     {
         var log = new RecordingLogger();
         var service = new SingerQueueService(log, _cacheService, _performanceService, _usersRepository, _performancesRepository,
             _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, Substitute.For<IShowNightClock>(), _broker);
-        _venuesService.ReadSelectedVenueAsync().Returns((Venue?)null);
 
         await service.ClearAsync();
 
-        Assert.Contains("Singer queue kept on close: no venue is selected", log.Messages);
-        await _performanceService.DidNotReceive().DeleteAllQueuedAsync();
-    }
-
-    [Fact]
-    public async Task ClearAsync_VenueKeepsItsQueue_SaysSo()
-    {
-        var log = new RecordingLogger();
-        var service = new SingerQueueService(log, _cacheService, _performanceService, _usersRepository, _performancesRepository,
-            _venuesService, Substitute.For<IAnalyticsService>(), _rotationFactory, Substitute.For<IShowNightClock>(), _broker);
-        _venuesService.ReadSelectedVenueAsync()
-            .Returns(new Venue { Name = "Test", Settings = new Venue.VenueSettings { ClearQueueOnClose = false } });
-
-        await service.ClearAsync();
-
-        Assert.Contains("Singer queue kept on close: venue Test keeps its queue", log.Messages);
-        await _performanceService.DidNotReceive().DeleteAllQueuedAsync();
+        Assert.Contains("Singer queue cleared on close", log.Messages);
+        Assert.Contains("Queued songs cleared on close", log.Messages);
     }
 
     [Fact]

@@ -44,7 +44,6 @@ public partial class WizardStep2VenueSetup
                 Enabled = true,
                 Settings = new()
                 {
-                    ClearQueueOnClose = _model.ClearQueueOnClose,
                     VisualisationPlaylistId = Backgrounds.PlaylistId(),
                     BrandingImageMediaId = PlaceholderImageId,
                     BrandingImageScaling = PlaceholderImageId is null ? null : PlaceholderImageScaling,

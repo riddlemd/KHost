@@ -445,71 +445,26 @@ public class SingerQueueService : ISingerQueueService, IHostSelectedSinger, IDis
 
     public async Task ClearAsync()
     {
-        var venue = await _venuesService.ReadSelectedVenueAsync();
-
-        // Said either way: a kept queue and a shutdown that never got here otherwise read the same.
-        if (venue is null)
+        await _lock.WaitAsync();
+        try
         {
-            _logger.LogInformation("Singer queue kept on close: no venue is selected");
-            return;
+            _userIds.Clear();
+
+            SelectedUserId = null;
+
+            await SaveAsync();
+        }
+        finally
+        {
+            _lock.Release();
         }
 
-        var settings = venue.Settings;
+        _logger.LogInformation("Singer queue cleared on close");
+        _nightLog?.Record(new NightEvent { Kind = NightEventKind.QueueCleared, Note = "KHost closing" });
 
-        if (settings.ClearQueueOnClose)
-        {
-            await _lock.WaitAsync();
-            try
-            {
-                _userIds.Clear();
-
-                SelectedUserId = null;
-
-                await SaveAsync();
-            }
-            finally
-            {
-                _lock.Release();
-            }
-
-            _logger.LogInformation("Singer queue cleared on close");
-            _nightLog?.Record(new NightEvent { Kind = NightEventKind.QueueCleared, Note = "KHost closing" });
-        }
-        else
-        {
-            _logger.LogInformation("Singer queue kept on close: venue {VenueName} keeps its queue", venue.Name);
-        }
-
-        // Null on a venue saved before the two were split, when the queue setting decided both.
-        if (settings.ClearQueuedSongsOnClose ?? settings.ClearQueueOnClose)
-        {
-            await _performanceService.DeleteAllQueuedAsync();
-            _logger.LogInformation("Queued songs cleared on close");
-        }
-        else
-        {
-            _logger.LogInformation("Queued songs kept on close: venue {VenueName} keeps them", venue.Name);
-        }
-
-        // After the songs: a singer whose only songs were just cleared never sang. A singer the
-        // kept queue still lists is spared, or the queue would hold an id that resolves to nobody.
-        if (settings.RemoveUnsungSingersOnClose)
-        {
-            List<Guid> queued;
-
-            await _lock.WaitAsync();
-            try
-            {
-                queued = [.. _userIds];
-            }
-            finally
-            {
-                _lock.Release();
-            }
-
-            var removed = await _usersRepository.DeleteUnsungAsync(queued);
-            _logger.LogInformation("Removed {Count} singer(s) who never sang", removed);
-        }
+        // Songs already sung are kept: they are the night's history, not the queue.
+        await _performanceService.DeleteAllQueuedAsync();
+        _logger.LogInformation("Queued songs cleared on close");
     }
 
     public async Task InitializeAsync()

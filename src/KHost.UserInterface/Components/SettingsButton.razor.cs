@@ -3,6 +3,7 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
+using KHost.Domain.Services;
 using KHost.Domain.Services.Hosts;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -38,6 +39,7 @@ public partial class SettingsButton : IAsyncDisposable
     [Inject] private ILogger<SettingsButton> Logger { get; set; } = default!;
     [Inject] private IConfiguration Configuration { get; set; } = default!;
     [Inject] private IHostApplicationLifetime Lifetime { get; set; } = default!;
+    [Inject] private ICloseIntent CloseIntent { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
 
@@ -239,8 +241,13 @@ public partial class SettingsButton : IAsyncDisposable
         CloseMenu();
 
         await DialogService.ShowConfirmationAsync(
-            "KHost will stop and close the screens it opened.",
-            onConfirm: StopHostAsync,
+            "KHost will stop and close the screens it opened. The singers and their queued songs are cleared.",
+            onConfirm: () =>
+            {
+                // The headless Exit is a Close: it clears the queue, as the window's Close does.
+                CloseIntent.Choose(CloseChoice.Close);
+                return StopHostAsync();
+            },
             title: "Exit KHost",
             confirmText: "Exit");
     }

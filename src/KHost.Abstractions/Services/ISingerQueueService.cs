@@ -70,9 +70,9 @@ public interface ISingerQueueService
     /// <summary>Re-reads every singer's details and announces, for after a singer was edited.</summary>
     Task RefreshAsync();
 
-    /// <summary>What the venue asks for on close: empties the queue, deletes queued songs, and
-    /// deletes singers who never sang, each only when the venue's setting says so.</summary>
-    /// <remarks>Announces nothing.</remarks>
+    /// <summary>What Close does when the host closes KHost: empties the queue and deletes the songs
+    /// still waiting to be sung. Songs already sung, and the singers themselves, are kept.</summary>
+    /// <remarks>Announces nothing. Restarting KHost keeps the queue and does not call this.</remarks>
     Task ClearAsync();
 
     /// <summary>Pins the first singer in place while they sing. Playback calls it on load.</summary>

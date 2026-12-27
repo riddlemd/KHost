@@ -1,0 +1,23 @@
+@using KHost.UserInterface.Models
+
+<Dialog IsOpen="IsOpen" Class="kh-close-khost-dialog" OnClose="CancelAsync">
+    <Header>
+        <Icon Name="exclamation-triangle-fill" /> Close KHost?
+    </Header>
+    <Body>
+        <div class="kh-close-khost-dialog__message">
+            KHost will stop and close the screens it opened.
+            <div class="kh-close-khost-dialog__queue">@QueueLine(SingerCount, SongCount)</div>
+        </div>
+        <div class="kh-close-khost-dialog__choices">
+            <div><strong>Close</strong> clears the singers and their queued songs.</div>
+            <div><strong>Restart</strong> doesn't clear singers: KHost opens again with everyone still in the queue.</div>
+        </div>
+    </Body>
+    <Footer>
+        @* Focused on open (focusFirstInput takes [autofocus]): Enter keeps KHost open. *@
+        <button class="kh-close-khost-dialog__cancel-btn kh-button kh-button--primary" autofocus @onclick="CancelAsync">Cancel</button>
+        <button class="kh-close-khost-dialog__restart-btn kh-button kh-button--secondary" @onclick="RestartAsync">Restart</button>
+        <button class="kh-close-khost-dialog__close-btn kh-button kh-button--danger" @onclick="CloseAsync">Close</button>
+    </Footer>
+</Dialog>

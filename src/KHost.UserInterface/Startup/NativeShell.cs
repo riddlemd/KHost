@@ -1,4 +1,6 @@
+using KHost.Abstractions.Services;
 using KHost.Common.Storage;
+using KHost.Domain.Services;
 using KHost.UserInterface.Components;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components.Web;
@@ -37,6 +39,13 @@ internal static class NativeShell
 
         BrowserWindow? window = null;
         var placements = new ConsoleWindowStore(AppPaths.DataRoot, app.Logger);
+        var closeGuard = new ConsoleCloseGuard(
+            app.Services.GetRequiredService<IDialogService>(),
+            app.Services.GetRequiredService<ISingerQueueService>(),
+            app.Services.GetRequiredService<IPerformanceService>(),
+            app.Services.GetRequiredService<ICloseIntent>(),
+            () => AskNativelyAsync(window),
+            app.Logger);
         shell.Ready += (_, _) =>
         {
             AppMenu.Apply(AppIcon.CurrentPlatform);
@@ -60,6 +69,9 @@ internal static class NativeShell
             });
 
             window.PageTitleUpdated += KeepAppTitle;
+            // The ✕, Cmd+Q and the Exit menu all land here: held until the host answers "Close KHost?".
+            var opened = window;
+            window.Closing += (_, e) => e.Cancel = !closeGuard.OnClosing(opened.Close);
             RememberPlacement(window, placements);
             if (opening?.Maximise == true) window.Maximize();
 
@@ -81,6 +93,9 @@ internal static class NativeShell
         // The host can stop on its own (a restart after an update); the window goes with it.
         app.Lifetime.ApplicationStopping.Register(() =>
         {
+            // A stop the host started itself asks nobody, and keeps the queue.
+            closeGuard.Approve();
+
             // Closing the window stops Chromium first and the host after; then there is nothing left to quit.
             try { shell.Quit(); }
             catch (InvalidOperationException) { }
@@ -96,6 +111,32 @@ internal static class NativeShell
         app.StopAsync().GetAwaiter().GetResult();
         Log.CloseAndFlush();
         return exitCode;
+    }
+
+    /// <summary>"Close KHost?" in the system's own box, for when the console page cannot ask.</summary>
+    /// <remarks>The same three answers as the console's dialog; Cancel, Esc and the box's own close
+    /// keep KHost open.</remarks>
+    private static async Task<CloseChoice> AskNativelyAsync(BrowserWindow? window)
+    {
+        var result = await Dialog.ShowMessageBoxAsync(window, new MessageBoxOptions
+        {
+            Type = MessageBoxType.Warning,
+            Title = "KHost",
+            Message = "Close KHost?",
+            Detail = "Close clears the singers and their queued songs. Restart doesn't clear singers: "
+                     + "KHost opens again with everyone still in the queue.",
+            Buttons = ["Cancel", "Restart", "Close"],
+            DefaultId = 0,
+            CancelId = 0,
+            NoLink = true,
+        });
+
+        return result.Response switch
+        {
+            1 => CloseChoice.Restart,
+            2 => CloseChoice.Close,
+            _ => CloseChoice.None,
+        };
     }
 
     /// <summary>Where the window opens on the monitors there are now; null when they cannot be read.</summary>

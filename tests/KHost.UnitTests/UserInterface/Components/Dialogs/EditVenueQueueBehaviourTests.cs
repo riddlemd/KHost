@@ -55,33 +55,18 @@ public class EditVenueQueueBehaviourTests : BunitContext
         Services.AddSingleton(userGroups);
     }
 
-    // Ticked through the rendered box: a binding wired to the wrong field passes any model test.
-    [Theory]
-    [InlineData("#venue-clear-queue", nameof(EditVenueModel.ClearQueueOnClose))]
-    [InlineData("#venue-clear-queued-songs", nameof(EditVenueModel.ClearQueuedSongsOnClose))]
-    [InlineData("#venue-remove-unsung-singers", nameof(EditVenueModel.RemoveUnsungSingersOnClose))]
-    public void ClosingBoxes_EachSetsItsOwnSetting(string box, string setting)
+    // Closing KHost asks Close or Restart each time, so the venue no longer has a say.
+    [Fact]
+    public void QueueBehaviour_HasNoClosingSettings()
     {
-        var model = new EditVenueModel
-        {
-            ClearQueueOnClose = false,
-            ClearQueuedSongsOnClose = false,
-            RemoveUnsungSingersOnClose = false,
-        };
-        // The dialog's form supplies this; its validation messages throw without one.
+        var model = new EditVenueModel();
         var cut = Render<EditVenueQueueBehaviour>(parameters => parameters
             .Add(p => p.Model, model)
             .AddCascadingValue(new Microsoft.AspNetCore.Components.Forms.EditContext(model)));
 
-        cut.Find(box).Change(true);
-
-        bool Read(string name) => (bool)typeof(EditVenueModel).GetProperty(name)!.GetValue(model)!;
-
-        Assert.True(Read(setting));
-        Assert.All(
-            new[] { nameof(EditVenueModel.ClearQueueOnClose), nameof(EditVenueModel.ClearQueuedSongsOnClose), nameof(EditVenueModel.RemoveUnsungSingersOnClose) }
-                .Where(name => name != setting),
-            name => Assert.False(Read(name)));
+        Assert.Empty(cut.FindAll("#venue-clear-queue, #venue-clear-queued-songs, #venue-remove-unsung-singers"));
+        Assert.DoesNotContain("when closing", cut.Markup, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("never sang", cut.Markup, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The idle-singer wait is one dropdown: Off, then the venue's minutes, each worded.</summary>

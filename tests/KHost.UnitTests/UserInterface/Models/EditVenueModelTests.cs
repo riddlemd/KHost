@@ -346,24 +346,30 @@ public class EditVenueModelTests
     /// <summary>Every VenueSettings field, given a value nothing in From/ApplyTo treats specially:
     /// no nulls (some become screen-default fallbacks), no zeros where zero means "unset", and
     /// values already inside every Math.Clamp range.</summary>
-    // Before the split one setting decided both, so a venue that never chose opens showing what
-    // it still does, and saving pins that choice.
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void From_QueuedSongsNeverSet_FollowsTheQueueSetting(bool clearQueue)
+    // Closing KHost asks instead, so the venue's old clear-on-close settings are neither edited nor
+    // overwritten: a venue saved now still holds what it said, for a plugin that reads it.
+    [Fact]
+    public void ApplyTo_LeavesTheRetiredCloseSettingsAsTheyWere()
     {
         var venue = new Venue
         {
             Name = "Old Room",
-            Settings = new Venue.VenueSettings { ClearQueueOnClose = clearQueue, ClearQueuedSongsOnClose = null },
+            Settings = new Venue.VenueSettings
+            {
+                ClearQueueOnClose = false,
+                ClearQueuedSongsOnClose = true,
+                RemoveUnsungSingersOnClose = true,
+            },
         };
 
-        var model = EditVenueModel.From(venue);
-        model.ApplyTo(venue);
+        EditVenueModel.From(venue).ApplyTo(venue);
 
-        Assert.Equal(clearQueue, model.ClearQueuedSongsOnClose);
-        Assert.Equal(clearQueue, venue.Settings.ClearQueuedSongsOnClose);
+        Assert.False(venue.Settings.ClearQueueOnClose);
+        Assert.True(venue.Settings.ClearQueuedSongsOnClose);
+        Assert.True(venue.Settings.RemoveUnsungSingersOnClose);
+        Assert.DoesNotContain(nameof(Venue.VenueSettings.ClearQueueOnClose), EditVenueModel.SettingsKeys.Values);
+        Assert.DoesNotContain(nameof(Venue.VenueSettings.ClearQueuedSongsOnClose), EditVenueModel.SettingsKeys.Values);
+        Assert.DoesNotContain(nameof(Venue.VenueSettings.RemoveUnsungSingersOnClose), EditVenueModel.SettingsKeys.Values);
     }
 
     /// <summary>A venue that never set the card's opacity keeps following the card's own, so a later
@@ -428,10 +434,6 @@ public class EditVenueModelTests
         DuplicateSongWindowHours = 8,
         RefuseSongQueuedForAnotherSinger = true,
         RemoteSongLimit = 3,
-        ClearQueueOnClose = false,
-        // Opposite to the queue setting, so a mapping that copied one into the other shows.
-        ClearQueuedSongsOnClose = true,
-        RemoveUnsungSingersOnClose = true,
         RemoveIdleSingersAfterMinutes = 15,
         SkipSingerPlaces = 3,
         QueueRotation = new QueueRotationConfig { StrategyId = "weighted-fair" },

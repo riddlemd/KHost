@@ -31,6 +31,14 @@ public interface IDialogService
 
     /// <summary>Offers the two ways out of a page holding edits, plus a third: closing it, staying.</summary>
     /// <remarks>A host who reached the crossroads by accident loses nothing.</remarks>
+    /// <summary>Whether a console page is listening for dialogs: false while the window is still
+    /// loading, or when its page has failed.</summary>
+    bool HasConsole { get; }
+
+    /// <summary>"Close KHost?": Close clears the queue and its songs, Restart opens KHost again with
+    /// the queue as it was, and Cancel (also Esc and the X) keeps KHost open.</summary>
+    Task ShowCloseKHostAsync(int singerCount, int songCount, Func<Task> onCloseKHost, Func<Task> onRestart, Action? onCancel = null);
+
     Task ShowUnsavedChangesAsync(Func<Task> onSave, Func<Task> onDiscard, string? message = null, Action? onStay = null);
 
     Task ShowSingerPerformanceHistoryAsync(Guid userId, Action? onClose = null);

@@ -27,6 +27,14 @@
                     OnClose="@(() => Dismiss(r))" />
                 break;
 
+            case CloseKHostDialog.DialogRequest r:
+                <CloseKHostDialog @key="r.Id" IsOpen="true"
+                    SingerCount="@r.SingerCount" SongCount="@r.SongCount"
+                    OnCloseKHost="@(() => AnswerAsync(r, r.OnCloseKHost))"
+                    OnRestart="@(() => AnswerAsync(r, r.OnRestart))"
+                    OnCancel="@(() => Dismiss(r))" />
+                break;
+
             case UnsavedChangesDialog.DialogRequest r:
                 <UnsavedChangesDialog @key="r.Id" IsOpen="true" Message="@r.Message"
                     OnSave="@(() => AnswerAsync(r, () => { Close(r); return r.OnSave(); }))"

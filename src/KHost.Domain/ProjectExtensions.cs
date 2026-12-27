@@ -123,6 +123,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IMediaImportService, MediaImportService>();
             serviceCollection.AddSingleton<ICacheService, JsonFileCacheService>();
             serviceCollection.AddSingleton<ISingerQueueService, SingerQueueService>();
+            serviceCollection.AddSingleton<ICloseIntent, CloseIntent>();
             serviceCollection.AddSingleton<IHostSelectedSinger>(sp => (SingerQueueService)sp.GetRequiredService<ISingerQueueService>());
             serviceCollection.AddSingleton<IFfmpegProcessRunner, FfmpegProcessRunner>();
             serviceCollection.AddSingleton<IVideoEncoderSelector, VideoEncoderSelector>();

@@ -21,7 +21,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         { "Venue", [] },
         { "Screen", ["Theme", "Colors", "Layout", "Backgrounds", "Logos", "Marquee", "Lyric progress", "QR codes", "“Up next” card"] },
         { "Songs & music", ["Playback", "Lyrics", "Word filter", "Break music", "Ads"] },
-        { "Queue & singers", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"] },
+        { "Queue & singers", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Singers & guests"] },
         { "Hosting dashboard", [] },
     };
 
@@ -173,7 +173,6 @@ public class EditVenueDialogSectionsTests : BunitContext
         { "Limits", ["Songs a singer may have queued", "Refuse a song another singer already has queued", "Remove singers with no songs after"] },
         { "Duplicate songs", ["Warn when queueing a song already queued or recently sung", "Consider a song recently sung within"] },
         { "Showing the queue", ["Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier"] },
-        { "Closing", ["Clear queue when closing", "Clear queued songs when closing", "Remove singers who never sang"] },
         { "Singers & guests", ["Allow singer aliases", "Track tips for singers", "Show guests on their phones what is queued"] },
         { "Hosting dashboard", ["Song controls", "Default search mode"] },
     };
