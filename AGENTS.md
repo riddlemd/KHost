@@ -72,6 +72,7 @@ dotnet run --project tools/KHost.CatalogSync -- <owner/repo> # add a plugin's Gi
   - The compiler catches only the circular case — a reference to a leaf like `KHost.LrcLib` builds fine and silently breaks the licence.
 - `KHostException` lives in `Abstractions`: it is the only way a plugin reports a failure the host can act on.
 - Do NOT commit unless explicitly asked.
+- Never put a kanban card number (`#24`, "card 24") in a commit message, branch name or merge message: GitHub reads `#N` as issue N of riddlemd/KHost, links the commit there and can close it. Describe the change in words; refer to a real GitHub issue only on purpose.
 
 ## No static methods in Abstractions (and no implicit enum values)
 
