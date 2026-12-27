@@ -34,7 +34,7 @@ public partial class AppSettingsPage : IDisposable
 
     internal static readonly IReadOnlyList<Area> Areas =
     [
-        new("console", "Console", "sliders", ["Interface", "Lyrics", "Pagination"]),
+        new("console", "Console", "sliders", ["Interface", "Pagination"]),
         new("playback", "Screen & playback", "tv-fill", ["Screens", "Video", "Break music", "Ads"]),
         new("system", "Media & system", "hdd-fill", ["Media", "FFmpeg", "Updates"]),
         new("beta", "Beta", "cone-striped", ["Beta"]),
@@ -218,10 +218,6 @@ public partial class AppSettingsPage : IDisposable
     }
 
     // Qualified: the injected service is also called AppSettings on this page.
-    private static IReadOnlyList<int> LeadInGraceChoices => KHost.UserInterface.Services.AppSettings.LeadInGraceChoices;
-
-    private static string LeadInGraceLabel(int seconds) => seconds == 0 ? "Off" : $"{seconds} seconds";
-
     private static IReadOnlyList<double> AdDurationChoices => KHost.UserInterface.Services.AppSettings.AdDurationChoices;
 
     private static string AdDurationLabel(double seconds) => $"{seconds:0} seconds";
@@ -232,8 +228,6 @@ public partial class AppSettingsPage : IDisposable
         KHost.UserInterface.Services.AppSettings.MaxSegmentSeconds - KHost.UserInterface.Services.AppSettings.MinSegmentSeconds + 1)];
 
     private static string SecondsLabel(int seconds) => seconds == 1 ? "1 second" : $"{seconds} seconds";
-
-    private static IReadOnlyList<int> DynamicLeadInPauseChoices => KHost.UserInterface.Services.AppSettings.DynamicLeadInPauseChoices;
 
     /// <summary>Every loaded provider, plus the saved one when it is not loaded: an unmatched select
     /// value renders blank, and saving that would quietly pick something else.</summary>

@@ -48,7 +48,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_NothingSaved_TouchesNothing()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LeadInGraceSeconds": 5 } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "PitchSettleDelay": "00:00:01" } }""");
         var before = await File.ReadAllTextAsync(OverlayPath);
 
         await Start().RunAsync();
@@ -62,7 +62,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_GivesEveryVenueTheOutroStopAppSettingsHeld_ThenForgetsIt()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "OutroStopSeconds": 3, "OutroStopLastSeconds": 3, "LeadInGraceSeconds": 5 } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "OutroStopSeconds": 3, "OutroStopLastSeconds": 3, "PitchSettleDelay": "00:00:01" } }""");
 
         await Start().RunAsync();
 
@@ -74,7 +74,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
 
         Assert.Null(_configuration!["Playback:OutroStopSeconds"]);
         Assert.Null(_configuration["Playback:OutroStopLastSeconds"]);
-        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+        Assert.Equal("00:00:01", _configuration["Playback:PitchSettleDelay"]);
     }
 
     /// <summary>Off, but with seconds the toggle would turn back on: those are carried alone.</summary>
@@ -159,7 +159,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_GivesEveryVenueTheStopFadeAppSettingsHeld_ThenForgetsIt()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "StopFadeDuration": "00:00:08", "LeadInGraceSeconds": 5 } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "StopFadeDuration": "00:00:08", "PitchSettleDelay": "00:00:01" } }""");
 
         await Start().RunAsync();
 
@@ -169,7 +169,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         await _venues.Received(1).UpdateAsync(_club);
 
         Assert.Null(_configuration!["Playback:StopFadeDuration"]);
-        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+        Assert.Equal("00:00:01", _configuration["Playback:PitchSettleDelay"]);
     }
 
     /// <summary>Once only: with the key gone, a venue's own later fade is never written over.</summary>
@@ -236,14 +236,14 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_GivesEveryVenueTheBackingLevelAppSettingsHeld_ThenForgetsIt()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "DefaultBackingVolume": 60, "LeadInGraceSeconds": 5 } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "DefaultBackingVolume": 60, "PitchSettleDelay": "00:00:01" } }""");
 
         await Start().RunAsync();
 
         Assert.Equal(60, _bar.Settings.DefaultBackingVolume);
         Assert.Equal(60, _club.Settings.DefaultBackingVolume);
         Assert.Null(_configuration!["Playback:DefaultBackingVolume"]);
-        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+        Assert.Equal("00:00:01", _configuration["Playback:PitchSettleDelay"]);
     }
 
     /// <summary>Once only: with the key gone, a venue's own later level is never written over.</summary>
@@ -308,14 +308,14 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_ColorBlindFriendlyOn_TurnsItOnAtEveryVenue_ThenForgetsIt()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "ColorBlindFriendlyLyrics": true, "LeadInGraceSeconds": 5 } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "ColorBlindFriendlyLyrics": true, "PitchSettleDelay": "00:00:01" } }""");
 
         await Start().RunAsync();
 
         Assert.True(_bar.Settings.ColorBlindFriendlyLyrics);
         Assert.True(_club.Settings.ColorBlindFriendlyLyrics);
         Assert.Null(_configuration!["Playback:ColorBlindFriendlyLyrics"]);
-        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+        Assert.Equal("00:00:01", _configuration["Playback:PitchSettleDelay"]);
     }
 
     /// <summary>Once only: a venue turned off since keeps it off.</summary>
@@ -365,14 +365,14 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_DialsChosen_GivesEveryVenueDials_ThenForgetsIt()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "SongControlStyle": "Dials", "ShowLyricsOffsetControl": true } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "SongControlStyle": "Dials" }, "Interface": { "CloseDialogsOnOutsideClick": true } }""");
 
         await Start().RunAsync();
 
         Assert.Equal(SongControlStyle.Dials, _bar.Settings.SongControlStyle);
         Assert.Equal(SongControlStyle.Dials, _club.Settings.SongControlStyle);
         Assert.Null(_configuration!["Console:SongControlStyle"]);
-        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+        Assert.Equal("True", _configuration["Interface:CloseDialogsOnOutsideClick"]);
     }
 
     /// <summary>Once only: a venue that went back to sliders since keeps them.</summary>
@@ -452,14 +452,14 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_AnEstimateRounding_IsGivenToEveryVenue_ThenForgotten()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitRounding": "TenMinutes", "ShowLyricsOffsetControl": true } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitRounding": "TenMinutes" }, "Interface": { "CloseDialogsOnOutsideClick": true } }""");
 
         await Start().RunAsync();
 
         Assert.Equal(EstimatedWaitRounding.TenMinutes, _bar.Settings.EstimatedWaitRounding);
         Assert.Equal(EstimatedWaitRounding.TenMinutes, _club.Settings.EstimatedWaitRounding);
         Assert.Null(_configuration!["Console:EstimatedWaitRounding"]);
-        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+        Assert.Equal("True", _configuration["Interface:CloseDialogsOnOutsideClick"]);
     }
 
     /// <summary>Once only: a venue that chose another rounding since keeps it.</summary>
@@ -524,14 +524,14 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_AChangeover_IsGivenToEveryVenue_ThenForgotten()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitGapSeconds": 120, "ShowLyricsOffsetControl": true } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "EstimatedWaitGapSeconds": 120 }, "Interface": { "CloseDialogsOnOutsideClick": true } }""");
 
         await Start().RunAsync();
 
         Assert.Equal(120, _bar.Settings.EstimatedWaitGapSeconds);
         Assert.Equal(120, _club.Settings.EstimatedWaitGapSeconds);
         Assert.Null(_configuration!["Console:EstimatedWaitGapSeconds"]);
-        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+        Assert.Equal("True", _configuration["Interface:CloseDialogsOnOutsideClick"]);
     }
 
     /// <summary>Once only: a venue that chose another changeover since keeps it.</summary>
@@ -600,7 +600,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [InlineData(SearchModes.Remember)]
     public async Task RunAsync_ADefaultSearchMode_IsGivenToEveryVenue_ThenForgottenWithItsSection(string saved)
     {
-        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Search": { "DefaultMode": "{{saved}}" }, "Console": { "ShowLyricsOffsetControl": true } }""");
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Search": { "DefaultMode": "{{saved}}" }, "Interface": { "CloseDialogsOnOutsideClick": true } }""");
 
         await Start().RunAsync();
 
@@ -608,7 +608,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Equal(saved, _club.Settings.DefaultSearchMode);
         Assert.Null(_configuration!["Search:DefaultMode"]);
         Assert.DoesNotContain("\"Search\"", await File.ReadAllTextAsync(OverlayPath));
-        Assert.Equal("True", _configuration["Console:ShowLyricsOffsetControl"]);
+        Assert.Equal("True", _configuration["Interface:CloseDialogsOnOutsideClick"]);
     }
 
     /// <summary>Once only: a venue that chose another mode since keeps it.</summary>
@@ -691,7 +691,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_GivesEveryVenueTheCutOffAppSettingsHeld_ThenForgetsIt()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Show": { "NightEndsAt": "06:00" }, "Playback": { "LeadInGraceSeconds": 5 } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Show": { "NightEndsAt": "06:00" }, "Playback": { "PitchSettleDelay": "00:00:01" } }""");
 
         await Start().RunAsync();
 
@@ -701,7 +701,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         await _venues.Received(1).UpdateAsync(_club);
 
         Assert.Null(_configuration!["Show:NightEndsAt"]);
-        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+        Assert.Equal("00:00:01", _configuration["Playback:PitchSettleDelay"]);
         Assert.DoesNotContain("\"Show\"", await File.ReadAllTextAsync(OverlayPath));
     }
 
@@ -752,7 +752,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Fact]
     public async Task RunAsync_GivesEveryVenueTheOffsetAppSettingsHeld_ThenForgetsIt()
     {
-        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LyricsOffsetMilliseconds": -120, "LeadInGraceSeconds": 5 } }""");
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LyricsOffsetMilliseconds": -120, "PitchSettleDelay": "00:00:01" } }""");
 
         await Start().RunAsync();
 
@@ -762,7 +762,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         await _venues.Received(1).UpdateAsync(_club);
 
         Assert.Null(_configuration!["Playback:LyricsOffsetMilliseconds"]);
-        Assert.Equal("5", _configuration["Playback:LeadInGraceSeconds"]);
+        Assert.Equal("00:00:01", _configuration["Playback:PitchSettleDelay"]);
     }
 
     /// <summary>Once only: with the key gone, a venue's own later offset is never written over.</summary>
@@ -829,5 +829,173 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
             (_bar.Settings.NightEndsAt, _bar.Settings.LyricsOffsetMilliseconds, _bar.Settings.OutroStopSeconds));
         await _venues.Received(1).UpdateAsync(_bar);
         Assert.Equal("{}", (await File.ReadAllTextAsync(OverlayPath)).Replace(" ", "").Replace("\n", "").Replace("\r", ""));
+    }
+
+    // --- The Lyrics panel: lead-in grace, dynamic lead-ins and their pause, the offset on Now Playing ---
+
+    /// <summary>The grace as the screen honoured it: a hand-edited value off the choices is kept, and
+    /// one past ten seconds was ten.</summary>
+    [Theory]
+    [InlineData("5", 5)]
+    [InlineData("7", 7)]
+    [InlineData("60", 10)]
+    public async Task RunAsync_GivesEveryVenueTheLeadInGraceAppSettingsHeld_ThenForgetsIt(string saved, int expected)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "LeadInGraceSeconds": {{saved}}, "PitchSettleDelay": "00:00:01" } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal((expected, expected), (_bar.Settings.LeadInGraceSeconds, _club.Settings.LeadInGraceSeconds));
+        Assert.Null(_configuration!["Playback:LeadInGraceSeconds"]);
+        Assert.Equal("00:00:01", _configuration["Playback:PitchSettleDelay"]);
+    }
+
+    /// <summary>Off is what every venue already does; below zero was off, and a value naming no number
+    /// could not be honoured.</summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-3")]
+    [InlineData("\"soon\"")]
+    public async Task RunAsync_NoLeadInGraceOrAnUnreadableOne_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "LeadInGraceSeconds": {{saved}} } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_configuration!["Playback:LeadInGraceSeconds"]);
+    }
+
+    [Fact]
+    public async Task RunAsync_DynamicLeadInsOn_TurnsThemOnAtEveryVenue_ThenForgetsIt()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "DynamicLeadIns": true } }""");
+
+        await Start().RunAsync();
+
+        Assert.True(_bar.Settings.DynamicLeadIns);
+        Assert.True(_club.Settings.DynamicLeadIns);
+        Assert.Null(_configuration!["Playback:DynamicLeadIns"]);
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("\"sometimes\"")]
+    public async Task RunAsync_DynamicLeadInsOffOrUnreadable_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "DynamicLeadIns": {{saved}} } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_configuration!["Playback:DynamicLeadIns"]);
+    }
+
+    /// <summary>The pause, held to the choices; kept with the lead-ins off too, so turning them on at the
+    /// venue brings back the pause chosen.</summary>
+    [Theory]
+    [InlineData("2", 2)]
+    [InlineData("0", 1)]
+    [InlineData("30", 5)]
+    public async Task RunAsync_GivesEveryVenueTheLeadInPauseAppSettingsHeld_ThenForgetsIt(string saved, int expected)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "DynamicLeadInPauseSeconds": {{saved}} } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal((expected, expected), (_bar.Settings.DynamicLeadInPauseSeconds, _club.Settings.DynamicLeadInPauseSeconds));
+        Assert.False(_bar.Settings.DynamicLeadIns);
+        Assert.Null(_configuration!["Playback:DynamicLeadInPauseSeconds"]);
+    }
+
+    /// <summary>Three seconds is what a venue that never chose already waits for.</summary>
+    [Theory]
+    [InlineData("3")]
+    [InlineData("\"long\"")]
+    public async Task RunAsync_TheDefaultOrAnUnreadableLeadInPause_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "DynamicLeadInPauseSeconds": {{saved}} } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_bar.Settings.DynamicLeadInPauseSeconds);
+        Assert.Null(_configuration!["Playback:DynamicLeadInPauseSeconds"]);
+    }
+
+    /// <summary>The last Console setting: carried on, and the emptied section goes with it.</summary>
+    [Fact]
+    public async Task RunAsync_TheOffsetShownOnNowPlaying_IsShownAtEveryVenue_ThenForgotten()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Console": { "ShowLyricsOffsetControl": true } }""");
+
+        await Start().RunAsync();
+
+        Assert.True(_bar.Settings.ShowLyricsOffsetControl);
+        Assert.True(_club.Settings.ShowLyricsOffsetControl);
+        Assert.Equal("{}", (await File.ReadAllTextAsync(OverlayPath)).Replace(" ", "").Replace("\n", "").Replace("\r", ""));
+    }
+
+    [Theory]
+    [InlineData("false")]
+    [InlineData("\"maybe\"")]
+    public async Task RunAsync_TheOffsetNotShownOrUnreadable_IsForgottenWithoutTouchingAVenue(string saved)
+    {
+        await File.WriteAllTextAsync(OverlayPath, $$"""{ "Console": { "ShowLyricsOffsetControl": {{saved}} } }""");
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Null(_configuration!["Console:ShowLyricsOffsetControl"]);
+    }
+
+    /// <summary>The whole panel at once reaches each venue in one save, and leaves nothing behind.</summary>
+    [Fact]
+    public async Task RunAsync_TheWholeLyricsPanel_IsSavedOncePerVenue_AndForgotten()
+    {
+        await File.WriteAllTextAsync(OverlayPath,
+            """{ "Playback": { "LeadInGraceSeconds": 10, "DynamicLeadIns": true, "DynamicLeadInPauseSeconds": 4 }, "Console": { "ShowLyricsOffsetControl": true } }""");
+
+        await Start().RunAsync();
+
+        Assert.Equal((10, true, (int?)4, true),
+            (_bar.Settings.LeadInGraceSeconds, _bar.Settings.DynamicLeadIns, _bar.Settings.DynamicLeadInPauseSeconds, _bar.Settings.ShowLyricsOffsetControl));
+        await _venues.Received(1).UpdateAsync(_bar);
+        await _venues.Received(1).UpdateAsync(_club);
+        Assert.Equal("{}", (await File.ReadAllTextAsync(OverlayPath)).Replace(" ", "").Replace("\n", "").Replace("\r", ""));
+    }
+
+    /// <summary>Once only: with the keys gone, a venue's own later choices are never written over.</summary>
+    [Fact]
+    public async Task RunAsync_ASecondStart_LeavesAVenuesOwnLyricsSettings()
+    {
+        await File.WriteAllTextAsync(OverlayPath,
+            """{ "Playback": { "LeadInGraceSeconds": 10, "DynamicLeadIns": true, "DynamicLeadInPauseSeconds": 4 }, "Console": { "ShowLyricsOffsetControl": true } }""");
+        await Start().RunAsync();
+        _venues.ClearReceivedCalls();
+        _bar.Settings.LeadInGraceSeconds = 0;
+        _bar.Settings.DynamicLeadIns = false;
+        _bar.Settings.DynamicLeadInPauseSeconds = null;
+        _bar.Settings.ShowLyricsOffsetControl = false;
+
+        await Start().RunAsync();
+
+        await _venues.DidNotReceive().UpdateAsync(Arg.Any<Venue>());
+        Assert.Equal((0, false, (int?)null, false),
+            (_bar.Settings.LeadInGraceSeconds, _bar.Settings.DynamicLeadIns, _bar.Settings.DynamicLeadInPauseSeconds, _bar.Settings.ShowLyricsOffsetControl));
+    }
+
+    /// <summary>A venue that will not save leaves the keys where they are, so the next start tries again.</summary>
+    [Fact]
+    public async Task RunAsync_AVenueThatWillNotSave_KeepsTheLyricsSettingsForTheNextStart()
+    {
+        await File.WriteAllTextAsync(OverlayPath, """{ "Playback": { "LeadInGraceSeconds": 5 }, "Console": { "ShowLyricsOffsetControl": true } }""");
+        _venues.UpdateAsync(_club).Returns(Task.FromException(new InvalidOperationException("database is locked")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Start().RunAsync());
+
+        var overlay = await File.ReadAllTextAsync(OverlayPath);
+        Assert.Contains("LeadInGraceSeconds", overlay);
+        Assert.Contains("ShowLyricsOffsetControl", overlay);
     }
 }

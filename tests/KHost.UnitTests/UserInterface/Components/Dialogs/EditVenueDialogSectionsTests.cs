@@ -164,7 +164,7 @@ public class EditVenueDialogSectionsTests : BunitContext
             ]
         },
         { "Playback", ["Stop fade", "Stop after the last lyric", "Default backing vocals volume"] },
-        { "Lyrics", ["Lyrics offset", "Color-blind friendly lyrics"] },
+        { "Lyrics", ["Lyrics offset", "Show the offset on Now Playing", "Color-blind friendly lyrics", "Lead-in grace", "Enable dynamic lead-ins", "Lead-in after a pause of"] },
         { "Word filter", ["Replace words in the lyrics", "Words to replace"] },
         { "“Up next” card", ["Preview over", "Auto announce next singer", "Behind the card", "Presets", "Panel opacity", "Panel blur", "Panel edge", "Word edge", "Small lines", "Name size"] },
         { "Break music", ["Break music playlist", "During a singer's song", "Fade", "Singer break crossfade"] },

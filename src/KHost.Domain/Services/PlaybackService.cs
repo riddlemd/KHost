@@ -33,19 +33,6 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
         [ConfigurationKeyName("PitchSettleDelay")]
         public TimeSpan RebuildSettleDelay { get; set; } = TimeSpan.FromMilliseconds(600);
 
-        /// <summary>The least run-up a song whose words the screen draws is given before its first
-        /// words; zero gives none.</summary>
-        /// <remarks>Tops a short intro up to this, never adds to one already this long. Read when a
-        /// song's words are sent, so a change applies from the next song.</remarks>
-        public int LeadInGraceSeconds { get; set; }
-
-        /// <summary>Whether the host adds lead-ins the timed lyrics left out.</summary>
-        /// <remarks>A change reaches the song already up: see <see cref="TimedLyricsSettingsChanged"/>.</remarks>
-        public bool DynamicLeadIns { get; set; }
-
-        /// <summary>The silence before a line that earns it a host-added lead-in.</summary>
-        public int DynamicLeadInPauseSeconds { get; set; } = LeadInGenerator.DefaultLongPauseSeconds;
-
         /// <summary>How long a replaced encode stays before deletion.</summary>
         /// <remarks>No second player exists mid-fetch, and a receiver reads a 404 body as media.</remarks>
         public TimeSpan StreamRetireGrace { get; set; } = TimeSpan.FromSeconds(8);

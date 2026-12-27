@@ -1,3 +1,5 @@
+@using KHost.Domain.Services
+@using KHost.Domain.Services.Displays.LocalScreen
 @using KHost.Domain.Services.Playback
 @using KHost.UserInterface.Models
 
@@ -48,6 +50,17 @@
 
     <label class="kh-venue-settings__row kh-form-check">
         <span class="kh-form-check-label">
+            Show the offset on Now Playing<HostOverrideTag Field="@nameof(EditVenueModel.ShowLyricsOffsetControl)" />
+            <span class="kh-note">
+                Puts this venue's lyrics offset in the Now Playing header with buttons that move it 10 ms
+                at a time, so it can be tuned by eye during a song. Click the value to set it back to 0.
+            </span>
+        </span>
+        <InputCheckbox id="venue-show-lyrics-offset" class="kh-form-check-input" @bind-Value="Model.ShowLyricsOffsetControl" />
+    </label>
+
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
             Color-blind friendly lyrics<HostOverrideTag Field="@nameof(EditVenueModel.ColorBlindFriendlyLyrics)" />
             <span class="kh-note">
                 Makes duet singers and sung and unsung words easier to tell apart for
@@ -56,6 +69,48 @@
         </span>
         <InputCheckbox id="venue-color-blind-lyrics" class="kh-form-check-input" @bind-Value="Model.ColorBlindFriendlyLyrics" />
     </label>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-lead-in-grace" class="kh-form-label">Lead-in grace<HostOverrideTag Field="@nameof(EditVenueModel.LeadInGraceSeconds)" /></label>
+            <span class="kh-note">
+                Holds the start of a song whose words begin almost at once, so the singer
+                is led in. Songs with their own intro are not delayed beyond it.
+            </span>
+        </span>
+        <InputSelect id="venue-lead-in-grace" class="kh-form-select" @bind-Value="Model.LeadInGraceSeconds">
+            @foreach (var seconds in LeadInGrace.Choices)
+            {
+                <option value="@seconds">@LeadInGraceLabel(seconds)</option>
+            }
+        </InputSelect>
+    </div>
+
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-form-check-label">
+            Enable dynamic lead-ins<HostOverrideTag Field="@nameof(EditVenueModel.DynamicLeadIns)" />
+            <span class="kh-note">
+                Runs a marker into the first line of a page and into a line after a long
+                pause, where the song's timing gives none.
+            </span>
+        </span>
+        <InputCheckbox id="venue-dynamic-lead-ins" class="kh-form-check-input" @bind-Value="Model.DynamicLeadIns" />
+    </label>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label for="venue-dynamic-lead-in-pause" class="kh-form-label">Lead-in after a pause of<HostOverrideTag Field="@nameof(EditVenueModel.DynamicLeadInPauseSeconds)" /></label>
+            <span class="kh-note">
+                How long the singing has to stop before the next line gets a lead-in.
+            </span>
+        </span>
+        <InputSelect id="venue-dynamic-lead-in-pause" class="kh-form-select" @bind-Value="Model.DynamicLeadInPauseSeconds">
+            @foreach (var seconds in LeadInPause.Choices)
+            {
+                <option value="@seconds">@SecondsLabel(seconds)</option>
+            }
+        </InputSelect>
+    </div>
 </VenueSettingsSection>
 
 <VenueSettingsSection Title="Word filter">

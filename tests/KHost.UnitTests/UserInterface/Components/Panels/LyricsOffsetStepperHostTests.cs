@@ -21,7 +21,7 @@ public class LyricsOffsetStepperHostTests : BunitContext
     private const string Value = ".kh-lyrics-offset__value";
 
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
-    private readonly Venue _stored = new() { Name = "Bar 21", Settings = { LyricsOffsetMilliseconds = 40 } };
+    private readonly Venue _stored = new() { Name = "Bar 21", Settings = { LyricsOffsetMilliseconds = 40, ShowLyricsOffsetControl = true } };
     private readonly KHostUser _mike = new() { Name = "Mike" };
     private readonly Dictionary<Guid, string> _hostRows = [];
     private readonly HostsService _hosts;
@@ -45,10 +45,6 @@ public class LyricsOffsetStepperHostTests : BunitContext
         _venues = new VenuesService(NullLogger<VenuesService>.Instance, repository, Substitute.For<ICacheService>(), _broker, signups, _hosts);
         _venues.SelectVenueAsync(_stored.Id).GetAwaiter().GetResult();
 
-        var appSettings = Substitute.For<IAppSettingsService>();
-        appSettings.Current.Returns(new AppSettings { ShowLyricsOffsetControl = true });
-
-        Services.AddSingleton(appSettings);
         Services.AddSingleton(Substitute.For<IFlashService>());
         Services.AddSingleton<IVenuesService>(_venues);
         Services.AddSingleton<IMessageBroker>(_broker);
@@ -96,5 +92,21 @@ public class LyricsOffsetStepperHostTests : BunitContext
         Assert.False(theirs["TippingEnabled"]!.GetValue<bool>());
         Assert.Equal(40, _stored.Settings.LyricsOffsetMilliseconds);
         Assert.True(_stored.Settings.TippingEnabled);
+    }
+
+    /// <summary>Whether it shows is the setting in effect too: a host who turns it off has none at any
+    /// venue, and one who turns it on has it where the venue leaves it off.</summary>
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)]
+    public async Task AHostsOwnShowSetting_DecidesWhetherItShows(bool venueShows, bool hostShows, bool shown)
+    {
+        _stored.Settings.ShowLyricsOffsetControl = venueShows;
+        _hostRows[_mike.Id] = $$"""{"ShowLyricsOffsetControl":{{(hostShows ? "true" : "false")}}}""";
+        await _hosts.SelectHostAsync(_mike.Id);
+
+        var cut = Render<LyricsOffsetStepper>(p => p.Add(s => s.SongHasTimedLyrics, true));
+
+        Assert.Equal(shown, cut.FindAll(".kh-lyrics-offset").Count == 1);
     }
 }

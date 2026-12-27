@@ -25,10 +25,8 @@ public class LyricsOffsetStepperTests : BunitContext
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
-    private AppSettings _saved = new() { ShowLyricsOffsetControl = true };
-
     // What the database holds: read as a copy, as the real service hands out, and replaced by a save.
-    private Venue? _venue = new() { Id = Guid.NewGuid(), Name = "Bar" };
+    private Venue? _venue = new() { Id = Guid.NewGuid(), Name = "Bar", Settings = { ShowLyricsOffsetControl = true } };
 
     private int SavedOffset
     {
@@ -38,8 +36,6 @@ public class LyricsOffsetStepperTests : BunitContext
 
     public LyricsOffsetStepperTests()
     {
-        // A fresh snapshot per read, as the real service builds one, so a click cannot edit the saved one.
-        _appSettings.Current.Returns(_ => _saved with { });
         _venues.ReadSelectedVenueAsync().Returns(_ => _venue is null
             ? null
             : new Venue { Id = _venue.Id, Name = _venue.Name, Settings = _venue.Settings.Clone() });
@@ -61,13 +57,30 @@ public class LyricsOffsetStepperTests : BunitContext
     private IRenderedComponent<LyricsOffsetStepper> RenderStepper(bool songHasTimedLyrics = true)
         => Render<LyricsOffsetStepper>(p => p.Add(s => s.SongHasTimedLyrics, songHasTimedLyrics));
 
+    /// <summary>The venue's "Show the offset on Now Playing" left off: no stepper, whatever the offset.</summary>
     [Fact]
-    public void Render_TurnedOff_DrawsNothing()
+    public void Render_TheVenueLeavesItOff_DrawsNothing()
     {
-        _saved = new AppSettings { ShowLyricsOffsetControl = false };
+        _venue!.Settings.ShowLyricsOffsetControl = false;
         SavedOffset = -120;
 
         Assert.Empty(RenderStepper().FindAll(Stepper));
+    }
+
+    /// <summary>Turned on or off at the venue (Edit Venue, a host picked, another venue selected) while
+    /// the dashboard is open: the header follows at once.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheVenuesShowSettingMoved_TheHeaderFollows(bool was)
+    {
+        _venue!.Settings.ShowLyricsOffsetControl = was;
+        var cut = RenderStepper();
+
+        _venue.Settings.ShowLyricsOffsetControl = !was;
+        await _broker.PublishAsync(new SelectedVenueChanged()).WaitAsync(TimeSpan.FromSeconds(5));
+
+        cut.WaitForAssertion(() => Assert.Equal(!was, cut.FindAll(Stepper).Count == 1));
     }
 
     [Fact]
@@ -226,7 +239,7 @@ public class LyricsOffsetStepperTests : BunitContext
         SavedOffset = -120;
         var cut = RenderStepper();
 
-        _venue = new Venue { Id = Guid.NewGuid(), Name = "Club", Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = 40 } };
+        _venue = new Venue { Id = Guid.NewGuid(), Name = "Club", Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = 40, ShowLyricsOffsetControl = true } };
         _broker.Announce(new SelectedVenueChanged());
 
         cut.WaitForAssertion(() => Assert.Equal("+40 ms", cut.Find(Value).TextContent.Trim()));

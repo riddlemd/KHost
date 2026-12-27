@@ -10,7 +10,6 @@ using Microsoft.Extensions.Primitives;
 using KHost.Common.Storage;
 using AdOptions = KHost.Domain.Services.Ads.AdService.ServiceOptions;
 using MixerHelpOptions = KHost.Domain.Services.MixerHelp.MixerHelpService.ServiceOptions;
-using PlaybackOptions = KHost.Domain.Services.PlaybackService.ServiceOptions;
 using PluginsOptions = KHost.Domain.Services.MediaAcquisitionService.ServiceOptions;
 using ShortModeOptions = KHost.Domain.Services.ShortMode.ShortModePlans.ServiceOptions;
 using StreamOptions = KHost.Domain.Services.HlsMediaStreamService.ServiceOptions;
@@ -50,10 +49,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         // Section and key from each feature's own options class where it has one, so renaming a setting there
         // cannot quietly disconnect its row here. Sections with no options class (Console, Search, page sizes)
         // are read only through these rows, so their names live here alone.
-        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.LeadInGraceSeconds), s => s.LeadInGraceSeconds, 0, LeadInGraceChoice),
-        Flag(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadIns), s => s.DynamicLeadIns),
-        Int(PlaybackOptions.SectionName, nameof(PlaybackOptions.DynamicLeadInPauseSeconds), s => s.DynamicLeadInPauseSeconds, LeadInGenerator.DefaultLongPauseSeconds, DynamicLeadInPauseChoice),
-
         Int(StreamOptions.SectionName, nameof(StreamOptions.SegmentSeconds), s => s.SegmentSeconds, 2, SegmentClamp),
         Int(StreamOptions.SectionName, nameof(StreamOptions.GraphicsScaleHeight), s => s.GraphicsScaleHeight, GraphicsScaling.DefaultHeight, GraphicsScaling.SnapToOffered),
         // Parsed rather than bound: a hand-edited word that names no choice reads as Auto.
@@ -68,8 +63,6 @@ internal sealed class AppSettingsService : IAppSettingsService
         PageSize("Tips", s => s.TipsPageSize),
         PageSize("Venues", s => s.VenuesPageSize),
         PageSize("PerformanceHistory", s => s.PerformanceHistoryPageSize, AppSettings.DefaultPerformanceHistoryPageSize),
-
-        Flag("Console", "ShowLyricsOffsetControl", s => s.ShowLyricsOffsetControl),
 
         Flag("Interface", "CloseDialogsOnOutsideClick", s => s.CloseDialogsOnOutsideClick),
         PromptBeforeRemovingSinger,
@@ -198,14 +191,6 @@ internal sealed class AppSettingsService : IAppSettingsService
 
     private static int SegmentClamp(int seconds) =>
         Math.Clamp(seconds, AppSettings.MinSegmentSeconds, AppSettings.MaxSegmentSeconds);
-
-    // Read as well as save: a hand-edited value the select does not offer would show as none of them.
-    private static int LeadInGraceChoice(int seconds) =>
-        AppSettings.LeadInGraceChoices.LastOrDefault(choice => choice <= seconds);
-
-    // Read as well as save, for the same reason as the grace.
-    private static int DynamicLeadInPauseChoice(int seconds) =>
-        Math.Clamp(seconds, AppSettings.DynamicLeadInPauseChoices[0], AppSettings.DynamicLeadInPauseChoices[^1]);
 
     // Read as well as save: a hand-edited zero reaches PaginatedResult as a page that holds no rows
     // and reports no pages.

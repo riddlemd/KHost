@@ -10,7 +10,7 @@ public class AppSettingsServiceCacheTests
     private readonly IFFmpegService _ffmpeg = Substitute.For<IFFmpegService>();
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
     private readonly IConfigurationRoot _configuration = new ConfigurationBuilder()
-        .AddInMemoryCollection([new("Playback:DynamicLeadIns", "false")])
+        .AddInMemoryCollection([new("Interface:CloseDialogsOnOutsideClick", "false")])
         .Build();
 
     public AppSettingsServiceCacheTests()
@@ -26,23 +26,23 @@ public class AppSettingsServiceCacheTests
     public void Current_KeepsItsRead_UntilTheConfigurationReloads()
     {
         var service = Service();
-        Assert.False(service.Current.DynamicLeadIns);
+        Assert.False(service.Current.CloseDialogsOnOutsideClick);
 
-        _configuration["Playback:DynamicLeadIns"] = "true";
+        _configuration["Interface:CloseDialogsOnOutsideClick"] = "true";
 
-        Assert.False(service.Current.DynamicLeadIns);
+        Assert.False(service.Current.CloseDialogsOnOutsideClick);
     }
 
     [Fact]
     public void Current_ReadsAgain_OnceTheConfigurationReloads()
     {
         var service = Service();
-        Assert.False(service.Current.DynamicLeadIns);
+        Assert.False(service.Current.CloseDialogsOnOutsideClick);
 
-        _configuration["Playback:DynamicLeadIns"] = "true";
+        _configuration["Interface:CloseDialogsOnOutsideClick"] = "true";
         _configuration.Reload();
 
-        Assert.True(service.Current.DynamicLeadIns);
+        Assert.True(service.Current.CloseDialogsOnOutsideClick);
     }
 
     /// <summary>The page edits the copy it is handed; the next reader must not see an unsaved edit.</summary>

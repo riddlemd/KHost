@@ -5,8 +5,6 @@ using KHost.Abstractions.Services;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Messaging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute.ExceptionExtensions;
 
 namespace KHost.UnitTests.Domain.Services;
@@ -30,16 +28,10 @@ public class TimedLyricsServiceTests
         return provider;
     }
 
-    private readonly PlaybackService.ServiceOptions _options = new();
-
     private TimedLyricsService Service(params ITimedLyricsProvider[] providers) => Service(null, providers);
 
     private TimedLyricsService Service(IVenuesService? venues, params ITimedLyricsProvider[] providers)
-    {
-        var monitor = Substitute.For<IOptionsMonitor<PlaybackService.ServiceOptions>>();
-        monitor.CurrentValue.Returns(_ => _options);
-        return new(NullLogger<TimedLyricsService>.Instance, providers, monitor, Substitute.For<IMessageBroker>(), venues: venues);
-    }
+        => new(NullLogger<TimedLyricsService>.Instance, providers, Substitute.For<IMessageBroker>(), venues);
 
     private static IVenuesService VenueWith(Venue.VenueSettings settings)
     {
@@ -121,10 +113,11 @@ public class TimedLyricsServiceTests
         await other.DidNotReceive().GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
+    /// <summary>The selected venue's "Enable dynamic lead-ins": a venue that turns it on gets them.</summary>
     [Fact]
-    public async Task GetTimedLyricsAsync_FillsInLeadInsTheProviderLeftOut()
+    public async Task GetTimedLyricsAsync_TheVenuesDynamicLeadInsOn_FillsInLeadInsTheProviderLeftOut()
     {
-        _options.DynamicLeadIns = true;
+        var venues = VenueWith(new Venue.VenueSettings { DynamicLeadIns = true });
 
         var bare = SomeLyrics() with
         {
@@ -139,10 +132,23 @@ public class TimedLyricsServiceTests
             ],
         };
 
-        var lyrics = await Service(Provider(claims: true, answer: bare)).GetTimedLyricsAsync(SourceFile);
+        var lyrics = await Service(venues, Provider(claims: true, answer: bare)).GetTimedLyricsAsync(SourceFile);
 
         // Both the screen and the burn-in read through here, so this is where they learn of it.
         Assert.NotNull(lyrics!.Pages[0].Lines[0].LeadIn);
+    }
+
+    /// <summary>A venue that leaves them off, or none selected, shows the provider's timing as it is.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetTimedLyricsAsync_NoVenueWithDynamicLeadIns_AddsNone(bool venueSelected)
+    {
+        var venues = Substitute.For<IVenuesService>();
+        venues.ReadSelectedVenueAsync().Returns(venueSelected ? new Venue { Name = "The Bar" } : null);
+        var answer = AfterASilence();
+
+        Assert.Same(answer, await Service(venues, Provider(claims: true, answer: answer)).GetTimedLyricsAsync(SourceFile));
     }
 
     /// <summary>The offset is the selected venue's: it is that room's screen that runs ahead of or behind
@@ -165,7 +171,6 @@ public class TimedLyricsServiceTests
     [Fact]
     public async Task GetTimedLyricsAsync_AnOffsetWithDynamicLeadIns_MovesTheAddedLeadInWithTheWords()
     {
-        _options.DynamicLeadIns = true;
         var bare = SomeLyrics() with
         {
             Pages =
@@ -178,10 +183,10 @@ public class TimedLyricsServiceTests
                 },
             ],
         };
-        var unshifted = (await Service(Provider(claims: true, answer: bare)).GetTimedLyricsAsync(SourceFile))!
-            .Pages[0].Lines[0].LeadIn!.StartSeconds;
+        var unshifted = (await Service(VenueWith(new Venue.VenueSettings { DynamicLeadIns = true }), Provider(claims: true, answer: bare))
+            .GetTimedLyricsAsync(SourceFile))!.Pages[0].Lines[0].LeadIn!.StartSeconds;
 
-        var venues = VenueWith(new Venue.VenueSettings { LyricsOffsetMilliseconds = 500 });
+        var venues = VenueWith(new Venue.VenueSettings { DynamicLeadIns = true, LyricsOffsetMilliseconds = 500 });
         var shifted = await Service(venues, Provider(claims: true, answer: bare)).GetTimedLyricsAsync(SourceFile);
 
         Assert.Equal(unshifted + 0.5, shifted!.Pages[0].Lines[0].LeadIn!.StartSeconds, 9);
@@ -207,13 +212,16 @@ public class TimedLyricsServiceTests
         Assert.Same(answer, lyrics);
     }
 
+    /// <summary>The selected venue's "Lead-in after a pause of"; a venue that never chose waits three
+    /// seconds, and one past the choices is held to them.</summary>
     [Theory]
     [InlineData(2, true)]
     [InlineData(3, false)]
-    public async Task GetTimedLyricsAsync_ThePauseSetting_DecidesWhichSilencesEarnOne(int pauseSeconds, bool expected)
+    [InlineData(null, false)]
+    [InlineData(-4, true)]
+    public async Task GetTimedLyricsAsync_TheVenuesPause_DecidesWhichSilencesEarnOne(int? pauseSeconds, bool expected)
     {
-        _options.DynamicLeadIns = true;
-        _options.DynamicLeadInPauseSeconds = pauseSeconds;
+        var venues = VenueWith(new Venue.VenueSettings { DynamicLeadIns = true, DynamicLeadInPauseSeconds = pauseSeconds });
 
         // Two lines on one page, so only the setting's pause can earn the second one a lead-in.
         var answer = SomeLyrics() with
@@ -233,7 +241,7 @@ public class TimedLyricsServiceTests
             ],
         };
 
-        var lyrics = await Service(Provider(claims: true, answer: answer)).GetTimedLyricsAsync(SourceFile);
+        var lyrics = await Service(venues, Provider(claims: true, answer: answer)).GetTimedLyricsAsync(SourceFile);
 
         Assert.Equal(expected, lyrics!.Pages[0].Lines[1].LeadIn is not null);
     }
@@ -291,9 +299,8 @@ public class TimedLyricsServiceTests
     [InlineData(true, true)]
     public async Task GetTimedLyricsAsync_AnAdjustmentThatThrows_KeepsTheWords(bool colorBlind, bool leadIns)
     {
-        _options.DynamicLeadIns = leadIns;
         var unreadable = SomeLyrics() with { Pages = null! };
-        var venues = VenueWith(new Venue.VenueSettings { ColorBlindFriendlyLyrics = colorBlind });
+        var venues = VenueWith(new Venue.VenueSettings { ColorBlindFriendlyLyrics = colorBlind, DynamicLeadIns = leadIns });
 
         var lyrics = await Service(venues, Provider(claims: true, answer: unreadable)).GetTimedLyricsAsync(SourceFile);
 
@@ -357,100 +364,22 @@ public class TimedLyricsServiceTests
 
     // --- announcing a change to the adjustments ---
 
-    /// <summary>An options monitor a test can reload, as the overlay's file watcher does.</summary>
-    private sealed class ReloadingMonitor(PlaybackService.ServiceOptions value) : IOptionsMonitor<PlaybackService.ServiceOptions>
-    {
-        private readonly List<Action<PlaybackService.ServiceOptions, string?>> _listeners = [];
-
-        public PlaybackService.ServiceOptions CurrentValue { get; set; } = value;
-
-        public PlaybackService.ServiceOptions Get(string? name) => CurrentValue;
-
-        public IDisposable OnChange(Action<PlaybackService.ServiceOptions, string?> listener)
-        {
-            _listeners.Add(listener);
-            return new Unsubscriber(() => _listeners.Remove(listener));
-        }
-
-        public void Reload(PlaybackService.ServiceOptions next)
-        {
-            CurrentValue = next;
-            foreach (var listener in _listeners.ToList()) listener(next, null);
-        }
-
-        private sealed class Unsubscriber(Action dispose) : IDisposable
-        {
-            public void Dispose() => dispose();
-        }
-    }
-
-    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(20);
-
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
-    private readonly FakeTimeProvider _time = new();
-
-    /// <summary>Builds the service over a reloadable monitor and counts what it announces.</summary>
-    private (ReloadingMonitor Monitor, Func<int> Announced, IDisposable Lifetime) Watched()
-    {
-        var monitor = new ReloadingMonitor(new PlaybackService.ServiceOptions());
-        var service = new TimedLyricsService(
-            NullLogger<TimedLyricsService>.Instance, [], monitor, _broker, Settle, time: _time);
-
-        var raised = 0;
-        var subscription = _broker.Subscribe<TimedLyricsSettingsChanged>(_ => Interlocked.Increment(ref raised));
-
-        return (monitor, () => Volatile.Read(ref raised), new CompositeLifetime(service, subscription));
-    }
 
     private sealed class CompositeLifetime(params IDisposable[] parts) : IDisposable
     {
         public void Dispose() { foreach (var part in parts) part.Dispose(); }
     }
 
-    /// <summary>Steps past the settle, and past a second one a stray re-arm would need.</summary>
-    private void Settled() => _time.Advance(Settle, steps: 3);
-
-    public static TheoryData<string> Adjustments => ["LeadIns", "Pause"];
-
-    [Theory]
-    [MemberData(nameof(Adjustments))]
-    public void OptionsReloaded_AnAdjustmentMoved_AnnouncesOnce(string which)
-    {
-        var (monitor, announced, lifetime) = Watched();
-        using var _ = lifetime;
-
-        // The pause counts only while lead-ins are on, so that case starts from on.
-        if (which == "Pause")
-        {
-            monitor.Reload(new PlaybackService.ServiceOptions { DynamicLeadIns = true });
-            Settled();
-        }
-
-        var before = announced();
-        var next = new PlaybackService.ServiceOptions
-        {
-            DynamicLeadIns = which is "LeadIns" or "Pause",
-            DynamicLeadInPauseSeconds = which == "Pause" ? 5 : LeadInGenerator.DefaultLongPauseSeconds,
-        };
-
-        // A file watcher raises a save more than once.
-        monitor.Reload(next);
-        monitor.Reload(next);
-        Settled();
-
-        Assert.Equal(before + 1, announced());
-    }
-
     private (IVenuesService Venues, Func<int> Announced, IDisposable Lifetime) WatchedVenue(int offset, bool colorBlind = false)
+        => WatchedVenue(new Venue.VenueSettings { LyricsOffsetMilliseconds = offset, ColorBlindFriendlyLyrics = colorBlind });
+
+    /// <summary>Builds the service over a venue holding <paramref name="settings"/> and counts what it announces.</summary>
+    private (IVenuesService Venues, Func<int> Announced, IDisposable Lifetime) WatchedVenue(Venue.VenueSettings settings)
     {
         var venues = Substitute.For<IVenuesService>();
-        venues.ReadSelectedVenueAsync().Returns(new Venue
-        {
-            Name = "The Bar",
-            Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = offset, ColorBlindFriendlyLyrics = colorBlind },
-        });
-        var service = new TimedLyricsService(
-            NullLogger<TimedLyricsService>.Instance, [], new ReloadingMonitor(new PlaybackService.ServiceOptions()), _broker, Settle, venues, _time);
+        NowHolds(venues, settings);
+        var service = new TimedLyricsService(NullLogger<TimedLyricsService>.Instance, [], _broker, venues);
 
         var raised = 0;
         var subscription = _broker.Subscribe<TimedLyricsSettingsChanged>(_ => Interlocked.Increment(ref raised));
@@ -459,11 +388,10 @@ public class TimedLyricsServiceTests
     }
 
     private static void NowHolds(IVenuesService venues, int offset, string? message = null, bool colorBlind = false)
-        => venues.ReadSelectedVenueAsync().Returns(new Venue
-        {
-            Name = "The Bar",
-            Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = offset, MarqueeMessage = message, ColorBlindFriendlyLyrics = colorBlind },
-        });
+        => NowHolds(venues, new Venue.VenueSettings { LyricsOffsetMilliseconds = offset, MarqueeMessage = message, ColorBlindFriendlyLyrics = colorBlind });
+
+    private static void NowHolds(IVenuesService venues, Venue.VenueSettings settings)
+        => venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "The Bar", Settings = settings });
 
     /// <summary>Color-blind friendly turned on or off at the venue (Edit Venue, the Now Playing
     /// toggle, or another venue selected): the song already up is told.</summary>
@@ -584,7 +512,6 @@ public class TimedLyricsServiceTests
     [Fact]
     public async Task GetTimedLyricsAsync_EveryAdjustment_KeepsWhereALineSitsInItsBox()
     {
-        _options.DynamicLeadIns = true;
         var centred = AfterASilence() with
         {
             Pages = [.. AfterASilence().Pages.Select(page => page with
@@ -595,6 +522,7 @@ public class TimedLyricsServiceTests
         var venues = VenueWith(new Venue.VenueSettings
         {
             LyricsOffsetMilliseconds = 250,
+            DynamicLeadIns = true,
             LyricWordFilterEnabled = true,
             ColorBlindFriendlyLyrics = true,
             ThemeHighlightColor = "#808080",
@@ -660,45 +588,66 @@ public class TimedLyricsServiceTests
         Assert.Equal(0, announced());
     }
 
-    [Fact]
-    public void OptionsReloaded_SeveralMovedInOneSave_AnnouncesOnce()
+    /// <summary>Dynamic lead-ins turned on or off at the venue (Edit Venue, a host's own, or another
+    /// venue selected): the song already up is told, burned-in words included.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheSelectedVenuesDynamicLeadInsMoved_Announces(bool was)
     {
-        var (monitor, announced, lifetime) = Watched();
+        var (venues, announced, lifetime) = WatchedVenue(new Venue.VenueSettings { DynamicLeadIns = was });
         using var _ = lifetime;
 
-        // Read part-written first, as a reload can: defaults, then the whole save.
-        monitor.Reload(new PlaybackService.ServiceOptions { DynamicLeadIns = true });
-        monitor.Reload(new PlaybackService.ServiceOptions
-        {
-            DynamicLeadIns = true,
-            DynamicLeadInPauseSeconds = 2,
-        });
-        Settled();
+        NowHolds(venues, new Venue.VenueSettings { DynamicLeadIns = !was });
+        await _broker.PublishAsync(new SelectedVenueChanged());
 
         Assert.Equal(1, announced());
     }
 
+    /// <summary>The pause moved while lead-ins are on changes which lines get one, so the song is told.</summary>
     [Fact]
-    public void OptionsReloaded_OnlyAnUnrelatedSettingMoved_AnnouncesNothing()
+    public async Task TheSelectedVenuesLeadInPauseMovedWithLeadInsOn_Announces()
     {
-        var (monitor, announced, lifetime) = Watched();
+        var (venues, announced, lifetime) = WatchedVenue(new Venue.VenueSettings { DynamicLeadIns = true });
         using var _ = lifetime;
 
-        monitor.Reload(new PlaybackService.ServiceOptions { LeadInGraceSeconds = 5 });
-        Settled();
+        NowHolds(venues, new Venue.VenueSettings { DynamicLeadIns = true, DynamicLeadInPauseSeconds = 5 });
+        await _broker.PublishAsync(new SelectedVenueChanged());
 
-        Assert.Equal(0, announced());
+        Assert.Equal(1, announced());
     }
 
+    /// <summary>No word changes: with lead-ins off the pause is never read, and a pause stored as the
+    /// default it already followed moves nothing either.</summary>
     [Fact]
-    public void OptionsReloaded_ThePauseMovedWithLeadInsOff_AnnouncesNothing()
+    public async Task TheLeadInPauseMovedWithLeadInsOff_OrToWhatItAlreadyWas_AnnouncesNothing()
     {
-        var (monitor, announced, lifetime) = Watched();
+        var (venues, announced, lifetime) = WatchedVenue(new Venue.VenueSettings { DynamicLeadIns = true });
         using var _ = lifetime;
 
-        // No word changes: with lead-ins off, the pause is never read.
-        monitor.Reload(new PlaybackService.ServiceOptions { DynamicLeadInPauseSeconds = 5 });
-        Settled();
+        NowHolds(venues, new Venue.VenueSettings { DynamicLeadIns = true, DynamicLeadInPauseSeconds = LeadInPause.DefaultSeconds });
+        await _broker.PublishAsync(new SelectedVenueChanged());
+        Assert.Equal(0, announced());
+
+        // Off now: that moves the words once; the pause moving after it does not.
+        NowHolds(venues, new Venue.VenueSettings { DynamicLeadIns = false });
+        await _broker.PublishAsync(new SelectedVenueChanged());
+        NowHolds(venues, new Venue.VenueSettings { DynamicLeadIns = false, DynamicLeadInPauseSeconds = 5 });
+        await _broker.PublishAsync(new SelectedVenueChanged());
+
+        Assert.Equal(1, announced());
+    }
+
+    /// <summary>The lead-in grace holds the song back on the screen; it moves no word, so a burned-in
+    /// song is not encoded again for it.</summary>
+    [Fact]
+    public async Task AVenueSaveThatMovesOnlyTheLeadInGrace_AnnouncesNothing()
+    {
+        var (venues, announced, lifetime) = WatchedVenue(new Venue.VenueSettings());
+        using var _ = lifetime;
+
+        NowHolds(venues, new Venue.VenueSettings { LeadInGraceSeconds = 5, ShowLyricsOffsetControl = true });
+        await _broker.PublishAsync(new SelectedVenueChanged());
 
         Assert.Equal(0, announced());
     }

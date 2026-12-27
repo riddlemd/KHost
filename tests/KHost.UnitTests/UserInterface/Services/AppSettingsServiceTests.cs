@@ -87,7 +87,7 @@ public class AppSettingsServiceTests : IDisposable
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
         Assert.Equal(4, overlay.RootElement.GetProperty("MediaStream").GetProperty("SegmentSeconds").GetInt32());
-        Assert.Equal(0, overlay.RootElement.GetProperty("Playback").GetProperty("LeadInGraceSeconds").GetInt32());
+        Assert.Equal(25, overlay.RootElement.GetProperty("Pagination").GetProperty("Media").GetInt32());
     }
 
     /// <summary>Before it is saved, the setting reads as what the room already hears, so the
@@ -225,6 +225,10 @@ public class AppSettingsServiceTests : IDisposable
     [InlineData("Console", "EstimatedWaitGapSeconds")]
     [InlineData("Search", "DefaultMode")]
     [InlineData("BreakMusic", "FadeDuration")]
+    [InlineData("Playback", "LeadInGraceSeconds")]
+    [InlineData("Playback", "DynamicLeadIns")]
+    [InlineData("Playback", "DynamicLeadInPauseSeconds")]
+    [InlineData("Console", "ShowLyricsOffsetControl")]
     public async Task SaveAsync_WritesNoSettingThatMovedToTheVenue(string section, string key)
     {
         await Service().SaveAsync(new AppSettings());
@@ -232,28 +236,6 @@ public class AppSettingsServiceTests : IDisposable
         using var overlay = JsonDocument.Parse(
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
         Assert.False(overlay.RootElement.TryGetProperty(section, out var holder) && holder.TryGetProperty(key, out _));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ShowLyricsOffsetControl_SavesAndReadsBack(bool on)
-    {
-        var service = Service();
-
-        await service.SaveAsync(new AppSettings { ShowLyricsOffsetControl = on });
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(on, overlay.RootElement.GetProperty("Console").GetProperty("ShowLyricsOffsetControl").GetBoolean());
-
-        var reread = Service(new KeyValuePair<string, string?>("Console:ShowLyricsOffsetControl", on.ToString()));
-        Assert.Equal(on, reread.Current.ShowLyricsOffsetControl);
-    }
-
-    [Fact]
-    public void ShowLyricsOffsetControl_Unset_IsOff()
-    {
-        Assert.False(Service().Current.ShowLyricsOffsetControl);
     }
 
     [Theory]
@@ -293,54 +275,6 @@ public class AppSettingsServiceTests : IDisposable
             await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
         Assert.Equal(expected, overlay.RootElement.GetProperty("MediaStream").GetProperty("SegmentSeconds").GetInt32());
     }
-
-    [Fact]
-    public async Task LeadInGraceSeconds_DefaultsToOff_AndRoundTripsThroughTheOverlay()
-    {
-        var service = Service();
-
-        Assert.Equal(0, service.Current.LeadInGraceSeconds);
-
-        await service.SaveAsync(new AppSettings { LeadInGraceSeconds = 10 });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        Assert.Equal(10, overlay.RootElement.GetProperty("Playback").GetProperty("LeadInGraceSeconds").GetInt32());
-    }
-
-    /// <summary>A hand-edited value the select does not offer would show as none of its choices.</summary>
-    [Theory]
-    [InlineData("5", 5)]
-    [InlineData("7", 5)]
-    [InlineData("60", 10)]
-    [InlineData("-3", 0)]
-    public void LeadInGraceSeconds_ReadsAsOneOfTheChoices(string stored, int expected)
-        => Assert.Equal(expected, Service(new KeyValuePair<string, string?>("Playback:LeadInGraceSeconds", stored)).Current.LeadInGraceSeconds);
-
-    [Fact]
-    public async Task DynamicLeadIns_DefaultsToOffAtThreeSeconds_AndRoundTripsThroughTheOverlay()
-    {
-        var service = Service();
-
-        Assert.False(service.Current.DynamicLeadIns);
-        Assert.Equal(3, service.Current.DynamicLeadInPauseSeconds);
-
-        await service.SaveAsync(new AppSettings { DynamicLeadIns = true, DynamicLeadInPauseSeconds = 2 });
-
-        using var overlay = JsonDocument.Parse(
-            await File.ReadAllTextAsync(Path.Combine(_directory, AppSettingsService.OverlayFileName)));
-        var playback = overlay.RootElement.GetProperty("Playback");
-        Assert.True(playback.GetProperty("DynamicLeadIns").GetBoolean());
-        Assert.Equal(2, playback.GetProperty("DynamicLeadInPauseSeconds").GetInt32());
-    }
-
-    /// <summary>A hand-edited value the select does not offer would show as none of its choices.</summary>
-    [Theory]
-    [InlineData("4", 4)]
-    [InlineData("0", 1)]
-    [InlineData("30", 5)]
-    public void DynamicLeadInPauseSeconds_ReadsAsOneOfTheChoices(string stored, int expected)
-        => Assert.Equal(expected, Service(new KeyValuePair<string, string?>("Playback:DynamicLeadInPauseSeconds", stored)).Current.DynamicLeadInPauseSeconds);
 
     [Fact]
     public async Task GraphicsScaleHeight_DefaultsToOff_AndRoundTripsThroughTheOverlay()
@@ -514,7 +448,7 @@ public class AppSettingsServiceTests : IDisposable
     {
         var service = Service();
 
-        await service.SaveAsync(new AppSettings { LeadInGraceSeconds = 5, SegmentSeconds = 4 });
+        await service.SaveAsync(new AppSettings { MediaPageSize = 30, SegmentSeconds = 4 });
 
         Assert.False(service.RestartRequired);
     }

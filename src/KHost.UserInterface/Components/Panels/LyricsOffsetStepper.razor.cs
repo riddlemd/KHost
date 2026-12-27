@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Components;
 namespace KHost.UserInterface.Components.Panels;
 
 /// <summary>The selected venue's lyrics offset in the Now Playing header, tuned 10 ms a click while a
-/// song plays, shown only when App Settings turns it on, a venue is selected and the song has timed
-/// words.</summary>
+/// song plays, shown only when the venue in effect turns it on (its "Show the offset on Now Playing",
+/// a host's own laid on) and the song has timed words.</summary>
 /// <remarks>Reading and where a save goes: <see cref="VenueShortcutBase"/>. Clicks are not held back
 /// for their saves: each moves the value at once, and the saves run one at a time with whatever value
 /// is newest, so a burst ends on the last click.</remarks>
@@ -20,7 +20,6 @@ public partial class LyricsOffsetStepper : VenueShortcutBase
     /// <summary>Whether the loaded song has words KHost draws or burns in, the only words an offset moves.</summary>
     [Parameter] public bool SongHasTimedLyrics { get; set; }
 
-    [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private IMessageBroker Broker { get; set; } = default!;
 
     private readonly SemaphoreSlim _saveLock = new(1, 1);
@@ -57,8 +56,8 @@ public partial class LyricsOffsetStepper : VenueShortcutBase
 
     protected override void Show(Venue.VenueSettings? settings)
     {
-        // With no venue there is nowhere to keep an offset.
-        _shown = HasVenue && (AppSettings.Current?.ShowLyricsOffsetControl ?? false);
+        // With no venue there is nowhere to keep an offset, nor anything turning it on.
+        _shown = settings is { ShowLyricsOffsetControl: true };
         _offset = LyricsOffset.ClampMilliseconds(settings?.LyricsOffsetMilliseconds ?? 0);
     }
 

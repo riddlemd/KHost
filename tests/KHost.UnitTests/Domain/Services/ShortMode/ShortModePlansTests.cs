@@ -210,8 +210,7 @@ public sealed class ShortModePlansTests : IDisposable
         var venues = Substitute.For<IVenuesService>();
         venues.ReadSelectedVenueAsync().Returns(new Venue { Name = "Bar", Settings = new Venue.VenueSettings { LyricsOffsetMilliseconds = -2000 } });
         using var timing = new TimedLyricsService(
-            NullLogger<TimedLyricsService>.Instance, [provider],
-            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new()), _broker, venues: venues);
+            NullLogger<TimedLyricsService>.Instance, [provider], _broker, venues);
         var plans = new ShortModePlans(
             NullLogger<ShortModePlans>.Instance, _options, timing, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
 
@@ -230,8 +229,7 @@ public sealed class ShortModePlansTests : IDisposable
         provider.GetTimedLyricsAsync(_media.FilePath, Arg.Any<CancellationToken>())
             .Returns(_ => throw new IOException("busy"), _ => Task.FromResult<TimedLyrics?>(Lyrics(Bars)));
         using var timing = new TimedLyricsService(
-            NullLogger<TimedLyricsService>.Instance, [provider],
-            new TestOptionsMonitor<PlaybackService.ServiceOptions>(new()), _broker);
+            NullLogger<TimedLyricsService>.Instance, [provider], _broker);
         var plans = new ShortModePlans(
             NullLogger<ShortModePlans>.Instance, _options, timing, _renderers, _stems, _streams, _decoder, _http, _broker, _directory);
 

@@ -44,7 +44,7 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Leaving_WithEdits_HoldsTheNavigationAndAsks()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, leadInGraceSeconds: 5);
+        Edit(page, segmentSeconds: 5);
 
         await NavigateAsync(page);
 
@@ -59,12 +59,12 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Saving_WritesTheChangesAndThenLeaves()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, leadInGraceSeconds: 5);
+        Edit(page, segmentSeconds: 5);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: true);
 
-        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.LeadInGraceSeconds == 5));
+        await _settings.Received(1).SaveAsync(Arg.Is<AppSettings>(s => s.SegmentSeconds == 5));
         Assert.Equal(Elsewhere, Navigation.Uri);
     }
 
@@ -72,7 +72,7 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Discarding_LeavesWithoutWriting()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, leadInGraceSeconds: 5);
+        Edit(page, segmentSeconds: 5);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: false);
@@ -85,7 +85,7 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task Discarding_DoesNotAskAgainOnTheWayOut()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, leadInGraceSeconds: 5);
+        Edit(page, segmentSeconds: 5);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: false);
@@ -103,7 +103,7 @@ public class AppSettingsPageGuardTests : BunitContext
             .Returns(new AppSettingsSaveResult(false, "No admin user has a password yet"));
 
         var page = Render<AppSettingsPage>();
-        Edit(page, leadInGraceSeconds: 5);
+        Edit(page, segmentSeconds: 5);
         await NavigateAsync(page);
 
         await AnswerAsync(page, save: true);
@@ -117,7 +117,7 @@ public class AppSettingsPageGuardTests : BunitContext
     {
         _settings.SaveAsync(Arg.Any<AppSettings>()).Returns(_ => FailingSaveAsync());
         var page = Render<AppSettingsPage>();
-        Edit(page, leadInGraceSeconds: 5);
+        Edit(page, segmentSeconds: 5);
 
         await NavigateAsync(page);
         await Record.ExceptionAsync(() => AnswerAsync(page, save: true));
@@ -130,8 +130,8 @@ public class AppSettingsPageGuardTests : BunitContext
     public async Task EditingBackToWhatIsStored_IsNotAChange()
     {
         var page = Render<AppSettingsPage>();
-        Edit(page, leadInGraceSeconds: 5);
-        Edit(page, leadInGraceSeconds: _stored.LeadInGraceSeconds);
+        Edit(page, segmentSeconds: 5);
+        Edit(page, segmentSeconds: _stored.SegmentSeconds);
 
         await NavigateAsync(page);
 
@@ -146,7 +146,7 @@ public class AppSettingsPageGuardTests : BunitContext
         var page = Render<AppSettingsPage>();
         Assert.Empty(page.FindAll(".kh-app-settings__unsaved"));
 
-        Edit(page, leadInGraceSeconds: 5);
+        Edit(page, segmentSeconds: 5);
 
         Assert.Single(page.FindAll(".kh-app-settings__unsaved"));
     }
@@ -168,8 +168,8 @@ public class AppSettingsPageGuardTests : BunitContext
         return page.InvokeAsync(handler);
     }
 
-    private static void Edit(IRenderedComponent<AppSettingsPage> page, int leadInGraceSeconds)
-        => page.Find("select#lead-in-grace").Change(leadInGraceSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    private static void Edit(IRenderedComponent<AppSettingsPage> page, int segmentSeconds)
+        => page.Find("select#segment-seconds").Change(segmentSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
     /// <summary>The settings file could not be written: thrown once the save has yielded, as a
     /// real write fails.</summary>

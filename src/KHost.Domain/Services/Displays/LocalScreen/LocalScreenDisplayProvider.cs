@@ -12,7 +12,6 @@ using KHost.IPC.SignalR.Contracts;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace KHost.Domain.Services.Displays.LocalScreen;
 
@@ -70,9 +69,6 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     // Resolved on use, never in the constructor: playback, and the services behind the marquee and
     // break music, take every IDisplayProvider, this one included.
     private readonly IServiceProvider? _services;
-
-    // Held as the monitor, not a value: App Settings applies without a restart.
-    private readonly IOptionsMonitor<PlaybackService.ServiceOptions>? _playbackOptions;
 
     // Serialises picture draws, which arrive from the load path and from several detached redraws.
     private readonly SemaphoreSlim _pictureLock = new(1, 1);
@@ -146,7 +142,6 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         TimeSpan? registrationTimeout = null,
         IServiceProvider? services = null,
         TimeSpan? redrawSettle = null,
-        IOptionsMonitor<PlaybackService.ServiceOptions>? playbackOptions = null,
         TimeProvider? time = null)
     {
         _logger = logger;
@@ -156,7 +151,6 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         _venuesService = venuesService;
         _registrationTimeout = registrationTimeout ?? DefaultRegistrationTimeout;
         _services = services;
-        _playbackOptions = playbackOptions;
         _visualiser = new LocalScreenVisualiser(
             logger, services, SendAsync, song => ReferenceEquals(song, _lyricsFor) ? _lyrics : null, ReadVenueSettingsAsync);
         _redraw = new SettlingRedraw<Overlay>(
@@ -650,7 +644,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     {
         Lyrics = lyrics,
         Intro = BuildIntroCard(media, lyrics),
-        LeadInSeconds = LeadInGrace.PreRollSeconds(lyrics, LeadInGraceSeconds()),
+        LeadInSeconds = LeadInGrace.PreRollSeconds(lyrics, await LeadInGraceSecondsAsync(media, lyrics)),
         Replacing = replacing,
         Progress = await BuildLyricProgressAsync(media, lyrics),
     };
@@ -724,9 +718,24 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         }
     }
 
-    /// <summary>The machine's grace, read on every send so an App Settings change needs no restart.</summary>
-    private int LeadInGraceSeconds()
-        => _playbackOptions?.CurrentValue.LeadInGraceSeconds ?? 0;
+    /// <summary>The selected venue's grace (a host's own laid on), read on every send so a venue edit
+    /// applies from the next song; a screen keeps the hold it started a song with when the words go again.</summary>
+    /// <remarks>A venue that cannot be read costs the grace, never the words.</remarks>
+    private async Task<int> LeadInGraceSecondsAsync(Media media, TimedLyrics? lyrics)
+    {
+        // Only words the screen draws are held for, so a song with none needs no read.
+        if (lyrics is not { Pages.Count: > 0 }) return 0;
+
+        try
+        {
+            return LeadInGrace.Of(await ReadVenueSettingsAsync());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Starting '{Title}' with no lead-in grace: the venue could not be read", media.Title);
+            return 0;
+        }
+    }
 
     private async Task<TimedLyrics?> ReadTimedLyricsAsync(Media media)
     {

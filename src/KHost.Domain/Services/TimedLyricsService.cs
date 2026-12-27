@@ -4,7 +4,6 @@ using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Display;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace KHost.Domain.Services;
 
@@ -20,52 +19,32 @@ public interface ISongTiming
 
 /// <inheritdoc cref="ITimedLyricsService"/>
 /// <remarks>Also the one place <see cref="TimedLyricsSettingsChanged"/> is announced from: it owns
-/// the adjustments, and hearing the options rather than the settings page catches a hand edit too.
-/// The lyrics offset, color-blind friendly lyrics and the word filter are the selected venue's, so a
-/// <see cref="SelectedVenueChanged"/> that moved any of them is announced the same way; one that did not
-/// says nothing, since most venue saves move no word.</remarks>
+/// the adjustments. Every adjustment (the lyrics offset, color-blind friendly lyrics, the word filter
+/// and dynamic lead-ins) is the selected venue's, so a <see cref="SelectedVenueChanged"/> that moved any
+/// of them is announced; one that did not says nothing, since most venue saves move no word.</remarks>
 public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStartsWithTheHost, IDisposable
 {
-    /// <summary>A save can surface as several reloads, the file read part-written between them,
-    /// and each is a step towards one set of values rather than a change of its own.</summary>
-    private static readonly TimeSpan DefaultSettle = TimeSpan.FromMilliseconds(100);
-
     private readonly ILogger<TimedLyricsService> _logger;
     private readonly IReadOnlyList<ITimedLyricsProvider> _providers;
-    private readonly IOptionsMonitor<PlaybackService.ServiceOptions> _options;
     private readonly IMessageBroker _broker;
     private readonly IVenuesService? _venues;
-    private readonly IDisposable? _optionsSubscription;
     private readonly IDisposable? _venueSubscription;
-    private readonly ITimer _settleTimer;
-    private readonly TimeSpan _settle;
     private readonly Lock _gate = new();
 
-    // What the words were last adjusted by, so a save that moved something else says nothing.
-    private Adjustments _announced;
-
-    // What the selected venue last adjusted the words by, for the same reason; null until it has been read.
+    // What the selected venue last adjusted the words by, so a save that moved something else says
+    // nothing; null until it has been read.
     private VenueAdjustments? _venueAdjustments;
 
     public TimedLyricsService(
         ILogger<TimedLyricsService> logger,
         IEnumerable<ITimedLyricsProvider> providers,
-        IOptionsMonitor<PlaybackService.ServiceOptions> options,
         IMessageBroker broker,
-        TimeSpan? settle = null,
-        IVenuesService? venues = null,
-        TimeProvider? time = null)
+        IVenuesService? venues = null)
     {
         _venues = venues;
         _logger = logger;
         _providers = [.. providers];
-        _options = options;
         _broker = broker;
-        _settle = settle ?? DefaultSettle;
-        _announced = Adjustments.Of(options.CurrentValue);
-        _settleTimer = (time ?? TimeProvider.System).CreateTimer(
-            _ => AnnounceIfMoved(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _optionsSubscription = options.OnChange((_, _) => _settleTimer.Change(_settle, Timeout.InfiniteTimeSpan));
 
         if (venues is not null)
         {
@@ -158,7 +137,6 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     /// <summary>Adjusted here, the one door both the screen and the burn-in read through, so they agree.</summary>
     private TimedLyrics Adjusted(TimedLyrics lyrics, Venue.VenueSettings? settings, string filePath)
     {
-        var options = _options.CurrentValue;
         var venue = VenueAdjustments.Of(settings);
 
         // First: it changes only words, and the adjustments below go by the words left.
@@ -168,8 +146,8 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
         if (venue.ColorBlind)
             lyrics = AdjustedOrAsIs(lyrics, ColorBlindSafeLyrics.Separate, "separating its colors", filePath);
 
-        if (options.DynamicLeadIns)
-            lyrics = AdjustedOrAsIs(lyrics, l => LeadInGenerator.AddMissing(l, options.DynamicLeadInPauseSeconds), "adding lead-ins", filePath);
+        if (venue.LeadInPauseSeconds is { } pause)
+            lyrics = AdjustedOrAsIs(lyrics, l => LeadInGenerator.AddMissing(l, pause), "adding lead-ins", filePath);
 
         // Last, so lead-ins added above move with the words they lead into.
         if (venue.OffsetMilliseconds is not 0 and var offset)
@@ -187,19 +165,6 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
             _logger.LogWarning(ex, "Showing the lyrics of '{FilePath}' as supplied: {What} failed", filePath, what);
             return lyrics;
         }
-    }
-
-    private void AnnounceIfMoved()
-    {
-        var now = Adjustments.Of(_options.CurrentValue);
-
-        lock (_gate)
-        {
-            if (now == _announced) return;
-            _announced = now;
-        }
-
-        _broker.Announce(new TimedLyricsSettingsChanged());
     }
 
     /// <summary>Takes what the selected venue adjusts the words by as stored now, and says so when
@@ -233,24 +198,15 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
     public void Dispose()
     {
         _venueSubscription?.Dispose();
-        _optionsSubscription?.Dispose();
-        _settleTimer.Dispose();
-    }
-
-    /// <summary>Everything <see cref="Adjusted"/> reads from the options, compared as one value.</summary>
-    private readonly record struct Adjustments(bool LeadIns, int LeadInPauseSeconds)
-    {
-        // The pause only matters while lead-ins are on; moving it with them off changes no word.
-        public static Adjustments Of(PlaybackService.ServiceOptions options) => new(
-            options.DynamicLeadIns,
-            options.DynamicLeadIns ? options.DynamicLeadInPauseSeconds : 0);
     }
 
     /// <summary>Everything <see cref="Adjusted"/> reads from the selected venue, compared as one value;
     /// none (no venue, or one that could not be read) adjusts nothing.</summary>
     /// <param name="WordFilter">The words replaced, as one string, or empty while the filter is off:
     /// editing the list with the filter off changes no word.</param>
-    private readonly record struct VenueAdjustments(int OffsetMilliseconds, bool ColorBlind, string WordFilter)
+    /// <param name="LeadInPauseSeconds">The pause dynamic lead-ins are added at, or null while they are
+    /// off: moving the pause with them off changes no word.</param>
+    private readonly record struct VenueAdjustments(int OffsetMilliseconds, bool ColorBlind, string WordFilter, int? LeadInPauseSeconds)
     {
         // Past the limit either way is the limit, so the words do not move further.
         public static VenueAdjustments Of(Venue.VenueSettings? settings) => new(
@@ -258,6 +214,7 @@ public sealed class TimedLyricsService : ITimedLyricsService, ISongTiming, IStar
             settings?.ColorBlindFriendlyLyrics == true,
             settings is { LyricWordFilterEnabled: true }
                 ? string.Join('\n', LyricWordFilter.WordsOf(settings).Select(w => $"{w.Word}\u001f{w.Replacement}"))
-                : "");
+                : "",
+            LeadInPause.WhenOn(settings));
     }
 }
