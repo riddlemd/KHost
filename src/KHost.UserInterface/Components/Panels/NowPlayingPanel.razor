@@ -128,6 +128,10 @@
                 <div class="kh-now-playing__controls">
                     @* Ctrl/Cmd+Alt+Enter clicks whichever of the pair is drawn and Ctrl/Cmd+Backspace
                        the stop (shortcuts.js), so each keeps the button's own guards. *@
+                    <button class="kh-now-playing__btn--restart" @onclick="RestartAsync" data-kh-shortcut="restart"
+                            title="Restart (Ctrl+Alt+Backspace)">
+                        <Icon Name="arrow-counterclockwise" />
+                    </button>
                     @if (isPlaying)
                     {
                         <button class="kh-now-playing__btn--play" @onclick="PauseAsync" title="Pause (Ctrl+Alt+Enter)"

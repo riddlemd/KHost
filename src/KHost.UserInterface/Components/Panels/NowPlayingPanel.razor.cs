@@ -238,6 +238,22 @@ public partial class NowPlayingPanel : IAsyncDisposable
     /// start lock is a song's (a double click on Play next landing on Stop); an ad has none.</summary>
     private Task StopAdAsync() => PlaybackService.StopAsync();
 
+    /// <summary>Back to the start of the song and playing, from a pause or a stop's fade too (a play
+    /// during the fade cancels the stop). Held by the start lock like Pause and Stop.</summary>
+    private async Task RestartAsync()
+    {
+        if (PlaybackService.CurrentMedia is null || JustStarted()) return;
+
+        if (!await PlaybackService.HasConnectedScreenAsync())
+        {
+            await DialogService.ShowNoScreensAsync();
+            return;
+        }
+
+        await PlaybackService.SeekAsync(TimeSpan.Zero);
+        await PlaybackService.PlayAsync();
+    }
+
     private async Task PlayAsync()
     {
         if (JustStarted()) return;
