@@ -272,10 +272,8 @@ public partial class NowPlayingPanel : IAsyncDisposable
             var places = (await VenuesService.ReadSelectedVenueAsync())?.Settings.SkipSingerPlaces ?? 0;
             var index = places <= 0 ? users.Count - 1 : Math.Min(places, users.Count - 1);
 
+            // A card that is up follows the queue to whoever is next now; nothing to do for it here.
             await SingerQueueService.MoveUserToIndexAsync(singer.Id, index);
-
-            if (NextSingerCard.IsAnnounced)
-                await NextSingerCard.WithdrawAsync();
 
             Flash.Show($"{singer.Name} moved {SkipDistance(places <= 0 ? 0 : index)}. {next.Name} is up next.", FlashType.Success);
         }
