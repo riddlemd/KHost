@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "Playback", "Lyrics" and "Word filter" sections (Songs &amp; music
-/// area): how a song stops, its backing level, and its words on this room's screen.</summary>
+/// area): how a song stops, its backing level, and its words on this room's screen (offset, lead-ins).</summary>
 public partial class EditVenuePlayback : IDisposable
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
@@ -65,6 +65,10 @@ public partial class EditVenuePlayback : IDisposable
 
     private static string OutroStopLabel(int seconds)
         => seconds == 0 ? "Off" : seconds == 1 ? "1 second after" : $"{seconds} seconds after";
+
+    private static string LeadInGraceLabel(int seconds) => seconds == 0 ? "Off" : $"{seconds} seconds";
+
+    private static string SecondsLabel(int seconds) => seconds == 1 ? "1 second" : $"{seconds} seconds";
 
     private static string StopFadeLabel(double seconds)
         => seconds == 0 ? "No fade" : seconds == 1 ? "1 second" : $"{seconds:0.#} seconds";

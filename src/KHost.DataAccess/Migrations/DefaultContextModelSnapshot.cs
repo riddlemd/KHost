@@ -756,6 +756,10 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<int>("DuplicateSongWindowHours");
 
+                            b1.Property<int?>("DynamicLeadInPauseSeconds");
+
+                            b1.Property<bool>("DynamicLeadIns");
+
                             b1.Property<int>("EstimatedWaitGapSeconds");
 
                             b1.Property<int>("EstimatedWaitRounding");
@@ -765,6 +769,8 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<string>("IntroOutlineColor");
 
                             b1.Property<string>("IntroTextColor");
+
+                            b1.Property<int>("LeadInGraceSeconds");
 
                             b1.Property<int>("LyricProgress");
 
@@ -881,6 +887,8 @@ namespace KHost.DataAccess.Migrations
                             b1.Property<bool>("ShowEstimatedWaitTime");
 
                             b1.Property<bool>("ShowIdleSingerCountdown");
+
+                            b1.Property<bool>("ShowLyricsOffsetControl");
 
                             b1.Property<bool>("ShowQueueToGuests");
 

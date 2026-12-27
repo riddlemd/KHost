@@ -16,9 +16,6 @@ public class AppSettingsPageLayoutTests : BunitContext
     [
         "launch-screen-on-startup",
         "graphics-scale",
-        "dynamic-lead-ins",
-        "dynamic-lead-in-pause",
-        "lead-in-grace",
     ];
 
     private readonly IAppSettingsService _settings = Substitute.For<IAppSettingsService>();
@@ -69,7 +66,7 @@ public class AppSettingsPageLayoutTests : BunitContext
 
     public static TheoryData<string, string[]> AreaPanels() => new()
     {
-        { "console", ["Interface", "Lyrics", "Pagination"] },
+        { "console", ["Interface", "Pagination"] },
         { "playback", ["Screens", "Video", "Break music", "Ads"] },
         { "system", ["Media", "FFmpeg", "Updates"] },
         { "beta", ["Beta"] },
@@ -92,7 +89,7 @@ public class AppSettingsPageLayoutTests : BunitContext
     {
         var page = Render<AppSettingsPage>();
 
-        Assert.Equal(11, page.FindAll(".kh-app-settings__panel").Count);
+        Assert.Equal(10, page.FindAll(".kh-app-settings__panel").Count);
         Assert.All(page.FindAll(".kh-app-settings__panel"), panel => Assert.NotNull(panel.Closest(".kh-app-settings__area")));
     }
 
@@ -154,22 +151,6 @@ public class AppSettingsPageLayoutTests : BunitContext
         Assert.Equal("Interface", panel.QuerySelector(".kh-card__title")!.TextContent.Trim());
     }
 
-    /// <summary>Every lyric setting reaches timed lyrics alone, so the panel says so once, above its
-    /// rows, rather than in each row's note.</summary>
-    [Fact]
-    public void Lyrics_SaysOnceAboveItsRows_ThatOnlyTimedLyricsAreAffected()
-    {
-        var page = Render<AppSettingsPage>();
-        var lyrics = page.FindAll(".kh-app-settings__panel").Single(p => p.QuerySelector(".kh-card__title")!.TextContent.Trim() == "Lyrics");
-        var body = lyrics.QuerySelector(".kh-card__body")!;
-
-        Assert.Contains("timed lyrics", body.FirstElementChild!.TextContent);
-        Assert.Contains("kh-app-settings__intro", body.FirstElementChild.ClassList);
-        var notes = body.QuerySelectorAll(".kh-app-settings__description .kh-note");
-        Assert.NotEmpty(notes);
-        Assert.All(notes, note => Assert.DoesNotContain("CD+G", note.TextContent));
-    }
-
     /// <summary>Settings that moved to the venue (Edit Venue) are no longer rows here.</summary>
     [Theory]
     [InlineData("stop-fade")]
@@ -178,6 +159,10 @@ public class AppSettingsPageLayoutTests : BunitContext
     [InlineData("estimated-wait-rounding")]
     [InlineData("estimated-wait-gap")]
     [InlineData("default-search-mode")]
+    [InlineData("lead-in-grace")]
+    [InlineData("dynamic-lead-ins")]
+    [InlineData("dynamic-lead-in-pause")]
+    [InlineData("show-lyrics-offset")]
     public void MovedToTheVenue_HasNoRowHere(string id)
         => Assert.Empty(Render<AppSettingsPage>().FindAll($"#{id}"));
 

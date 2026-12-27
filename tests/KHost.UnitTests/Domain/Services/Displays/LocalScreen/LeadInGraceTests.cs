@@ -70,4 +70,28 @@ public class LeadInGraceTests
     [Fact]
     public void PreRollSeconds_ANegativeGrace_HoldsNothing()
         => Assert.Equal(0, LeadInGrace.PreRollSeconds(WordsAt(0), -5));
+
+    /// <summary>A venue's grace as a song honours it: up to ten seconds, never below off; none
+    /// with no venue.</summary>
+    [Theory]
+    [InlineData(5, 5)]
+    [InlineData(7, 7)]
+    [InlineData(60, 10)]
+    [InlineData(-3, 0)]
+    public void Of_HoldsTheVenuesGraceWithinOffAndTheMaximum(int stored, int expected)
+        => Assert.Equal(expected, LeadInGrace.Of(new Venue.VenueSettings { LeadInGraceSeconds = stored }));
+
+    [Fact]
+    public void Of_NoVenue_IsOff()
+        => Assert.Equal(0, LeadInGrace.Of(null));
+
+    /// <summary>A hand-edited (or carried) value the select does not offer shows as the longest offered
+    /// grace no longer than it, so Edit Venue never opens on a blank select.</summary>
+    [Theory]
+    [InlineData(5, 5)]
+    [InlineData(7, 5)]
+    [InlineData(60, 10)]
+    [InlineData(-3, 0)]
+    public void NearestChoice_IsOneOfTheChoices(int stored, int expected)
+        => Assert.Equal(expected, LeadInGrace.NearestChoice(stored));
 }

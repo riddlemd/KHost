@@ -1,5 +1,4 @@
 using KHost.Domain.Services;
-using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.VideoEncoding;
 
 namespace KHost.UserInterface.Services;
@@ -30,25 +29,6 @@ public sealed record AppSettings
     public int TipsPageSize { get; set; } = DefaultPageSize;
     public int VenuesPageSize { get; set; } = DefaultPageSize;
     public int PerformanceHistoryPageSize { get; set; } = DefaultPerformanceHistoryPageSize;
-
-    /// <summary>The least run-up, in seconds, before the first words of a song whose words the
-    /// screen draws; zero for none.</summary>
-    /// <remarks>One of <see cref="LeadInGraceChoices"/>.</remarks>
-    public int LeadInGraceSeconds { get; set; }
-
-    /// <summary>Whether the host adds a lead-in to a line the timed lyrics left without one.</summary>
-    /// <remarks>Off by default: it changes how every provider's songs look.</remarks>
-    public bool DynamicLeadIns { get; set; }
-
-    /// <summary>The silence before a line, in seconds, that earns it a host-added lead-in.</summary>
-    /// <remarks>One of <see cref="DynamicLeadInPauseChoices"/>.</remarks>
-    public int DynamicLeadInPauseSeconds { get; set; } = LeadInGenerator.DefaultLongPauseSeconds;
-
-    /// <summary>Whether Now Playing shows the selected venue's lyrics offset with buttons to tune it
-    /// during a song.</summary>
-    /// <remarks>Off by default: most rooms never need an offset, and the header has little room.
-    /// The offset itself is the venue's (Edit Venue → Songs &amp; music → Lyrics).</remarks>
-    public bool ShowLyricsOffsetControl { get; set; }
 
     /// <summary>Whether a click on the dimmed area around a dialog closes it, as Esc does.</summary>
     /// <remarks>Off by default: a stray click beside a dialog should not cost the host what they had open.
@@ -90,12 +70,6 @@ public sealed record AppSettings
 
     /// <summary>The screen launched at startup is named this, so it reclaims its own window.</summary>
     public const string StartupScreenName = "Screen 1";
-
-    /// <summary>The graces the page offers, off first, ending at the longest the screen honours.</summary>
-    public static readonly IReadOnlyList<int> LeadInGraceChoices = [0, 5, (int)LeadInGrace.MaxSeconds];
-
-    /// <summary>The pauses the page offers, shortest first.</summary>
-    public static readonly IReadOnlyList<int> DynamicLeadInPauseChoices = [1, 2, 3, 4, 5];
 
     public const double DefaultAdDurationSeconds = 10;
 

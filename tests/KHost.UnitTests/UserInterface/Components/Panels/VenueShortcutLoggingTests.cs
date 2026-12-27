@@ -22,12 +22,11 @@ public class VenueShortcutLoggingTests : BunitContext
     private readonly IFlashService _flash = Substitute.For<IFlashService>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly RecordedLogs _logs;
-    private readonly Venue _stored = new() { Id = Guid.NewGuid(), Name = "Bar 21" };
+    private readonly Venue _stored = new() { Id = Guid.NewGuid(), Name = "Bar 21", Settings = { ShowLyricsOffsetControl = true } };
 
     public VenueShortcutLoggingTests()
     {
         this.AddKHostTestDefaults(broker: _broker, flash: _flash);
-        this.UseAppSettings(new AppSettings { ShowLyricsOffsetControl = true });
 
         // Each read is a fresh copy, as the real service hands out.
         _venues.ReadSelectedVenueAsync().Returns(_ => new Venue { Id = _stored.Id, Name = _stored.Name, Settings = _stored.Settings.Clone() });

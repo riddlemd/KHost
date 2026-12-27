@@ -5,6 +5,7 @@ using KHost.Common.Chronography;
 using KHost.Common.Display;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
+using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Playback;
 
 namespace KHost.UserInterface.Models;
@@ -202,6 +203,20 @@ public class EditVenueModel : IValidatableObject
 
     public bool ColorBlindFriendlyLyrics { get; set; }
 
+    /// <summary>Whether Now Playing shows this venue's lyrics offset with buttons to tune it.</summary>
+    public bool ShowLyricsOffsetControl { get; set; }
+
+    /// <summary>The least run-up before a song's first words, in seconds: one of
+    /// <see cref="LeadInGrace.Choices"/>; zero is off.</summary>
+    public int LeadInGraceSeconds { get; set; }
+
+    /// <summary>Whether the host adds lead-ins the timed lyrics left out.</summary>
+    public bool DynamicLeadIns { get; set; }
+
+    /// <summary>The pause before a line that earns it a host-added lead-in, in seconds: one of
+    /// <see cref="LeadInPause.Choices"/>, three for a venue that never chose.</summary>
+    public int DynamicLeadInPauseSeconds { get; set; } = LeadInPause.DefaultSeconds;
+
     /// <summary>Whether the word list is applied to this venue's lyrics.</summary>
     public bool LyricWordFilterEnabled { get; set; }
 
@@ -336,6 +351,11 @@ public class EditVenueModel : IValidatableObject
             BreakMusicFadeSeconds = BreakMusicFade.NearestChoice(settings.BreakMusicFadeSeconds ?? BreakMusicFade.DefaultSeconds),
             DefaultBackingVolume = DefaultBacking.Of(settings),
             ColorBlindFriendlyLyrics = settings.ColorBlindFriendlyLyrics,
+            ShowLyricsOffsetControl = settings.ShowLyricsOffsetControl,
+            // The nearest the select offers, so a grace carried from a hand-edited App Setting still shows.
+            LeadInGraceSeconds = LeadInGrace.NearestChoice(settings.LeadInGraceSeconds),
+            DynamicLeadIns = settings.DynamicLeadIns,
+            DynamicLeadInPauseSeconds = LeadInPause.Of(settings),
             LyricWordFilterEnabled = settings.LyricWordFilterEnabled,
             // Copies, so Cancel discards edits to the rows along with the rest of the model.
             LyricWordReplacements = [.. LyricWordFilter.WordsOf(settings).Select(w => new LyricWordReplacement { Word = w.Word, Replacement = w.Replacement })],
@@ -435,6 +455,11 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.BreakMusicFadeSeconds = BreakMusicFadeSeconds == BreakMusicFade.DefaultSeconds ? null : BreakMusicFadeSeconds;
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
+        venue.Settings.ShowLyricsOffsetControl = ShowLyricsOffsetControl;
+        venue.Settings.LeadInGraceSeconds = LeadInGrace.Honoured(LeadInGraceSeconds);
+        venue.Settings.DynamicLeadIns = DynamicLeadIns;
+        // Left unset at the default, so a venue nobody touched keeps following it.
+        LeadInPause.Set(venue.Settings, DynamicLeadInPauseSeconds);
         venue.Settings.LyricWordFilterEnabled = LyricWordFilterEnabled;
         // A row with no word replaces nothing, so it is not kept. The built-in list, unchanged, is
         // left unset, so the venue keeps following it as it grows.

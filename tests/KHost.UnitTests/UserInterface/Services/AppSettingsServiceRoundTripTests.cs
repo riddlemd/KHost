@@ -17,9 +17,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
     /// and how that property reads.</summary>
     public static TheoryData<string, string, string, string> Paths => new()
     {
-        { "Playback:LeadInGraceSeconds", "5", nameof(AppSettings.LeadInGraceSeconds), "5" },
-        { "Playback:DynamicLeadIns", "True", nameof(AppSettings.DynamicLeadIns), "True" },
-        { "Playback:DynamicLeadInPauseSeconds", "4", nameof(AppSettings.DynamicLeadInPauseSeconds), "4" },
         { "MediaStream:SegmentSeconds", "4", nameof(AppSettings.SegmentSeconds), "4" },
         { "MediaStream:GraphicsScaleHeight", "1080", nameof(AppSettings.GraphicsScaleHeight), "1080" },
         { "MediaStream:Encoder", "Software", nameof(AppSettings.VideoEncoder), "Software" },
@@ -30,7 +27,6 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Pagination:Tips", "33", nameof(AppSettings.TipsPageSize), "33" },
         { "Pagination:Venues", "34", nameof(AppSettings.VenuesPageSize), "34" },
         { "Pagination:PerformanceHistory", "35", nameof(AppSettings.PerformanceHistoryPageSize), "35" },
-        { "Console:ShowLyricsOffsetControl", "True", nameof(AppSettings.ShowLyricsOffsetControl), "True" },
         { "Interface:CloseDialogsOnOutsideClick", "True", nameof(AppSettings.CloseDialogsOnOutsideClick), "True" },
         { "Interface:PromptBeforeRemovingSinger", "False", nameof(AppSettings.PromptBeforeRemovingSinger), "False" },
         { "Interface:PromptBeforeRemovingPerformance", "False", nameof(AppSettings.PromptBeforeRemovingPerformance), "False" },
@@ -136,11 +132,6 @@ public AppSettingsServiceRoundTripTests()
         Assert.Equal(
             """
             {
-              "Playback": {
-                "LeadInGraceSeconds": 0,
-                "DynamicLeadIns": false,
-                "DynamicLeadInPauseSeconds": 3
-              },
               "MediaStream": {
                 "SegmentSeconds": 2,
                 "GraphicsScaleHeight": 0,
@@ -156,9 +147,6 @@ public AppSettingsServiceRoundTripTests()
                 "Tips": 25,
                 "Venues": 25,
                 "PerformanceHistory": 10
-              },
-              "Console": {
-                "ShowLyricsOffsetControl": false
               },
               "Interface": {
                 "CloseDialogsOnOutsideClick": false,

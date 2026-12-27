@@ -5,6 +5,7 @@ using KHost.Common.Chronography;
 using KHost.Common.Media;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BreakMusic;
+using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
@@ -13,7 +14,8 @@ namespace KHost.UserInterface.Startup;
 
 /// <summary>Gives every venue the App Settings that moved to the venue ("Night ends at", the lyrics
 /// offset, stop fade, stop after the last lyric, the break music fade, default backing vocals volume,
-/// color-blind friendly lyrics; the whole Hosting Dashboard panel: song controls,
+/// color-blind friendly lyrics; the whole Lyrics panel: lead-in grace, dynamic lead-ins and their
+/// pause, and showing the offset on Now Playing; the whole Hosting Dashboard panel: song controls,
 /// estimate rounding, the singer changeover modifier and the default search mode), as App Settings
 /// held them, so an install from before the move sounds, looks and works as it always did.</summary>
 /// <remarks>Runs after the venue is restored and before anything counts a night. Once only: each old key is taken out of App Settings
@@ -39,6 +41,10 @@ internal sealed class VenuePlaybackSettingsMigration
         (PlaybackSection, "OutroStopLastSeconds", ReadOutroStopLast),
         (PlaybackSection, "DefaultBackingVolume", ReadDefaultBacking),
         (PlaybackSection, "ColorBlindFriendlyLyrics", ReadColorBlind),
+        (PlaybackSection, "LeadInGraceSeconds", ReadLeadInGrace),
+        (PlaybackSection, "DynamicLeadIns", ReadDynamicLeadIns),
+        (PlaybackSection, "DynamicLeadInPauseSeconds", ReadDynamicLeadInPause),
+        (ConsoleSection, "ShowLyricsOffsetControl", ReadShowLyricsOffset),
         (ConsoleSection, "SongControlStyle", ReadSongControlStyle),
         (ConsoleSection, "EstimatedWaitRounding", ReadEstimatedWaitRounding),
         (ConsoleSection, "EstimatedWaitGapSeconds", ReadEstimatedWaitGap),
@@ -154,6 +160,34 @@ internal sealed class VenuePlaybackSettingsMigration
     // Only on is carried: off is what every venue already does.
     private static Action<Venue.VenueSettings>? ReadColorBlind(string saved)
         => bool.TryParse(saved, out var on) && on ? settings => settings.ColorBlindFriendlyLyrics = true : null;
+
+    // As the screen honoured it: a whole number held within off and ten seconds; off is what every
+    // venue already does.
+    private static Action<Venue.VenueSettings>? ReadLeadInGrace(string saved)
+    {
+        if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
+
+        var honoured = LeadInGrace.Honoured(seconds);
+        return honoured == 0 ? null : settings => settings.LeadInGraceSeconds = honoured;
+    }
+
+    // Only on is carried: off is what every venue already does.
+    private static Action<Venue.VenueSettings>? ReadDynamicLeadIns(string saved)
+        => bool.TryParse(saved, out var on) && on ? settings => settings.DynamicLeadIns = true : null;
+
+    // A whole number held to the choices; three is what every venue already waits for. Kept with the
+    // lead-ins off too, so turning them on at the venue brings back the pause chosen.
+    private static Action<Venue.VenueSettings>? ReadDynamicLeadInPause(string saved)
+    {
+        if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
+
+        var honoured = LeadInPause.Honoured(seconds);
+        return honoured == LeadInPause.DefaultSeconds ? null : settings => settings.DynamicLeadInPauseSeconds = honoured;
+    }
+
+    // Only on is carried: off is what every venue already does.
+    private static Action<Venue.VenueSettings>? ReadShowLyricsOffset(string saved)
+        => bool.TryParse(saved, out var on) && on ? settings => settings.ShowLyricsOffsetControl = true : null;
 
     // As App Settings read it: a name in any case, or a number, which is kept even when it names no
     // style; anything else read as sliders.

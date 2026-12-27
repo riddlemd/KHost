@@ -74,67 +74,6 @@
                                 </div>
                             </section>
 
-                            <section class="kh-app-settings__panel kh-card" id="app-settings-panel-lyrics">
-                                <div class="kh-card__header">
-                                    <Icon Name="chat-quote-fill" />
-                                    <span class="kh-card__title">Lyrics</span>
-                                </div>
-                                <div class="kh-card__body">
-                                    <p class="kh-note kh-app-settings__intro">
-                                        Only for songs with timed lyrics, whose words the screen draws or burns in. CD+G and
-                                        video files carry their words in the picture, which these never change.
-                                    </p>
-                                    <SettingRow Label="Lead-in grace" Applies="takes effect from the next song">
-                                        <Note>
-                                            <span class="kh-note">
-                                                Holds the start of a song whose words begin almost at once, so the singer
-                                                is led in. Songs with their own intro are not delayed beyond it.
-                                            </span>
-                                        </Note>
-                                        <ChildContent>
-                                            <ChoiceSelect TValue="int" Id="lead-in-grace" Choices="LeadInGraceChoices"
-                                                          Value="_model.LeadInGraceSeconds" ValueChanged="v => _model.LeadInGraceSeconds = v"
-                                                          Label="LeadInGraceLabel" />
-                                        </ChildContent>
-                                    </SettingRow>
-                                    <SettingRow Label="Enable dynamic lead-ins" Applies="takes effect on save" IsCheckbox="true">
-                                        <Note>
-                                            <span class="kh-note">
-                                                Runs a marker into the first line of a page and into a line after a long
-                                                pause, where the song's timing gives none.
-                                            </span>
-                                        </Note>
-                                        <ChildContent>
-                                            <InputCheckbox id="dynamic-lead-ins" class="kh-form-check-input" @bind-Value="_model.DynamicLeadIns" />
-                                        </ChildContent>
-                                    </SettingRow>
-                                    <SettingRow Label="Lead-in after a pause of" Applies="takes effect on save">
-                                        <Note>
-                                            <span class="kh-note">
-                                                How long the singing has to stop before the next line gets a lead-in.
-                                            </span>
-                                        </Note>
-                                        <ChildContent>
-                                            <ChoiceSelect TValue="int" Id="dynamic-lead-in-pause" Choices="DynamicLeadInPauseChoices"
-                                                          Value="_model.DynamicLeadInPauseSeconds" ValueChanged="v => _model.DynamicLeadInPauseSeconds = v"
-                                                          Label="SecondsLabel" />
-                                        </ChildContent>
-                                    </SettingRow>
-                                    <SettingRow Label="Show the offset on Now Playing" Applies="takes effect on save" IsCheckbox="true">
-                                        <Note>
-                                            <span class="kh-note">
-                                                Puts the venue's lyrics offset (Edit Venue &rsaquo; Songs &amp; music &rsaquo; Lyrics) in the Now Playing header
-                                                with buttons that move it 10 ms at a time, so it can be tuned by eye during a song.
-                                                Click the value to set it back to 0.
-                                            </span>
-                                        </Note>
-                                        <ChildContent>
-                                            <InputCheckbox id="show-lyrics-offset" class="kh-form-check-input" @bind-Value="_model.ShowLyricsOffsetControl" />
-                                        </ChildContent>
-                                    </SettingRow>
-                                </div>
-                            </section>
-
                             <section class="kh-app-settings__panel kh-card" id="app-settings-panel-pagination">
                                 <div class="kh-card__header">
                                     <Icon Name="list-ol" />

@@ -105,6 +105,29 @@ public class Venue : RepositoryModel
         /// a later version's additions reach it too.</summary>
         public LyricWordReplacements? LyricWordReplacements { get; set; }
 
+        /// <summary>The least run-up, in seconds, a song whose words the screen draws is given before its
+        /// first words at this venue: a short intro is topped up to it, one already this long is left as
+        /// it is. Zero, the default, gives none.</summary>
+        /// <remarks>The console offers Off, 5 and 10; up to ten is honoured. Read as each song's words are
+        /// sent, so a change applies from the next song.</remarks>
+        public int LeadInGraceSeconds { get; set; }
+
+        /// <summary>Whether the host adds a lead-in at this venue to a line the timed lyrics left without
+        /// one: a page's first line and a line after a long pause. Off when unset.</summary>
+        /// <remarks>A change reaches the song already up.</remarks>
+        public bool DynamicLeadIns { get; set; }
+
+        /// <summary>How long the singing has to stop, in seconds, before the next line gets a host-added
+        /// lead-in at this venue. Null is three.</summary>
+        /// <remarks>Nullable for the same reason as <see cref="StopFadeSeconds"/>. The console offers one
+        /// to five. Only read while <see cref="DynamicLeadIns"/> is on.</remarks>
+        public int? DynamicLeadInPauseSeconds { get; set; }
+
+        /// <summary>Whether the console's Now Playing header shows this venue's lyrics offset with buttons
+        /// to tune it during a song. Off when unset.</summary>
+        /// <remarks>Presentation only: only the host sees it.</remarks>
+        public bool ShowLyricsOffsetControl { get; set; }
+
         /// <summary>Which shape the console's key, tempo and vocal controls take at this venue (Now
         /// Playing and Edit Performance). Sliders when unset.</summary>
         /// <remarks>Presentation only. A number naming no style is kept, and draws sliders.</remarks>

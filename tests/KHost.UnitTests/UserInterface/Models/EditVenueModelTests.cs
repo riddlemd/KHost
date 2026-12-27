@@ -154,6 +154,48 @@ public class EditVenueModelTests
     ];
 
     /// <summary>The model holds no copy of the older placement settings to drift from the layout.</summary>
+    /// <summary>A venue that never chose a lead-in pause shows the three seconds it waits for, and saving
+    /// that untouched keeps it unset, so it goes on following the default.</summary>
+    [Fact]
+    public void LeadInPause_NeverChosen_ShowsTheDefault_AndSavesItBackAsUnset()
+    {
+        var venue = new Venue { Name = "Bar" };
+
+        var model = EditVenueModel.From(venue);
+        model.ApplyTo(venue);
+
+        Assert.Equal(3, model.DynamicLeadInPauseSeconds);
+        Assert.Null(venue.Settings.DynamicLeadInPauseSeconds);
+    }
+
+    /// <summary>Picking the default again drops a venue's own pause, so it follows the default from then on.</summary>
+    [Fact]
+    public void LeadInPause_TheDefaultPicked_IsStoredAsUnset()
+    {
+        var venue = new Venue { Name = "Bar", Settings = new Venue.VenueSettings { DynamicLeadInPauseSeconds = 2 } };
+        var model = EditVenueModel.From(venue);
+
+        model.DynamicLeadInPauseSeconds = 3;
+        model.ApplyTo(venue);
+
+        Assert.Null(venue.Settings.DynamicLeadInPauseSeconds);
+    }
+
+    /// <summary>A hand-edited (or carried) value off the choices opens as one of them, so neither select
+    /// opens blank: the grace as the longest offered no longer than it, the pause held to the range.</summary>
+    [Theory]
+    [InlineData(7, 30, 5, 5)]
+    [InlineData(60, 0, 10, 1)]
+    [InlineData(-3, -2, 0, 1)]
+    public void From_LeadInValuesOffTheChoices_OpenAsChoices(int grace, int pause, int graceShown, int pauseShown)
+    {
+        var venue = new Venue { Name = "Bar", Settings = new Venue.VenueSettings { LeadInGraceSeconds = grace, DynamicLeadInPauseSeconds = pause } };
+
+        var model = EditVenueModel.From(venue);
+
+        Assert.Equal((graceShown, pauseShown), (model.LeadInGraceSeconds, model.DynamicLeadInPauseSeconds));
+    }
+
     /// <summary>Off is stored as unset, as are the seconds the toggle defaults to, so a venue nobody
     /// touched stays empty.</summary>
     [Fact]
@@ -541,6 +583,10 @@ public class EditVenueModelTests
         BreakMusicFadeSeconds = 3,
         DefaultBackingVolume = 60,
         ColorBlindFriendlyLyrics = true,
+        ShowLyricsOffsetControl = true,
+        LeadInGraceSeconds = 10,
+        DynamicLeadIns = true,
+        DynamicLeadInPauseSeconds = 2,
         SongControlStyle = SongControlStyle.Dials,
         EstimatedWaitRounding = EstimatedWaitRounding.TenMinutes,
         EstimatedWaitGapSeconds = 90,

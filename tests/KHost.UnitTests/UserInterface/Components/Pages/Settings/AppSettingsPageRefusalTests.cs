@@ -9,8 +9,8 @@ namespace KHost.UnitTests.UserInterface.Components.Pages.Settings;
 /// host had made on it.</summary>
 public class AppSettingsPageRefusalTests : BunitContext
 {
-    private const string LeadInGrace = "select#lead-in-grace";
-    private const string ShowLyricsOffset = "#show-lyrics-offset";
+    private const string SegmentSeconds = "select#segment-seconds";
+    private const string OutsideClick = "#close-dialogs-outside-click";
 
     private readonly IAppSettingsService _settings = Substitute.For<IAppSettingsService>();
     private readonly AppSettings _stored = new();
@@ -33,14 +33,14 @@ public class AppSettingsPageRefusalTests : BunitContext
     public async Task ARefusalOfOneSetting_PutsOnlyThatOneBack()
     {
         _settings.SaveAsync(Arg.Any<AppSettings>())
-            .Returns(new AppSettingsSaveResult(false, "Not now", nameof(AppSettings.ShowLyricsOffsetControl)));
+            .Returns(new AppSettingsSaveResult(false, "Not now", nameof(AppSettings.CloseDialogsOnOutsideClick)));
         var page = Render<AppSettingsPage>();
 
         EditBoth(page);
         await SaveAsync(page);
 
-        Assert.False(page.Find(ShowLyricsOffset).HasAttribute("checked"));
-        Assert.Equal("5", page.Find(LeadInGrace).GetAttribute("value"));
+        Assert.False(page.Find(OutsideClick).HasAttribute("checked"));
+        Assert.Equal("5", page.Find(SegmentSeconds).GetAttribute("value"));
         Assert.Single(page.FindAll(".kh-app-settings__unsaved"));
     }
 
@@ -54,15 +54,15 @@ public class AppSettingsPageRefusalTests : BunitContext
         EditBoth(page);
         await SaveAsync(page);
 
-        Assert.True(page.Find(ShowLyricsOffset).HasAttribute("checked"));
-        Assert.Equal("5", page.Find(LeadInGrace).GetAttribute("value"));
+        Assert.True(page.Find(OutsideClick).HasAttribute("checked"));
+        Assert.Equal("5", page.Find(SegmentSeconds).GetAttribute("value"));
         Assert.Single(page.FindAll(".kh-app-settings__unsaved"));
     }
 
     private static void EditBoth(IRenderedComponent<AppSettingsPage> page)
     {
-        page.Find(LeadInGrace).Change("5");
-        page.Find(ShowLyricsOffset).Change(true);
+        page.Find(SegmentSeconds).Change("5");
+        page.Find(OutsideClick).Change(true);
     }
 
     private static Task SaveAsync(IRenderedComponent<AppSettingsPage> page)

@@ -37,7 +37,6 @@ public class LocalScreenDisplayProviderTests
     private readonly IMediaService _library = Substitute.For<IMediaService>();
     private readonly IMediaStreamService _streams = Substitute.For<IMediaStreamService>();
     private readonly ITimedLyricsService _timedLyrics = Substitute.For<ITimedLyricsService>();
-    private readonly TestOptionsMonitor<PlaybackService.ServiceOptions> _playbackOptions = new(new PlaybackService.ServiceOptions());
 
     public LocalScreenDisplayProviderTests()
     {
@@ -71,7 +70,6 @@ public class LocalScreenDisplayProviderTests
                 .AddSingleton(_timedLyrics)
                 .BuildServiceProvider(),
             redrawSettle: Settle,
-            playbackOptions: _playbackOptions,
             time: _time);
     }
 
@@ -1994,24 +1992,47 @@ public class LocalScreenDisplayProviderTests
             ],
         });
 
-    /// <summary>Read on every song, so the App Settings page takes effect from the next one.</summary>
+    /// <summary>The selected venue's grace (a host's own laid on), read on every song, so a venue edit
+    /// takes effect from the next one.</summary>
     [Fact]
-    public async Task LoadAsync_ASongWithTimedWords_SendsTheLeadInFromTheLiveGrace()
+    public async Task LoadAsync_ASongWithTimedWords_SendsTheLeadInFromTheVenuesGrace()
     {
         var first = Song();
         var second = Song() with { Media = new Media { Title = "Rosanna", FilePath = "/rosanna.mp4" } };
         WordsStartingAt(first, 1.2);
         WordsStartingAt(second, 1.2);
         using var provider = DrawingProvider();
-        _playbackOptions.Set(new PlaybackService.ServiceOptions { LeadInGraceSeconds = 5 });
+        _settings.LeadInGraceSeconds = 5;
 
         _playback.CurrentProgram.Returns(first);
         await provider.LoadAsync(ALoad);
-        _playbackOptions.Set(new PlaybackService.ServiceOptions { LeadInGraceSeconds = 10 });
+        _settings.LeadInGraceSeconds = 10;
         _playback.CurrentProgram.Returns(second);
         await provider.LoadAsync(ALoad);
 
         Assert.Equal([3.8, 8.8], Sent<SetTimedLyricsCommand>().Select(command => Math.Round(command.LeadInSeconds, 9)));
+    }
+
+    /// <summary>A venue that cannot be read costs the song its grace, never its words; no venue holds none.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LoadAsync_NoVenueToReadTheGraceFrom_SendsTheWordsWithNoLeadIn(bool unreadable)
+    {
+        var song = Song();
+        WordsStartingAt(song, 0);
+        _playback.CurrentProgram.Returns(song);
+        if (unreadable)
+            _venues.ReadSelectedVenueAsync().Returns<Task<Venue?>>(_ => throw new InvalidOperationException("database is locked"));
+        else
+            _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
+        using var provider = DrawingProvider();
+
+        await provider.LoadAsync(ALoad);
+
+        var sent = Assert.Single(Sent<SetTimedLyricsCommand>());
+        Assert.NotNull(sent.Lyrics);
+        Assert.Equal(0, sent.LeadInSeconds);
     }
 
     /// <summary>Only words the screen draws itself are led in to: a picture with its own words is not held.</summary>
@@ -2020,7 +2041,7 @@ public class LocalScreenDisplayProviderTests
     {
         _playback.CurrentProgram.Returns(Song());
         _timedLyrics.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((TimedLyrics?)null);
-        _playbackOptions.Set(new PlaybackService.ServiceOptions { LeadInGraceSeconds = 10 });
+        _settings.LeadInGraceSeconds = 10;
         using var provider = DrawingProvider();
 
         await provider.LoadAsync(ALoad);
