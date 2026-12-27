@@ -312,6 +312,117 @@ public class LocalScreenProviderTests
         Assert.InRange(killsStartedAt[0], Grace * 0.9, Grace * 2);
     }
 
+    // --- a screen an earlier KHost started: that host went without closing it (a crash, a force quit),
+    //     so it kept its key, reconnected here and played, and must close with this host too.
+
+    [Fact]
+    public void Given_AScreenAnEarlierKHostStarted_When_ScreensAreClosed_Then_ItIsAskedToCloseItsWindow()
+    {
+        // Given
+        var screens = Substitute.For<IScreenServer>();
+        screens.GetConnectedScreensAsync().Returns(_ => Connected("Screen 1"));
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
+        var provider = AskingProvider(screens, []);
+
+        // When
+        provider.CloseSpawnedScreens();
+
+        // Then
+        screens.Received(1).SendCommandAsync("Screen 1", Arg.Any<CloseWindowCommand>());
+    }
+
+    [Fact]
+    public void Given_AScreenAnEarlierKHostStarted_When_ScreensAreClosed_Then_ItsKeyIsRevoked()
+    {
+        // Given
+        var keys = new RecordingKeyStore();
+        keys.Provision("Screen 1");
+        var screens = Substitute.For<IScreenServer>();
+        screens.GetConnectedScreensAsync().Returns(_ => Connected("Screen 1"));
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(false);
+        var provider = new LocalScreenProvider(
+            Options.Create(new LocalScreenProvider.ServiceOptions()), keys, NullLogger<LocalScreenProvider>.Instance, screens)
+        { AskTimeout = Ask, QuitGrace = Grace };
+
+        // When
+        provider.CloseSpawnedScreens();
+
+        // Then
+        Assert.False(keys.Holds("Screen 1"));
+    }
+
+    [Fact]
+    public void Given_AScreenThisProviderStarted_When_ScreensAreClosed_Then_ItIsAskedOnce()
+    {
+        // Given
+        var screens = Substitute.For<IScreenServer>();
+        screens.GetConnectedScreensAsync().Returns(_ => Connected("Screen 1"));
+        screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(true);
+        var provider = AskingProvider(screens, [], AnsweredAsk);
+        provider.Track("Screen 1", StartLongLivedProcess());
+
+        // When
+        provider.CloseSpawnedScreens();
+
+        // Then
+        screens.Received(1).SendCommandAsync("Screen 1", Arg.Any<CloseWindowCommand>());
+    }
+
+    [Fact]
+    public void Given_AConnectionListThatNeverFinishes_When_ScreensAreClosed_Then_TheHostIsNotHeld()
+    {
+        // Given
+        var screens = Substitute.For<IScreenServer>();
+        screens.GetConnectedScreensAsync().Returns(_ => Never());
+        var provider = AskingProvider(screens, []);
+
+        // When
+        var clock = Stopwatch.StartNew();
+        provider.CloseSpawnedScreens();
+        clock.Stop();
+
+        // Then
+        Assert.True(clock.Elapsed < Ask + TimeSpan.FromSeconds(2), $"took {clock.Elapsed}");
+    }
+
+    [Fact]
+    public async Task Given_AnAdoptedScreenConnected_When_TheSameScreenIsRelaunched_Then_ItIsNotAskedToClose()
+    {
+        // Given
+        using var exe = new FakeScreenExe();
+        var screens = Substitute.For<IScreenServer>();
+        screens.GetConnectedScreensAsync().Returns(_ => Connected("Screen 2"));
+        using var provider = new LocalScreenProvider(
+            Options.Create(new LocalScreenProvider.ServiceOptions { ExePath = exe.Path }), new NoOpKeyStore(),
+            NullLogger<LocalScreenProvider>.Instance, screens)
+        { AskTimeout = Ask, QuitGrace = Grace };
+        await provider.LaunchAsync("Screen 1");
+
+        // When
+        await provider.LaunchAsync("Screen 1");
+
+        // Then
+        await screens.DidNotReceive().SendCommandAsync("Screen 2", Arg.Any<IScreenCommand>());
+    }
+
+#pragma warning disable CS1998 // async iterators with nothing to await
+    private static async IAsyncEnumerable<IScreenConnection> Connected(params string[] ids)
+    {
+        foreach (var id in ids)
+        {
+            var connection = Substitute.For<IScreenConnection>();
+            connection.ScreenId.Returns(id);
+            yield return connection;
+        }
+    }
+#pragma warning restore CS1998
+
+    private static async IAsyncEnumerable<IScreenConnection> Never()
+    {
+        await Task.Delay(Timeout.Infinite);
+        yield break;
+    }
+
     [Fact]
     public void CloseSpawnedScreens_ForgetsTheScreensItClosed()
     {
