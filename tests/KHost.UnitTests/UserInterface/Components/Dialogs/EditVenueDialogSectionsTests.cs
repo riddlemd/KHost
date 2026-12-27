@@ -170,7 +170,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         { "Break music", ["Break music playlist", "During a singer's song", "Fade", "Singer break crossfade"] },
         { "Ads", ["Ad playlist"] },
         { "Rotation", ["Edit singer queue rotation strategy", "Skip moves the singer"] },
-        { "Limits", ["Songs a singer may have queued", "Refuse a song another singer already has queued", "Remove singers with no songs after"] },
+        { "Limits", ["Songs a singer may have queued", "Refuse a song another singer already has queued", "Remove singers with no songs after", "Show the time left in the singer queue"] },
         { "Duplicate songs", ["Warn when queueing a song already queued or recently sung", "Consider a song recently sung within"] },
         { "Showing the queue", ["Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier"] },
         { "Singers & guests", ["Allow singer aliases", "Track tips for singers", "Show guests on their phones what is queued"] },

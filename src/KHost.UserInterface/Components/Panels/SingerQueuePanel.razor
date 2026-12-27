@@ -108,6 +108,16 @@
                               title="@sung sung tonight" aria-label="@sung sung tonight">
                             <Icon Name="check2" />@sung
                         </span>
+                        @* A pin stops the clock at once; the remover only notices on its next check. *@
+                        @if (_offerPins && _showIdleCountdown && !Pins.IsPinned(user.Id) && IdleCountdown.TimeLeft(user.Id) is { } left)
+                        {
+                            var leavesText = IdleCountdownDisplay.Describe(left);
+                            var soon = IdleCountdownDisplay.IsSoon(left);
+                            <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--leaves @(soon ? "kh-singer-queue-panel__stat--leaves-soon" : null)"
+                                  title="@leavesText" aria-label="@leavesText">
+                                <Icon Name="@(soon ? "hourglass-bottom" : "hourglass-split")" />@IdleCountdownDisplay.Format(left)
+                            </span>
+                        }
                         @if (TipMoves.For(user.Id) is { } tipMove)
                         {
                             var tipText = TipMoveText(tipMove);

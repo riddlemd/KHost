@@ -73,6 +73,7 @@ public class EditVenueModel : IValidatableObject
     [Range(0, 99, ErrorMessage = "Between 0 and 99; 0 is no limit.")]
     public int RemoteSongLimit { get; set; }
     public int RemoveIdleSingersAfterMinutes { get; set; }
+    public bool ShowIdleSingerCountdown { get; set; } = true;
 
     public int SkipSingerPlaces { get; set; }
 
@@ -257,6 +258,7 @@ public class EditVenueModel : IValidatableObject
             RemoveIdleSingersAfterMinutes = IdleSingerMinutesOptions.Contains(settings.RemoveIdleSingersAfterMinutes)
                 ? settings.RemoveIdleSingersAfterMinutes
                 : 0,
+            ShowIdleSingerCountdown = settings.ShowIdleSingerCountdown,
             SkipSingerPlaces = SkipPlacesOptions.Contains(settings.SkipSingerPlaces) ? settings.SkipSingerPlaces : 0,
             AllowAliases = settings.AllowAliases,
             ShowQueueToGuests = settings.ShowQueueToGuests,
@@ -371,6 +373,7 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.RefuseSongQueuedForAnotherSinger = RefuseSongQueuedForAnotherSinger;
         venue.Settings.RemoteSongLimit = RemoteSongLimit;
         venue.Settings.RemoveIdleSingersAfterMinutes = RemoveIdleSingersAfterMinutes;
+        venue.Settings.ShowIdleSingerCountdown = ShowIdleSingerCountdown;
         venue.Settings.SkipSingerPlaces = SkipSingerPlaces;
         venue.Settings.AllowAliases = AllowAliases;
         venue.Settings.ShowQueueToGuests = ShowQueueToGuests;
