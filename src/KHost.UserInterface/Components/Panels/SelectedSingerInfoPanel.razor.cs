@@ -34,6 +34,18 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     [Inject] private IMessageBroker Broker { get; set; } = default!;
     [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
+    [Inject] private KHost.Domain.Services.NightLog.ISingerLastSang LastSangReader { get; set; } = default!;
+
+    /// <summary>How often the header's "how long ago" redraws: nothing announces a minute passing.</summary>
+    internal static readonly TimeSpan LastSangRedrawEvery = TimeSpan.FromSeconds(30);
+    private ITimer? _lastSangClock;
+
+    // The selected singer's last song; known false until read (and after a failed read), so neither a
+    // load in progress nor a failure ever shows a regular as "First time".
+    private KHost.Domain.Services.NightLog.LastSang? _lastSang;
+    private bool _lastSangKnown;
+    // The venue's name, only when it was another night: tonight is the room the host is standing in.
+    private string? _lastSangVenueName;
     [Inject] private ILogger<SelectedSingerInfoPanel> Logger { get; set; } = default!;
 
     private readonly SubscriptionSet _subscriptions = new();
@@ -90,6 +102,10 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
         // A short version worked out, or a cut switched, moves a Short turn's length.
         _subscriptions.Add(Broker.Subscribe<KHost.Domain.Services.ShortMode.ShortPlansChanged>(_ => InvokeAsync(StateHasChanged)));
+        _lastSangClock = Clock.CreateTimer(_ =>
+        {
+            if (_lastSang is not null) _ = InvokeAsync(StateHasChanged);
+        }, null, LastSangRedrawEvery, LastSangRedrawEvery);
 
         await _refresh.RequestAsync(Stale.All);
     }
@@ -349,6 +365,8 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
             _loadedUserId = null;
             _tonightTotalInCents = 0;
             _lifetimeTotalInCents = 0;
+            _lastSang = null;
+            _lastSangKnown = false;
             StateHasChanged();
             return;
         }
@@ -377,9 +395,39 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         if (parts.HasFlag(Stale.Tips))
             await RefreshTipsAsync(user.Id);
 
+        // Their song ending takes the turn out of the queue, so a queue change is when it moves.
+        if (parts.HasFlag(Stale.Queue))
+            await RefreshLastSangAsync(user.Id);
+
         _loadedUserId = user.Id;
 
         StateHasChanged();
+    }
+
+    private async Task RefreshLastSangAsync(Guid userId)
+    {
+        if (_loadedUserId != userId)
+        {
+            _lastSang = null;
+            _lastSangKnown = false;
+        }
+
+        try
+        {
+            var last = await LastSangReader.ReadAsync(userId);
+            _lastSangVenueName = last?.VenueId is { } venueId && !ShowNight.IsTonight(last.EndedAtUtc)
+                ? (await VenuesService.ReadAsync(venueId))?.Name
+                : null;
+            _lastSang = last;
+            _lastSangKnown = true;
+        }
+        catch (Exception ex)
+        {
+            // Only the header's item is lost; the panel carries on.
+            Logger.LogWarning(ex, "Could not read when singer {SingerId} last sang", userId);
+            _lastSang = null;
+            _lastSangKnown = false;
+        }
     }
 
     // Rendering needs this synchronously, and the venue read is async, so cache it and refresh
@@ -420,6 +468,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _subscriptions.Dispose();
+        _lastSangClock?.Dispose();
         await _sortable.DisposeAsync();
     }
 

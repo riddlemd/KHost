@@ -127,6 +127,11 @@ internal static class KHostTestDefaults
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.IPinnedSingers>());
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.ISingerSkips>());
 
+        // Nobody has sung before; a fixture testing the header's last-sang item registers its own.
+        var lastSang = Substitute.For<KHost.Domain.Services.NightLog.ISingerLastSang>();
+        lastSang.ReadAsync(Arg.Any<Guid>()).Returns((KHost.Domain.Services.NightLog.LastSang?)null);
+        context.Services.AddSingleton(lastSang);
+
         // Nobody counting down to idle removal; a fixture testing the hourglass registers its own.
         var countdown = Substitute.For<KHost.Domain.Services.IIdleSingerCountdown>();
         countdown.TimeLeft(Arg.Any<Guid>()).Returns((TimeSpan?)null);
