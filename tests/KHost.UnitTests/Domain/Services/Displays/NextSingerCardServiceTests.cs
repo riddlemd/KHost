@@ -10,8 +10,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.Domain.Services.Displays;
 
-/// <summary>Who the card names, and when there is nobody to name. Host triggered, so nothing here
-/// is about republishing: the card stands until the next thing is drawn.</summary>
+/// <summary>Who the card names, and when there is nobody to name. Following the queue while it is
+/// up is in <see cref="NextSingerCardFollowsQueueTests"/>.</summary>
 public class NextSingerCardServiceTests
 {
     private readonly IMessageBroker _broker = Substitute.For<IMessageBroker>();

@@ -134,9 +134,10 @@ public class NowPlayingPanelSkipTests : BunitContext
             Assert.Equal("Skip Ann: move them down 2 places", panel.Find(SkipSelector).GetAttribute("title")), TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>They are no longer next, so the card naming them comes down.</summary>
+    /// <summary>The card stays up and follows the queue to whoever is next now (the card service hears
+    /// the move); the panel neither takes it down nor puts it up again.</summary>
     [Fact]
-    public void CardUp_SkipTakesItDown()
+    public void CardUp_SkipLeavesTheCardToFollowTheQueue()
     {
         _nextSingerCard.IsAnnounced.Returns(true);
         _queue.Users.Returns([_ann, _bob]);
@@ -144,7 +145,9 @@ public class NowPlayingPanelSkipTests : BunitContext
         var panel = Render<NowPlayingPanel>();
         panel.Find(SkipSelector).Click();
 
-        panel.WaitForAssertion(() => _nextSingerCard.Received(1).WithdrawAsync());
+        panel.WaitForAssertion(() => _queue.Received(1).MoveUserToIndexAsync(_ann.Id, 1));
+        _nextSingerCard.DidNotReceive().WithdrawAsync();
+        _nextSingerCard.DidNotReceive().AnnounceAsync();
     }
 
     [Fact]
