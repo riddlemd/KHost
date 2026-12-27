@@ -28,4 +28,16 @@ internal sealed class NightEventsRepository(IDbContextFactory<DefaultContext> co
             .OrderBy(e => e.OccurredAt)
             .ToListAsync();
     }
+
+    public async Task<NightEvent?> ReadLastSongBySingerAsync(Guid singerId)
+    {
+        using var context = await contextFactory.CreateDbContextAsync();
+
+        // A song stopped before it started was never sung, so it is not their last song.
+        return await context.Set<NightEvent>()
+            .Where(e => e.SingerId == singerId
+                && (e.Kind == NightEventKind.SongSung || (e.Kind == NightEventKind.SongStopped && e.PlayedSeconds > 0)))
+            .OrderByDescending(e => e.OccurredAt)
+            .FirstOrDefaultAsync();
+    }
 }

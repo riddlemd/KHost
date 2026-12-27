@@ -77,4 +77,40 @@ public class NightEventsRepositoryTests : IDisposable
 
         Assert.Equal([NightEventKind.AppStarted, NightEventKind.SongQueued], night.Select(e => e.Kind));
     }
+
+    private Task SongAsync(Guid singer, NightEventKind kind, DateTime at, int played, string title)
+        => _repository.AddAsync(new NightEvent
+        {
+            OccurredAt = at, Kind = kind, SingerId = singer, SongTitle = title, PlayedSeconds = played,
+        });
+
+    [Fact]
+    public async Task LastSong_IsTheSingersNewestSungOrStoppedSong()
+    {
+        var ann = Guid.NewGuid();
+        await SongAsync(ann, NightEventKind.SongSung, Night, 200, "First");
+        await SongAsync(ann, NightEventKind.SongStopped, Night.AddHours(1), 90, "Second");
+        await SongAsync(Guid.NewGuid(), NightEventKind.SongSung, Night.AddHours(2), 200, "Someone else's");
+        await _repository.AddAsync(new NightEvent { OccurredAt = Night.AddHours(3), Kind = NightEventKind.Tip, SingerId = ann });
+
+        var last = await _repository.ReadLastSongBySingerAsync(ann);
+
+        Assert.Equal("Second", last!.SongTitle);
+        Assert.Equal(Night.AddHours(1), last.OccurredAt);
+    }
+
+    /// <summary>A song stopped before it started was never sung: it is not their last song.</summary>
+    [Fact]
+    public async Task LastSong_SkipsASongStoppedBeforeItStarted()
+    {
+        var ann = Guid.NewGuid();
+        await SongAsync(ann, NightEventKind.SongSung, Night, 200, "Sung");
+        await SongAsync(ann, NightEventKind.SongStopped, Night.AddHours(1), 0, "Never started");
+
+        Assert.Equal("Sung", (await _repository.ReadLastSongBySingerAsync(ann))!.SongTitle);
+    }
+
+    [Fact]
+    public async Task LastSong_ForASingerWithNone_IsNull()
+        => Assert.Null(await _repository.ReadLastSongBySingerAsync(Guid.NewGuid()));
 }

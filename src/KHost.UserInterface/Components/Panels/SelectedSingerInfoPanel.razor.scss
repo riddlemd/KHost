@@ -72,6 +72,26 @@
         padding: 0 0.5em;
     }
 
+    // How long ago they last sang: an icon and a short time, the words in the hover text.
+    &__last-sang {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3em;
+        margin-left: 0.6em;
+        color: var(--kh-text-secondary);
+        font-size: 0.85em;
+        font-weight: normal;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+        // The header capitalises its title; "22H 45M AGO" reads worse than "22h 45m ago".
+        text-transform: none;
+        letter-spacing: normal;
+    }
+
+    &__last-sang--first {
+        color: var(--kh-success);
+    }
+
     // Inside the cell, never on the <td>: flex there drops the cell's contribution to the auto
     // table layout and the column collapses. Lets the title, not the key, lose to the ellipsis.
     &__name-inner {

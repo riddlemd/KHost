@@ -18,6 +18,19 @@
 
             <span class="kh-card__title">@selectedUser.Name's Queue</span>
             <span class="kh-badge kh-badge--secondary kh-selected-singer-info-panel__song-count" title="Number of songs in queue">@_performanceCount</span>
+            @if (PlaybackService.CurrentPerformance?.SingerId == selectedUser.Id)
+            {
+                <span class="kh-selected-singer-info-panel__last-sang" title="Singing now"><Icon Name="mic-fill" />Singing now</span>
+            }
+            else if (_lastSangKnown && _lastSang is null)
+            {
+                <span class="kh-selected-singer-info-panel__last-sang kh-selected-singer-info-panel__last-sang--first" title="Has not sung with KHost before"><Icon Name="stars" />First time</span>
+            }
+            else if (_lastSang is { } last)
+            {
+                var ago = Clock.GetUtcNow().UtcDateTime - last.EndedAtUtc;
+                <span class="kh-selected-singer-info-panel__last-sang" title="@LastSangDisplay.Describe(ago, last.Song, last.Artist, _lastSangVenueName)"><Icon Name="clock-history" />@LastSangDisplay.Format(ago)</span>
+            }
    
             @if (_tippingEnabled)
             {

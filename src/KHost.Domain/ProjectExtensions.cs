@@ -199,6 +199,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IUpNextService, UpNextService>();
 
             // Built at startup so its clock runs whether or not anything else asks for it.
+            serviceCollection.AddSingleton<KHost.Domain.Services.NightLog.ISingerLastSang, KHost.Domain.Services.NightLog.SingerLastSang>();
             serviceCollection.AddSingleton<IdleSingerRemover>();
             serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<IdleSingerRemover>());
             serviceCollection.AddSingleton<IIdleSingerCountdown>(sp => sp.GetRequiredService<IdleSingerRemover>());
