@@ -60,6 +60,13 @@
             }
         </InputSelect>
     </div>
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-venue-settings__labelled">
+            <span class="kh-form-check-label">Show the time left in the singer queue<HostOverrideTag Field="@nameof(EditVenueModel.ShowIdleSingerCountdown)" /></span>
+            <span class="kh-note">An hourglass on the singer's row counts down to when they leave. Only shown while removal is on.</span>
+        </span>
+        <InputCheckbox id="venue-show-idle-countdown" class="kh-form-check-input" @bind-Value="Model.ShowIdleSingerCountdown" />
+    </label>
 </VenueSettingsSection>
 
 <VenueSettingsSection Title="Duplicate songs">

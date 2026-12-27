@@ -33,6 +33,13 @@ public partial class SingerQueuePanel : IAsyncDisposable
     [Inject] private IAppSettingsService AppSettings { get; set; } = default!;
     [Inject] private ITipMoves TipMoves { get; set; } = default!;
     [Inject] private IPinnedSingers Pins { get; set; } = default!;
+    [Inject] private IIdleSingerCountdown IdleCountdown { get; set; } = default!;
+    [Inject] private TimeProvider Time { get; set; } = default!;
+
+    /// <summary>How often the hourglasses redraw: nothing announces a minute passing, and removal
+    /// itself lands within the remover's own 10 s check.</summary>
+    internal static readonly TimeSpan CountdownRedrawEvery = TimeSpan.FromSeconds(10);
+    private ITimer? _countdownClock;
 
     private const string UnpinnedTitle = "Pin: keep in the queue if they run out of songs";
     private const string PinnedTitle = "Pinned: stays in the queue with no songs · click to unpin";
@@ -65,6 +72,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
     /// <summary>Whether the venue in effect removes idle singers: the pin button shows only then.</summary>
     private bool _offerPins;
+    private bool _showIdleCountdown = true;
     private bool _showEwt = true;
 
     // The selected venue's (or tonight's host's) rounding, read with the venue's other settings.
@@ -101,6 +109,11 @@ public partial class SingerQueuePanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => InvokeAsync(StateHasChanged)));
         _subscriptions.Add(Broker.Subscribe<TipMovesChanged>(_ => InvokeAsync(StateHasChanged)));
         _subscriptions.Add(Broker.Subscribe<SingerPinsChanged>(_ => InvokeAsync(StateHasChanged)));
+        _subscriptions.Add(Broker.Subscribe<IdleCountdownsChanged>(_ => InvokeAsync(StateHasChanged)));
+        _countdownClock = Time.CreateTimer(_ =>
+        {
+            if (_offerPins && _showIdleCountdown) _ = InvokeAsync(StateHasChanged);
+        }, null, CountdownRedrawEvery, CountdownRedrawEvery);
     }
 
     protected override Task OnParametersSetAsync() => _refresh.RequestAsync(Stale.All);
@@ -335,6 +348,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
 
         // A pin only keeps a singer from idle removal, so with removal off there is nothing to pin.
         _offerPins = venue?.Settings.RemoveIdleSingersAfterMinutes > 0;
+        _showIdleCountdown = venue?.Settings.ShowIdleSingerCountdown ?? true;
 
         var venues = await VenuesService.ReadAllAsync(pageSize: 0);
         _venueNames = venues.Items.ToDictionary(v => v.Id, v => v.Name);
@@ -390,6 +404,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         _subscriptions.Dispose();
+        _countdownClock?.Dispose();
         await _sortable.DisposeAsync();
     }
 

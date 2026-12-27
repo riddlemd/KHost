@@ -199,7 +199,9 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IUpNextService, UpNextService>();
 
             // Built at startup so its clock runs whether or not anything else asks for it.
-            serviceCollection.AddSingleton<IStartsWithTheHost, IdleSingerRemover>();
+            serviceCollection.AddSingleton<IdleSingerRemover>();
+            serviceCollection.AddSingleton<IStartsWithTheHost>(sp => sp.GetRequiredService<IdleSingerRemover>());
+            serviceCollection.AddSingleton<IIdleSingerCountdown>(sp => sp.GetRequiredService<IdleSingerRemover>());
             serviceCollection.AddSingleton<IStartsWithTheHost, NextSingerAutoAnnouncer>();
 
             // "Moved up for a tip": pairs the host's moves up with tips; built at start so it hears both.

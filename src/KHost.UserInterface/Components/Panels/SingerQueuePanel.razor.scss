@@ -163,6 +163,15 @@
         color: var(--kh-warning);
     }
 
+    &__stat--leaves {
+        color: var(--kh-warning);
+    }
+
+    &__stat--leaves-soon {
+        color: var(--kh-danger-bright, var(--kh-danger));
+        font-weight: 600;
+    }
+
     &__add-btn {
         flex: 0 0 auto;
         width: auto;

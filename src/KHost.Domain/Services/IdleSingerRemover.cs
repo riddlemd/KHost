@@ -17,7 +17,7 @@ namespace KHost.Domain.Services;
 /// selected, whom the host may be working with, nor one the host pinned (<see cref="IPinnedSingers"/>).
 /// The queue's own pick of its first singer after a song
 /// is not the host choosing, so it spares nobody.</remarks>
-public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
+public sealed class IdleSingerRemover : IStartsWithTheHost, IIdleSingerCountdown, IDisposable
 {
     /// <summary>How often the waits are checked: removal lands within this of the venue's minutes.</summary>
     internal static readonly TimeSpan CheckEvery = TimeSpan.FromSeconds(10);
@@ -33,6 +33,11 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
     private readonly SubscriptionSet _subscriptions = new();
     private readonly SemaphoreSlim _sweeping = new(1, 1);
     private readonly Dictionary<Guid, DateTimeOffset> _emptySince = [];
+
+    // Guards _emptySince and _limit: the sweep writes them, the console reads them on its own thread.
+    private readonly Lock _gate = new();
+    private TimeSpan _limit;
+    private readonly IMessageBroker _broker;
 
     // Resolved on use: playback is built from the display providers, which reach the queue.
     private readonly IServiceProvider _services;
@@ -52,6 +57,7 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
         INightLog? nightLog = null)
     {
         _nightLog = nightLog;
+        _broker = broker;
         _logger = logger;
         _venues = venues;
         _queue = queue;
@@ -87,57 +93,95 @@ public sealed class IdleSingerRemover : IStartsWithTheHost, IDisposable
     internal async Task SweepAsync()
     {
         await _sweeping.WaitAsync();
+        HashSet<Guid> countingBefore;
+        lock (_gate) countingBefore = [.. _emptySince.Keys];
         try
         {
-            var minutes = (await _venues.ReadSelectedVenueAsync())?.Settings?.RemoveIdleSingersAfterMinutes ?? 0;
-            var waiting = _queue.Users;
-            if (minutes <= 0 || waiting.Count == 0)
-            {
-                _emptySince.Clear();
-                return;
-            }
-
-            var withSongs = (await _performances.ReadQueuedAsync()).Select(p => p.SingerId).ToHashSet();
-            var onTheMic = Playback?.CurrentPerformance?.SingerId;
-
-            // The host may be picking their song right now. Treated like having one, so the wait
-            // starts from zero once the host moves on.
-            var selected = _hostSelection.HostSelectedUserId;
-            var limit = TimeSpan.FromMinutes(minutes);
-            var now = _time.GetUtcNow();
-            var idle = new HashSet<Guid>();
-
-            foreach (var singer in waiting)
-            {
-                // Pinned by the host: kept however long they go without a song, and like the selected
-                // singer their wait starts from zero once unpinned.
-                if (withSongs.Contains(singer.Id) || singer.Id == onTheMic || singer.Id == selected || _pins.IsPinned(singer.Id))
-                    continue;
-
-                idle.Add(singer.Id);
-                if (!_emptySince.TryGetValue(singer.Id, out var since))
-                {
-                    _emptySince[singer.Id] = now;
-                    continue;
-                }
-
-                if (now - since < limit)
-                    continue;
-
-                _logger.LogInformation("Removing {Singer} from the queue: no songs for {Minutes} minutes", singer.Name, minutes);
-                _emptySince.Remove(singer.Id);
-                idle.Remove(singer.Id);
-                using (_nightLog?.Scope(NightEventKind.SingerRemovedIdle))
-                    await _queue.RemoveUserAsync(singer.Id);
-            }
-
-            // Anyone who left the queue, or has a song again, starts from zero next time.
-            foreach (var id in _emptySince.Keys.Where(id => !idle.Contains(id)).ToList())
-                _emptySince.Remove(id);
+            await SweepOnceAsync();
         }
         finally
         {
             _sweeping.Release();
+        }
+
+        // Said once someone starts or stops counting, so the console shows or drops their hourglass at
+        // once; the minutes passing are the reader's own clock.
+        bool moved;
+        lock (_gate) moved = !countingBefore.SetEquals(_emptySince.Keys);
+        if (moved)
+            _broker.Announce(new IdleCountdownsChanged());
+    }
+
+    private async Task SweepOnceAsync()
+    {
+        var minutes = (await _venues.ReadSelectedVenueAsync())?.Settings?.RemoveIdleSingersAfterMinutes ?? 0;
+        var waiting = _queue.Users;
+        if (minutes <= 0 || waiting.Count == 0)
+        {
+            lock (_gate)
+            {
+                _emptySince.Clear();
+                _limit = TimeSpan.Zero;
+            }
+            return;
+        }
+
+        var withSongs = (await _performances.ReadQueuedAsync()).Select(p => p.SingerId).ToHashSet();
+        var onTheMic = Playback?.CurrentPerformance?.SingerId;
+
+        // The host may be picking their song right now. Treated like having one, so the wait
+        // starts from zero once the host moves on.
+        var selected = _hostSelection.HostSelectedUserId;
+        var limit = TimeSpan.FromMinutes(minutes);
+        lock (_gate) _limit = limit;
+        var now = _time.GetUtcNow();
+        var idle = new HashSet<Guid>();
+
+        foreach (var singer in waiting)
+        {
+            // Pinned by the host: kept however long they go without a song, and like the selected
+            // singer their wait starts from zero once unpinned.
+            if (withSongs.Contains(singer.Id) || singer.Id == onTheMic || singer.Id == selected || _pins.IsPinned(singer.Id))
+                continue;
+
+            idle.Add(singer.Id);
+            DateTimeOffset since;
+            lock (_gate)
+            {
+                if (!_emptySince.TryGetValue(singer.Id, out since))
+                {
+                    _emptySince[singer.Id] = now;
+                    continue;
+                }
+            }
+
+            if (now - since < limit)
+                continue;
+
+            _logger.LogInformation("Removing {Singer} from the queue: no songs for {Minutes} minutes", singer.Name, minutes);
+            lock (_gate) _emptySince.Remove(singer.Id);
+            idle.Remove(singer.Id);
+            using (_nightLog?.Scope(NightEventKind.SingerRemovedIdle))
+                await _queue.RemoveUserAsync(singer.Id);
+        }
+
+        // Anyone who left the queue, or has a song again, starts from zero next time.
+        lock (_gate)
+        {
+            foreach (var id in _emptySince.Keys.Where(id => !idle.Contains(id)).ToList())
+                _emptySince.Remove(id);
+        }
+    }
+
+    public TimeSpan? TimeLeft(Guid singerId)
+    {
+        lock (_gate)
+        {
+            if (_limit <= TimeSpan.Zero || !_emptySince.TryGetValue(singerId, out var since))
+                return null;
+
+            var left = since + _limit - _time.GetUtcNow();
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
     }
 

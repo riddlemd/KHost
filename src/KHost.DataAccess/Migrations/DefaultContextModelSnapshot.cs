@@ -880,6 +880,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<bool>("ShowEstimatedWaitTime");
 
+                            b1.Property<bool>("ShowIdleSingerCountdown");
+
                             b1.Property<bool>("ShowQueueToGuests");
 
                             b1.Property<int>("SkipSingerPlaces");

@@ -429,6 +429,7 @@ public class EditVenueModelTests
     private static Venue.VenueSettings DistinctSettings() => new()
     {
         ShowEstimatedWaitTime = false,
+        ShowIdleSingerCountdown = false,
         TippingEnabled = false,
         WarnOnDuplicateSong = true,
         DuplicateSongWindowHours = 8,

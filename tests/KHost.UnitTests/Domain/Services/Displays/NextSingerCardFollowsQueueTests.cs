@@ -147,7 +147,7 @@ public class NextSingerCardFollowsQueueTests : IDisposable
         await _service.AnnounceAsync();
         var gate = new TaskCompletionSource();
         _queue.Users.Returns(_ => [_ben, _ada]);
-        _venues.ReadSelectedVenueAsync().Returns(async _ =>
+        _venues.ReadSelectedVenueAsync().Returns<Task<Venue?>>(async _ =>
         {
             await gate.Task;
             return new Venue { Name = "Bar", Settings = new() };
@@ -167,7 +167,7 @@ public class NextSingerCardFollowsQueueTests : IDisposable
     public async Task AFailedRebuild_LeavesTheCardAsItWas()
     {
         await _service.AnnounceAsync();
-        _venues.ReadSelectedVenueAsync().Returns<Task<Venue>>(_ => throw new InvalidOperationException("db"));
+        _venues.ReadSelectedVenueAsync().Returns<Task<Venue?>>(_ => throw new InvalidOperationException("db"));
 
         await UpNextMovedAsync();
 

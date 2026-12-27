@@ -126,6 +126,11 @@ internal static class KHostTestDefaults
         // Nobody pinned: a fixture testing pins registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.IPinnedSingers>());
 
+        // Nobody counting down to idle removal; a fixture testing the hourglass registers its own.
+        var countdown = Substitute.For<KHost.Domain.Services.IIdleSingerCountdown>();
+        countdown.TimeLeft(Arg.Any<Guid>()).Returns((TimeSpan?)null);
+        context.Services.AddSingleton(countdown);
+
         // Mixer help off, as it ships (Beta); a fixture testing it registers its own.
         context.Services.AddSingleton(Substitute.For<KHost.Domain.Services.MixerHelp.IMixerHelp>());
 

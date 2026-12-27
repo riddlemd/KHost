@@ -160,6 +160,11 @@ public class Venue : RepositoryModel
         /// their history stay.</remarks>
         public int RemoveIdleSingersAfterMinutes { get; set; }
 
+        /// <summary>Whether the console's singer queue shows how long each singer with no songs has
+        /// before <see cref="RemoveIdleSingersAfterMinutes"/> takes them out. On by default.</summary>
+        /// <remarks>Only the host sees it; nothing shows while removal is off.</remarks>
+        public bool ShowIdleSingerCountdown { get; set; } = true;
+
         /// <summary>How far the console's Skip moves the singer up next down the queue: a number of
         /// places, or to the end at zero, the default.</summary>
         /// <remarks>Their songs stay queued with them. Fewer singers behind than the places moves them
