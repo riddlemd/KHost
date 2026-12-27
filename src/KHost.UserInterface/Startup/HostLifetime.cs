@@ -58,11 +58,14 @@ internal static class HostLifetime
         // so one failing does not skip the rest.
         app.Lifetime.ApplicationStopping.Register(() =>
         {
-            // Every graceful exit lands here: Exit menu, close button, or Ctrl+C when headless.
-            // Clear-on-close is honoured however KHost quit; swallowed so a stuck queue can't block shutdown.
+            // Every graceful exit lands here. Only a confirmed Close clears the queue: Restart, an update,
+            // the OS shutting down or Ctrl+C keep it. Swallowed so a stuck queue can't block shutdown.
             try
             {
-                app.Services.GetRequiredService<ISingerQueueService>().ClearAsync().GetAwaiter().GetResult();
+                if (app.Services.GetRequiredService<ICloseIntent>().Choice == CloseChoice.Close)
+                    app.Services.GetRequiredService<ISingerQueueService>().ClearAsync().GetAwaiter().GetResult();
+                else
+                    Log.Information("Singer queue kept: KHost is stopping without a Close");
             }
             catch (Exception ex)
             {

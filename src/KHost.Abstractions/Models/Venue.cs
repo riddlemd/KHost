@@ -176,18 +176,17 @@ public class Venue : RepositoryModel
         /// song is removed.</summary>
         public bool PromptBeforeRemovingPerformance { get; set; } = true;
 
-        /// <summary>Whether the queue is emptied automatically when the venue's show is closed.</summary>
+        /// <summary>No longer read: whether the queue was emptied when KHost closed.</summary>
+        /// <remarks>Closing KHost now asks the host (Close clears the queue and its songs, Restart
+        /// keeps them), so no venue decides it. Kept so a plugin built against it still loads.</remarks>
         public bool ClearQueueOnClose { get; set; } = true;
 
-        /// <summary>Whether songs still waiting to be sung are deleted when the venue's show is
-        /// closed. Songs already sung are kept either way.</summary>
-        /// <remarks>Null, as on a venue saved before this existed, follows
-        /// <see cref="ClearQueueOnClose"/>, which used to decide both.</remarks>
+        /// <summary>No longer read, as <see cref="ClearQueueOnClose"/>: whether queued songs were
+        /// deleted when KHost closed.</summary>
         public bool? ClearQueuedSongsOnClose { get; set; }
 
-        /// <summary>Whether singers who never sang are deleted when the venue's show is closed.</summary>
-        /// <remarks>Off unless set. Runs after any queued songs are cleared, and keeps a singer
-        /// still in the queue, or with a performance, a tip, a group or a linked account.</remarks>
+        /// <summary>No longer read, as <see cref="ClearQueueOnClose"/>: whether singers who never sang
+        /// were deleted when KHost closed.</summary>
         public bool RemoveUnsungSingersOnClose { get; set; }
 
         // Nullable: EF reads venue rows saved before this key existed as null (initializers

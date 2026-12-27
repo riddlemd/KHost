@@ -7,6 +7,4 @@ public class SetupVenueModel
     [Required(ErrorMessage = "Venue name is required.")]
     [MaxLength(32, ErrorMessage = "Venue name cannot exceed 32 characters.")]
     public string Name { get; set; } = "Default Venue";
-
-    public bool ClearQueueOnClose { get; set; } = true;
 }

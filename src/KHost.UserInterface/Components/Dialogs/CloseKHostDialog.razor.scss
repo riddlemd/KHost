@@ -1,0 +1,26 @@
+.kh-close-khost-dialog {
+    &__message {
+        text-align: center;
+    }
+
+    &__queue {
+        margin-top: 0.35rem;
+        color: var(--kh-text-muted);
+        font-size: 0.9em;
+    }
+
+    &__choices {
+        margin-top: 1rem;
+        padding: 0.6rem 0.8rem;
+        border: 1px solid var(--kh-border);
+        border-radius: var(--kh-radius);
+        background: var(--kh-bg-card-dark);
+        color: var(--kh-text-secondary);
+        font-size: 0.9em;
+        line-height: 1.45;
+
+        > div + div {
+            margin-top: 0.25rem;
+        }
+    }
+}

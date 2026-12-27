@@ -1,6 +1,7 @@
 using Velopack;
 using KHost.DataAccess;
 using KHost.Domain;
+using KHost.Domain.Services;
 using KHost.IPC.SignalR;
 using KHost.ServiceDefaults;
 using KHost.Telemetry;
@@ -130,6 +131,15 @@ internal static class Program
             return 0;
         }
 
-        return app.RunWithNativeShell(shell);
+        var exitCode = app.RunWithNativeShell(shell);
+
+        // Restart: this run's lock goes first, or the new launch would find KHost still running.
+        if (app.Services.GetRequiredService<ICloseIntent>().Choice == CloseChoice.Restart)
+        {
+            instanceLock.Dispose();
+            AppRestart.Relaunch(args);
+        }
+
+        return exitCode;
     }
 }

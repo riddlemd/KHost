@@ -56,6 +56,7 @@ internal static class KHostTestDefaults
         context.Services.AddSingleton(services.Broker);
         context.Services.AddSingleton(services.Flash);
         context.Services.AddSingleton(services.Dialogs);
+        context.Services.AddSingleton<ICloseIntent>(new CloseIntent());
         context.Services.AddSingleton(services.Users);
         context.Services.AddSingleton(services.Media);
 

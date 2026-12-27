@@ -72,9 +72,6 @@ public class EditVenueModel : IValidatableObject
 
     [Range(0, 99, ErrorMessage = "Between 0 and 99; 0 is no limit.")]
     public int RemoteSongLimit { get; set; }
-    public bool ClearQueueOnClose { get; set; } = true;
-    public bool ClearQueuedSongsOnClose { get; set; } = true;
-    public bool RemoveUnsungSingersOnClose { get; set; }
     public int RemoveIdleSingersAfterMinutes { get; set; }
 
     public int SkipSingerPlaces { get; set; }
@@ -261,10 +258,6 @@ public class EditVenueModel : IValidatableObject
                 ? settings.RemoveIdleSingersAfterMinutes
                 : 0,
             SkipSingerPlaces = SkipPlacesOptions.Contains(settings.SkipSingerPlaces) ? settings.SkipSingerPlaces : 0,
-            ClearQueueOnClose = settings.ClearQueueOnClose,
-            // Shown as what the venue does today: before the split, the queue setting decided both.
-            ClearQueuedSongsOnClose = settings.ClearQueuedSongsOnClose ?? settings.ClearQueueOnClose,
-            RemoveUnsungSingersOnClose = settings.RemoveUnsungSingersOnClose,
             AllowAliases = settings.AllowAliases,
             ShowQueueToGuests = settings.ShowQueueToGuests,
             // Clone so Cancel discards rotation edits along with the rest of the model.
@@ -379,9 +372,6 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.RemoteSongLimit = RemoteSongLimit;
         venue.Settings.RemoveIdleSingersAfterMinutes = RemoveIdleSingersAfterMinutes;
         venue.Settings.SkipSingerPlaces = SkipSingerPlaces;
-        venue.Settings.ClearQueueOnClose = ClearQueueOnClose;
-        venue.Settings.ClearQueuedSongsOnClose = ClearQueuedSongsOnClose;
-        venue.Settings.RemoveUnsungSingersOnClose = RemoveUnsungSingersOnClose;
         venue.Settings.AllowAliases = AllowAliases;
         venue.Settings.ShowQueueToGuests = ShowQueueToGuests;
         venue.Settings.QueueRotation = QueueRotation;

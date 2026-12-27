@@ -22,17 +22,6 @@
                            disabled="@_isLoading" />
                 <ValidationMessage For="() => _model.Name" />
             </div>
-
-            <div class="kh-form-group">
-                <div class="kh-venue-settings__section">
-                    <span class="kh-venue-settings__section-title">Queue behavior</span>
-
-                    <label class="kh-venue-settings__row kh-form-check">
-                        <span class="kh-form-check-label">Clear queue when closing</span>
-                        <InputCheckbox class="kh-form-check-input" @bind-Value="_model.ClearQueueOnClose" />
-                    </label>
-                </div>
-            </div>
         </div>
 
         @if (!string.IsNullOrEmpty(_serverError))
