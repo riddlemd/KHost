@@ -165,11 +165,16 @@ public class Venue : RepositoryModel
         /// <remarks>Only the host sees it; nothing shows while removal is off.</remarks>
         public bool ShowIdleSingerCountdown { get; set; } = true;
 
-        /// <summary>How far the console's Skip moves the singer up next down the queue: a number of
-        /// places, or to the end at zero, the default.</summary>
-        /// <remarks>Their songs stay queued with them. Fewer singers behind than the places moves them
-        /// to the end.</remarks>
+        /// <summary>No longer read: Skip follows <see cref="SkipSteps"/>, which replaced it for every
+        /// venue. How far Skip used to move the singer up next (places, or to the end at zero).</summary>
+        /// <remarks>Kept so a plugin built against it still loads.</remarks>
         public int SkipSingerPlaces { get; set; }
+
+        /// <summary>What the console's Skip does to the singer up next, by how many times they have
+        /// been skipped since they last sang. Null, or no steps, is the host's default: down 1 place, then behind the first singer who hasn't sung tonight, then to the end.</summary>
+        /// <remarks>Their songs go with them. The count is the host's, kept in memory for the run.
+        /// Added in contracts 1.7.0.</remarks>
+        public SkipSteps? SkipSteps { get; set; }
 
         /// <summary>No longer read: asking before a singer is removed is the host's own setting now
         /// (App Settings → Interface), one answer for every venue.</summary>
@@ -453,7 +458,7 @@ public class Venue : RepositoryModel
         public string? QrCodeCaptionColor { get; set; }
 
         /// <summary>An independent copy, including its own <see cref="QueueRotation"/>,
-        /// <see cref="ScreenLayout"/> and <see cref="LyricWordReplacements"/>; changing one never affects
+        /// <see cref="ScreenLayout"/>, <see cref="LyricWordReplacements"/> and <see cref="SkipSteps"/>; changing one never affects
         /// the other.</summary>
         public VenueSettings Clone()
         {
@@ -462,6 +467,7 @@ public class Venue : RepositoryModel
             clone.QueueRotation = QueueRotation?.Clone();
             clone.ScreenLayout = ScreenLayout?.Clone();
             clone.LyricWordReplacements = LyricWordReplacements?.Clone();
+            clone.SkipSteps = SkipSteps?.Clone();
 
             return clone;
         }

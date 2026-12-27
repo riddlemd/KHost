@@ -10,17 +10,43 @@
         </button>
         <HostOverrideTag Field="@nameof(EditVenueModel.QueueRotation)" />
     </div>
-    <div class="kh-venue-settings__row">
+    <div class="kh-venue-settings__field kh-venue-skip-steps">
         <span class="kh-venue-settings__labelled">
-            <label for="venue-skip-singer-places" class="kh-form-label">Skip moves the singer<HostOverrideTag Field="@nameof(EditVenueModel.SkipSingerPlaces)" /></label>
-            <span class="kh-note">Where Skip, beside Play next, puts the singer up next. Their songs go with them.</span>
+            <label for="venue-skip-step-1" class="kh-form-label">What Skip does<HostOverrideTag Field="@nameof(EditVenueModel.SkipSteps)" /></label>
+            <span class="kh-note">
+                Skip, beside Play next, moves the singer up next. Each skip since they last sang takes the
+                next step; past the last, the last one repeats. Their songs go with them.
+            </span>
         </span>
-        <InputSelect id="venue-skip-singer-places" class="kh-form-select" @bind-Value="Model.SkipSingerPlaces">
-            @foreach (var places in EditVenueModel.SkipPlacesOptions)
+        <ol class="kh-venue-skip-steps__list">
+            @for (var i = 0; i < Model.SkipSteps.Count; i++)
             {
-                <option value="@places">@(places == 0 ? "To the end" : places == 1 ? "Down 1 place" : $"Down {places} places")</option>
+                var index = i;
+                var step = Model.SkipSteps[index];
+
+                <li class="kh-venue-skip-steps__step" @key="step">
+                    <label for="@($"venue-skip-step-{index + 1}")" class="kh-venue-skip-steps__ordinal">@SkipStepLabel(index)</label>
+                    <select id="@($"venue-skip-step-{index + 1}")" class="kh-form-select"
+                            value="@ChoiceOf(step)" @onchange="e => SetStep(index, e.Value?.ToString())">
+                        @foreach (var choice in StepChoices)
+                        {
+                            <option value="@choice.Value">@choice.Text</option>
+                        }
+                    </select>
+                    <button class="kh-button--icon-minimal kh-button--icon-danger" type="button"
+                            title="@(Model.SkipSteps.Count <= 1 ? "A venue keeps at least one step" : "Remove this step")"
+                            aria-label="@($"Remove step {index + 1}")"
+                            disabled="@(Model.SkipSteps.Count <= 1)" @onclick="() => RemoveStep(index)">
+                        <Icon Name="x-lg" />
+                    </button>
+                </li>
             }
-        </InputSelect>
+        </ol>
+        <div class="kh-venue-skip-steps__actions">
+            <button class="kh-button kh-button--secondary" type="button" @onclick="AddStep">
+                <Icon Name="plus-lg" /> Add a step
+            </button>
+        </div>
     </div>
 </VenueSettingsSection>
 

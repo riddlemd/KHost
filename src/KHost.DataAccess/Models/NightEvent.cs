@@ -116,4 +116,9 @@ public enum NightEventKind
 
     /// <summary>The whole queue was cleared.</summary>
     QueueCleared = 20,
+
+    /// <summary>The host's Skip moved a singer (or took them out): <see cref="NightEvent.Places"/> is
+    /// how many times they have been skipped since they last sang, <see cref="NightEvent.Note"/> what
+    /// the skip did.</summary>
+    SingerSkipped = 21,
 }

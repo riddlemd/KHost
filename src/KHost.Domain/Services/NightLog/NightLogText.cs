@@ -27,7 +27,8 @@ public static class NightLogText
     {
         NightEventKind.SongSung or NightEventKind.SongStopped => NightLogCategory.Songs,
         NightEventKind.SongQueued or NightEventKind.SongRemoved or NightEventKind.SongMoved
-            or NightEventKind.SingerMovedUp or NightEventKind.SingerMovedDown or NightEventKind.QueueCleared => NightLogCategory.Queue,
+            or NightEventKind.SingerMovedUp or NightEventKind.SingerMovedDown or NightEventKind.QueueCleared
+            or NightEventKind.SingerSkipped => NightLogCategory.Queue,
         NightEventKind.SingerJoined or NightEventKind.SingerLeft or NightEventKind.SingerRemovedIdle => NightLogCategory.Singers,
         NightEventKind.Tip or NightEventKind.MovedUpForTip => NightLogCategory.Tips,
         NightEventKind.BreakMusicTrack or NightEventKind.AdPlayed => NightLogCategory.BreakMusicAndAds,
@@ -87,6 +88,7 @@ public static class NightLogText
             NightEventKind.DownloadFailed => new($"{song} didn't download", e.Note),
             NightEventKind.LoadFailed => new($"{song} wouldn't load", e.Note),
             NightEventKind.QueueCleared => new("Queue cleared", null),
+            NightEventKind.SingerSkipped => new($"Skipped ({Ordinal(e.Places ?? 1)} skip)", e.Note),
             _ => new(e.Kind.ToString(), e.Note),
         };
     }
@@ -140,4 +142,13 @@ public static class NightLogText
 
         return shown.Count == 0 ? null : string.Join(" · ", shown);
     }
+
+    /// <summary>1st, 2nd, 3rd, 4th, 11th, 21st…</summary>
+    public static string Ordinal(int n) => n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch
+    {
+        1 => "st",
+        2 => "nd",
+        3 => "rd",
+        _ => "th",
+    });
 }

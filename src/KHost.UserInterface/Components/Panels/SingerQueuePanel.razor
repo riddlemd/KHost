@@ -118,6 +118,14 @@
                                 <Icon Name="@(soon ? "hourglass-bottom" : "hourglass-split")" />@IdleCountdownDisplay.Format(left)
                             </span>
                         }
+                        @if (Skips.CountFor(user.Id) is > 0 and var skips)
+                        {
+                            var skipText = skips == 1 ? "Skipped once since they last sang" : $"Skipped {skips} times since they last sang";
+                            <span class="kh-singer-queue-panel__stat kh-singer-queue-panel__stat--skips"
+                                  title="@skipText" aria-label="@skipText">
+                                <Icon Name="skip-forward" />@skips
+                            </span>
+                        }
                         @if (TipMoves.For(user.Id) is { } tipMove)
                         {
                             var tipText = TipMoveText(tipMove);

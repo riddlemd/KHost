@@ -9,6 +9,8 @@ using KHost.Common.Lyrics;
 using KHost.Common.Media;
 using KHost.UserInterface.Services;
 using KHost.UserInterface.Models;
+using KHost.Domain.Services;
+using KHost.Domain.Services.NightLog;
 
 namespace KHost.UserInterface.Components.Panels;
 
@@ -28,6 +30,7 @@ public partial class NowPlayingPanel : IAsyncDisposable
     [Inject] private ITimedLyricsService LyricsService { get; set; } = default!;
     [Inject] private TimeProvider Clock { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
+    [Inject] private ISingerSkips SingerSkips { get; set; } = default!;
     [Inject] private SelectedVenueChanges VenueChanges { get; set; } = default!;
     [Inject] private KHost.Domain.Services.ShortMode.IShortModePlans ShortPlans { get; set; } = default!;
     [Inject] private KHost.Domain.Services.ShortMode.IShortPlayback ShortPlayback { get; set; } = default!;
@@ -104,9 +107,9 @@ public partial class NowPlayingPanel : IAsyncDisposable
                             : $"Play {_topSinger.Name}'s next song")
         + " (Ctrl+Enter)";
 
-    // How far Skip moves the singer up next (the venue's setting; 0 is to the end), read with the
-    // queue so the button's hover can say it.
-    private int _skipPlaces;
+    // The step the singer up next would take on Skip (the venue's steps and their skip count), read
+    // with the queue so the button's hover can say it.
+    private SkipStep? _nextSkipStep;
     private bool _skipping;
     private long? _lastSkipPress;
 
@@ -119,14 +122,8 @@ public partial class NowPlayingPanel : IAsyncDisposable
         ? "Nobody is queued to skip"
         : SingerQueueService.Users.Count < 2
             ? $"Nobody is behind {singer.Name} to skip past"
-            : $"Skip {singer.Name}: move them {SkipDistance(_skipPlaces)}";
-
-    private static string SkipDistance(int places) => places switch
-    {
-        <= 0 => "to the end of the queue",
-        1 => "down 1 place",
-        _ => $"down {places} places",
-    };
+            : $"Skip {singer.Name} ({NightLogText.Ordinal(SingerSkips.CountFor(singer.Id) + 1)} skip): "
+              + (_nextSkipStep is { } step ? SkipText.Of(step).ToLowerInvariant() : "move them down");
 
     public NowPlayingPanel() => _playNextRefresh = new CoalescedRefresh<Stale>(_ => RefreshPlayNextAsync());
 
@@ -155,12 +152,9 @@ public partial class NowPlayingPanel : IAsyncDisposable
         _subscriptions.Add(Broker.Subscribe<SingerQueueChanged>(_ => RequestPlayNext()));
         _subscriptions.Add(Broker.Subscribe<PerformancesChanged>(_ => RequestPlayNext()));
         _subscriptions.Add(Broker.Subscribe<MediaLibraryChanged>(_ => RequestPlayNext()));
-        // Skip's distance is the venue's; who is next is not.
-        _subscriptions.Add(VenueChanges.Subscribe(venue => InvokeAsync(() =>
-        {
-            _skipPlaces = venue?.Settings.SkipSingerPlaces ?? 0;
-            StateHasChanged();
-        }).LogFailures(Logger)));
+        // Skip's step is the venue's and the singer's count; who is next is not.
+        _subscriptions.Add(VenueChanges.Subscribe(_ => RequestPlayNext()));
+        _subscriptions.Add(Broker.Subscribe<SingerSkipsChanged>(_ => RequestPlayNext()));
 
         // The card can come down without this panel's button: another circuit, or the screen
         // drawing over it.
@@ -200,8 +194,8 @@ public partial class NowPlayingPanel : IAsyncDisposable
 
     private async Task RefreshPlayNextAsync()
     {
-        _skipPlaces = (await VenuesService.ReadSelectedVenueAsync())?.Settings.SkipSingerPlaces ?? 0;
         _topSinger = SingerQueueService.Users.FirstOrDefault();
+        _nextSkipStep = _topSinger is null ? null : await SingerSkips.NextStepForAsync(_topSinger.Id);
         _playNextPerformance = _topSinger is null ? null : await PerformanceService.ReadSingersNextPerformanceAsync(_topSinger.Id);
         _playNextMedia = _playNextPerformance is null ? null : await MediaService.ReadAsync(_playNextPerformance.MediaId);
 
@@ -257,25 +251,25 @@ public partial class NowPlayingPanel : IAsyncDisposable
         await PlaybackService.PlayAsync();
     }
 
-    /// <summary>Moves the singer up next down the queue, as far as the venue sets, and says who is
-    /// up now. A card naming them comes down: they are no longer next.</summary>
+    /// <summary>Skips the singer up next by the venue's step for their skip count
+    /// (<see cref="ISingerSkips"/>), and says what it did and who is up now. A card naming them comes
+    /// down: they are no longer next.</summary>
     private async Task SkipNextSingerAsync()
     {
         var now = Clock.GetTimestamp();
         if (_skipping || (_lastSkipPress is { } last && Clock.GetElapsedTime(last, now) < SkipPressWindow)) return;
-        if (SingerQueueService.Users is not [var singer, var next, ..] users) return;
+        // Whoever is behind them comes up, whatever the step: read before the queue moves.
+        if (SingerQueueService.Users is not [_, var next, ..]) return;
 
         _lastSkipPress = now;
         _skipping = true;
         try
         {
-            var places = (await VenuesService.ReadSelectedVenueAsync())?.Settings.SkipSingerPlaces ?? 0;
-            var index = places <= 0 ? users.Count - 1 : Math.Min(places, users.Count - 1);
+            if (await SingerSkips.SkipTopSingerAsync() is not { } outcome) return;
 
             // A card that is up follows the queue to whoever is next now; nothing to do for it here.
-            await SingerQueueService.MoveUserToIndexAsync(singer.Id, index);
-
-            Flash.Show($"{singer.Name} moved {SkipDistance(places <= 0 ? 0 : index)}. {next.Name} is up next.", FlashType.Success);
+            Flash.Show($"{outcome.Singer.Name} {SkipText.Did(outcome)} ({NightLogText.Ordinal(outcome.SkipNumber)} skip). {next.Name} is up next.",
+                FlashType.Success);
         }
         finally
         {

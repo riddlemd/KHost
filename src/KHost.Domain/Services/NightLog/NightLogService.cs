@@ -25,9 +25,10 @@ public interface INightLog
     /// song details, the venue and the time are filled in on the way.</summary>
     void Record(NightEvent nightEvent);
 
-    /// <summary>Inside the returned scope, a singer leaving or being moved up is recorded as
+    /// <summary>Inside the returned scope, a singer leaving or being moved up or down is recorded as
     /// <paramref name="recordAs"/> instead (null: not recorded): the idle-singer sweep removes
-    /// singers through the same call as the host, and a song's load moves its singer to the top.</summary>
+    /// singers through the same call as the host, a song's load moves its singer to the top, and Skip
+    /// writes its own event for the move or removal it makes.</summary>
     IDisposable Scope(NightEventKind? recordAs);
 
     /// <summary>Tonight's events so far, oldest first, by the show night's cut-off
@@ -116,7 +117,7 @@ public sealed class NightLogService : INightLog, IStartsWithTheHost, IDisposable
     }
 
     /// <summary>The kinds a <see cref="Scope"/> may rename or drop.</summary>
-    private static bool IsQueueMove(NightEventKind kind) => kind is NightEventKind.SingerLeft or NightEventKind.SingerMovedUp;
+    private static bool IsQueueMove(NightEventKind kind) => kind is NightEventKind.SingerLeft or NightEventKind.SingerMovedUp or NightEventKind.SingerMovedDown;
 
     public IDisposable Scope(NightEventKind? recordAs)
     {

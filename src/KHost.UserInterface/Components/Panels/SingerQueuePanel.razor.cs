@@ -40,6 +40,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
     /// itself lands within the remover's own 10 s check.</summary>
     internal static readonly TimeSpan CountdownRedrawEvery = TimeSpan.FromSeconds(10);
     private ITimer? _countdownClock;
+    [Inject] private ISingerSkips Skips { get; set; } = default!;
 
     private const string UnpinnedTitle = "Pin: keep in the queue if they run out of songs";
     private const string PinnedTitle = "Pinned: stays in the queue with no songs · click to unpin";
@@ -114,6 +115,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
         {
             if (_offerPins && _showIdleCountdown) _ = InvokeAsync(StateHasChanged);
         }, null, CountdownRedrawEvery, CountdownRedrawEvery);
+        _subscriptions.Add(Broker.Subscribe<SingerSkipsChanged>(_ => InvokeAsync(StateHasChanged)));
     }
 
     protected override Task OnParametersSetAsync() => _refresh.RequestAsync(Stale.All);

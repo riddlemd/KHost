@@ -27,6 +27,8 @@ public class VenuesRepositoryCrudTests : IDisposable
 
         Assert.Contains("Venue.Settings.ScreenLayout.Items[].Item", columns);
         Assert.Contains("Venue.Settings.LyricWordReplacements.Words[].Word", columns);
+        Assert.Contains("Venue.Settings.SkipSteps.Steps[].Kind", columns);
+        Assert.Contains("Venue.Settings.SkipSteps.Steps[].Places", columns);
         Assert.Contains(columns, c => c.StartsWith("Venue.Settings.QueueRotation.", StringComparison.Ordinal));
     }
 
@@ -52,6 +54,7 @@ public class VenuesRepositoryCrudTests : IDisposable
         FullyFilled.AssertSame(edited, read);
         Assert.Equal(2, read.Settings.ScreenLayout!.Items.Count);
         Assert.Equal(2, read.Settings.LyricWordReplacements!.Words.Count);
+        Assert.Equal(2, read.Settings.SkipSteps!.Steps.Count);
     }
 
     /// <summary>Saved twice from the same read, as a second Save of an open dialog does.</summary>

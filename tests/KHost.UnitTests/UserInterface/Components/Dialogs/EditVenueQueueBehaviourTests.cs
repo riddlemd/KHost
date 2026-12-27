@@ -89,24 +89,79 @@ public class EditVenueQueueBehaviourTests : BunitContext
         Assert.Equal(10, model.RemoveIdleSingersAfterMinutes);
     }
 
-    /// <summary>Skip is one dropdown: To the end first (the default), then the places, each worded.</summary>
-    [Fact]
-    public void SkipDistance_OffersTheEndAndThePlaces_AndSetsTheChoice()
-    {
-        var model = new EditVenueModel();
-        var cut = Render<EditVenueQueueBehaviour>(parameters => parameters
+    private IRenderedComponent<EditVenueQueueBehaviour> RenderSkipSteps(EditVenueModel model)
+        => Render<EditVenueQueueBehaviour>(parameters => parameters
             .Add(p => p.Model, model)
             .AddCascadingValue(new Microsoft.AspNetCore.Components.Forms.EditContext(model)));
 
-        var select = cut.Find("#venue-skip-singer-places");
+    /// <summary>A new venue shows the default three steps, each a select of every choice, worded.</summary>
+    [Fact]
+    public void SkipSteps_StartAsTheDefaultThree_EachOfferingEveryChoice()
+    {
+        var cut = RenderSkipSteps(new EditVenueModel());
+
+        var steps = cut.FindAll(".kh-venue-skip-steps__step");
+        Assert.Equal(3, steps.Count);
+        Assert.Equal(["1st skip", "2nd skip", "3rd skip"], steps.Select(s => s.QuerySelector("label")!.TextContent.Trim()));
+        Assert.Equal(["places-1", "BehindFirstWhoHasNotSung", "ToEnd"], steps.Select(s => s.QuerySelector("select")!.GetAttribute("value")));
         Assert.Equal(
-            ["To the end", "Down 1 place", "Down 2 places", "Down 3 places", "Down 5 places"],
-            select.QuerySelectorAll("option").Select(o => o.TextContent.Trim()));
-        Assert.Equal("0", select.GetAttribute("value"));
+            ["Down 1 place", "Down 2 places", "Down 3 places", "Down 4 places", "Down 5 places",
+             "Behind the first singer who hasn't sung tonight", "To the end", "Remove from the queue"],
+            steps[0].QuerySelectorAll("option").Select(o => o.TextContent.Trim()));
+    }
 
-        select.Change("2");
+    [Fact]
+    public void SkipStep_Changed_SetsTheStep()
+    {
+        var model = new EditVenueModel();
+        var cut = RenderSkipSteps(model);
 
-        Assert.Equal(2, model.SkipSingerPlaces);
+        cut.Find("#venue-skip-step-3").Change("Remove");
+        cut.Find("#venue-skip-step-1").Change("places-4");
+
+        Assert.Equal(SkipStepKind.Remove, model.SkipSteps[2].Kind);
+        Assert.Equal((SkipStepKind.Places, 4), (model.SkipSteps[0].Kind, model.SkipSteps[0].Places));
+    }
+
+    /// <summary>A new step copies the last: what a skip past the end already did.</summary>
+    [Fact]
+    public void AddAStep_AppendsACopyOfTheLast()
+    {
+        var model = new EditVenueModel();
+        var cut = RenderSkipSteps(model);
+
+        cut.FindAll(".kh-venue-skip-steps__actions button").Single().Click();
+
+        Assert.Equal(4, model.SkipSteps.Count);
+        Assert.Equal(SkipStepKind.ToEnd, model.SkipSteps[3].Kind);
+        Assert.NotSame(model.SkipSteps[2], model.SkipSteps[3]);
+        Assert.Equal(4, cut.FindAll(".kh-venue-skip-steps__step").Count);
+    }
+
+    [Fact]
+    public void RemoveAStep_TakesThatOne()
+    {
+        var model = new EditVenueModel();
+        var cut = RenderSkipSteps(model);
+
+        cut.Find("[aria-label='Remove step 2']").Click();
+
+        Assert.Equal([SkipStepKind.Places, SkipStepKind.ToEnd], model.SkipSteps.Select(s => s.Kind));
+    }
+
+    /// <summary>A venue keeps at least one step: the last one's remove button is greyed out.</summary>
+    [Fact]
+    public void LastStep_CannotBeRemoved()
+    {
+        var model = new EditVenueModel { SkipSteps = [new SkipStep { Kind = SkipStepKind.ToEnd }] };
+        var cut = RenderSkipSteps(model);
+
+        var remove = cut.Find("[aria-label='Remove step 1']");
+        Assert.True(remove.HasAttribute("disabled"));
+        Assert.Equal("A venue keeps at least one step", remove.GetAttribute("title"));
+        remove.Click();
+
+        Assert.Single(model.SkipSteps);
     }
 
     [Fact]

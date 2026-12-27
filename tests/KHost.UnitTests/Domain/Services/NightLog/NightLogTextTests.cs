@@ -214,4 +214,26 @@ public class NightLogTextTests
     [Fact]
     public void Csv_FileName_IsTheNightsDate()
         => Assert.Equal("night-log-2026-12-23.csv", NightLogCsv.FileName(new DateTime(2026, 12, 23, 20, 2, 0)));
+
+    [Fact]
+    public void ASkip_SaysWhichSkipAndWhatItDid()
+    {
+        var line = NightLogText.Describe(new NightEvent { Kind = NightEventKind.SingerSkipped, Places = 2, Note = "moved behind Cy" });
+
+        Assert.Equal("Skipped (2nd skip)", line.Text);
+        Assert.Equal("moved behind Cy", line.Detail);
+        Assert.Equal(NightLogCategory.Queue, NightLogText.CategoryOf(NightEventKind.SingerSkipped));
+    }
+
+    [Theory]
+    [InlineData(1, "1st")]
+    [InlineData(2, "2nd")]
+    [InlineData(3, "3rd")]
+    [InlineData(4, "4th")]
+    [InlineData(11, "11th")]
+    [InlineData(12, "12th")]
+    [InlineData(13, "13th")]
+    [InlineData(21, "21st")]
+    [InlineData(22, "22nd")]
+    public void Ordinal_Reads(int n, string expected) => Assert.Equal(expected, NightLogText.Ordinal(n));
 }

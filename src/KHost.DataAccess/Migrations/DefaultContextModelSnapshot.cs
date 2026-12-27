@@ -1034,11 +1034,46 @@ namespace KHost.DataAccess.Migrations
                                     b2.Navigation("Items");
                                 });
 
+                            b1.OwnsOne("KHost.Abstractions.Models.SkipSteps", "SkipSteps", b2 =>
+                                {
+                                    b2.Property<Guid>("VenueSettingsVenueId");
+
+                                    b2.HasKey("VenueSettingsVenueId");
+
+                                    b2.ToTable("Venues");
+
+                                    b2.WithOwner()
+                                        .HasForeignKey("VenueSettingsVenueId");
+
+                                    b2.OwnsMany("KHost.Abstractions.Models.SkipStep", "Steps", b3 =>
+                                        {
+                                            b3.Property<Guid>("SkipStepsVenueSettingsVenueId");
+
+                                            b3.Property<int>("__synthesizedOrdinal")
+                                                .ValueGeneratedOnAddOrUpdate();
+
+                                            b3.Property<int>("Kind");
+
+                                            b3.Property<int>("Places");
+
+                                            b3.HasKey("SkipStepsVenueSettingsVenueId", "__synthesizedOrdinal");
+
+                                            b3.ToTable("Venues");
+
+                                            b3.WithOwner()
+                                                .HasForeignKey("SkipStepsVenueSettingsVenueId");
+                                        });
+
+                                    b2.Navigation("Steps");
+                                });
+
                             b1.Navigation("LyricWordReplacements");
 
                             b1.Navigation("QueueRotation");
 
                             b1.Navigation("ScreenLayout");
+
+                            b1.Navigation("SkipSteps");
                         });
 
                     b.Navigation("Settings")
