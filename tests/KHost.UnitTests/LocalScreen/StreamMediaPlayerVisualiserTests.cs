@@ -70,6 +70,18 @@ public class StreamMediaPlayerVisualiserTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SetVisualiser_PassesOnWhetherItIsTheIdleScreens(bool idle)
+    {
+        _player.SetVisualiser(new SetVisualiserCommand { Enabled = true, BuiltIn = "ambient-bokeh", Idle = idle });
+
+        var message = JsonDocument.Parse(Assert.Single(_sentToPage)).RootElement;
+
+        Assert.Equal(idle, message.GetProperty("idle").GetBoolean());
+    }
+
+    [Theory]
     [InlineData("http://host/media/backdrops/abc")]
     [InlineData(null)]
     public void SetVisualiser_PassesOnTheVideoToPlay(string? url)

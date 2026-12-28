@@ -385,6 +385,15 @@ public class EditVenueModelTests
             (model.VisualisationPlaylistId, model.BrandingImageMediaId, model.BrandingImageScaling));
     }
 
+    /// <summary>Add Venue keeps the placeholder image while nothing plays: no idle visualisation.</summary>
+    [Fact]
+    public void From_ANewVenue_DrawsNoVisualisationWhileNothingPlays()
+        => Assert.Null(EditVenueModel.From(null).IdleVisualisationPlaylistId);
+
+    [Fact]
+    public void From_AnExistingVenueThatNeverPickedOne_DrawsNoVisualisationWhileNothingPlays()
+        => Assert.Null(EditVenueModel.From(new Venue { Name = "Old Room" }).IdleVisualisationPlaylistId);
+
     /// <summary>Each logo is its own setting, read and written apart from the placeholder image.</summary>
     [Fact]
     public void Logos_RoundTrip_ApartFromThePlaceholderImage()
@@ -573,6 +582,7 @@ public class EditVenueModelTests
         MarqueeDividerShape = MarqueeDividerShape.Diamond,
         MarqueeHideDuringSong = true,
         VisualisationPlaylistId = Guid.NewGuid(),
+        IdleVisualisationPlaylistId = Guid.NewGuid(),
         NextSingerBackground = NextSingerBackground.Visualisation,
         AutoAnnounceNextSinger = true,
         NightEndsAt = new TimeOnly(2, 0),

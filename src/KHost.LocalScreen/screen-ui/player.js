@@ -760,7 +760,14 @@ function onLoad(message) {
 }
 
 function onVisualiser(message) {
+    // The venue's look while nothing plays is the chrome's, like the idle picture it stands in for.
+    if (message.idle === true) {
+        screenChrome.showIdleVisualiser(message);
+        return;
+    }
+
     // The card's visualisation stays up until the loading song plays, unless the song draws its own.
+    // The idle one the same.
     if (!screenChrome.songVisualiser(message.enabled === true)) return;
 
     if (message.enabled === true) {

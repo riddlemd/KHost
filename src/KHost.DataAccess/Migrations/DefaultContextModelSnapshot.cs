@@ -766,6 +766,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<Guid?>("HostLogoMediaId");
 
+                            b1.Property<Guid?>("IdleVisualisationPlaylistId");
+
                             b1.Property<string>("IntroOutlineColor");
 
                             b1.Property<string>("IntroTextColor");

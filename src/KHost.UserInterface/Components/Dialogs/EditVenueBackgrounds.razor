@@ -28,4 +28,20 @@
                              @bind-SelectedId="Model.VisualisationPlaylistId"
                              Placeholder="None: black under the words" />
     </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labelled">
+            <label class="kh-form-label">While nothing plays<HostOverrideTag Field="@nameof(EditVenueModel.IdleVisualisationPlaylistId)" /></label>
+            <span class="kh-note">
+                Drawn on the local screen while nothing plays, in place of the
+                placeholder image. The &ldquo;Up next&rdquo; card sits over it; video
+                entries are skipped.
+            </span>
+        </span>
+        <VenuePlaylistPicker TItem="VisualisationPlaylist"
+                             Items="VisualisationPlaylists"
+                             Name="@(playlist => playlist.Name)"
+                             @bind-SelectedId="Model.IdleVisualisationPlaylistId"
+                             Placeholder="None: the placeholder image" />
+    </div>
 </VenueSettingsSection>

@@ -261,6 +261,7 @@ internal sealed class StreamMediaPlayer
                   + $" at {command.Brightness}% brightness, {command.Saturation}% color"
                   + (command.VideoUrl is null ? $", {command.Sensitivity}% sensitivity" : "")
                   + (command.LevelsUrl is null ? "" : ", with host levels")
+                  + (command.Idle ? ", while nothing plays" : "")
                 : "off");
 
         Send(VisualiserMessage(command));
@@ -277,6 +278,7 @@ internal sealed class StreamMediaPlayer
         colorScheme = command.ColorScheme.ToString().ToLowerInvariant(), color = command.Color,
         brightness = command.Brightness, saturation = command.Saturation, sensitivity = command.Sensitivity,
         levels = command.LevelsUrl, videoUrl = command.VideoUrl, venuePalette = command.VenuePalette,
+        idle = command.Idle,
     };
 
     /// <summary>The venue's colors; a null leaves that part in the page's own color.</summary>

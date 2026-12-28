@@ -47,6 +47,17 @@ public class WizardStep2VenueSetupTests : BunitContext
             v.Settings.BrandingImageMediaId == image && v.Settings.BrandingImageScaling == ImageScaling.Fill));
     }
 
+    /// <summary>The wizard's venue keeps the placeholder image while nothing plays.</summary>
+    [Fact]
+    public async Task OnNext_CreatesTheVenue_DrawingNoVisualisationWhileNothingPlays()
+    {
+        var cut = Render<WizardStep2VenueSetup>(ps => ps.Add(p => p.Backgrounds, VenueBackgrounds.Advanced));
+
+        await cut.InvokeAsync(() => cut.Find("form").Submit());
+
+        await _venuesService.Received(1).CreateAsync(Arg.Is<Venue>(v => v.Settings.IdleVisualisationPlaylistId == null));
+    }
+
     /// <summary>A scaling with no image to scale is not kept on the venue.</summary>
     [Fact]
     public async Task OnNext_WithNoImage_KeepsNoScaling()

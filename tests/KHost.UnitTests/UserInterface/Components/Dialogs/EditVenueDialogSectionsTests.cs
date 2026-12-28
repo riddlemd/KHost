@@ -153,7 +153,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     public static TheoryData<string, string[]> SectionRowOrders() => new()
     {
         { "Venue", ["Night ends at", "Notes"] },
-        { "Backgrounds", ["Placeholder image", "Visualisation playlist"] },
+        { "Backgrounds", ["Placeholder image", "Visualisation playlist", "While nothing plays"] },
         { "Logos", ["Venue logo", "Host logo"] },
         {
             "Marquee",

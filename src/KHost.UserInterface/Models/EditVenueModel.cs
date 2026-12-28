@@ -162,6 +162,10 @@ public class EditVenueModel : IValidatableObject
     /// <summary>The visualisation playlist under a song's words; null leaves black.</summary>
     public Guid? VisualisationPlaylistId { get; set; }
 
+    /// <summary>The visualisation playlist drawn while nothing plays; null shows the placeholder image,
+    /// for a new venue too.</summary>
+    public Guid? IdleVisualisationPlaylistId { get; set; }
+
     public NextSingerBackground NextSingerBackground { get; set; }
 
     public bool AutoAnnounceNextSinger { get; set; }
@@ -264,6 +268,7 @@ public class EditVenueModel : IValidatableObject
             Enabled = venue.Enabled,
             ShowEstimatedWaitTime = settings.ShowEstimatedWaitTime,
             VisualisationPlaylistId = settings.VisualisationPlaylistId,
+            IdleVisualisationPlaylistId = settings.IdleVisualisationPlaylistId,
             TippingEnabled = settings.TippingEnabled,
             WarnOnDuplicateSong = settings.WarnOnDuplicateSong,
             // Venues saved before this setting existed read back 0, which is not an option.
@@ -390,6 +395,7 @@ public class EditVenueModel : IValidatableObject
         venue.Enabled = Enabled;
         venue.Settings.ShowEstimatedWaitTime = ShowEstimatedWaitTime;
         venue.Settings.VisualisationPlaylistId = VisualisationPlaylistId;
+        venue.Settings.IdleVisualisationPlaylistId = IdleVisualisationPlaylistId;
         venue.Settings.TippingEnabled = TippingEnabled;
         venue.Settings.WarnOnDuplicateSong = WarnOnDuplicateSong;
         venue.Settings.DuplicateSongWindowHours = DuplicateSongWindowHours;
