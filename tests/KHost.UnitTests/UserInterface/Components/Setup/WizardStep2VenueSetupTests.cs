@@ -55,7 +55,8 @@ public class WizardStep2VenueSetupTests : BunitContext
 
         await cut.InvokeAsync(() => cut.Find("form").Submit());
 
-        await _venuesService.Received(1).CreateAsync(Arg.Is<Venue>(v => v.Settings.IdleVisualisationPlaylistId == null));
+        await _venuesService.Received(1).CreateAsync(Arg.Is<Venue>(v =>
+            v.Settings.IdleScreen == IdleScreen.PlaceholderImage && v.Settings.IdleVisualisationPlaylistId == null));
     }
 
     /// <summary>A scaling with no image to scale is not kept on the venue.</summary>

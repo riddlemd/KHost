@@ -31,17 +31,36 @@
 
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labelled">
-            <label class="kh-form-label">While nothing plays<HostOverrideTag Field="@nameof(EditVenueModel.IdleVisualisationPlaylistId)" /></label>
+            <label for="venue-idle-screen" class="kh-form-label">While nothing plays<HostOverrideTag Field="@nameof(EditVenueModel.IdleScreen)" /></label>
             <span class="kh-note">
-                Drawn on the local screen while nothing plays, in place of the
-                placeholder image. The &ldquo;Up next&rdquo; card sits over it; video
-                entries are skipped.
+                Placeholder image shows the picture above. Visualization draws entries from a
+                playlist. Blank is an empty screen in the venue's background color, with no picture
+                and no KHost text.
             </span>
         </span>
-        <VenuePlaylistPicker TItem="VisualisationPlaylist"
-                             Items="VisualisationPlaylists"
-                             Name="@(playlist => playlist.Name)"
-                             @bind-SelectedId="Model.IdleVisualisationPlaylistId"
-                             Placeholder="None: the placeholder image" />
+        <InputSelect id="venue-idle-screen" class="kh-form-select"
+                     @bind-Value="Model.IdleScreen">
+            <option value="@IdleScreen.PlaceholderImage">Placeholder image</option>
+            <option value="@IdleScreen.Visualization">Visualization</option>
+            <option value="@IdleScreen.Blank">Blank</option>
+        </InputSelect>
     </div>
+
+    @if (Model.IdleScreen == IdleScreen.Visualization)
+    {
+        <div class="kh-venue-settings__row">
+            <span class="kh-venue-settings__labelled">
+                <label class="kh-form-label">Idle visualization playlist<HostOverrideTag Field="@nameof(EditVenueModel.IdleVisualisationPlaylistId)" /></label>
+                <span class="kh-note">
+                    One entry per stretch between songs, on the local screen only; video entries
+                    are skipped. The &ldquo;Up next&rdquo; card sits over it.
+                </span>
+            </span>
+            <VenuePlaylistPicker TItem="VisualisationPlaylist"
+                                 Items="VisualisationPlaylists"
+                                 Name="@(playlist => playlist.Name)"
+                                 @bind-SelectedId="Model.IdleVisualisationPlaylistId"
+                                 Placeholder="None: the placeholder image" />
+        </div>
+    }
 </VenueSettingsSection>

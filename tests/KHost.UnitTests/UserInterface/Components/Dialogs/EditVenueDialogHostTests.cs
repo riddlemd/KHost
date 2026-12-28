@@ -602,7 +602,7 @@ public class EditVenueDialogHostTests : BunitContext
         {
             Name = "Bar 21",
             // Every row a switch hides, shown.
-            Settings = { MarqueeEnabled = true, WarnOnDuplicateSong = true, QrCodeSource = "karafun", LyricWordFilterEnabled = true },
+            Settings = { MarqueeEnabled = true, WarnOnDuplicateSong = true, QrCodeSource = "karafun", LyricWordFilterEnabled = true, IdleScreen = IdleScreen.Visualization },
         };
         PickMike(VenueSettingsOverrides.Pick(_venue.Settings, EditVenueModel.SettingsKeys.Values));
 

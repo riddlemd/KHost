@@ -924,13 +924,19 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
                     // A joiner (a page reloaded mid-ad) has never seen the venue's card, and the ad's
                     // end puts that back on the page itself: with none held, the room read the
                     // placeholder until the host's card landed. Sent first, the ad's still replaces it.
+                    // A venue showing a blank has no card: the ad itself carries the blank instead.
+                    var blankUnder = false;
                     if (cause == PictureCause.Connected)
                     {
                         // Never at the cost of the ad itself.
-                        try { await DrawIdleCardAsync(venue, onlyACard: true); }
+                        try
+                        {
+                            blankUnder = (await venue.SettingsAsync())?.IdleScreen == IdleScreen.Blank;
+                            if (!blankUnder) await DrawIdleCardAsync(venue, onlyACard: true);
+                        }
                         catch (Exception ex) { _logger.LogWarning(ex, "Could not send the venue's card behind the ad"); }
                     }
-                    await SendAsync(new ShowImageCommand { Url = still.ImageUrl, Scaling = still.Scaling, IsAd = true });
+                    await SendAsync(new ShowImageCommand { Url = still.ImageUrl, Scaling = still.Scaling, IsAd = true, Blank = blankUnder });
                     break;
 
                 case PlaybackProgram.Playing:
@@ -954,12 +960,20 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         }
     }
 
-    /// <summary>Between songs: the venue's idle visualisation when it names a playlist with something to
-    /// draw, else its card. Never the last song's visualiser.</summary>
+    /// <summary>Between songs: the venue's idle visualization when it shows one and names a playlist with
+    /// something to draw, else a blank when it shows one, else its card. Never the last song's visualizer.</summary>
     /// <remarks>The visualisation goes first and the clear after it, so a screen never shows the
     /// placeholder text between the two; the clear drops a picture an earlier draw left up.</remarks>
     private async Task DrawIdleAsync(VenueRead venue)
     {
+        if ((await venue.SettingsAsync())?.IdleScreen == IdleScreen.Blank)
+        {
+            // The blank goes first: taking an idle visualization down ahead of it shows the placeholder text.
+            await SendAsync(new HideImageCommand { Blank = true });
+            await _visualiser.SendIdleAsync(venue.SettingsAsync);
+            return;
+        }
+
         if (await _visualiser.SendIdleAsync(venue.SettingsAsync))
         {
             await SendAsync(new HideImageCommand());

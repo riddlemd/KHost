@@ -96,7 +96,7 @@ internal sealed class LocalScreenVisualiser
     }
 
     /// <summary>Draws the venue's idle visualisation while nothing plays, and answers whether it did;
-    /// false sends the visualiser off, and the screen shows the placeholder image instead.</summary>
+    /// false sends the visualizer off, and the screen shows the placeholder image or a blank instead.</summary>
     /// <remarks>Drops the last song's levels, as <see cref="TakeDownAsync"/> does: there is no song to
     /// draw from. Never throws.</remarks>
     public async Task<bool> SendIdleAsync(Func<Task<Venue.VenueSettings?>> readVenue)
@@ -143,13 +143,15 @@ internal sealed class LocalScreenVisualiser
 
     /// <summary>The venue's idle look: the entry already drawn this idle stretch while it is still in
     /// the playlist and drawable, read afresh so an edit to it shows; else the playlist's next it can
-    /// draw. Null when the venue names no idle playlist, or nothing in it can be drawn.</summary>
+    /// draw. Null when the venue shows something else while idle, names no idle playlist, or nothing in
+    /// it can be drawn.</summary>
     private async Task<SetVisualiserCommand?> ForIdleAsync(Func<Task<Venue.VenueSettings?>> readVenue)
     {
         try
         {
             var venue = await readVenue();
-            if (venue?.IdleVisualisationPlaylistId is not { } playlistId
+            if (venue?.IdleScreen != IdleScreen.Visualization
+                || venue.IdleVisualisationPlaylistId is not { } playlistId
                 || _services?.GetService<IVisualisationPlaylistService>() is not { } playlists
                 || await playlists.ReadWithEntriesAsync(playlistId) is not { Entries.Count: > 0 } playlist)
             {

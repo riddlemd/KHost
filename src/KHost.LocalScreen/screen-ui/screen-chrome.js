@@ -47,6 +47,9 @@ function createScreenChrome({
     // A song has played since the idle look last came: the host picks the next for the stretch after it,
     // so the old one is not put back at the song's end (the room would see it swap a moment later).
     let idleLookStale = false;
+    // The venue shows a blank screen while nothing plays: no picture and no placeholder text. Kept
+    // through songs and the card, until the host sends the venue's picture or a plain hide.
+    let blankIdle = false;
 
     // From a new song's load until it plays: the idle look stays up meanwhile, as the picture does.
     let songLoadingUp = false;
@@ -82,7 +85,13 @@ function createScreenChrome({
         // own picture means the venue no longer draws one.
         if (adUp) stopIdleVisualiser();
         else forgetIdleLook();
-        if (!adUp) venueStill = { url: message.url, scaling: message.scaling };
+        // An ad shows over the blank, which comes back at its end (a joiner learns of it from the ad);
+        // the venue's picture replaces it.
+        if (adUp && message.blank === true) blankIdle = true;
+        if (!adUp) {
+            venueStill = { url: message.url, scaling: message.scaling };
+            blankIdle = false;
+        }
         // The placeholder is the 'nothing here' card, so it goes while a still is up.
         placeholder.hidden = true;
         still.style.objectFit = STILL_SCALING[message.scaling] || 'contain';
@@ -103,11 +112,12 @@ function createScreenChrome({
     /// Takes the still down. For a song it stays up until the song draws (songDrawing), and is kept
     /// after that: the page puts the venue's picture back the moment a stop's fade ends, ahead of the
     /// host's copy. Either gap left empty showed the placeholder ("KHost"). Otherwise the picture is
-    /// gone, and the placeholder is what an empty screen looks like.
+    /// gone, and the placeholder is what an empty screen looks like, unless the venue asks for a blank.
     function hideStill(message) {
         // The song has the screen only once it plays (songDrawing); until then the picture stays up.
         if (message && message.forSong) return;
 
+        blankIdle = message?.blank === true;
         songUp = false;
         songLoadingUp = false;
         adUp = false;
@@ -342,6 +352,7 @@ function createScreenChrome({
     /// visibility: the card hid the still, and the host does not resend a picture it never took down.
     /// A venue with an idle look shows that instead, and never the placeholder: put back up once nothing
     /// else holds the visualiser, unless a song played since it came (the host's next one is on its way).
+    /// A venue showing a blank gets neither picture nor placeholder.
     function showIdlePicture() {
         if (songUp) {
             still.hidden = true;
@@ -353,6 +364,12 @@ function createScreenChrome({
             still.hidden = true;
             placeholder.hidden = true;
             if (!songFading && !idleLookStale && !idleVisualiser && !visualiser.active) startIdleVisualiser(idleLook);
+            return;
+        }
+
+        if (blankIdle && !adUp) {
+            still.hidden = true;
+            placeholder.hidden = true;
             return;
         }
 

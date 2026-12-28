@@ -391,6 +391,10 @@ public class EditVenueModelTests
         => Assert.Null(EditVenueModel.From(null).IdleVisualisationPlaylistId);
 
     [Fact]
+    public void From_ANewVenue_ShowsThePlaceholderImageWhileNothingPlays()
+        => Assert.Equal(IdleScreen.PlaceholderImage, EditVenueModel.From(null).IdleScreen);
+
+    [Fact]
     public void From_AnExistingVenueThatNeverPickedOne_DrawsNoVisualisationWhileNothingPlays()
         => Assert.Null(EditVenueModel.From(new Venue { Name = "Old Room" }).IdleVisualisationPlaylistId);
 
@@ -582,6 +586,7 @@ public class EditVenueModelTests
         MarqueeDividerShape = MarqueeDividerShape.Diamond,
         MarqueeHideDuringSong = true,
         VisualisationPlaylistId = Guid.NewGuid(),
+        IdleScreen = IdleScreen.Blank,
         IdleVisualisationPlaylistId = Guid.NewGuid(),
         NextSingerBackground = NextSingerBackground.Visualisation,
         AutoAnnounceNextSinger = true,

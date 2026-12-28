@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace KHost.UserInterface.Components.Dialogs;
 
 /// <summary>The venue dialog's "Backgrounds" section (Screen area): the placeholder image, the
-/// visualisation playlist drawn under a song's words, and the one drawn while nothing plays.</summary>
+/// visualization playlist drawn under a song's words, and what the screen shows while nothing plays.</summary>
 public partial class EditVenueBackgrounds
 {
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
