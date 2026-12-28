@@ -30,7 +30,7 @@ public interface IDownloadsService
 
     /// <summary>Registers a new Downloading entry and returns the token that fires on cancel.</summary>
     /// <remarks>Replaces any entry already registered for <paramref name="mediaId"/> without
-    /// cancelling it; use <see cref="TokenForInFlight"/> when one may exist.</remarks>
+    /// canceling it; use <see cref="TokenForInFlight"/> when one may exist.</remarks>
     /// <param name="mediaId">The library row being downloaded; the entry's key.</param>
     /// <param name="title">Shown as the entry's title.</param>
     /// <param name="artist">Shown beneath the title.</param>

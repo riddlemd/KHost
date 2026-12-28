@@ -63,7 +63,7 @@ internal static class NativeShell
                 Y = opening?.Bounds.Top,
                 Width = opening?.Bounds.Width ?? ConsoleWindowFit.DefaultWidth,
                 Height = opening?.Bounds.Height ?? ConsoleWindowFit.DefaultHeight,
-                // Without a known monitor there is no work area to centre on; the OS picks.
+                // Without a known monitor there is no work area to center on; the OS picks.
                 Center = opening is null,
                 Icon = AppIcon.ResolveWindowIcon(AppContext.BaseDirectory, AppIcon.CurrentPlatform),
                 BackgroundColor = "#140a24",
@@ -78,7 +78,7 @@ internal static class NativeShell
             window.WebContents.Unresponsive += (_, _) => pageHung = true;
             window.WebContents.Responsive += (_, _) => pageHung = false;
             RememberPlacement(window, placements);
-            if (opening?.Maximise == true) window.Maximize();
+            if (opening?.Maximize == true) window.Maximize();
 
             // A link to the outside opens the browser, never a second app window.
             var links = app.Services.GetRequiredService<IExternalLinkService>();
@@ -166,17 +166,17 @@ internal static class NativeShell
         }
     }
 
-    /// <summary>Stores the window's windowed rect and whether it is maximised whenever either changes, and at close.</summary>
+    /// <summary>Stores the window's windowed rect and whether it is maximized whenever either changes, and at close.</summary>
     private static void RememberPlacement(BrowserWindow window, ConsoleWindowStore placements)
     {
         void Remember(object? sender, EventArgs e)
         {
-            // A minimised window reports a rect that is nowhere; the store drops it, and so do we, before asking.
+            // A minimized window reports a rect that is nowhere; the store drops it, and so do we, before asking.
             if (window.IsMinimized || window.IsFullScreen) return;
 
-            var maximised = window.IsMaximized;
-            var windowed = maximised ? window.GetNormalBounds() : window.GetBounds();
-            placements.Schedule(ConsoleWindowPlacement.Of(new WindowRect(windowed.X, windowed.Y, windowed.Width, windowed.Height), maximised));
+            var maximized = window.IsMaximized;
+            var windowed = maximized ? window.GetNormalBounds() : window.GetBounds();
+            placements.Schedule(ConsoleWindowPlacement.Of(new WindowRect(windowed.X, windowed.Y, windowed.Width, windowed.Height), maximized));
         }
 
         window.Moved += Remember;

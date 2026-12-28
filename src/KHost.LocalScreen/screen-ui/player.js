@@ -97,14 +97,14 @@ function atSongStart() {
 }
 
 // Under the words, for a song with nothing of its own to show there; the host says when.
-const visualiserCanvas = document.getElementById('visualiser');
-const visualiserEqCanvas = document.getElementById('visualiser-eq');
-const visualiserVideo = document.getElementById('visualiser-video');
-const visualiser = createVisualiser(visualiserCanvas, {
-    eqCanvas: visualiserEqCanvas,
-    videoEl: visualiserVideo,
+const visualizerCanvas = document.getElementById('visualizer');
+const visualizerEqCanvas = document.getElementById('visualizer-eq');
+const visualizerVideo = document.getElementById('visualizer-video');
+const visualizer = createVisualizer(visualizerCanvas, {
+    eqCanvas: visualizerEqCanvas,
+    videoEl: visualizerVideo,
     engine: window.butterchurn && window.butterchurn.default,
-    presets: VISUALISER_PRESETS,
+    presets: VISUALIZER_PRESETS,
     reportError,
     // The words' clock, so a seek, a rebuild's offset and a tempo all land where the words do.
     clock: songClock,
@@ -112,31 +112,31 @@ const visualiser = createVisualiser(visualiserCanvas, {
 
 // The host's levels for the song, fetched once per URL. A fetch waits for the host's read, so a
 // newer URL (or none) arriving meanwhile must win over the answer to an older one.
-let visualiserLevelsUrl = null;
+let visualizerLevelsUrl = null;
 
-function loadVisualiserLevels(url) {
-    if (url === visualiserLevelsUrl) return;
+function loadVisualizerLevels(url) {
+    if (url === visualizerLevelsUrl) return;
 
-    visualiserLevelsUrl = url || null;
-    visualiser.setLevels(null);
-    if (!visualiserLevelsUrl) return;
+    visualizerLevelsUrl = url || null;
+    visualizer.setLevels(null);
+    if (!visualizerLevelsUrl) return;
 
     fetch(url)
         .then((response) => (response.ok ? response.arrayBuffer() : null))
         .then((buffer) => {
-            if (url !== visualiserLevelsUrl) return;
+            if (url !== visualizerLevelsUrl) return;
 
-            const track = buffer ? parseVisualiserLevels(buffer) : null;
+            const track = buffer ? parseVisualizerLevels(buffer) : null;
             // Without them the picture still moves, just not to the song.
-            if (!track) { reportError('visualiser levels: none for this song'); return; }
+            if (!track) { reportError('visualizer levels: none for this song'); return; }
 
-            visualiser.setLevels(track);
+            visualizer.setLevels(track);
         })
-        .catch((e) => { if (url === visualiserLevelsUrl) reportError(`visualiser levels: ${e}`); });
+        .catch((e) => { if (url === visualizerLevelsUrl) reportError(`visualizer levels: ${e}`); });
 }
 
 // Everything drawn over the song rather than streamed: a stop dims these with the sound.
-const songLayers = [visualiserVideo, visualiserCanvas, visualiserEqCanvas, lyricsCanvas, introLayer, progressLayer, outroLayer];
+const songLayers = [visualizerVideo, visualizerCanvas, visualizerEqCanvas, lyricsCanvas, introLayer, progressLayer, outroLayer];
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
@@ -146,9 +146,9 @@ const hostLost = document.getElementById('hostlost');
 const screenChrome = createScreenChrome({
     doc: document,
     overlay,
-    visualiser,
+    visualizer,
     background,
-    loadVisualiserLevels,
+    loadVisualizerLevels,
     elementAudioSource,
     releaseElementTap,
     onNextSingerCard: (up) => screenLayout.setNextSingerCard(up),
@@ -178,8 +178,8 @@ const SONG_START_TOLERANCE_SECONDS = 0.05;
 /// The host polls nothing; position reaches it only through these reports.
 const STATE_REPORT_MS = 250;
 
-/// A window drag reports every frame; the visualiser is resized once it settles.
-const VISUALISER_RESIZE_SETTLE_MS = 150;
+/// A window drag reports every frame; the visualizer is resized once it settles.
+const VISUALIZER_RESIZE_SETTLE_MS = 150;
 
 // A decode glitch can usually be recovered in place, but a source that never decodes would
 // otherwise recover forever, so give up and let the host hear about it.
@@ -345,7 +345,7 @@ function attach(player, url, autoplay) {
 // An encoded song is listened to through a capture of its element, never by routing the element
 // into WebAudio: createMediaElementSource takes the element's sound away from the speakers for
 // good, binds it to one context that a sleep can leave dead, and puts the stop fade and the venue
-// level behind a second volume control. Where capture is missing, the visualiser draws
+// level behind a second volume control. Where capture is missing, the visualizer draws
 // without the beat rather than risk the song.
 let elementTapContext = null;
 let elementTap = null;
@@ -369,7 +369,7 @@ function elementAudioSource(el) {
         elementTap = { el, media, stream, source: { context: elementTapContext, node: elementTapContext.createMediaStreamSource(stream) } };
         return elementTap.source;
     } catch (e) {
-        reportError(`visualiser capture: ${e}`);
+        reportError(`visualizer capture: ${e}`);
         return null;
     }
 }
@@ -384,7 +384,7 @@ function releaseElementTap() {
 }
 
 /// A context that lived through a sleep can read 'running' and deliver silence, and a tap always
-/// wins over the host's levels, so the visualiser would draw nothing for the rest of the night.
+/// wins over the host's levels, so the visualizer would draw nothing for the rest of the night.
 /// The tap is rebuilt on a fresh context, listening to the same element as before.
 function rebuildElementTapAfterWake() {
     if (!elementTapContext) return;
@@ -397,16 +397,16 @@ function rebuildElementTapAfterWake() {
     try { Promise.resolve(dead.close()).catch(() => {}); } catch { /* already closed */ }
 
     if (!tapped) return;
-    if (tapped === current.el) retapVisualiser();
-    else visualiser.setAudio(elementAudioSource(tapped));
+    if (tapped === current.el) retapVisualizer();
+    else visualizer.setAudio(elementAudioSource(tapped));
 }
 
-/// Points the visualiser at whatever the room is hearing now. Asked on every change of that.
-function retapVisualiser() {
+/// Points the visualizer at whatever the room is hearing now. Asked on every change of that.
+function retapVisualizer() {
     // A video is drawn muted and follows nothing it could hear.
-    if (!visualiser.active || visualiser.video) return;
+    if (!visualizer.active || visualizer.video) return;
 
-    visualiser.setAudio(stemMixer ? stemMixer.analysisSource() : elementAudioSource(current.el));
+    visualizer.setAudio(stemMixer ? stemMixer.analysisSource() : elementAudioSource(current.el));
 }
 
 /// Dissolves picture and sound from the outgoing player to the incoming one.
@@ -417,7 +417,7 @@ function handOver(arriving) {
     incoming = null;
     current = arriving;
     outgoing = leaving;
-    retapVisualiser();
+    retapVisualizer();
 
     arriving.el.style.transition = `opacity ${CROSSFADE_MS}ms linear`;
     arriving.el.style.opacity = '1';
@@ -496,7 +496,7 @@ function detachStems() {
     if (!stemMixer) return;
 
     // Before the mix's nodes leave the graph under the tap.
-    visualiser.setAudio(null);
+    visualizer.setAudio(null);
 
     try { stemMixer.destroy(); } catch (e) { reportError(`stems: ${e}`); }
     stemMixer = null;
@@ -606,8 +606,8 @@ async function fadeOutAndStop(fadeMs) {
 
     teardown();
     leadIn.cancel();
-    visualiser.hide();
-    visualiser.setAudio(null);
+    visualizer.hide();
+    visualizer.setAudio(null);
     releaseElementTap();
     reveal(current.el);
     // Cleared before it is shown again, or the frame the fade hid comes back for a moment.
@@ -620,7 +620,7 @@ async function fadeOutAndStop(fadeMs) {
 // The second channel, for break music and an ad's bed. It has no song position of its own.
 let backgroundVolume = 1;
 let backgroundGeneration = 0;
-// Kept playing under a singer, unheard: every way the channel's level is set honours it until unmuted.
+// Kept playing under a singer, unheard: every way the channel's level is set honors it until unmuted.
 let backgroundMuted = false;
 // The hls.js instance feeding the second channel. The host's beds (break music, an ad's sound) are
 // HLS streams, and this engine has no native HLS: set as the src, they fail with no supported source.
@@ -723,10 +723,10 @@ async function fadeOutBackground(fadeMs) {
 }
 
 // Debounced: a drag reports every frame.
-let visualiserResize = 0;
+let visualizerResize = 0;
 window.addEventListener('resize', () => {
-    clearTimeout(visualiserResize);
-    visualiserResize = setTimeout(() => visualiser.resize(), VISUALISER_RESIZE_SETTLE_MS);
+    clearTimeout(visualizerResize);
+    visualizerResize = setTimeout(() => visualizer.resize(), VISUALIZER_RESIZE_SETTLE_MS);
 });
 
 function onLoad(message) {
@@ -751,7 +751,7 @@ function onLoad(message) {
         teardown();
         stemMixer = createStemMixer(message.stems, songOffsetSeconds, reportError, currentVolume, null, message.pieces || null,
             Number.isFinite(message.songVolume) ? message.songVolume : 100);
-        retapVisualiser();
+        retapVisualizer();
         return;
     }
 
@@ -759,32 +759,32 @@ function onLoad(message) {
     load(message.url, message.pixelated === true, message.reload === true);
 }
 
-function onVisualiser(message) {
+function onVisualizer(message) {
     // The venue's look while nothing plays is the chrome's, like the idle picture it stands in for.
     if (message.idle === true) {
-        screenChrome.showIdleVisualiser(message);
+        screenChrome.showIdleVisualizer(message);
         return;
     }
 
-    // The card's visualisation stays up until the loading song plays, unless the song draws its own.
+    // The card's visualization stays up until the loading song plays, unless the song draws its own.
     // The idle one the same.
-    if (!screenChrome.songVisualiser(message.enabled === true)) return;
+    if (!screenChrome.songVisualizer(message.enabled === true)) return;
 
     if (message.enabled === true) {
-        visualiser.setLook(message);
+        visualizer.setLook(message);
         // Tapped once it is up: an imported preset arrives after a fetch, and a tap is
-        // asked for only while the visualiser is active.
-        visualiser.show(message).then((up) => { if (up) retapVisualiser(); });
-        loadVisualiserLevels(message.videoUrl ? null : message.levels);
+        // asked for only while the visualizer is active.
+        visualizer.show(message).then((up) => { if (up) retapVisualizer(); });
+        loadVisualizerLevels(message.videoUrl ? null : message.levels);
         if (message.videoUrl) {
-            visualiser.setAudio(null);
+            visualizer.setAudio(null);
             releaseElementTap();
         }
-        retapVisualiser();
+        retapVisualizer();
     } else {
-        visualiser.hide();
-        visualiser.setAudio(null);
-        loadVisualiserLevels(null);
+        visualizer.hide();
+        visualizer.setAudio(null);
+        loadVisualizerLevels(null);
         releaseElementTap();
     }
 }
@@ -860,7 +860,7 @@ function onPlay() {
     // deliberately silent and invisible until it has sound to give.
     if (!incoming) reveal(current.el);
     if (stemMixer) stemMixer.volume = currentVolume;
-    visualiser.freeze(false);
+    visualizer.freeze(false);
 
     if (leadIn.active) {
         leadIn.resume();
@@ -883,7 +883,7 @@ function onPause() {
     transportMoves++;
     leadIn.pause();
     target().pause();
-    visualiser.freeze(true);
+    visualizer.freeze(true);
 }
 
 function onStop(message) {
@@ -965,7 +965,7 @@ function onBgMute(message) {
 
 const commandHandlers = {
     'load': onLoad,
-    'visualiser': onVisualiser,
+    'visualizer': onVisualizer,
     'stem-volume': onStemVolume,
     'song-volume': onSongVolume,
     'short-pieces': onShortPieces,
@@ -1010,7 +1010,7 @@ function handleCommand(raw) {
 }
 
 // Full screen has no window controls to reach, so the picture itself takes these. The drag strip
-// along the top stops its own double-click, which maximises instead.
+// along the top stops its own double-click, which maximizes instead.
 document.addEventListener('dblclick', () => send({ type: 'toggle-fullscreen' }));
 window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') send({ type: 'exit-fullscreen' });
@@ -1018,7 +1018,7 @@ window.addEventListener('keydown', (e) => {
 
 videos.forEach((v) => {
     // A capture has an audio track only once the element is playing something.
-    v.addEventListener('playing', () => { if (v === current.el && !stemMixer) retapVisualiser(); });
+    v.addEventListener('playing', () => { if (v === current.el && !stemMixer) retapVisualizer(); });
     // Only from the player the room is hearing: the outgoing one runs out during a handover, and
     // that would retire the singer on the strength of a stream nobody is listening to any more.
     // Nor from one the host has stopped, running out under the stop's fade.
@@ -1045,7 +1045,7 @@ background.addEventListener('error', () => {
 
 /// A context that lived through a sleep can keep its clock running and play nothing, so a stem
 /// mix is rebuilt on a fresh one. An element's stream is left alone (each load gets its own); only
-/// the visualiser's tap on it is rebuilt (rebuildElementTapAfterWake).
+/// the visualizer's tap on it is rebuilt (rebuildElementTapAfterWake).
 async function rebuildStemsAfterWake() {
     const old = stemMixer;
     const create = (stems, buffers, pieces, songVolume) => createStemMixer(stems, songOffsetSeconds, reportError, currentVolume, buffers, pieces, songVolume);
@@ -1055,7 +1055,7 @@ async function rebuildStemsAfterWake() {
         if (!rebuilt) return;
 
         stemMixer = rebuilt.mixer;
-        retapVisualiser();
+        retapVisualizer();
         if (rebuilt.playing) await stemMixer.play();
 
         send({

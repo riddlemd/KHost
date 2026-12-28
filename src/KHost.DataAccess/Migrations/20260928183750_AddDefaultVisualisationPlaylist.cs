@@ -14,7 +14,7 @@ namespace KHost.DataAccess.Migrations
         // is what puts the row back if it is ever gone from a running install.
         private static readonly Guid PlaylistId = VisualisationPlaylist.DefaultId;
 
-        // Five ambient built-ins, in the order VisualiserPresetService.BuiltIns lists them. A later
+        // Five ambient built-ins, in the order VisualizerPresetService.BuiltIns lists them. A later
         // addition to that list is not retrofitted here — DatabaseInitializer reads it live.
         private static readonly string[] AmbientPresetNames =
         [

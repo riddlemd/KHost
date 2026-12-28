@@ -1,4 +1,4 @@
-using KHost.UnitTests.Domain.Services.Visualisations;
+using KHost.UnitTests.Domain.Services.Visualizations;
 
 namespace KHost.UnitTests.UserInterface;
 
@@ -12,7 +12,7 @@ public class ConsoleScriptOrderTests
     [InlineData("Components/App.razor")]
     public void BrowserKeys_LoadsBeforeShortcuts(string page)
     {
-        var text = File.ReadAllText(Path.Combine(VisualiserPresetServiceTests.RepositoryRoot(), "src", "KHost.UserInterface", page));
+        var text = File.ReadAllText(Path.Combine(VisualizerPresetServiceTests.RepositoryRoot(), "src", "KHost.UserInterface", page));
 
         var browserKeys = text.IndexOf("js/browser-keys.js", StringComparison.Ordinal);
         var shortcuts = text.IndexOf("js/shortcuts.js", StringComparison.Ordinal);
@@ -28,7 +28,7 @@ public class ConsoleScriptOrderTests
     [InlineData("Components/App.razor")]
     public void SettingsSearch_IsLoaded(string page)
     {
-        var text = File.ReadAllText(Path.Combine(VisualiserPresetServiceTests.RepositoryRoot(), "src", "KHost.UserInterface", page));
+        var text = File.ReadAllText(Path.Combine(VisualizerPresetServiceTests.RepositoryRoot(), "src", "KHost.UserInterface", page));
 
         Assert.Contains("<script src=\"js/settings-search.js\"></script>", text);
     }

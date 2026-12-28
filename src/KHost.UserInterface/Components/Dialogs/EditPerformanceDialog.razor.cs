@@ -25,7 +25,7 @@ public partial class EditPerformanceDialog
     [Inject] private IAudioTrackService AudioTracks { get; set; } = default!;
     [Inject] private IPlaybackService PlaybackService { get; set; } = default!;
     [Inject] private IVenuesService VenuesService { get; set; } = default!;
-    [Inject] private IVisualiserPresetService VisualiserPresets { get; set; } = default!;
+    [Inject] private IVisualiserPresetService VisualizerPresets { get; set; } = default!;
     [Inject] private ITimedLyricsService TimedLyrics { get; set; } = default!;
     [Inject] private ISourcePictureProbe SourcePictures { get; set; } = default!;
     [Inject] private ISongVolumes SongVolumes { get; set; } = default!;
@@ -164,8 +164,8 @@ public partial class EditPerformanceDialog
 
         // Blank is stored as null, not "": every reader takes an empty name as "use the singer's
         // own", and null is the answer a row that was never given one carries.
-        var typed = Normalise(_alias.SungAs);
-        if (_allowAliases && typed != Normalise(performance.SungAs))
+        var typed = Normalize(_alias.SungAs);
+        if (_allowAliases && typed != Normalize(performance.SungAs))
             edit = edit with { SungAsChanged = true, SungAs = typed };
 
         // DialogHost closes after awaiting this itself; closing here too would report a cancel.
@@ -218,7 +218,7 @@ public partial class EditPerformanceDialog
 
     private void OpenBackground(PerformanceBackground? background)
     {
-        _presets = VisualiserPresets.ReadAll();
+        _presets = VisualizerPresets.ReadAll();
         _backgroundChoice = background?.Type switch
         {
             PerformanceBackgroundType.Black => BackgroundChoice.Black,
@@ -262,7 +262,7 @@ public partial class EditPerformanceDialog
 
     private bool IsLoaded(Performance performance) => PlaybackService.CurrentPerformance?.Id == performance.Id;
 
-    private static string? Normalise(string? name)
+    private static string? Normalize(string? name)
         => string.IsNullOrWhiteSpace(name) ? null : name.Trim();
 
     private static SongControlValues Copy(SongControlValues values) => new()

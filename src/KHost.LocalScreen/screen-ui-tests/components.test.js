@@ -65,7 +65,7 @@ test('marquee_NothingToSay_HidesTheBandAndSaysSo', () => {
     assert.equal(draw(null), false);
 });
 
-test('marquee_Entries_DrawTwoLabelledCopiesWithColoredChipsAndDividers', () => {
+test('marquee_Entries_DrawTwoLabeledCopiesWithColoredChipsAndDividers', () => {
     const { element, draw } = component('marquee');
 
     draw({
@@ -342,9 +342,9 @@ test('breakMusicCard_Track_ShowsTitleAndArtist', () => {
     const { element, draw } = component('break-music-card');
     const [title, artist] = element.children;
 
-    assert.equal(draw({ title: 'Slow Signal', artist: 'Harbour Lights' }), true);
+    assert.equal(draw({ title: 'Slow Signal', artist: 'Harbor Lights' }), true);
     assert.equal(element.className, 'kh-break-music');
-    assert.deepEqual([title.textContent, artist.textContent, artist.hidden], ['Slow Signal', 'Harbour Lights', false]);
+    assert.deepEqual([title.textContent, artist.textContent, artist.hidden], ['Slow Signal', 'Harbor Lights', false]);
 
     draw({ title: 'Advert' });
     assert.equal(artist.hidden, true, 'no artist, no second line');
@@ -357,11 +357,11 @@ test('songTitle_SingerName_UpNext_AreChipsWithALabelAndTheirLines', () => {
     const lines = (chip) => chip.children.filter((c) => !c.hidden).map((c) => c.textContent);
 
     const song = component('song-title');
-    assert.equal(song.draw({ title: 'Neon Harbour', artist: 'The Static Hours' }), true);
+    assert.equal(song.draw({ title: 'Neon Harbor', artist: 'The Static Hours' }), true);
     assert.equal(song.element.className, 'kh-chip kh-chip--song');
-    assert.deepEqual(lines(song.element), ['Now singing', 'Neon Harbour', 'The Static Hours']);
-    song.draw({ title: 'Neon Harbour', artist: null });
-    assert.deepEqual(lines(song.element), ['Now singing', 'Neon Harbour'], 'no artist, no second line');
+    assert.deepEqual(lines(song.element), ['Now singing', 'Neon Harbor', 'The Static Hours']);
+    song.draw({ title: 'Neon Harbor', artist: null });
+    assert.deepEqual(lines(song.element), ['Now singing', 'Neon Harbor'], 'no artist, no second line');
 
     const singer = component('singer-name');
     assert.equal(singer.draw({ name: 'Jess' }), true);

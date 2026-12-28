@@ -121,11 +121,11 @@ public sealed class SoundBoardPad
 }
 
 /// <summary>A sound that ships with KHost, in <c>wwwroot/sounds/board</c>. Where each came from and
-/// its licence is in THIRD-PARTY-NOTICES.md.</summary>
+/// its license is in THIRD-PARTY-NOTICES.md.</summary>
 /// <remarks>The files are level-matched (their loudest moments, EBU R128 momentary, at about
 /// -8.4 LUFS) and loud: half volume is what a room with music playing needs, so every built-in
-/// starts at <see cref="BuiltInSounds.LevelledVolume"/> with the top half left for the host.</remarks>
-public sealed record BuiltInSound(string File, string Name, int Slot, int Color, double Volume = BuiltInSounds.LevelledVolume);
+/// starts at <see cref="BuiltInSounds.LeveledVolume"/> with the top half left for the host.</remarks>
+public sealed record BuiltInSound(string File, string Name, int Slot, int Color, double Volume = BuiltInSounds.LeveledVolume);
 
 public static class BuiltInSounds
 {
@@ -134,7 +134,7 @@ public static class BuiltInSounds
     /// <summary>A built-in pad's starting volume. Half: the files are mastered loud, so a host can
     /// still turn one up. A host's own clip starts higher (<see cref="SoundBoardPad.DefaultVolume"/>),
     /// since it isn't.</summary>
-    public const double LevelledVolume = 0.5;
+    public const double LeveledVolume = 0.5;
 
     /// <summary>By row: cheers on top (green), neutral cues in the middle (blue), groans on the
     /// bottom (red).</summary>

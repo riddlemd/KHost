@@ -203,7 +203,7 @@ public class SearchCaseAndFallbackTests : IDisposable
             context.Media.Add(new Media
             {
                 FilePath = "/library/notes.mp4", Title = "Untitled", Artist = "Unknown",
-                Notes = "crowd favourite", Status = MediaStatus.Ready,
+                Notes = "crowd favorite", Status = MediaStatus.Ready,
             });
             context.Media.Add(new Media
             {
@@ -261,7 +261,7 @@ public class SearchCaseAndFallbackTests : IDisposable
     }
 
     [Fact]
-    public async Task MediaSearch_FindsStylisedArtists_ByTheirPlainSpelling()
+    public async Task MediaSearch_FindsStylizedArtists_ByTheirPlainSpelling()
     {
         SeedMedia(("Tik Tok", "Ke$ha"), ("Other Song", "Nobody"));
         var repository = new MediaRepository(_factory, NullLogger<BaseRepository<Media>>.Instance);

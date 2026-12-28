@@ -156,7 +156,7 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
         }
         catch (OperationCanceledException)
         {
-            SetInstall(FFmpegInstallState.Failed, null, "The FFmpeg download was cancelled.");
+            SetInstall(FFmpegInstallState.Failed, null, "The FFmpeg download was canceled.");
         }
         catch (Exception ex)
         {
@@ -347,7 +347,7 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
             build.Rid,
             build.Version,
             build.Publisher,
-            build.Licence,
+            build.License,
             InstalledUtc = DateTime.UtcNow,
         }, JsonSerializerOptions.Web));
     }

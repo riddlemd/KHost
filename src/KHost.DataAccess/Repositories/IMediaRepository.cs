@@ -15,7 +15,7 @@ namespace KHost.DataAccess.Repositories;
 /// <see cref="MediaType.Karaoke"/> rows only; pass <see cref="MediaSearchOptions"/> to see other
 /// types. <see cref="IRepository{T}.HasAnyAsync"/> likewise answers whether any karaoke row exists.</para>
 /// <para>Search matches title and artist together, without regard to case or accents, and with
-/// stylised spellings read as their plain form ("pink" finds "P!nk"). With no sort given, a query
+/// stylized spellings read as their plain form ("pink" finds "P!nk"). With no sort given, a query
 /// whose every word has at least three characters comes back ranked by relevance; one with a
 /// shorter word comes back in the default order; a sort replaces relevance rather than breaking
 /// ties within it. Search options are as for <see cref="ReadAllAsync(int, int, SortDescriptor?, MediaSearchOptions?)"/>. Sort keys: <c>title</c> (default), <c>artist</c>,

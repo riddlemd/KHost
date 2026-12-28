@@ -19,7 +19,7 @@ namespace KHost.DataAccess
 
             serviceCollection.AddSingleton<IMediaRepository, MediaRepository>();
             serviceCollection.AddSingleton<IMediaPoolRepository, MediaPoolRepository>();
-            serviceCollection.AddSingleton<IVisualisationPlaylistRepository, VisualisationPlaylistRepository>();
+            serviceCollection.AddSingleton<IVisualizationPlaylistRepository, VisualizationPlaylistRepository>();
             serviceCollection.AddSingleton<IUsersRepository, UsersRepository>();
             serviceCollection.AddSingleton<IUserGroupsRepository, UserGroupsRepository>();
             serviceCollection.AddSingleton<IVenuesRepository, VenuesRepository>();

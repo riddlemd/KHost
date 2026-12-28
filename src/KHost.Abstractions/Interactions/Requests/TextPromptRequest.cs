@@ -12,7 +12,7 @@ public sealed record TextPromptField(string Key, string Label, bool Secret = fal
 /// <param name="Message">Explanatory text shown above the fields, or null for none.</param>
 /// <param name="Fields">The fields to collect, in display order.</param>
 /// <remarks>Resolves to the answers keyed by <see cref="TextPromptField.Key"/>, or null if the host
-/// cancelled. A caller that wants to keep an answer stores it itself; nothing here is persisted.</remarks>
+/// canceled. A caller that wants to keep an answer stores it itself; nothing here is persisted.</remarks>
 public sealed record TextPromptRequest(
     string Title,
     string? Message,

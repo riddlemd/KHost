@@ -19,7 +19,7 @@ public sealed record PerformanceEdit
     /// <summary>Set when what the turn draws under its words was chosen again.</summary>
     public bool BackgroundChanged { get; init; }
 
-    /// <summary>The new background; null draws the venue's visualisation playlist.</summary>
+    /// <summary>The new background; null draws the venue's visualization playlist.</summary>
     public PerformanceBackground? Background { get; init; }
 
     /// <summary>Set when the short-version switch was flipped.</summary>

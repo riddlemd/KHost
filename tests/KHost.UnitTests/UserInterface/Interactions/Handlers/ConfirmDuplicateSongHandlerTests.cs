@@ -11,7 +11,7 @@ public class ConfirmDuplicateSongHandlerTests
         => new("Song", 1, null);
 
     [Fact]
-    public async Task HandleAsync_CancelledAfterRequestIsShown_CompletesAsCancelled()
+    public async Task HandleAsync_CanceledAfterRequestIsShown_CompletesAsCanceled()
     {
         var dialogService = Substitute.For<IDialogService>();
         var handler = new ConfirmDuplicateSongHandler(dialogService);

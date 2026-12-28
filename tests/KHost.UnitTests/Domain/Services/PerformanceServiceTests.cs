@@ -351,7 +351,7 @@ public class PerformanceServiceTests
     /// <summary>Two guests' picks of a song still arriving share its row; taking one off must not
     /// kill the download the other is waiting on.</summary>
     [Fact]
-    public async Task DeleteAsync_ADownloadAnotherQueuedTurnShares_IsNotCancelled()
+    public async Task DeleteAsync_ADownloadAnotherQueuedTurnShares_IsNotCanceled()
     {
         var mediaId = Guid.NewGuid();
         var removed = Assert.IsType<Performance>(await EnqueueMediaAsync(Guid.NewGuid(), mediaId));
@@ -365,7 +365,7 @@ public class PerformanceServiceTests
 
     /// <summary>A turn already sung does not hold a download open: only the queue is waiting.</summary>
     [Fact]
-    public async Task DeleteAsync_ADownloadOnlyASungTurnShares_IsCancelled()
+    public async Task DeleteAsync_ADownloadOnlyASungTurnShares_IsCanceled()
     {
         var mediaId = Guid.NewGuid();
         var sung = Assert.IsType<Performance>(await EnqueueMediaAsync(Guid.NewGuid(), mediaId));

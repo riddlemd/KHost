@@ -26,7 +26,7 @@
            title bar; title-bar.js wires it. Above the picture and below the edges. Nothing at the
            top of the picture takes a click (the layout is pointer-events: none, and a badge's code or
            card is only looked at), so the strip costs it nothing but the double-click, which
-           maximises here and goes full screen everywhere else. */
+           maximizes here and goes full screen everywhere else. */
         .kh-titlebar {
             position: fixed;
             top: 0;
@@ -80,8 +80,8 @@
 
         /* One button, two glyphs: which shows is the window's state, set by WindowChrome. */
         .kh-titlebar__glyph--restore { display: none; }
-        :root[data-maximised="true"] .kh-titlebar__glyph--maximise { display: none; }
-        :root[data-maximised="true"] .kh-titlebar__glyph--restore { display: block; }
+        :root[data-maximized="true"] .kh-titlebar__glyph--maximize { display: none; }
+        :root[data-maximized="true"] .kh-titlebar__glyph--restore { display: block; }
 
         /* Thin strips along the window's edges, since a chromeless window has no frame to pull. */
         .kh-resize-edge {
@@ -98,12 +98,12 @@
         .kh-resize-edge[data-edge="ne"] { top: 0; right: 0; width: 6px; height: 6px; cursor: nesw-resize; }
         .kh-resize-edge[data-edge="sw"] { bottom: 0; left: 0; width: 8px; height: 8px; cursor: nesw-resize; }
 
-        /* Full screen is how a room runs: nothing of the window shows. Maximised shows no buttons and
+        /* Full screen is how a room runs: nothing of the window shows. Maximized shows no buttons and
            has no edges to pull, but keeps the strip: double-clicking it is the way back out. */
         :root[data-fullscreen="true"] .kh-titlebar,
         :root[data-fullscreen="true"] .kh-resize-edge,
-        :root[data-maximised="true"] .kh-titlebar__buttons,
-        :root[data-maximised="true"] .kh-resize-edge { display: none; }
+        :root[data-maximized="true"] .kh-titlebar__buttons,
+        :root[data-maximized="true"] .kh-resize-edge { display: none; }
 
         .video {
             position: absolute;
@@ -127,7 +127,7 @@
         /* Stands in for the black under a song's words when the song has no picture of its own.
            Over the video elements, which have nothing to show then, and under the words. The
            drawing buffer is smaller than the window and stretched to it. */
-        #visualiser, #visualiser-eq, #visualiser-video {
+        #visualizer, #visualizer-eq, #visualizer-video {
             position: absolute;
             inset: 0;
             width: 100%;
@@ -136,10 +136,10 @@
             pointer-events: none;
         }
 
-        /* A library video in the visualiser's place fills the screen, cropped rather than boxed. */
-        #visualiser-video { object-fit: cover; }
+        /* A library video in the visualizer's place fills the screen, cropped rather than boxed. */
+        #visualizer-video { object-fit: cover; }
 
-        #visualiser[hidden], #visualiser-eq[hidden], #visualiser-video[hidden] { display: none; }
+        #visualizer[hidden], #visualizer-eq[hidden], #visualizer-video[hidden] { display: none; }
 
         /* The screen layout (screen-layout.js places into it): a row along the top edge, the words,
            and a row along the bottom edge. A row is one line of components left to right, as tall as
@@ -569,7 +569,7 @@
 
         /* Who is up. Fills the picture rather than taking a corner: it is the thing being looked
            at, not an annotation on something else. Clear, over the venue's picture or a
-           visualisation, unless the venue asked for black. */
+           visualization, unless the venue asked for black. */
         #nextSinger {
             position: absolute;
             inset: 0;
@@ -850,11 +850,11 @@
 <body>
     <div id="titlebar" class="kh-titlebar">
         <div class="kh-titlebar__buttons">
-            <button type="button" class="kh-titlebar__button" data-window-action="minimise" title="Minimise" aria-label="Minimise">
+            <button type="button" class="kh-titlebar__button" data-window-action="minimize" title="Minimize" aria-label="Minimize">
                 <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10" /></svg>
             </button>
-            <button type="button" class="kh-titlebar__button" data-window-action="maximise" title="Maximise" aria-label="Maximise">
-                <svg class="kh-titlebar__glyph--maximise" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" /></svg>
+            <button type="button" class="kh-titlebar__button" data-window-action="maximize" title="Maximize" aria-label="Maximize">
+                <svg class="kh-titlebar__glyph--maximize" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9" /></svg>
                 <svg class="kh-titlebar__glyph--restore" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7" /><path d="M2.5 2.5v-2h7v7h-2" /></svg>
             </button>
             <button type="button" class="kh-titlebar__button kh-titlebar__button--close" data-window-action="close" title="Close" aria-label="Close">
@@ -873,12 +873,12 @@
     <div id="stage">
         <video id="video" class="video" playsinline></video>
         <video id="video-b" class="video" playsinline></video>
-        <!-- A visualiser under the words, for a song with no picture; filled by visualiser.js. -->
-        <canvas id="visualiser" hidden></canvas>
+        <!-- A visualizer under the words, for a song with no picture; filled by visualizer.js. -->
+        <canvas id="visualizer" hidden></canvas>
         <!-- The host's own drawings take a canvas of their own: butterchurn holds the one above as WebGL. -->
-        <canvas id="visualiser-eq" hidden></canvas>
-        <!-- A library video in the visualiser's place: muted, looping, never the song's own picture. -->
-        <video id="visualiser-video" muted loop playsinline preload="auto" hidden></video>
+        <canvas id="visualizer-eq" hidden></canvas>
+        <!-- A library video in the visualizer's place: muted, looping, never the song's own picture. -->
+        <video id="visualizer-video" muted loop playsinline preload="auto" hidden></video>
         <!-- Every component around the words, in a row along each edge, and the words between;
              placed by screen-layout.js. Here in the page's order, under the still and the cards; the
              marquee and badges rise above those on their own z-index. -->
@@ -928,9 +928,9 @@
     <script src="stem-mixer.js"></script>
     <script src="wake-watch.js"></script>
     <script src="butterchurn.min.js"></script>
-    <script src="visualiser-presets.js"></script>
-    <script src="eq-visualisers.js"></script>
-    <script src="visualiser.js"></script>
+    <script src="visualizer-presets.js"></script>
+    <script src="eq-visualizers.js"></script>
+    <script src="visualizer.js"></script>
     <script src="screen-chrome.js"></script>
     <!-- preview-host.js: inlined here only in a preview (ScreenPage.Build). -->
     <script src="player.js"></script>

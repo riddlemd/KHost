@@ -55,7 +55,7 @@ public class GithubReleasesSourceTests
     public void ReadsTestBuilds_OnlyOnTheTestChannel(bool includeTestBuilds)
         => Assert.Equal(includeTestBuilds, new GithubReleasesSource(Repo, includeTestBuilds).Prerelease);
 
-    /// <summary>GitHub's release list, newest first, honouring <c>per_page</c>: test builds on top, then one
+    /// <summary>GitHub's release list, newest first, honoring <c>per_page</c>: test builds on top, then one
     /// stable release. Each release carries its own Windows update list naming its one version.</summary>
     private sealed class FakeGitHub(int testBuilds) : IFileDownloader
     {

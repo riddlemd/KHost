@@ -20,7 +20,7 @@ public class StartupRedirectMiddleware(
         "/favicon",
         "/_content",
         // The setup wizard's own backgrounds step frames it, before setup is complete.
-        "/visualiser-preview.html"
+        "/visualizer-preview.html"
     ];
 
     private static readonly string[] StaticFileExtensions =

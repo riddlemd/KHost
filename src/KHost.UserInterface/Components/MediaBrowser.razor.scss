@@ -155,7 +155,7 @@
         vertical-align: middle;
     }
 
-    // Fixed so the virtualised list can place rows it has not drawn; RowHeightPx says the same.
+    // Fixed so the virtualized list can place rows it has not drawn; RowHeightPx says the same.
     // Striped by list position: the spacer row ahead of them would flip a DOM-order stripe on scroll.
     &__row {
         height: 40px;
@@ -224,7 +224,7 @@
     }
 
     // A menu row, so it reads as a list of answers rather than three buttons: full width, left
-    // aligned, square against its neighbours.
+    // aligned, square against its neighbors.
     &__import-option {
         display: flex;
         align-items: center;

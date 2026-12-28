@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 using KHost.Abstractions.Models;
 using KHost.Domain.Services;
 using KHost.Domain.Services.BurnIn;
-using KHost.UnitTests.Domain.Services.Visualisations;
+using KHost.UnitTests.Domain.Services.Visualizations;
 using KHost.UserInterface.Models;
 
 namespace KHost.UnitTests.Domain.Services;
@@ -31,7 +31,7 @@ public class ThemeLyricColorsTests
     public void TheScreensOwnColors_AreTheThemeColors()
     {
         var script = File.ReadAllText(Path.Combine(
-            VisualiserPresetServiceTests.RepositoryRoot(), "src", "KHost.LocalScreen", "screen-ui", "lyrics-overlay.js"));
+            VisualizerPresetServiceTests.RepositoryRoot(), "src", "KHost.LocalScreen", "screen-ui", "lyrics-overlay.js"));
         var own = Regex.Match(script, @"OWN_COLORS = \{ sung: '(#[0-9a-f]{6})', unsung: '(#[0-9a-f]{6})'");
 
         Assert.True(own.Success, "OWN_COLORS not found in lyrics-overlay.js");

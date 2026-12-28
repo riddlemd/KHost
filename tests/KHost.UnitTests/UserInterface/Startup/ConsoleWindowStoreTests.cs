@@ -83,6 +83,30 @@ public sealed class ConsoleWindowStoreTests : IDisposable
         Assert.Null(Store().Read());
     }
 
+    /// <summary>Files keep the flag under its older key, so a console left maximized before the rename
+    /// still opens maximized.</summary>
+    [Fact]
+    public void Read_AFileWithTheOlderMaximisedKey_IsMaximized()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "cache"));
+        File.WriteAllText(Path.Combine(_root, "cache", "console.window.json"),
+            """{"Left":120,"Top":80,"Width":1600,"Height":900,"Maximised":true}""");
+
+        Assert.Equal(new ConsoleWindowPlacement(120, 80, 1600, 900, true), Store().Read());
+    }
+
+    /// <summary>Written under the older key too, so an older KHost reading the file still finds it.</summary>
+    [Fact]
+    public void Schedule_Maximized_WritesTheOlderMaximisedKey()
+    {
+        using (var store = Store())
+            store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, true));
+
+        var json = File.ReadAllText(Path.Combine(_root, "cache", "console.window.json"));
+
+        Assert.True(JsonDocument.Parse(json).RootElement.GetProperty("Maximised").GetBoolean());
+    }
+
     [Fact]
     public void Flush_OverAnExistingFile_LeavesValidJsonAndNoTemporary()
     {

@@ -70,13 +70,13 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     // break music, take every IDisplayProvider, this one included.
     private readonly IServiceProvider? _services;
 
-    // Serialises picture draws, which arrive from the load path and from several detached redraws.
+    // Serializes picture draws, which arrive from the load path and from several detached redraws.
     private readonly SemaphoreSlim _pictureLock = new(1, 1);
 
     /// <summary>The program the screen's picture was last drawn for; null until anything was.</summary>
     private PlaybackProgram? _pictured;
 
-    // Serialises lyric sends: a load can come from a song starting and a screen rejoining at once.
+    // Serializes lyric sends: a load can come from a song starting and a screen rejoining at once.
     private readonly SemaphoreSlim _lyricsLock = new(1, 1);
 
     /// <summary>The song the words were read for, by identity: a rebuild reloads the same program.</summary>
@@ -87,7 +87,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     private Guid? _lyricsSentOn;
     private readonly TimeSpan _registrationTimeout;
 
-    private readonly LocalScreenVisualiser _visualiser;
+    private readonly LocalScreenVisualizer _visualizer;
 
     /// <summary>One per component, asked alike; built here so a cache one holds is this provider's.</summary>
     private readonly IReadOnlyList<IScreenComponentSource> _sources = ScreenComponentSources.Create();
@@ -109,7 +109,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
     private volatile TaskCompletionSource<bool>? _registering;
 
     /// <summary>The screen that is up, tracked from the events rather than read back.</summary>
-    /// <remarks>This is load-bearing, not an optimisation. <c>ConnectedDeviceId</c> and
+    /// <remarks>This is load-bearing, not an optimization. <c>ConnectedDeviceId</c> and
     /// <c>Devices</c> are read during a Blazor render, and the server raises
     /// <c>ScreenDisconnected</c> while holding the very lock a read back would wait on. Blocking
     /// on it from the renderer's dispatcher deadlocks the circuit outright — the console goes
@@ -151,7 +151,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         _venuesService = venuesService;
         _registrationTimeout = registrationTimeout ?? DefaultRegistrationTimeout;
         _services = services;
-        _visualiser = new LocalScreenVisualiser(
+        _visualizer = new LocalScreenVisualizer(
             logger, services, SendAsync, song => ReferenceEquals(song, _lyricsFor) ? _lyrics : null, ReadVenueSettingsAsync);
         _redraw = new SettlingRedraw<Overlay>(
             redrawSettle ?? DefaultRedrawSettle, RedrawAsync, ex => _logger.LogWarning(ex, "Could not redraw the screen"), time);
@@ -163,7 +163,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         // The venue owns where everything goes and how each component looks, and a layout being
         // edited shows as it changes: every component is read again against it.
         _subscriptions.Add(broker.Subscribe<SelectedVenueChanged>(
-            _ => Redraw(Overlay.Layout | AllComponents | Overlay.IdleCard | Overlay.Visualiser | Overlay.Theme)));
+            _ => Redraw(Overlay.Layout | AllComponents | Overlay.IdleCard | Overlay.Visualizer | Overlay.Theme)));
         _subscriptions.Add(broker.Subscribe<ScreenLayoutDraftChanged>(_ => Redraw(Overlay.Layout | AllComponents)));
         // The words go again for the lyric bar, which rides them and follows the layout. Only the bar
         // can have moved, so the words already read are sent, not read again on every editor step.
@@ -179,9 +179,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         }
 
         // An edit to the venue's playlist, or to a preset it names, applies to the song under way, and
-        // to the idle screen's visualisation while nothing plays.
-        _subscriptions.Add(broker.Subscribe<VisualisationPlaylistsChanged>(_ => Redraw(Overlay.Visualiser | Overlay.IdleCard)));
-        _subscriptions.Add(broker.Subscribe<VisualiserPresetsChanged>(_ => Redraw(Overlay.Visualiser | Overlay.IdleCard)));
+        // to the idle screen's visualization while nothing plays.
+        _subscriptions.Add(broker.Subscribe<VisualisationPlaylistsChanged>(_ => Redraw(Overlay.Visualizer | Overlay.IdleCard)));
+        _subscriptions.Add(broker.Subscribe<VisualiserPresetsChanged>(_ => Redraw(Overlay.Visualizer | Overlay.IdleCard)));
 
         // What is on the main channel decides the picture; who is at the mic decides the moment the
         // screen shows its components at.
@@ -396,7 +396,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         await SendTimedLyricsAsync();
 
         // After the words, which it is decided on.
-        await _visualiser.SendAsync(load, venue.SettingsAsync);
+        await _visualizer.SendAsync(load, venue.SettingsAsync);
     }
 
     public Task PlayAsync(CancellationToken cancellationToken = default) => SendAsync(new PlayCommand());
@@ -672,18 +672,18 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
 
     /// <summary>Hands the screen the "Up next" card with what the venue wants behind it.</summary>
     /// <remarks>A one-shot: a venue edit while it is up reaches the next announcement, not this one.
-    /// A visualisation the venue cannot draw (no playlist, an empty one, a preset gone) falls back
+    /// A visualization the venue cannot draw (no playlist, an empty one, a preset gone) falls back
     /// to <see cref="NextSingerBackground.Over"/>, what a venue that never chose gets.</remarks>
     private async Task ShowNextSingerAsync(NextSingerCard card)
     {
         var venue = new VenueRead(ReadSelectedVenueAsync);
         var background = (await venue.SettingsAsync())?.NextSingerBackground ?? NextSingerBackground.Over;
-        SetVisualiserCommand? visualiser = null;
+        SetVisualizerCommand? visualizer = null;
 
         if (background == NextSingerBackground.Visualisation)
         {
-            visualiser = await _visualiser.ForNextSingerCardAsync(card, venue.SettingsAsync);
-            if (visualiser is null) background = NextSingerBackground.Over;
+            visualizer = await _visualizer.ForNextSingerCardAsync(card, venue.SettingsAsync);
+            if (visualizer is null) background = NextSingerBackground.Over;
         }
 
         var command = new ShowNextSingerCommand
@@ -692,7 +692,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
             Song = card.Song,
             Artist = card.Artist,
             Background = background,
-            Visualiser = visualiser,
+            Visualizer = visualizer,
         };
 
         _card = command;
@@ -794,12 +794,12 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         }
 
         // After the picture and the colors it sits on and is drawn in. Sent as it was, so a card's
-        // visualisation does not take another turn in the rotation.
+        // visualization does not take another turn in the rotation.
         if (overlays.HasFlag(Overlay.Connected) && _card is { } card)
             await SendAsync(card);
 
-        if (overlays.HasFlag(Overlay.Visualiser))
-            await _visualiser.SendAsync(load: null, venue.SettingsAsync);
+        if (overlays.HasFlag(Overlay.Visualizer))
+            await _visualizer.SendAsync(load: null, venue.SettingsAsync);
 
         // Ahead of what the components show, so a screen that has just joined knows the moment.
         if (overlays.HasFlag(Overlay.State))
@@ -919,8 +919,8 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
             switch (program)
             {
                 case PlaybackProgram.AdStill still:
-                    _visualiser.LeaveIdle();
-                    await _visualiser.TakeDownAsync();
+                    _visualizer.LeaveIdle();
+                    await _visualizer.TakeDownAsync();
                     // A joiner (a page reloaded mid-ad) has never seen the venue's card, and the ad's
                     // end puts that back on the page itself: with none held, the room read the
                     // placeholder until the host's card landed. Sent first, the ad's still replaces it.
@@ -940,7 +940,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
                     break;
 
                 case PlaybackProgram.Playing:
-                    _visualiser.LeaveIdle();
+                    _visualizer.LeaveIdle();
                     await SendAsync(new HideImageCommand { ForSong = true });
                     break;
 
@@ -962,7 +962,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
 
     /// <summary>Between songs: the venue's idle visualization when it shows one and names a playlist with
     /// something to draw, else a blank when it shows one, else its card. Never the last song's visualizer.</summary>
-    /// <remarks>The visualisation goes first and the clear after it, so a screen never shows the
+    /// <remarks>The visualization goes first and the clear after it, so a screen never shows the
     /// placeholder text between the two; the clear drops a picture an earlier draw left up.</remarks>
     private async Task DrawIdleAsync(VenueRead venue)
     {
@@ -970,11 +970,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         {
             // The blank goes first: taking an idle visualization down ahead of it shows the placeholder text.
             await SendAsync(new HideImageCommand { Blank = true });
-            await _visualiser.SendIdleAsync(venue.SettingsAsync);
+            await _visualizer.SendIdleAsync(venue.SettingsAsync);
             return;
         }
 
-        if (await _visualiser.SendIdleAsync(venue.SettingsAsync))
+        if (await _visualizer.SendIdleAsync(venue.SettingsAsync))
         {
             await SendAsync(new HideImageCommand());
             return;
@@ -1110,14 +1110,14 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         /// <summary>The picture, redrawn only when the program has moved.</summary>
         Picture = 2,
 
-        /// <summary>The venue's card or idle visualisation, redrawn while it is what is up.</summary>
+        /// <summary>The venue's card or idle visualization, redrawn while it is what is up.</summary>
         IdleCard = 4,
 
         /// <summary>A screen that has just joined: the picture is drawn whatever was last sent.</summary>
         Connected = 8,
 
-        /// <summary>Whether the playing song gets a visualiser; its own load decides it first.</summary>
-        Visualiser = 16,
+        /// <summary>Whether the playing song gets a visualizer; its own load decides it first.</summary>
+        Visualizer = 16,
 
         /// <summary>The venue's colors for everything drawn besides the marquee.</summary>
         Theme = 32,

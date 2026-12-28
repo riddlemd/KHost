@@ -80,7 +80,7 @@
 }
 
 // Where the results will land, not on the button: a yt-dlp search is tens of seconds, and a
-// greyed-out button says the console is busy without saying what for or offering a way out.
+// grayed-out button says the console is busy without saying what for or offering a way out.
 .kh-media-search-panel__searching {
     display: flex;
     flex-direction: column;
@@ -124,7 +124,7 @@
     width: 100%;
 }
 
-// Shrink-to-fit idiom. The 1px is a request, not a size: auto layout can't honour it, so the
+// Shrink-to-fit idiom. The 1px is a request, not a size: auto layout can't honor it, so the
 // browser falls back to the column's minimum, and nowrap keeps that minimum to one line, not one word.
 .kh-media-search-panel__col--thumb,
 .kh-media-search-panel__col--duration,

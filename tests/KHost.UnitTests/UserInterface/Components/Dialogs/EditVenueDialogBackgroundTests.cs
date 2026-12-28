@@ -9,14 +9,14 @@ using KHost.DataAccess.Services;
 
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
-/// <summary>What goes behind a song's words: a visualisation playlist, or black. There is no picker
+/// <summary>What goes behind a song's words: a visualization playlist, or black. There is no picker
 /// of background clips any more. And what shows while nothing plays: the placeholder image, a
 /// visualization from another playlist, or a blank screen.</summary>
 public class EditVenueDialogBackgroundTests : BunitContext
 {
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
     private readonly IMediaPoolService _mediaPools = Substitute.For<IMediaPoolService>();
-    private readonly IVisualisationPlaylistService _visualisations = Substitute.For<IVisualisationPlaylistService>();
+    private readonly IVisualisationPlaylistService _visualizations = Substitute.For<IVisualisationPlaylistService>();
     private readonly VisualisationPlaylist _night = new() { Name = "Night" };
     private readonly VisualisationPlaylist _party = new() { Name = "Party" };
 
@@ -35,8 +35,8 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(_mediaPools);
 
-        _visualisations.ListsPlaylists(_night, _party);
-        Services.AddSingleton(_visualisations);
+        _visualizations.ListsPlaylists(_night, _party);
+        Services.AddSingleton(_visualizations);
 
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
@@ -52,16 +52,16 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Assert.Empty(cut.FindAll("[id^='venue-background-']"));
         Assert.DoesNotContain("plain black", cut.Markup);
         Assert.DoesNotContain("background-still", cut.Markup);
-        Assert.NotNull(VisualisationPicker(cut));
+        Assert.NotNull(VisualizationPicker(cut));
     }
 
     [Fact]
     public void ThePlaylist_IsNoneForAVenueThatWasNeverAsked()
-        => Assert.Equal("", VisualisationPicker(Render(new Venue.VenueSettings())).GetAttribute("value"));
+        => Assert.Equal("", VisualizationPicker(Render(new Venue.VenueSettings())).GetAttribute("value"));
 
     [Fact]
     public void ThePlaylist_ShowsTheOneTheVenuePicked()
-        => Assert.Equal("Party", VisualisationPicker(Render(new Venue.VenueSettings { VisualisationPlaylistId = _party.Id })).GetAttribute("value"));
+        => Assert.Equal("Party", VisualizationPicker(Render(new Venue.VenueSettings { VisualisationPlaylistId = _party.Id })).GetAttribute("value"));
 
     [Fact]
     public async Task PickingAPlaylist_ReachesTheVenueThatIsSaved()
@@ -69,7 +69,7 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings(), venue => saved = venue);
 
-        VisualisationPicker(cut).Focus();
+        VisualizationPicker(cut).Focus();
         cut.FindAll(".kh-combobox__option").Single(option => option.TextContent == "Night").Click();
         await cut.Find("form").SubmitAsync();
 
@@ -82,7 +82,7 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Venue? saved = null;
         var cut = Render(new Venue.VenueSettings { VisualisationPlaylistId = _night.Id }, venue => saved = venue);
 
-        VisualisationPicker(cut).Input("");
+        VisualizationPicker(cut).Input("");
         // Submit() does not wait: under load it queues behind the picker's debounced search and returns unsaved.
         await cut.Find("form").SubmitAsync();
 
@@ -181,18 +181,18 @@ public class EditVenueDialogBackgroundTests : BunitContext
     [Fact]
     public void ANewVenue_StartsOnBasicBackgrounds()
     {
-        _visualisations.ListsPlaylists(
-            new() { Id = ShippedVisualisationPlaylists.BasicId, Name = "Basic Backgrounds" },
-            new() { Id = ShippedVisualisationPlaylists.AdvancedId, Name = "Advanced Backgrounds" });
+        _visualizations.ListsPlaylists(
+            new() { Id = ShippedVisualizationPlaylists.BasicId, Name = "Basic Backgrounds" },
+            new() { Id = ShippedVisualizationPlaylists.AdvancedId, Name = "Advanced Backgrounds" });
 
         var cut = Render<EditVenueDialog>(ps => ps.Add(p => p.IsOpen, true).Add(p => p.Venue, (Venue?)null));
 
-        Assert.Equal("Basic Backgrounds", VisualisationPicker(cut).GetAttribute("value"));
+        Assert.Equal("Basic Backgrounds", VisualizationPicker(cut).GetAttribute("value"));
     }
 
-    private static AngleSharp.Dom.IElement VisualisationPicker(IRenderedComponent<EditVenueDialog> cut)
+    private static AngleSharp.Dom.IElement VisualizationPicker(IRenderedComponent<EditVenueDialog> cut)
         => cut.FindAll(".kh-venue-settings__row")
-            .Single(row => row.TextContent.Contains("Visualisation playlist"))
+            .Single(row => row.TextContent.Contains("Visualization playlist"))
             .QuerySelector(".kh-combobox__input")!;
 
     private static AngleSharp.Dom.IElement IdleScreenSelect(IRenderedComponent<EditVenueDialog> cut)

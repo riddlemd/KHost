@@ -66,7 +66,7 @@ public class MediaPoolSelectorTests
     // Two entries for the same track (a host weighting it by listing it twice) must not let it
     // play back to back, so the window remembers the media rather than the line.
     [Fact]
-    public void SelectNext_TheSameTrackListedTwice_StillHonoursTheNoRepeatWindow()
+    public void SelectNext_TheSameTrackListedTwice_StillHonorsTheNoRepeatWindow()
     {
         var pool = Pool(PoolSelectionMode.Shuffle, noRepeat: 1,
             Track(_trackA), Track(_trackA), Track(_trackB));
@@ -122,7 +122,7 @@ public class MediaPoolSelectorTests
     }
 
     [Fact]
-    public void SelectNext_Weighted_FavoursTheHeavierEntry()
+    public void SelectNext_Weighted_FavorsTheHeavierEntry()
     {
         var pool = Pool(PoolSelectionMode.Weighted, 0,
             Track(_trackA, weight: 9), Track(_trackB, weight: 1));
@@ -341,7 +341,7 @@ public class MediaPoolSelectorTests
     // Control: the same picture with the same voiceover on two lines is a doubled listing, which
     // the window still keeps apart, as for break music.
     [Fact]
-    public void SelectNext_TheSameSpotListedTwice_StillHonoursTheNoRepeatWindow()
+    public void SelectNext_TheSameSpotListedTwice_StillHonorsTheNoRepeatWindow()
     {
         var logo = Guid.NewGuid();
         var voice = Guid.NewGuid();

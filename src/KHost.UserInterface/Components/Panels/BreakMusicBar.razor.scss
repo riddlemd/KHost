@@ -17,7 +17,7 @@
     background: var(--kh-bg-strip, rgba(255, 255, 255, 0.028));
     border-bottom: 1px solid var(--kh-border);
 
-    // The caption and the track it captions, stacked. Centred as a pair so the band reads as one
+    // The caption and the track it captions, stacked. Centered as a pair so the band reads as one
     // block rather than text pinned to its top edge.
     &__stack {
         display: flex;

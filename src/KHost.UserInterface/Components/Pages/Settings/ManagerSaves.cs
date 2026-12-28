@@ -7,7 +7,7 @@ namespace KHost.UserInterface.Components.Pages.Settings;
 public static class ManagerSaves
 {
     /// <summary>Creates <paramref name="entity"/> when the store has no row with its id, and
-    /// updates it otherwise; null (a cancelled dialog) saves nothing.</summary>
+    /// updates it otherwise; null (a canceled dialog) saves nothing.</summary>
     /// <remarks>A refusal (a name already in use) is let through on purpose: the edit dialog
     /// catches it, says why and stays open on what was typed. Caught here, the dialog would close
     /// as if the save had worked and every other edit in it would be lost.</remarks>

@@ -51,7 +51,7 @@ public class MediaSearchPanelSourceSelectionTests : BunitContext
         AddDefaultSearchModeServices();
     }
 
-    /// <summary>Today's behaviour, unchanged: a fixed default of Local, nothing to remember.</summary>
+    /// <summary>Today's behavior, unchanged: a fixed default of Local, nothing to remember.</summary>
     private void AddDefaultSearchModeServices()
     {
         var appSettings = Substitute.For<IAppSettingsService>();

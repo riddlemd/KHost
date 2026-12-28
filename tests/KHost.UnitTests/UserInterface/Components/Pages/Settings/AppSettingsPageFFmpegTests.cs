@@ -196,7 +196,7 @@ public class AppSettingsPageFFmpegTests : BunitContext
         var page = Render<AppSettingsPage>();
         var row = page.Find("input#ffmpeg-directory").Closest(".kh-app-settings__row")!;
 
-        Assert.DoesNotContain("blank", row.QuerySelector(".kh-app-settings__labelled")!.TextContent);
+        Assert.DoesNotContain("blank", row.QuerySelector(".kh-app-settings__labeled")!.TextContent);
         Assert.Contains("bin folder, then on PATH", row.NextElementSibling!.QuerySelector(".kh-note")!.TextContent);
     }
 

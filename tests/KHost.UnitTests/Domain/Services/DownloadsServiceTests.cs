@@ -72,7 +72,7 @@ public class DownloadsServiceTests
     }
 
     [Fact]
-    public async Task ATokenHandedOutAsTheDownloadIsCancelled_StaysReadable()
+    public async Task ATokenHandedOutAsTheDownloadIsCanceled_StaysReadable()
     {
         var token = _service.Register(_mediaId, "Title", "Artist", "Source");
 
@@ -83,7 +83,7 @@ public class DownloadsServiceTests
     }
 
     [Fact]
-    public void ATokenHandedOutAsEveryDownloadIsCancelled_StaysReadable()
+    public void ATokenHandedOutAsEveryDownloadIsCanceled_StaysReadable()
     {
         var token = _service.Register(_mediaId, "Title", "Artist", "Source");
 
@@ -172,7 +172,7 @@ public class DownloadsServiceTests
     }
 
     [Fact]
-    public async Task CancelAsync_ActiveEntry_FiresTheTokenAndMarksCancelled()
+    public async Task CancelAsync_ActiveEntry_FiresTheTokenAndMarksCanceled()
     {
         var mediaId = Guid.NewGuid();
         var token = _service.Register(mediaId, "Title", "Artist", "Source");
@@ -211,7 +211,7 @@ public class DownloadsServiceTests
     }
 
     [Fact]
-    public void CancelAll_CancelsEveryActiveToken_AndMarksThemAllCancelled()
+    public void CancelAll_CancelsEveryActiveToken_AndMarksThemAllCanceled()
     {
         var tokenA = _service.Register(Guid.NewGuid(), "A", "", "");
         var tokenB = _service.Register(Guid.NewGuid(), "B", "", "");

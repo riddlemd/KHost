@@ -58,7 +58,7 @@ public sealed record FFmpegBuild
     public string Rid { get; init; } = "";
     public string Version { get; init; } = "";
     public string Publisher { get; init; } = "";
-    public string Licence { get; init; } = "";
+    public string License { get; init; } = "";
     public string? Notes { get; init; }
     public IReadOnlyList<FFmpegDownload> Downloads { get; init; } = [];
 }

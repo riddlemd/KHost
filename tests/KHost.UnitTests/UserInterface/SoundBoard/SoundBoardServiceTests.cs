@@ -113,7 +113,7 @@ public class SoundBoardServiceTests
         await Service().SaveButtonAsync(new SoundBoardPad { Slot = 4, Name = "A", MediaId = Guid.NewGuid(), Volume = asked });
 
         Assert.Equal(kept, _saved!.At(4)!.Volume);
-        Assert.Equal(BuiltInSounds.LevelledVolume, _saved.At(0)!.Volume);
+        Assert.Equal(BuiltInSounds.LeveledVolume, _saved.At(0)!.Volume);
     }
 
     [Fact]

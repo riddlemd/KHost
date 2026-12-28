@@ -18,7 +18,7 @@ namespace KHost.UserInterface.Models;
 public static class ScreenPreviewMessages
 {
     /// <summary>The song the preview sings: made up, like its words.</summary>
-    internal const string SampleTitle = "Neon Harbour";
+    internal const string SampleTitle = "Neon Harbor";
     internal const string SampleArtist = "The Static Hours";
     internal const string SampleSinger = "Jess";
 
@@ -181,7 +181,7 @@ public static class ScreenPreviewMessages
             ScreenItem.SongTitle => new SongTitleContent { Title = SampleTitle, Artist = SampleArtist },
             ScreenItem.SingerName => new SingerNameContent { Name = SampleSinger },
             ScreenItem.UpNext => new UpNextContent { Singer = nextSinger, Song = nextSong },
-            ScreenItem.BreakMusicCard => new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbour Lights" },
+            ScreenItem.BreakMusicCard => new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbor Lights" },
             ScreenItem.VenueLogo when logos.Venue is not null => new VenueLogoContent { ImageUrl = logos.Venue },
             ScreenItem.HostLogo when logos.Host is not null => new HostLogoContent { ImageUrl = logos.Host },
             // The lyric bar draws from the words (timed-lyrics' progress), never from content.
@@ -284,7 +284,7 @@ public static class ScreenPreviewMessages
             ["song"] = song,
             ["artist"] = artist,
             ["background"] = model.NextSingerBackground.ToString().ToLowerInvariant(),
-            ["visualiser"] = null,
+            ["visualizer"] = null,
         };
     }
 
@@ -323,7 +323,7 @@ public static class ScreenPreviewMessages
                     ShowFromSeconds = 19, ShowUntilSeconds = 34, Voice = "2",
                     Lines =
                     [
-                        Line(20, 130, "Tin", "can", "comets", "over", "Harbour", "Lane"),
+                        Line(20, 130, "Tin", "can", "comets", "over", "Harbor", "Lane"),
                         Line(25, 190, "we", "keep", "the", "porch", "light", "on", "for", "you"),
                     ],
                 },

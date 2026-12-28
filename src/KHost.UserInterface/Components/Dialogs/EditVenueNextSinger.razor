@@ -33,10 +33,10 @@
     </label>
 
     <div class="kh-venue-settings__row">
-        <span class="kh-venue-settings__labelled">
+        <span class="kh-venue-settings__labeled">
             <label for="venue-next-singer-background" class="kh-form-label">Behind the card<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerBackground)" /></label>
             <span class="kh-note">
-                A visualisation comes from this venue's visualisation playlist; with none, the card
+                A visualization comes from this venue's visualization playlist; with none, the card
                 sits over the placeholder image.
             </span>
         </span>
@@ -44,13 +44,13 @@
                      @bind-Value="Model.NextSingerBackground">
             <option value="@NextSingerBackground.Over">Placeholder image</option>
             <option value="@NextSingerBackground.Blackout">Black</option>
-            <option value="@NextSingerBackground.Visualisation">A visualisation</option>
+            <option value="@NextSingerBackground.Visualisation">A visualization</option>
         </InputSelect>
     </div>
 
     <VenueSettingsGroup Title="Style" Note="Its colors are under Colors">
         <div class="kh-venue-settings__row kh-venue-next-singer__presets">
-            <span class="kh-venue-settings__labelled">
+            <span class="kh-venue-settings__labeled">
                 <span class="kh-form-label">Presets</span>
                 <span class="kh-note">Fill the settings below in one go; adjust any of them afterwards.</span>
             </span>
@@ -64,7 +64,7 @@
         </div>
 
         <div class="kh-venue-settings__row">
-            <span class="kh-venue-settings__labelled">
+            <span class="kh-venue-settings__labeled">
                 <label for="venue-next-panel-opacity" class="kh-form-label">Panel opacity<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerPanelOpacity)" /></label>
                 <span class="kh-note">How solid the panel is. 100% hides the picture behind it completely.</span>
             </span>
@@ -77,7 +77,7 @@
         </div>
 
         <div class="kh-venue-settings__row">
-            <span class="kh-venue-settings__labelled">
+            <span class="kh-venue-settings__labeled">
                 <label for="venue-next-panel-blur" class="kh-form-label">Panel blur<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerPanelBlur)" /></label>
                 <span class="kh-note">Blurs the picture behind the panel, so busy detail stops fighting the words.</span>
             </span>
@@ -89,7 +89,7 @@
         </div>
 
         <div class="kh-venue-settings__row">
-            <span class="kh-venue-settings__labelled">
+            <span class="kh-venue-settings__labeled">
                 <label for="venue-next-panel-edge" class="kh-form-label">Panel edge<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerPanelEdge)" /></label>
                 <span class="kh-note">A line round the panel, so it stands apart from a light picture.</span>
             </span>
@@ -101,7 +101,7 @@
         </div>
 
         <div class="kh-venue-settings__row">
-            <span class="kh-venue-settings__labelled">
+            <span class="kh-venue-settings__labeled">
                 <label for="venue-next-word-edge" class="kh-form-label">Word edge<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerWordEdge)" /></label>
                 <span class="kh-note">An outline or shadow round every word, so the words read even where the panel doesn't cover the picture.</span>
             </span>
@@ -114,7 +114,7 @@
         </div>
 
         <div class="kh-venue-settings__row">
-            <span class="kh-venue-settings__labelled">
+            <span class="kh-venue-settings__labeled">
                 <label for="venue-next-small-lines" class="kh-form-label">Small lines<HostOverrideTag Field="@nameof(EditVenueModel.NextSingerFullStrengthLines)" /></label>
                 <span class="kh-note">"Up next" and the song are faded behind the name; full strength draws them as bright as it.</span>
             </span>

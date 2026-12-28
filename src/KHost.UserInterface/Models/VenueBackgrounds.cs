@@ -2,7 +2,7 @@ using KHost.DataAccess.Services;
 
 namespace KHost.UserInterface.Models;
 
-/// <summary>Which shipped visualisation playlist the setup wizard's first venue starts on.</summary>
+/// <summary>Which shipped visualization playlist the setup wizard's first venue starts on.</summary>
 public enum VenueBackgrounds
 {
     /// <summary>"Basic Backgrounds": scenes drawn with shapes, which any screen can draw.</summary>
@@ -16,5 +16,5 @@ public static class VenueBackgroundsExtensions
 {
     /// <summary>The shipped playlist a choice names.</summary>
     public static Guid PlaylistId(this VenueBackgrounds backgrounds)
-        => backgrounds == VenueBackgrounds.Advanced ? ShippedVisualisationPlaylists.AdvancedId : ShippedVisualisationPlaylists.BasicId;
+        => backgrounds == VenueBackgrounds.Advanced ? ShippedVisualizationPlaylists.AdvancedId : ShippedVisualizationPlaylists.BasicId;
 }

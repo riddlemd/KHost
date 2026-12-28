@@ -1,6 +1,6 @@
 namespace KHost.Domain.Services;
 
-/// <summary>The FFT the host's own audio readers share: the visualiser's levels and the short
+/// <summary>The FFT the host's own audio readers share: the visualizer's levels and the short
 /// version's bar matching.</summary>
 internal static class RadixTwoFft
 {

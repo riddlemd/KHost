@@ -5,7 +5,7 @@ public class QueueRotationConfig
 {
     // Rotation always runs; the default fifo + drop-to-end matches classic karaoke rotation.
     /// <summary>The rotation mode's own id, e.g. <c>"fifo"</c> or <c>"weighted-fair"</c>. An
-    /// unrecognised id falls back to the default (fifo, drop-to-end) rotation.</summary>
+    /// unrecognized id falls back to the default (fifo, drop-to-end) rotation.</summary>
     public string StrategyId { get; set; } = "fifo";
 
     /// <summary>Where a finished singer rejoins the queue.</summary>

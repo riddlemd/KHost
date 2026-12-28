@@ -48,7 +48,7 @@ public class MixerHelpToggleTests : BunitContext
     }
 
     [Fact]
-    public void NoSongLoaded_TheButtonIsGreyedOut()
+    public void NoSongLoaded_TheButtonIsGrayedOut()
     {
         _playback.CurrentPerformance.Returns((Performance?)null);
         _playback.CurrentMedia.Returns((Media?)null);
@@ -61,7 +61,7 @@ public class MixerHelpToggleTests : BunitContext
     }
 
     [Fact]
-    public void Ad_TheButtonIsGreyedOut()
+    public void Ad_TheButtonIsGrayedOut()
     {
         _playback.IsPlayingAd.Returns(true);
         _help.AdviceFor(_song.Id).Returns(Advice(-5));

@@ -39,7 +39,7 @@ public static class BonjourBrowser
     public static bool IsSupported => OperatingSystem.IsMacOS();
 
     /// <summary>One service instance, already resolved to somewhere you can open a socket to.</summary>
-    /// <param name="Name">The instance name, which is what a person recognises.</param>
+    /// <param name="Name">The instance name, which is what a person recognizes.</param>
     /// <param name="HostTarget">Its <c>.local</c> hostname, with no trailing dot.</param>
     /// <param name="Port">The port the service listens on.</param>
     /// <param name="Address">Null when the name could not be resolved to an address.</param>
@@ -85,7 +85,7 @@ public static class BonjourBrowser
     /// <param name="regType">A Bonjour registration type, such as <c>_googlecast._tcp</c>.</param>
     /// <param name="timeout">How long to listen for instances, and the longest each one is given to resolve.</param>
     /// <param name="cancellationToken">Ends the browse early by throwing <see cref="OperationCanceledException"/>,
-    /// whether or not anything was found, so a cancelled browse never reads as an empty room.</param>
+    /// whether or not anything was found, so a canceled browse never reads as an empty room.</param>
     public static Task<IReadOnlyList<Service>> BrowseAsync(
         string regType, TimeSpan timeout, CancellationToken cancellationToken = default)
         => Task.Run(() => BrowseOnThisThreadAsync(regType, timeout, cancellationToken), cancellationToken);
@@ -131,7 +131,7 @@ public static class BonjourBrowser
     {
         var names = new List<string>();
 
-        // Held in a local so the marshalled thunk cannot be collected while the daemon owns it.
+        // Held in a local so the marshaled thunk cannot be collected while the daemon owns it.
         BrowseReply callback = (_, flags, _, error, serviceName, _, _, _) =>
         {
             if (!IsArrival(flags, error)) return;
@@ -197,7 +197,7 @@ public static class BonjourBrowser
             var remaining = deadline - DateTime.UtcNow;
             if (remaining <= TimeSpan.Zero) break;
 
-            // Short waits so cancellation and the done() predicate are honoured promptly.
+            // Short waits so cancellation and the done() predicate are honored promptly.
             var slice = remaining < TimeSpan.FromMilliseconds(250) ? remaining : TimeSpan.FromMilliseconds(250);
 
             if (!socket.Poll(slice, SelectMode.SelectRead)) continue;

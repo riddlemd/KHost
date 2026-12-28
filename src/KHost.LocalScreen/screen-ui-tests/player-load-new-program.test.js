@@ -73,7 +73,7 @@ function page() {
         performance: { now: () => 0 },
         setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
         reportError: () => {}, a, b, leadIn,
-        visualiser: { active: false, freeze() {} },
+        visualizer: { active: false, freeze() {} },
         screenChrome: { drawn: 0, songDrawing() { this.drawn++; } },
     });
     vm.runInContext(`
@@ -94,7 +94,7 @@ function page() {
         var playbackGeneration = 0;
         var songOffsetSeconds = 0;
         var songRate = 1;
-        function retapVisualiser() {}
+        function retapVisualizer() {}
         function showWords() {}
         function showLyrics() {}
         function reportState() {}

@@ -38,7 +38,7 @@ internal class VenuesRepository : BaseSearchableRepository<Venue>, IVenuesReposi
         var stored = await context.Set<Venue>().AsTracking().FirstOrDefaultAsync(v => v.Id == entity.Id);
         if (stored is null)
         {
-            // Not there to replace: keep the base behaviour (EF reports the missing row).
+            // Not there to replace: keep the base behavior (EF reports the missing row).
             await base.UpdateAsync(entity);
             return;
         }

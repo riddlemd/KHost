@@ -18,7 +18,7 @@ public sealed record VideoBackdropFacts(string FormatName, string? VideoCodec, s
 /// <summary>Reads a video backdrop's <see cref="VideoBackdropFacts"/>.</summary>
 public interface IVideoBackdropProbe
 {
-    /// <summary>The file's facts; null when it could not be read. Throws only when cancelled.</summary>
+    /// <summary>The file's facts; null when it could not be read. Throws only when canceled.</summary>
     Task<VideoBackdropFacts?> ProbeAsync(string path, CancellationToken cancellationToken = default);
 }
 

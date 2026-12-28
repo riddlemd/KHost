@@ -144,10 +144,10 @@ internal sealed class AppSettingsService : IAppSettingsService
     }
 
     private static AppSettingDescriptor Int(
-        string section, string key, Expression<Func<AppSettings, int>> property, int fallback, Func<int, int> normalise)
+        string section, string key, Expression<Func<AppSettings, int>> property, int fallback, Func<int, int> normalize)
         => new AppSettingDescriptor<int>(section, key, property,
-            (configuration, path) => normalise(configuration.GetValue<int?>(path) ?? fallback),
-            value => normalise(value));
+            (configuration, path) => normalize(configuration.GetValue<int?>(path) ?? fallback),
+            value => normalize(value));
 
     private static AppSettingDescriptor PageSize(
         string key, Expression<Func<AppSettings, int>> property, int fallback = AppSettings.DefaultPageSize)
@@ -162,17 +162,17 @@ internal sealed class AppSettingsService : IAppSettingsService
     /// <summary>Held as seconds, kept in configuration as a TimeSpan.</summary>
     private static AppSettingDescriptor Duration(
         string section, string key, Expression<Func<AppSettings, double>> property, TimeSpan fallback,
-        Func<double, double> normalise)
+        Func<double, double> normalize)
         => new AppSettingDescriptor<double>(section, key, property,
-            (configuration, path) => normalise((configuration.GetValue<TimeSpan?>(path) ?? fallback).TotalSeconds),
-            seconds => TimeSpan.FromSeconds(normalise(seconds)).ToString());
+            (configuration, path) => normalize((configuration.GetValue<TimeSpan?>(path) ?? fallback).TotalSeconds),
+            seconds => TimeSpan.FromSeconds(normalize(seconds)).ToString());
 
     private static AppSettingDescriptor Text(
-        string? section, string key, Expression<Func<AppSettings, string?>> property, Func<string?, string?> normalise,
+        string? section, string key, Expression<Func<AppSettings, string?>> property, Func<string?, string?> normalize,
         bool omitWhenNull = false)
         => new AppSettingDescriptor<string?>(section, key, property,
-            (configuration, path) => normalise(configuration[path]),
-            value => normalise(value),
+            (configuration, path) => normalize(configuration[path]),
+            value => normalize(value),
             omitWhenNull);
 
     private static AppSettingDescriptor Choice<TEnum>(

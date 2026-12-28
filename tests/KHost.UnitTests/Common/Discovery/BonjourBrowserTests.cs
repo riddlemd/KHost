@@ -32,16 +32,16 @@ public class BonjourBrowserTests
         Assert.False(BonjourBrowser.IsArrival(MoreComing, 0));
     }
 
-    /// <summary>A cancelled browse must not read as "found nothing": AGENTS.md wants an empty room
+    /// <summary>A canceled browse must not read as "found nothing": AGENTS.md wants an empty room
     /// and a stopped search told apart.</summary>
     [Fact]
-    public async Task BrowseAsync_Cancelled_ThrowsRatherThanReportingAnEmptyRoom()
+    public async Task BrowseAsync_Canceled_ThrowsRatherThanReportingAnEmptyRoom()
     {
-        using var cancelled = new CancellationTokenSource();
-        await cancelled.CancelAsync();
+        using var canceled = new CancellationTokenSource();
+        await canceled.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => BonjourBrowser.BrowseAsync("_khost-unit-test._tcp", TimeSpan.FromSeconds(1), cancelled.Token));
+            () => BonjourBrowser.BrowseAsync("_khost-unit-test._tcp", TimeSpan.FromSeconds(1), canceled.Token));
     }
 
     /// <summary>Only macOS needs this path; everywhere else keeps the managed one.</summary>

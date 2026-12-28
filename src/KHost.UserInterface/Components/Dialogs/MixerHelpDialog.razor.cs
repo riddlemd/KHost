@@ -31,7 +31,7 @@ public partial class MixerHelpDialog : IDisposable
     private MixerHelpStatus _status;
     private bool _closing;
 
-    private const double Centre = 32, Ring = 26, PointerLength = 17;
+    private const double Center = 32, Ring = 26, PointerLength = 17;
 
     private static readonly (string X1, string Y1, string X2, string Y2)[] Ticks =
         [.. new[] { -135.0, 0, 135 }.Select(angle => (At(angle, 30).X, At(angle, 30).Y, At(angle, 34).X, At(angle, 34).Y))];
@@ -82,19 +82,19 @@ public partial class MixerHelpDialog : IDisposable
         var end = At(knob.Angle, Ring);
         var sweep = knob.Move > 0 ? 1 : 0;
 
-        return FormattableString.Invariant($"M{Centre} {Centre - Ring} A{Ring} {Ring} 0 0 {sweep} {end.X} {end.Y}");
+        return FormattableString.Invariant($"M{Center} {Center - Ring} A{Ring} {Ring} 0 0 {sweep} {end.X} {end.Y}");
     }
 
     private static string PointerX(MixerKnob knob) => At(knob.Angle, PointerLength).X;
     private static string PointerY(MixerKnob knob) => At(knob.Angle, PointerLength).Y;
 
-    /// <summary>A point <paramref name="radius"/> from the centre, <paramref name="degrees"/> clockwise from straight up.</summary>
+    /// <summary>A point <paramref name="radius"/> from the center, <paramref name="degrees"/> clockwise from straight up.</summary>
     private static (string X, string Y) At(double degrees, double radius)
     {
         var radians = degrees * Math.PI / 180;
 
-        return ((Centre + radius * Math.Sin(radians)).ToString("0.##", CultureInfo.InvariantCulture),
-                (Centre - radius * Math.Cos(radians)).ToString("0.##", CultureInfo.InvariantCulture));
+        return ((Center + radius * Math.Sin(radians)).ToString("0.##", CultureInfo.InvariantCulture),
+                (Center - radius * Math.Cos(radians)).ToString("0.##", CultureInfo.InvariantCulture));
     }
 
     public void Dispose() => _subscriptions.Dispose();

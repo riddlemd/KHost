@@ -7,7 +7,7 @@ using Microsoft.JSInterop;
 
 namespace KHost.UserInterface.Components.Setup;
 
-/// <summary>Picks the shipped visualisation playlist the first venue starts on, before that venue is
+/// <summary>Picks the shipped visualization playlist the first venue starts on, before that venue is
 /// made, and hands the choice to the setup page.</summary>
 public partial class WizardStepBackgrounds
 {
@@ -33,7 +33,7 @@ public partial class WizardStepBackgrounds
             .Where(p => p.Source == VisualiserPresetSource.BuiltIn && p.Name.StartsWith("ambient-", StringComparison.Ordinal))
             .ToList();
         string[] TitlesOf(bool advanced) =>
-            [.. ambient.Where(p => ShippedVisualisationPlaylists.AdvancedScenes.Contains(p.Name) == advanced).Select(p => p.Title ?? p.Name)];
+            [.. ambient.Where(p => ShippedVisualizationPlaylists.AdvancedScenes.Contains(p.Name) == advanced).Select(p => p.Title ?? p.Name)];
 
         Options =
         [
@@ -62,7 +62,7 @@ public partial class WizardStepBackgrounds
                 sensitivity = 100,
             };
 
-            try { await JS.InvokeVoidAsync("khVisualiserPreview.show", option.Frame, message); }
+            try { await JS.InvokeVoidAsync("khVisualizerPreview.show", option.Frame, message); }
             catch (JSDisconnectedException) { return; }
         }
     }

@@ -26,7 +26,7 @@ internal interface IScreenComponentSource
 
 /// <summary>What one redraw pass reads every component against, read once for all of them.</summary>
 /// <param name="Venue">The selected venue, or null with none.</param>
-/// <param name="Layout">The layout on screen, a draft being edited included; normalised.</param>
+/// <param name="Layout">The layout on screen, a draft being edited included; normalized.</param>
 /// <param name="Services">Where a source resolves what it reads, on use: playback and the services
 /// behind it take every display, this one included, so nothing is resolved up front.</param>
 /// <param name="PerformanceUnderWay">Someone is at the mic, playing or paused; an ad is not.</param>

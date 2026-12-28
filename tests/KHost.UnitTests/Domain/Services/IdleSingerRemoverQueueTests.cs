@@ -106,7 +106,7 @@ public sealed class IdleSingerRemoverQueueTests : IDisposable
     private List<Guid> Order => [.. _queue.Users.Select(u => u.Id)];
 
     /// <summary>One turn with a singer with no songs on top: "Play next" is for the top singer and
-    /// greyed out for her, so the host clicks the next singer with songs, waits a minute, plays, and
+    /// grayed out for her, so the host clicks the next singer with songs, waits a minute, plays, and
     /// the song runs four minutes.</summary>
     private async Task TurnAsync()
     {

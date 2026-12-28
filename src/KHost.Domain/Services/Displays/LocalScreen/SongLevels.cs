@@ -16,13 +16,13 @@ public sealed record SongLevelsInput(string Input, int Volume = 100);
 /// <para>Shaped for butterchurn, which is handed a 1024-sample waveform each frame, runs its own FFT
 /// over it and keeps only how each of three bands (20-320Hz, 320-2800Hz, 2800-11025Hz) compares with
 /// its own running average. The screen rebuilds a waveform from these levels, a tone per band, so
-/// that ratio is what has to survive: each band is normalised against its own loudest moment, and
+/// that ratio is what has to survive: each band is normalized against its own loudest moment, and
 /// the band edges sit on butterchurn's two splits.</para>
 /// <para>Layout, little-endian: <c>"KHLV"</c>, version, frames per second, band count, channel
 /// count, then a <c>uint32</c> frame count; after that one byte per band per channel per frame,
 /// frame-major then channel then band. A byte is a quarter of a decibel above a floor 63.75dB under
-/// that band's loudest. <c>screen-ui/visualiser.js</c> reads this and carries the same band
-/// centres — change one and change the other.</para>
+/// that band's loudest. <c>screen-ui/visualizer.js</c> reads this and carries the same band
+/// centers — change one and change the other.</para>
 /// </remarks>
 public static class SongLevels
 {
@@ -47,7 +47,7 @@ public static class SongLevels
     internal const double RangeDecibels = 63.75;
 
     /// <summary>A band that never comes within this of the song's loudest band is left quiet rather
-    /// than stretched to full: normalised on its own, a band holding only hiss would draw as loud.</summary>
+    /// than stretched to full: normalized on its own, a band holding only hiss would draw as loud.</summary>
     internal const double QuietBandDecibels = 40;
 
     internal static readonly byte[] Magic = "KHLV"u8.ToArray();
@@ -116,7 +116,7 @@ public static class SongLevels
 
     /// <summary>The inputs opened, and the filter that mixes them as the room hears them: each at its
     /// level, summed. The one place a background read builds the room's mix.</summary>
-    /// <returns><c>Mix</c> ends unlabelled, for the caller to label or chain on; null for one input at
+    /// <returns><c>Mix</c> ends unlabeled, for the caller to label or chain on; null for one input at
     /// full level, which is read as it is (<c>0:a:0</c>).</returns>
     internal static (IReadOnlyList<string> Inputs, string? Mix) Mixed(IReadOnlyList<SongLevelsInput> inputs)
     {
@@ -134,9 +134,9 @@ public static class SongLevels
 
     /// <summary>Reads interleaved 16-bit stereo PCM at <see cref="SampleRate"/> to its end and
     /// returns the encoded track.</summary>
-    public static async Task<byte[]> AnalyseAsync(Stream pcm, CancellationToken cancellationToken = default)
+    public static async Task<byte[]> AnalyzeAsync(Stream pcm, CancellationToken cancellationToken = default)
     {
-        var analyser = new Analyser();
+        var analyzer = new Analyzer();
         var buffer = new byte[64 * 1024];
         var carry = 0;
 
@@ -150,7 +150,7 @@ public static class SongLevels
 
             for (var offset = 0; offset < whole; offset += 2 * Channels)
             {
-                analyser.Add(
+                analyzer.Add(
                     BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset)) / 32768f,
                     BinaryPrimitives.ReadInt16LittleEndian(buffer.AsSpan(offset + 2)) / 32768f);
             }
@@ -160,10 +160,10 @@ public static class SongLevels
             if (carry > 0) Buffer.BlockCopy(buffer, whole, buffer, 0, carry);
         }
 
-        return Encode(analyser.Finish());
+        return Encode(analyzer.Finish());
     }
 
-    /// <summary>Quantises per-frame band powers (decibels, [frame][channel][band]) into the track.</summary>
+    /// <summary>Quantizes per-frame band powers (decibels, [frame][channel][band]) into the track.</summary>
     internal static byte[] Encode(IReadOnlyList<double[][]> frames)
     {
         var bands = Bands;
@@ -191,12 +191,12 @@ public static class SongLevels
         foreach (var frame in frames)
             for (var channel = 0; channel < Channels; channel++)
                 for (var band = 0; band < bands; band++)
-                    output[at++] = Quantise(frame[channel][band], reference[band]);
+                    output[at++] = Quantize(frame[channel][band], reference[band]);
 
         return output;
     }
 
-    internal static byte Quantise(double decibels, double reference)
+    internal static byte Quantize(double decibels, double reference)
     {
         if (double.IsNegativeInfinity(reference) || double.IsNaN(decibels)) return 0;
 
@@ -205,7 +205,7 @@ public static class SongLevels
     }
 
     /// <summary>Band power per window, a window every <see cref="Hop"/> samples from the first.</summary>
-    private sealed class Analyser
+    private sealed class Analyzer
     {
         private static readonly double[] Hann = [.. Enumerable.Range(0, WindowSize)
             .Select(n => 0.5 - 0.5 * Math.Cos(2 * Math.PI * n / (WindowSize - 1)))];
@@ -227,7 +227,7 @@ public static class SongLevels
         {
             if (_count == _pending[0].Length)
             {
-                // Only the unanalysed tail is ever held, so this happens once, if at all.
+                // Only the unanalyzed tail is ever held, so this happens once, if at all.
                 Array.Resize(ref _pending[0], _count * 2);
                 Array.Resize(ref _pending[1], _count * 2);
             }
@@ -238,7 +238,7 @@ public static class SongLevels
 
             if (_count < WindowSize) return;
 
-            AnalyseWindow(WindowSize);
+            AnalyzeWindow(WindowSize);
             Consume(Hop);
         }
 
@@ -247,7 +247,7 @@ public static class SongLevels
         {
             while (_count > 0)
             {
-                AnalyseWindow(Math.Min(_count, WindowSize));
+                AnalyzeWindow(Math.Min(_count, WindowSize));
                 Consume(Math.Min(_count, Hop));
             }
 
@@ -261,7 +261,7 @@ public static class SongLevels
             Array.Copy(_pending[1], samples, _pending[1], 0, _count);
         }
 
-        private void AnalyseWindow(int available)
+        private void AnalyzeWindow(int available)
         {
             var frame = new double[Channels][];
 

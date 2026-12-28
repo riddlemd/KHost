@@ -20,7 +20,7 @@ public class StopFadeTests
     [InlineData(-3, 0)]
     [InlineData(5000, 600)]
     [InlineData(double.NaN, 5)]
-    public void Of_AVenuesOwn_IsHeldWithinWhatIsHonoured(double saved, double expected)
+    public void Of_AVenuesOwn_IsHeldWithinWhatIsHonored(double saved, double expected)
         => Assert.Equal(TimeSpan.FromSeconds(expected), StopFade.Of(new Venue.VenueSettings { StopFadeSeconds = saved }));
 
     [Theory]

@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to suggest a feature. Fill in what you can —
-        the problem and the host-facing behaviour matter more than the implementation.
+        the problem and the host-facing behavior matter more than the implementation.
 
   - type: textarea
     id: problem
@@ -23,7 +23,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed behaviour
+      label: Proposed behavior
       description: >
         Describe it from the host's side — what they see, click, or type, and what the
         app does in response. Sketches, mockups, or a numbered walkthrough all work.

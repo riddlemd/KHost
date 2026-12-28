@@ -168,7 +168,7 @@ public class MediaAcquisitionService : BaseService, IMediaAcquisitionService
 
     public async Task DiscardImportAsync(Guid mediaId)
     {
-        // A no-op if the host already cancelled it from the Downloads page: CancelAsync there
+        // A no-op if the host already canceled it from the Downloads page: CancelAsync there
         // settles the entry itself, and this call has nothing left to find.
         _downloadsService.Settle(mediaId, DownloadState.Cancelled);
 

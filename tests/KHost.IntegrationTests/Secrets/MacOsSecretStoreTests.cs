@@ -3,7 +3,7 @@ using KHost.Secrets;
 
 namespace KHost.IntegrationTests.Secrets;
 
-/// <summary>Drives the real keychain; a substitute proves only forwarding, not CF marshalling.</summary>
+/// <summary>Drives the real keychain; a substitute proves only forwarding, not CF marshaling.</summary>
 public class MacOsSecretStoreTests : IDisposable
 {
     // Distinct per run, so a crashed run cannot collide with a later one, and cleanup below has

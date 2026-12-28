@@ -15,7 +15,7 @@ public class ComboBoxToggleTests : BunitContext
     private const string MenuSelector = ".kh-combobox__menu";
 
     private readonly BunitJSModuleInterop _keys;
-    private List<Song> _catalogue = [new("Jolene"), new("Respect")];
+    private List<Song> _catalog = [new("Jolene"), new("Respect")];
     private readonly List<string> _terms = [];
 
     public ComboBoxToggleTests()
@@ -38,7 +38,7 @@ public class ComboBoxToggleTests : BunitContext
             .Add(c => c.Search, term =>
             {
                 _terms.Add(term);
-                return Task.FromResult<IReadOnlyList<Song>>(_catalogue);
+                return Task.FromResult<IReadOnlyList<Song>>(_catalog);
             }));
 
     // A free-text name box would otherwise offer to list every singer there is.
@@ -59,7 +59,7 @@ public class ComboBoxToggleTests : BunitContext
 
         await combo.Find(ToggleSelector).ClickAsync(new MouseEventArgs());
 
-        Assert.Equal(_catalogue.Count, combo.FindAll(OptionSelector).Count);
+        Assert.Equal(_catalog.Count, combo.FindAll(OptionSelector).Count);
         Assert.Equal("", _terms.Last());
         Assert.Equal("true", combo.Find(ToggleSelector).GetAttribute("aria-expanded"));
     }
@@ -79,7 +79,7 @@ public class ComboBoxToggleTests : BunitContext
     [Fact]
     public async Task Search_FindingMoreThanTwelve_ShowsTwelveAndSaysToNarrow()
     {
-        _catalogue = [.. Enumerable.Range(1, 13).Select(n => new Song($"Song {n}"))];
+        _catalog = [.. Enumerable.Range(1, 13).Select(n => new Song($"Song {n}"))];
         var combo = RenderBox();
 
         await combo.Find(ToggleSelector).ClickAsync(new MouseEventArgs());
@@ -91,7 +91,7 @@ public class ComboBoxToggleTests : BunitContext
     [Fact]
     public async Task Search_FindingExactlyTwelve_ShowsThemAllWithNoHint()
     {
-        _catalogue = [.. Enumerable.Range(1, 12).Select(n => new Song($"Song {n}"))];
+        _catalog = [.. Enumerable.Range(1, 12).Select(n => new Song($"Song {n}"))];
         var combo = RenderBox();
 
         await combo.Find(ToggleSelector).ClickAsync(new MouseEventArgs());

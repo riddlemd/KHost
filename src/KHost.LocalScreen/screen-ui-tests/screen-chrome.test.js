@@ -288,7 +288,7 @@ test('showStill_WithTheCardUp_KeepsTheCard_AndDrawsThePictureBehindIt', () => {
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true]);
 });
 
-// Black or a visualisation replaces the venue's picture while the card is up; the picture that
+// Black or a visualization replaces the venue's picture while the card is up; the picture that
 // arrives meanwhile waits behind it for the card to go.
 test('showStill_UnderABlackoutCard_StaysHiddenUntilTheCardGoes', () => {
     const { chrome, elements } = chromePage();
@@ -338,36 +338,36 @@ test('songLoading_BlackoutCard_ShowsNeitherThePictureNorThePlaceholderBeforeTheS
     assert.deepEqual([elements.nextSinger.hidden, elements.still.hidden, elements.placeholder.hidden], [true, true, true]);
 });
 
-// The song's own visualiser arrives between its load and its play: the card hands its visualiser
+// The song's own visualizer arrives between its load and its play: the card hands its visualizer
 // over rather than hiding it from under the song when it goes.
-test('songVisualiser_WhileTheCardsIsUp_IsHandedOverAndNotHiddenAtPlay', async () => {
+test('songVisualizer_WhileTheCardsIsUp_IsHandedOverAndNotHiddenAtPlay', async () => {
     const { chrome, calls } = chromePage();
-    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x' } });
+    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualizer: { preset: 'x' } });
     chrome.songLoading();
 
-    assert.equal(chrome.songVisualiser(true), true, 'the song draws its own');
+    assert.equal(chrome.songVisualizer(true), true, 'the song draws its own');
     chrome.songDrawing();
 
-    assert.deepEqual(calls, [], 'the song\'s visualiser stays up');
+    assert.deepEqual(calls, [], 'the song\'s visualizer stays up');
 });
 
-// A song with no visualiser leaves the card's up until it plays, then the card takes it down.
-test('songVisualiser_OffWhileTheCardsIsUp_LeavesTheCardsUntilThePlay', async () => {
+// A song with no visualizer leaves the card's up until it plays, then the card takes it down.
+test('songVisualizer_OffWhileTheCardsIsUp_LeavesTheCardsUntilThePlay', async () => {
     const { chrome, calls } = chromePage();
-    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x' } });
+    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualizer: { preset: 'x' } });
     chrome.songLoading();
 
-    assert.equal(chrome.songVisualiser(false), false, 'the card\'s stays up for now');
+    assert.equal(chrome.songVisualizer(false), false, 'the card\'s stays up for now');
     assert.deepEqual(calls, []);
 
     chrome.songDrawing();
     assert.deepEqual(calls, ['hide']);
 });
 
-test('songVisualiser_NoCardVisualiser_IsTheSongsToDraw', () => {
+test('songVisualizer_NoCardVisualizer_IsTheSongsToDraw', () => {
     const { chrome } = chromePage();
-    assert.equal(chrome.songVisualiser(true), true);
-    assert.equal(chrome.songVisualiser(false), true);
+    assert.equal(chrome.songVisualizer(true), true);
+    assert.equal(chrome.songVisualizer(false), true);
 });
 
 // Stopped before it ever played: nobody took the screen, so the card stays for the next song.
@@ -382,10 +382,10 @@ test('songEnded_BeforeTheLoadedSongPlayed_LeavesTheCardUp', () => {
     assert.equal(elements.nextSinger.hidden, false);
 });
 
-test('showNextSinger_Visualisation_DrawsTheLookWithoutAVideoAndFallsBackWhenItCannot', async () => {
-    const { chrome, elements, shown, calls } = chromePage({ visualiser: { showResult: false } });
+test('showNextSinger_Visualization_DrawsTheLookWithoutAVideoAndFallsBackWhenItCannot', async () => {
+    const { chrome, elements, shown, calls } = chromePage({ visualizer: { showResult: false } });
 
-    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x', videoUrl: 'v.mp4' } });
+    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualizer: { preset: 'x', videoUrl: 'v.mp4' } });
     assert.deepEqual(shown, [{ preset: 'x' }], 'the card never plays a video');
     assert.equal(elements.nextSinger.dataset.background, 'visualisation');
 
@@ -394,19 +394,19 @@ test('showNextSinger_Visualisation_DrawsTheLookWithoutAVideoAndFallsBackWhenItCa
     assert.equal(elements.placeholder.hidden, false);
 
     chrome.clearNextSinger();
-    assert.deepEqual(calls, [], 'the card no longer owns a visualiser to take down');
+    assert.deepEqual(calls, [], 'the card no longer owns a visualizer to take down');
 });
 
-test('clearNextSinger_CardVisualisationUp_TakesItDownButLeavesASongsAlone', async () => {
+test('clearNextSinger_CardVisualizationUp_TakesItDownButLeavesASongsAlone', async () => {
     const page = chromePage();
-    page.chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x' } });
+    page.chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualizer: { preset: 'x' } });
     page.chrome.clearNextSinger();
     assert.deepEqual(page.calls, ['hide']);
 
-    const song = chromePage({ visualiser: { active: true } });
-    song.chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x' } });
+    const song = chromePage({ visualizer: { active: true } });
+    song.chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualizer: { preset: 'x' } });
     song.chrome.clearNextSinger();
-    assert.deepEqual([song.shown, song.calls], [[], []], 'a song\'s visualiser is the song\'s');
+    assert.deepEqual([song.shown, song.calls], [[], []], 'a song\'s visualizer is the song\'s');
 });
 
 test('clearNextSinger_CardAlreadyDown_LeavesThePictureAlone', () => {
@@ -418,10 +418,10 @@ test('clearNextSinger_CardAlreadyDown_LeavesThePictureAlone', () => {
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [false, true], 'a song playing keeps its screen');
 });
 
-test('showNextSinger_VisualisationThatDraws_StaysUntilAnotherAnnouncementTakesItDown', async () => {
+test('showNextSinger_VisualizationThatDraws_StaysUntilAnotherAnnouncementTakesItDown', async () => {
     const { chrome, elements, calls } = chromePage();
 
-    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualiser: { preset: 'x' } });
+    chrome.showNextSinger({ singer: 'Ana', background: 'visualisation', visualizer: { preset: 'x' } });
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(elements.nextSinger.dataset.background, 'visualisation');
     assert.deepEqual([elements.still.hidden, elements.placeholder.hidden], [true, true]);

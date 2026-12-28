@@ -28,7 +28,7 @@ function withLeadInCountIn(lyrics, seconds) {
         };
     }
 
-    // Where a timing puts its own bar, as a share of its page: across the middle, below centre.
+    // Where a timing puts its own bar, as a share of its page: across the middle, below center.
     const bounds = lyrics.bounds || { x: 0, y: 0, ...DEFAULT_FRAME };
     const first = lyrics.pages.find((page) => page.showFromSeconds === pageAt) || {};
     const runUp = seconds + pageAt;

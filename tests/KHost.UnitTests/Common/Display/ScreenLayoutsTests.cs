@@ -134,7 +134,7 @@ public class ScreenLayoutsTests
     /// <summary>A saved layout is read as saved, tidied: a row that does not exist, moments it has
     /// nothing for, a duplicate, and a component missing from an older save.</summary>
     [Fact]
-    public void Resolve_SavedLayout_IsNormalised()
+    public void Resolve_SavedLayout_IsNormalized()
     {
         var layout = ScreenLayouts.Resolve(new Venue.VenueSettings
         {
@@ -158,7 +158,7 @@ public class ScreenLayoutsTests
         Assert.Equal(ScreenLayouts.ApplicableMoments(ScreenItem.UpNext), layout.Find(ScreenItem.UpNext).Moments);
     }
 
-    // --- normalising ---
+    // --- normalizing ---
 
     /// <summary>Each row's order is renumbered from 0, the saved order kept and ties broken by the
     /// components' own order; a component that is off has no place.</summary>

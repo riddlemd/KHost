@@ -21,7 +21,7 @@ public class HlsSongVolumeArgumentsTests
     public void BuildAudioFilter_TurnedDown_IsAVolumeAlone()
         => Assert.Equal("volume=0.500", HlsArguments.BuildAudioFilter(0, 0, 50));
 
-    /// <summary>A boost is held under full scale rather than clipped; the limiter's own levelling is
+    /// <summary>A boost is held under full scale rather than clipped; the limiter's own leveling is
     /// off, or every boosted song would be pushed to the ceiling.</summary>
     [Fact]
     public void BuildAudioFilter_Boosted_GoesThroughALimiter()

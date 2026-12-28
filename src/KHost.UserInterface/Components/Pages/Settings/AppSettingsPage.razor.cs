@@ -110,7 +110,7 @@ public partial class AppSettingsPage : IDisposable
 
     private bool UpdateBusy => Updates?.Status is AppUpdateService.UpdateStatus.Checking or AppUpdateService.UpdateStatus.Downloading;
 
-    /// <summary>The button's own words: what it is doing while it works, so greyed out never reads as broken.</summary>
+    /// <summary>The button's own words: what it is doing while it works, so grayed out never reads as broken.</summary>
     private string UpdateButtonText => Updates?.Status switch
     {
         AppUpdateService.UpdateStatus.Checking => "Checking…",
@@ -141,7 +141,7 @@ public partial class AppSettingsPage : IDisposable
     {
         if (_leaving || !HasUnsavedChanges) return;
 
-        // Held rather than cancelled: the host has not chosen yet, and the target has to survive
+        // Held rather than canceled: the host has not chosen yet, and the target has to survive
         // long enough to be navigated to once they do.
         context.PreventNavigation();
 

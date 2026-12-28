@@ -10,7 +10,7 @@ public static class StopFade
     /// <summary>What a venue that never chose fades over, and what plays with no venue selected.</summary>
     public const double DefaultSeconds = 5;
 
-    /// <summary>The longest fade honoured, whatever a hand-edited setting says.</summary>
+    /// <summary>The longest fade honored, whatever a hand-edited setting says.</summary>
     public const double MaxSeconds = 600;
 
     /// <summary>The fades Edit Venue offers, shortest first; zero is no fade at all.</summary>
@@ -24,7 +24,7 @@ public static class StopFade
 
     /// <summary>Held within zero (no fade) and <see cref="MaxSeconds"/>; a value naming no number
     /// is the default.</summary>
-    public static double Honoured(double seconds) => Rules.Honoured(seconds);
+    public static double Honored(double seconds) => Rules.Honored(seconds);
 
     /// <summary>The offered fade nearest <paramref name="seconds"/>.</summary>
     public static double NearestChoice(double seconds) => Rules.NearestChoice(seconds);

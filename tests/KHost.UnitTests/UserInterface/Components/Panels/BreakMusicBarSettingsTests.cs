@@ -90,7 +90,7 @@ public class BreakMusicBarSettingsTests : BunitContext
     }
 
     [Fact]
-    public void DuringASingersSong_WithNoVenue_IsGreyedOut()
+    public void DuringASingersSong_WithNoVenue_IsGrayedOut()
     {
         _venue = null;
 
@@ -139,10 +139,10 @@ public class BreakMusicBarSettingsTests : BunitContext
         Assert.False(_venue.Settings.CrossfadeIntoBreakMusic);
     }
 
-    /// <summary>Greyed out until its save is done, and a reading arriving meanwhile does not show
+    /// <summary>Grayed out until its save is done, and a reading arriving meanwhile does not show
     /// over the click.</summary>
     [Fact]
-    public async Task Crossfade_WhileSaving_IsGreyedOut_AndKeepsWhatWasClicked()
+    public async Task Crossfade_WhileSaving_IsGrayedOut_AndKeepsWhatWasClicked()
     {
         var hold = new TaskCompletionSource();
         _venues.UpdateAsync(Arg.Any<Venue>()).Returns(_ => hold.Task);
@@ -175,7 +175,7 @@ public class BreakMusicBarSettingsTests : BunitContext
     }
 
     [Fact]
-    public void Crossfade_WithNoVenue_IsGreyedOut()
+    public void Crossfade_WithNoVenue_IsGrayedOut()
     {
         _venue = null;
 

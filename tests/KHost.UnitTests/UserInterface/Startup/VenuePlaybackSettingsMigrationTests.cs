@@ -106,7 +106,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     [Theory]
     [InlineData("25", 10)]
     [InlineData("1", 1)]
-    public async Task RunAsync_TheOutroStop_IsCarriedAsItWasHonoured(string saved, int expected)
+    public async Task RunAsync_TheOutroStop_IsCarriedAsItWasHonored(string saved, int expected)
     {
         await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "OutroStopSeconds": {{saved}} } }""");
 
@@ -188,7 +188,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     }
 
     /// <summary>Five seconds is what a venue that never chose already fades over, and a value naming
-    /// no time could not be honoured either: neither is written onto a venue.</summary>
+    /// no time could not be honored either: neither is written onto a venue.</summary>
     [Theory]
     [InlineData("00:00:05")]
     [InlineData("soon")]
@@ -203,14 +203,14 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Null(_configuration!["Playback:StopFadeDuration"]);
     }
 
-    /// <summary>As the stop honoured it: a hand-edited value off the page's choices is kept, one
-    /// below zero was no fade, and past the longest honoured it is that.</summary>
+    /// <summary>As the stop honored it: a hand-edited value off the page's choices is kept, one
+    /// below zero was no fade, and past the longest honored it is that.</summary>
     [Theory]
     [InlineData("00:00:02.5", 2.5)]
     [InlineData("00:00:07", 7)]
     [InlineData("-00:00:02", 0)]
     [InlineData("00:20:00", 600)]
-    public async Task RunAsync_AStopFade_IsCarriedAsItWasHonoured(string saved, double expected)
+    public async Task RunAsync_AStopFade_IsCarriedAsItWasHonored(string saved, double expected)
     {
         await File.WriteAllTextAsync(OverlayPath, $$"""{ "Playback": { "StopFadeDuration": "{{saved}}" } }""");
 
@@ -262,7 +262,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     }
 
     /// <summary>Full is what a venue that never chose already starts at; a level past a fader's top
-    /// was honoured as full; and one naming no number could not be honoured at all.</summary>
+    /// was honored as full; and one naming no number could not be honored at all.</summary>
     [Theory]
     [InlineData("100")]
     [InlineData("140")]
@@ -278,7 +278,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Null(_configuration!["Playback:DefaultBackingVolume"]);
     }
 
-    /// <summary>Below silent was honoured as silent.</summary>
+    /// <summary>Below silent was honored as silent.</summary>
     [Fact]
     public async Task RunAsync_ABackingLevelBelowSilent_IsCarriedAsSilent()
     {
@@ -567,7 +567,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Null(_configuration!["Console:EstimatedWaitGapSeconds"]);
     }
 
-    /// <summary>As App Settings honoured it: the nearest choice.</summary>
+    /// <summary>As App Settings honored it: the nearest choice.</summary>
     [Theory]
     [InlineData("100", 90)]
     [InlineData("999", 300)]
@@ -780,7 +780,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
         Assert.Equal(30, _bar.Settings.LyricsOffsetMilliseconds);
     }
 
-    /// <summary>The offset is held as it was honoured: one past the limit was the limit to every song.</summary>
+    /// <summary>The offset is held as it was honored: one past the limit was the limit to every song.</summary>
     [Fact]
     public async Task RunAsync_AnOffsetPastTheLimit_IsCarriedAsTheLimit()
     {
@@ -833,7 +833,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
 
     // --- The Lyrics panel: lead-in grace, dynamic lead-ins and their pause, the offset on Now Playing ---
 
-    /// <summary>The grace as the screen honoured it: a hand-edited value off the choices is kept, and
+    /// <summary>The grace as the screen honored it: a hand-edited value off the choices is kept, and
     /// one past ten seconds was ten.</summary>
     [Theory]
     [InlineData("5", 5)]
@@ -851,7 +851,7 @@ public class VenuePlaybackSettingsMigrationTests : IDisposable
     }
 
     /// <summary>Off is what every venue already does; below zero was off, and a value naming no number
-    /// could not be honoured.</summary>
+    /// could not be honored.</summary>
     [Theory]
     [InlineData("0")]
     [InlineData("-3")]

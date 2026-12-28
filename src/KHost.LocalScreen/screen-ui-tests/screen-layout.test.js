@@ -67,16 +67,16 @@ const classic = {
 
 function fillClassic(layout) {
     layout.setContent('singer-name', { name: 'Jess' });
-    layout.setContent('song-title', { title: 'Neon Harbour', artist: 'The Static Hours' });
+    layout.setContent('song-title', { title: 'Neon Harbor', artist: 'The Static Hours' });
     layout.setContent('guest-qr-code', { imageUrl: 'qr.svg', caption: 'Request a song' });
     layout.setContent('lyric-progress', bars);
     layout.setContent('marquee', { entries: [{ kind: 'singer', text: 'Marco' }] });
 }
 
-test('screenLayoutNormalise_KeepsOnlyWhatEachComponentMayTake', () => {
+test('screenLayoutNormalize_KeepsOnlyWhatEachComponentMayTake', () => {
     const screen = loadScreen();
 
-    const layout = plain(screen.screenLayoutNormalise({
+    const layout = plain(screen.screenLayoutNormalize({
         items: [
             item('marquee', 'middle', 0),
             item('lyric-progress', 'top', 3, { size: 'huge', moments: ['singing', 'sometimes', 'between'] }),
@@ -99,7 +99,7 @@ test('screenLayoutNormalise_KeepsOnlyWhatEachComponentMayTake', () => {
     assert.deepEqual([layout.items[5].row, layout.items[5].size, layout.items[5].moments], ['bottom', 'extra-large', ['between']], 'the first entry wins');
     assert.deepEqual([layout.gaps, layout.edgeMargins], [{ top: 2, bottom: 0 }, { top: 0, bottom: 5.1, left: 0, right: 0 }],
         'each edge its own; one that is not a positive number is the screen\'s own');
-    assert.deepEqual(plain(screen.screenLayoutNormalise({ items: [] })).edgeMargins, { top: 0, bottom: 0, left: 0, right: 0 },
+    assert.deepEqual(plain(screen.screenLayoutNormalize({ items: [] })).edgeMargins, { top: 0, bottom: 0, left: 0, right: 0 },
         'none sent, every edge the screen\'s own');
 });
 
@@ -265,7 +265,7 @@ test('createScreenLayout_Order_IsTheLayoutsNotTheMessages', () => {
     const screen = loadScreen();
     const { layout, rows } = layoutOn(screen);
     layout.setContent('singer-name', { name: 'Jess' });
-    layout.setContent('song-title', { title: 'Neon Harbour' });
+    layout.setContent('song-title', { title: 'Neon Harbor' });
     layout.setContent('venue-logo', { imageUrl: 'logo.png' });
     layout.setState({ performanceUnderWay: true });
 
@@ -394,7 +394,7 @@ test('createScreenLayout_Draft_ShowsEverythingPlaced_WithAStandInForWhatHasNothi
     const stack = rows.bottom.children.find((c) => c.className === 'kh-bandstack');
     assert.equal(stack.children[0].className.includes('kh-draft-stand-in'), false);
 
-    // Saved or cancelled: the screen goes back to what it shows for real.
+    // Saved or canceled: the screen goes back to what it shows for real.
     layout.setLayout({ items: [item('singer-name', 'top', 0, { moments: SONG }), item('guest-qr-code', 'top', 1), item('marquee', 'bottom', 0)], topGap: 1 });
     assert.deepEqual(shape(rows.top), []);
     assert.equal(shape(rows.bottom).join(' '), '[marquee]');

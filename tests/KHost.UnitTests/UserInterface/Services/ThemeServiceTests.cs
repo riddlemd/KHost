@@ -43,7 +43,7 @@ public class ThemeServiceTests : IDisposable
         return new ThemeService(_cache, env, NullLogger<ThemeService>.Instance, _broker);
     }
 
-    private async Task<ThemeService> CreateInitialisedAsync()
+    private async Task<ThemeService> CreateInitializedAsync()
     {
         var service = CreateService();
         await service.InitializeAsync();
@@ -53,12 +53,12 @@ public class ThemeServiceTests : IDisposable
     /// <summary>A new install, with nothing saved, starts on Inkwell.</summary>
     [Fact]
     public async Task InitializeAsync_NothingSaved_StartsOnInkwell()
-        => Assert.Equal("inkwell", (await CreateInitialisedAsync()).CurrentTheme);
+        => Assert.Equal("inkwell", (await CreateInitializedAsync()).CurrentTheme);
 
     [Fact]
     public async Task InitializeAsync_DiscoversBuiltInThemesFromTheWebRoot()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         Assert.Equal(["cherry", "inkwell"], service.AllThemes.Select(t => t.Id));
         Assert.All(service.AllThemes, t => Assert.True(t.IsBuiltIn));
@@ -68,7 +68,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task AvailableThemes_ExcludesADisabledTheme()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         await service.SetEnabledAsync("cherry", false);
 
@@ -80,7 +80,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SetEnabledAsync_ForTheThemeInUse_IsRefused()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         await service.SetEnabledAsync("inkwell", false);
 
@@ -91,7 +91,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SaveAsync_CannotDisableTheThemeInUse()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         var clone = await service.CloneAsync("cherry");
         await service.SetThemeAsync(clone!.Id);
 
@@ -110,16 +110,16 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SetEnabledAsync_DisablingAndReEnabling_SurvivesARestart()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         await service.SetEnabledAsync("cherry", false);
 
-        var restarted = await CreateInitialisedAsync();
+        var restarted = await CreateInitializedAsync();
 
         Assert.DoesNotContain("cherry", restarted.AvailableThemes);
 
         await restarted.SetEnabledAsync("cherry", true);
 
-        Assert.Contains("cherry", (await CreateInitialisedAsync()).AvailableThemes);
+        Assert.Contains("cherry", (await CreateInitializedAsync()).AvailableThemes);
     }
 
     /// <summary>Regression: the guards used to be read ahead of the lock, so a second call already
@@ -127,7 +127,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SetEnabledAsync_ForTheSameThemeConcurrently_DoesNotActOnStaleGuardState()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         var announced = 0;
         using var subscription = _broker.Subscribe<ThemesChanged>(_ => Interlocked.Increment(ref announced));
 
@@ -152,7 +152,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SetEnabledAsync_Announces()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         var announced = new TaskCompletionSource();
         using var subscription = _broker.Subscribe<ThemesChanged>(_ => announced.TrySetResult());
 
@@ -164,7 +164,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SetThemeAsync_ForADisabledTheme_IsIgnored()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         await service.SetEnabledAsync("cherry", false);
 
         await service.SetThemeAsync("cherry");
@@ -175,13 +175,13 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task InitializeAsync_WhenTheSavedThemeIsDisabled_DoesNotSelectIt()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         await service.SetThemeAsync("cherry");
         await service.SetThemeAsync("inkwell");
         await service.SetEnabledAsync("cherry", false);
         await _cache.SaveAsync("theme", "cherry");
 
-        var restarted = await CreateInitialisedAsync();
+        var restarted = await CreateInitializedAsync();
 
         Assert.NotEqual("cherry", restarted.CurrentTheme);
     }
@@ -189,7 +189,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task ReadVariablesAsync_ForABuiltIn_ReadsItsCompiledStylesheet()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         var values = await service.ReadVariablesAsync("cherry");
 
@@ -201,7 +201,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task CloneAsync_FromABuiltIn_CopiesItsValuesIntoAnEditableTheme()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         var clone = await service.CloneAsync("cherry");
 
@@ -216,7 +216,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task CloneAsync_Twice_ProducesDistinctThemes()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         var first = await service.CloneAsync("cherry");
         var second = await service.CloneAsync("cherry");
@@ -229,7 +229,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task CloneAsync_ForAnUnknownTheme_ReturnsNull()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         Assert.Null(await service.CloneAsync("nope"));
     }
@@ -237,7 +237,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SaveAsync_ForABuiltIn_IsRejected()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         await service.SaveAsync(new ThemeDefinition { Id = "inkwell", Name = "Hijacked", IsBuiltIn = true });
 
@@ -250,7 +250,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SaveAsync_DropsValuesThatCouldEscapeTheStylesheet()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         await service.SaveAsync(new ThemeDefinition
         {
@@ -274,7 +274,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SaveAsync_AnExistingTheme_UpdatesRatherThanAddsIt()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         var clone = await service.CloneAsync("cherry");
 
         await service.SaveAsync(new ThemeDefinition
@@ -291,7 +291,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task DeleteAsync_ForABuiltIn_IsRejected()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         await service.DeleteAsync("inkwell");
 
@@ -301,7 +301,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task DeleteAsync_ForTheThemeInUse_FallsBackToAnother()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         var clone = await service.CloneAsync("cherry");
         await service.SetThemeAsync(clone!.Id);
 
@@ -314,7 +314,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task CurrentThemeHref_ForABuiltIn_PointsAtTheStaticFile()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         Assert.Equal("/css/themes/inkwell.css", service.CurrentThemeHref);
     }
@@ -322,7 +322,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task CurrentThemeHref_ForACustomTheme_ChangesWhenItsValuesDo()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         var clone = await service.CloneAsync("cherry");
         await service.SetThemeAsync(clone!.Id);
 
@@ -339,7 +339,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task BuildId_WhenTheSlugIsAlreadyTaken_Suffixes()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         Assert.Equal("inkwell-2", service.BuildId("Inkwell"));
         Assert.Equal("my-theme", service.BuildId("My Theme!"));
@@ -349,7 +349,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task DisplayNameFor_UsesTheThemesOwnNameAndTitleCasesABuiltIn()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         await service.SaveAsync(new ThemeDefinition { Id = "night-shift", Name = "Night Shift" });
 
         Assert.Equal("Night Shift", service.DisplayNameFor("night-shift"));
@@ -361,7 +361,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SaveAsync_DropsAColorThatIsNotAHexLiteral()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         await service.SaveAsync(new ThemeDefinition
         {
@@ -384,7 +384,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task SaveAsync_DoesNotPersistTheComputedEnabledFlag()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         await service.SaveAsync(new ThemeDefinition { Id = "night", Name = "Night", IsEnabled = true });
 
@@ -403,7 +403,7 @@ public class ThemeServiceTests : IDisposable
         _cache.Seed("themes",
             """{"custom":[{"id":"night","name":"Night","isEnabled":false,"variables":{}}],"disabled":[]}""");
 
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
 
         Assert.True(service.Read("night")!.IsEnabled);
         Assert.Contains("night", service.AvailableThemes);
@@ -418,7 +418,7 @@ public class ThemeServiceTests : IDisposable
     [Fact]
     public async Task AllThemes_CanBeReadWhileThemesAreBeingSaved()
     {
-        var service = await CreateInitialisedAsync();
+        var service = await CreateInitializedAsync();
         using var stop = new CancellationTokenSource();
 
         var reader = Task.Run(() =>

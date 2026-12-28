@@ -1,0 +1,76 @@
+.kh-visualizations {
+    & + & {
+        margin-top: 1.5rem;
+    }
+
+    &__body {
+        padding: 1rem;
+    }
+
+    // The list beside the playlist it opens; stacked once the card is too narrow for both.
+    &__layout {
+        display: grid;
+        grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+        gap: 1.5rem;
+        align-items: start;
+
+        @media (max-width: 900px) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    &__playlist,
+    &__entry {
+        cursor: pointer;
+
+        &--selected {
+            background: var(--kh-primary-subtle);
+        }
+    }
+
+    // Razor eats the newline between the name and the badge, so they need laying out.
+    &__name {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    &__entry-name,
+    &__entry-look {
+        display: block;
+    }
+
+    &__entry-look {
+        font-size: 0.75rem;
+        color: var(--kh-text-muted);
+    }
+
+    &__add {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 0.75rem;
+    }
+
+    // Below the whole editor, so one Save covers the name, the order and every entry's look.
+    &__actions {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.5rem;
+        margin-top: 1rem;
+    }
+
+    &__unsaved {
+        margin-right: auto;
+        font-size: 0.85rem;
+        color: var(--kh-text-muted);
+    }
+
+    &__import {
+        cursor: pointer;
+    }
+
+    &__path {
+        font-family: monospace;
+    }
+}

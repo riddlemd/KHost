@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
-/// <summary>Picks one of a venue's playlists (ads, break music, visualisations) by name, from a
+/// <summary>Picks one of a venue's playlists (ads, break music, visualizations) by name, from a
 /// list the section has already read; the whole list shows on open.</summary>
 public partial class VenuePlaylistPicker<TItem>
 {

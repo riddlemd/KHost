@@ -3,7 +3,7 @@ using KHost.Abstractions.Models.Plugins;
 namespace KHost.Common.Plugins;
 
 /// <summary>What a host may do with a published catalog entry, apart from the entry itself.</summary>
-/// <remarks>A catalog row is a contract; deciding what installs is behaviour.</remarks>
+/// <remarks>A catalog row is a contract; deciding what installs is behavior.</remarks>
 public static class PluginCatalogExtensions
 {
     /// <summary>The contracts a release needs: its <see cref="PluginCatalogRelease.ContractsVersion"/>

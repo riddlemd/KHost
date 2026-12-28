@@ -209,9 +209,9 @@ public class ConsoleCloseGuardTests
         Assert.Equal(0, _closes);
     }
 
-    /// <summary>Cancelled in the box: the next close asks again, in the console if the page is back.</summary>
+    /// <summary>Canceled in the box: the next close asks again, in the console if the page is back.</summary>
     [Fact]
-    public async Task CancelledInTheBox_TheNextCloseAsksAgain_InTheConsoleOnceThePageIsBack()
+    public async Task CanceledInTheBox_TheNextCloseAsksAgain_InTheConsoleOnceThePageIsBack()
     {
         _pageCanAsk = () => false;
         var guard = Guard();

@@ -25,7 +25,7 @@ namespace KHost.IPC.SignalR.Contracts;
 [JsonDerivedType(typeof(ShowNextSingerCommand), "showNextSinger")]
 [JsonDerivedType(typeof(HideNextSingerCommand), "hideNextSinger")]
 [JsonDerivedType(typeof(SetTimedLyricsCommand), "setTimedLyrics")]
-[JsonDerivedType(typeof(SetVisualiserCommand), "setVisualiser")]
+[JsonDerivedType(typeof(SetVisualizerCommand), "setVisualizer")]
 [JsonDerivedType(typeof(SetScreenThemeCommand), "setScreenTheme")]
 [JsonDerivedType(typeof(SetScreenLayoutCommand), "setScreenLayout")]
 [JsonDerivedType(typeof(SetScreenComponentCommand), "setScreenComponent")]
@@ -241,13 +241,13 @@ public sealed class ShowNextSingerCommand : ScreenCommandBase
     /// <summary>Null where the queued song has no artist recorded.</summary>
     public string? Artist { get; init; }
 
-    /// <summary>What the card is drawn over: the venue's picture, black, or a visualisation.</summary>
+    /// <summary>What the card is drawn over: the venue's picture, black, or a visualization.</summary>
     public NextSingerBackground Background { get; init; }
 
-    /// <summary>The visualisation behind the card, set only with <see cref="NextSingerBackground.Visualisation"/>.</summary>
+    /// <summary>The visualization behind the card, set only with <see cref="NextSingerBackground.Visualisation"/>.</summary>
     /// <remarks>Shaped as a song's would be sent, with no levels: nothing is playing to read them
     /// from. The screen stops it when the card clears.</remarks>
-    public SetVisualiserCommand? Visualiser { get; init; }
+    public SetVisualizerCommand? Visualizer { get; init; }
 }
 
 /// <summary>What one run of marquee text is, so the screen can color it without knowing karaoke.</summary>
@@ -340,7 +340,7 @@ public sealed record ScreenLyricLane(string? Color, IReadOnlyList<ScreenSungSpan
 /// <summary>A stretch of the song during which a singer is singing, in song seconds.</summary>
 public sealed record ScreenSungSpan(double StartSeconds, double EndSeconds);
 
-/// <summary>Whether the screen draws a music-reactive visualiser under the loaded song's words, which
+/// <summary>Whether the screen draws a music-reactive visualizer under the loaded song's words, which
 /// preset, and how.</summary>
 /// <remarks>Sent after every load and whenever the program, the venue or its playlist moves, so it is
 /// the whole state. The screen also takes it down itself once a stop has faded out. While it is on,
@@ -348,7 +348,7 @@ public sealed record ScreenSungSpan(double StartSeconds, double EndSeconds);
 /// <see cref="VideoUrl"/> says what to draw; a preset the screen cannot resolve leaves black.
 /// <see cref="Brightness"/> and <see cref="Saturation"/> apply to a video too; <see cref="BarCount"/>,
 /// <see cref="Color"/>, <see cref="Sensitivity"/> and <see cref="LevelsUrl"/> do not.</remarks>
-public sealed class SetVisualiserCommand : ScreenCommandBase
+public sealed class SetVisualizerCommand : ScreenCommandBase
 {
     /// <summary>False takes it down and leaves black behind the words.</summary>
     public required bool Enabled { get; init; }
@@ -553,7 +553,7 @@ public sealed class SetScreenLayoutCommand : ScreenCommandBase
     public double MarginRight { get; init; }
 
     /// <summary>A layout being edited, not yet saved: the screen shows every placed component
-    /// whatever the moment, with a labelled stand-in for one that has nothing to show right now, so
+    /// whatever the moment, with a labeled stand-in for one that has nothing to show right now, so
     /// the host sees where everything goes on an idle screen.</summary>
     public bool Draft { get; init; }
 }

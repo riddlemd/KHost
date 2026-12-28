@@ -90,7 +90,7 @@ public partial class MediaBrowser : IDisposable
     private List<FileEntry>? _filteredRowsSource;
     private List<FilteredRow> _filteredRowsCache = [];
 
-    /// <summary>The rows as drawn, each with its place in the list: the virtualised table keeps a
+    /// <summary>The rows as drawn, each with its place in the list: the virtualized table keeps a
     /// spacer row ahead of them, so the stylesheet cannot stripe by DOM position.</summary>
     private List<FilteredRow> FilteredRows
     {
@@ -552,7 +552,7 @@ public partial class MediaBrowser : IDisposable
             ImportService.TypeOverrides[entry.FullPath] = flipped;
     }
 
-    /// <summary>The parenthesised counts on the Import button, or empty when nothing is selected.</summary>
+    /// <summary>The parenthesized counts on the Import button, or empty when nothing is selected.</summary>
     private string ImportSelectionSummary
     {
         get

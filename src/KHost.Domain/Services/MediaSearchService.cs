@@ -66,7 +66,7 @@ public class MediaSearchService : BaseService, IMediaSearchService
             {
                 Logger.LogWarning(ex, "Provider '{Provider}' failed for query '{Query}'", p.DisplayName, query);
 
-                // Without this an offline provider reads as "no songs match". A provider cancelling its
+                // Without this an offline provider reads as "no songs match". A provider canceling its
                 // own superseded search is no failure, but HttpClient reports a timeout as a cancel too.
                 if (ex is not OperationCanceledException { InnerException: not TimeoutException })
                     _flash.Show(NetworkFailureText.Describe(p.DisplayName, ex), FlashType.Warning);

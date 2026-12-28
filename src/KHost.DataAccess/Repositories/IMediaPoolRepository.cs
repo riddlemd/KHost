@@ -11,7 +11,7 @@ namespace KHost.DataAccess.Repositories;
 /// <para>The inherited update writes the pool row alone and keeps its stored venue scope; the
 /// entries handed with it are ignored, so a save of both is update, then
 /// <see cref="ReplaceEntriesAsync"/>.</para>
-/// <para>Search matches the pool name, case- and accent-insensitive, and honours
+/// <para>Search matches the pool name, case- and accent-insensitive, and honors
 /// <see cref="MediaPoolSearchOptions"/>. Sort keys: <c>name</c> (default), <c>purpose</c>.</para>
 /// </remarks>
 public interface IMediaPoolRepository : IRepository<MediaPool>, ISearchable<MediaPool, MediaPoolSearchOptions>

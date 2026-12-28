@@ -6,7 +6,7 @@ public partial class SongControlDial
 {
     private const double Radius = 26;
     private const double Size = 66;
-    private const double Centre = Size / 2;
+    private const double Center = Size / 2;
 
     private const double Circumference = 2 * Math.PI * Radius;
 

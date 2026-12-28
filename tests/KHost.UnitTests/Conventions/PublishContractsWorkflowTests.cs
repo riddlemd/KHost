@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using KHost.UnitTests.Domain.Services.Visualisations;
+using KHost.UnitTests.Domain.Services.Visualizations;
 
 namespace KHost.UnitTests.Conventions;
 
@@ -8,7 +8,7 @@ namespace KHost.UnitTests.Conventions;
 public partial class PublishContractsWorkflowTests
 {
     private static readonly string[] Lines = File.ReadAllLines(Path.Combine(
-        VisualiserPresetServiceTests.RepositoryRoot(), ".github", "workflows", "publish-contracts.yml"));
+        VisualizerPresetServiceTests.RepositoryRoot(), ".github", "workflows", "publish-contracts.yml"));
 
     /// <summary>A tag push publishes; a manual run only with "push" on and from a tag, where the pack
     /// job has checked the tag against ContractsVersion. A manual dry run (push off) on the tag, or a

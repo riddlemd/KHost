@@ -140,7 +140,7 @@ public class MediaImportServiceTests
     }
 
     [Fact]
-    public async Task Cancel_SetsCancellingState()
+    public async Task Cancel_SetsCancelingState()
     {
         var tcs = new TaskCompletionSource<Media>();
         _parser.LoadAndParseAsync(Arg.Any<string>()).Returns(_ => tcs.Task);
@@ -173,9 +173,9 @@ public class MediaImportServiceTests
         Assert.Null(_service.CurrentFilePath);
     }
 
-    /// <summary>A cancelled run keeps the rows it made and their count, and its phase is back to Finding.</summary>
+    /// <summary>A canceled run keeps the rows it made and their count, and its phase is back to Finding.</summary>
     [Fact]
-    public async Task ARunThatIsCancelled_KeepsWhatItImported_AndIsBackToFinding()
+    public async Task ARunThatIsCanceled_KeepsWhatItImported_AndIsBackToFinding()
     {
         // Held in the save, which a cancel cannot interrupt, so the first file lands and the second never starts.
         var save = new TaskCompletionSource<Media>();
@@ -257,10 +257,10 @@ public class MediaImportServiceTests
         impostor.Cancel();
     }
 
-    /// <summary>A second run started over one still cancelling had its state set to Idle by the first
+    /// <summary>A second run started over one still canceling had its state set to Idle by the first
     /// one's ending while it was still importing.</summary>
     [Fact]
-    public async Task StartAsync_WhileTheLastImportIsCancelling_StartsNothing()
+    public async Task StartAsync_WhileTheLastImportIsCanceling_StartsNothing()
     {
         // Held in the save, which a cancel cannot interrupt: the run stays Cancelling until it returns.
         var tcs = new TaskCompletionSource<Media>();

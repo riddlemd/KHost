@@ -208,7 +208,7 @@ public class ComboBoxTests
         Assert.Empty(Field<List<Song>>("_results"));
     }
 
-    // Cancelling a spent token source a second time throws out of DisposeAsync, killing the circuit.
+    // Canceling a spent token source a second time throws out of DisposeAsync, killing the circuit.
     [Fact]
     public async Task Disposing_AfterFallingBackUnderTheMinimum_DoesNotThrow()
     {

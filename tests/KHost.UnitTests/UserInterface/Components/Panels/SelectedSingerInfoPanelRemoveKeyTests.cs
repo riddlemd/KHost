@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
 /// <summary>Delete and Backspace in the focused song list go through the row button's own confirm
-/// and refusals, and leave the neighbour selected; Ctrl+4 reaches the list through its hook.</summary>
+/// and refusals, and leave the neighbor selected; Ctrl+4 reaches the list through its hook.</summary>
 public class SelectedSingerInfoPanelRemoveKeyTests : BunitContext
 {
     private const string BodySelector = ".kh-selected-singer-info-panel__body";

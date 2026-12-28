@@ -83,7 +83,7 @@
         font-weight: normal;
         white-space: nowrap;
         font-variant-numeric: tabular-nums;
-        // The header capitalises its title; "22H 45M AGO" reads worse than "22h 45m ago".
+        // The header capitalizes its title; "22H 45M AGO" reads worse than "22h 45m ago".
         text-transform: none;
         letter-spacing: normal;
     }
@@ -248,7 +248,7 @@
 
     &__toggle-regular-btn {
         // .kh-button--icon-minimal fixes 26px regardless of the row, which left this the one
-        // control on the quick menu that did not match its neighbours.
+        // control on the quick menu that did not match its neighbors.
         height: var(--kh-quick-menu-size);
         width: var(--kh-quick-menu-size);
     }
@@ -277,7 +277,7 @@
     }
 
     // "Ready" on all but a broken or downloading song, and the play button already carries that
-    // distinction: greyed out, or a spinner in place of the icon.
+    // distinction: grayed out, or a spinner in place of the icon.
     .kh-selected-singer-info-panel__col--status,
     .kh-selected-singer-info-panel__status {
         display: none;

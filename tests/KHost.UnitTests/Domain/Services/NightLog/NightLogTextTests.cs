@@ -127,7 +127,7 @@ public class NightLogTextTests
             new() { Kind = NightEventKind.SongStopped, OccurredAt = Eight.AddMinutes(30), SingerId = Guid.NewGuid(), PlayedSeconds = 0 },
         ];
 
-        // When the night is totalled
+        // When the night is totaled
         var totals = NightLogTotals.From(night);
 
         // Then all three count as sung, and the one that played part way also counts as stopped early

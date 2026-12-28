@@ -6,14 +6,14 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 
 /// <summary>Turns a library video into something the local screen can play, muted and looping,
 /// under a song's words.</summary>
-/// <remarks>Host plumbing for the local screen's visualiser, not a contract: it hands out URLs
+/// <remarks>Host plumbing for the local screen's visualizer, not a contract: it hands out URLs
 /// serving files off this machine, so no plugin may reach it.</remarks>
 public interface IVideoBackdropService
 {
     /// <summary>A URL the screen can play the video from; null when it cannot be had (the file is
     /// gone, it is not a video, or it could not be read or encoded).</summary>
     /// <remarks>A video the screen cannot play as it is is encoded first, and this waits for it.
-    /// Throws only when cancelled.</remarks>
+    /// Throws only when canceled.</remarks>
     Task<string?> UrlForAsync(Media media, CancellationToken cancellationToken = default);
 
     /// <summary>As <see cref="UrlForAsync"/>, but only for a video the screen plays as it is; null

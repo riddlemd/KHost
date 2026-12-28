@@ -153,7 +153,7 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         if (PlaybackService.CurrentPerformance?.Id == performance.Id)
             return Task.CompletedTask;
 
-        return RemoveWithConfirmAsync(performance, selectNeighbour: true);
+        return RemoveWithConfirmAsync(performance, selectNeighbor: true);
     }
 
     private Task LoadAndPlayAsync(Performance performance)
@@ -204,9 +204,9 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
         });
     }
 
-    /// <param name="selectNeighbour">Keyboard removal keeps a row selected so the next key press
+    /// <param name="selectNeighbor">Keyboard removal keeps a row selected so the next key press
     /// still has something to act on.</param>
-    private Task RemoveWithConfirmAsync(Performance performance, bool selectNeighbour = false)
+    private Task RemoveWithConfirmAsync(Performance performance, bool selectNeighbor = false)
     {
         if (_removePending) return Task.CompletedTask;
 
@@ -224,12 +224,12 @@ public partial class SelectedSingerInfoPanel : IAsyncDisposable
                 {
                     // Read at confirm time: the list can refresh while the dialog is open.
                     var index = _performances.FindIndex(p => p.Id == performance.Id);
-                    var neighbour = ListKeyboardShortcuts.NeighbourAfterRemoval(index, _performances.Count);
-                    Guid? neighbourId = neighbour >= 0 ? _performances[neighbour].Id : null;
+                    var neighbor = ListKeyboardShortcuts.NeighborAfterRemoval(index, _performances.Count);
+                    Guid? neighborId = neighbor >= 0 ? _performances[neighbor].Id : null;
 
                     await PerformanceService.DeleteAsync(performance.Id);
 
-                    if (selectNeighbour && neighbourId is { } id)
+                    if (selectNeighbor && neighborId is { } id)
                         await InvokeAsync(() => SelectPerformance(id));
                 }
                 finally

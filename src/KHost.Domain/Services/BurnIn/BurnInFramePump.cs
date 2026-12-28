@@ -36,7 +36,7 @@ internal static class BurnInFramePump
 
     /// <summary>Paints and writes every frame, then closes <paramref name="output"/>.</summary>
     /// <remarks>Returns quietly when the reader goes away — the encode ending with its picture, or
-    /// the session being torn down — since either way nothing is left to paint for. Cancelling
+    /// the session being torn down — since either way nothing is left to paint for. Canceling
     /// <paramref name="cancellationToken"/> stops the painters; a write already blocked in the pipe is
     /// released by whoever cancels killing the reader.</remarks>
     public static void Run(

@@ -4,18 +4,18 @@
     <div class="kh-song-control__knob">
         <svg viewBox="0 0 @Size @Size" class="kh-song-control__arc" aria-hidden="true">
             @* The unlit travel: three quarters of the circle, its gap turned to the bottom. *@
-            <circle cx="@Centre" cy="@Centre" r="@Radius" fill="none"
+            <circle cx="@Center" cy="@Center" r="@Radius" fill="none"
                     stroke="var(--kh-track-bg, rgba(200, 200, 200, 0.2))" stroke-width="4"
                     stroke-linecap="round"
                     stroke-dasharray="@Dashes(Travel) @Dashes(Circumference)"
-                    transform="rotate(135 @Centre @Centre)" />
+                    transform="rotate(135 @Center @Center)" />
 
             @* The lit span, dashed to its own length and pushed along the path to where it starts. *@
-            <circle cx="@Centre" cy="@Centre" r="@Radius" fill="none"
+            <circle cx="@Center" cy="@Center" r="@Radius" fill="none"
                     stroke="@Span.Color" stroke-width="4" stroke-linecap="round"
                     stroke-dasharray="@Dashes((Span.To - Span.From) * Travel) @Dashes(Circumference)"
                     stroke-dashoffset="@Dashes(-Span.From * Travel)"
-                    transform="rotate(135 @Centre @Centre)" />
+                    transform="rotate(135 @Center @Center)" />
         </svg>
 
         <span class="kh-song-control__value @Span.ValueClass">@Format(Value)</span>

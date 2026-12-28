@@ -9,7 +9,7 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 
 /// <summary>Reads the playing song's <see cref="SongLevels"/> in the background and holds them for the
 /// screen to fetch.</summary>
-/// <remarks>Host plumbing for the local screen's visualiser, not a contract. One song at a time:
+/// <remarks>Host plumbing for the local screen's visualizer, not a contract. One song at a time:
 /// starting the next song's read, or <see cref="Clear"/>, drops the last one. Held apart from the
 /// stream sessions on purpose — a key change closes the song's session and opens another, while the
 /// levels are indexed by song time and stay right for the whole song.</remarks>
@@ -89,9 +89,9 @@ public sealed class FfmpegSongLevelsService(
 
         try
         {
-            // Behind the song's own encode and the screen for the CPU: the visualiser can wait.
+            // Behind the song's own encode and the screen for the CPU: the visualizer can wait.
             var run = await FfmpegProcessRunner.RunInBackgroundAsync(
-                ffmpegPath, SongLevels.BuildArguments(inputs), SongLevels.AnalyseAsync, cancellationToken);
+                ffmpegPath, SongLevels.BuildArguments(inputs), SongLevels.AnalyzeAsync, cancellationToken);
             var track = run.Output;
 
             if (run.ExitCode != 0)
@@ -112,7 +112,7 @@ public sealed class FfmpegSongLevelsService(
         }
         catch (Exception ex)
         {
-            // Decoration: the visualiser draws without the beat rather than the song failing.
+            // Decoration: the visualizer draws without the beat rather than the song failing.
             logger.LogWarning(ex, "Could not read the levels of {Input}", inputs[0].Input);
             return null;
         }

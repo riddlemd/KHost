@@ -1,0 +1,39 @@
+.kh-venue-queue-behavior {
+    &__rotation-row {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 1.25em;
+    }
+
+    &__rotation-btn {
+        width: auto;
+    }
+}
+
+// Skip steps (Rotation → What Skip does): "1st skip [select] ✕" per row, then Add a step.
+.kh-venue-skip-steps {
+    &__list {
+        list-style: none;
+        margin: 0.5rem 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+    }
+
+    &__step {
+        display: grid;
+        grid-template-columns: 5.5rem minmax(0, 1fr) 2rem;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    &__ordinal {
+        color: var(--kh-text-muted);
+        white-space: nowrap;
+    }
+
+    &__actions {
+        margin-bottom: 0.5rem;
+    }
+}

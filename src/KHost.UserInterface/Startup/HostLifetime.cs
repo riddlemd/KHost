@@ -73,7 +73,7 @@ internal static class HostLifetime
             }
 
             // A half-written plugin payload is scratch under plugins-staging/.work, which the next
-            // install overwrites; cancelling only stops the transfer outliving the host.
+            // install overwrites; canceling only stops the transfer outliving the host.
             try
             {
                 app.Services.GetRequiredService<IPluginInstallerService>().CancelAll();

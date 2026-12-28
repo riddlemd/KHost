@@ -11,7 +11,7 @@ public interface IInteractionHandler<in TRequest>
     where TRequest : IInteractionRequest
 {
     /// <summary>Presents the request; completes when the host has closed it.</summary>
-    /// <remarks>Must complete at once when there is nowhere to show it, and complete as cancelled when
+    /// <remarks>Must complete at once when there is nowhere to show it, and complete as canceled when
     /// <paramref name="cancellationToken"/> fires before the host closes it.</remarks>
     Task HandleAsync(TRequest request, CancellationToken cancellationToken = default);
 }
@@ -24,7 +24,7 @@ public interface IInteractionHandler<in TRequest, TResponse>
 {
     /// <summary>Presents the request; completes with the host's answer.</summary>
     /// <remarks>Must complete at once with the dismissed answer when there is nowhere to show it, and
-    /// complete as cancelled when <paramref name="cancellationToken"/> fires before the host
+    /// complete as canceled when <paramref name="cancellationToken"/> fires before the host
     /// answers.</remarks>
     Task<TResponse> HandleAsync(TRequest request, CancellationToken cancellationToken = default);
 }

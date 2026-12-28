@@ -12,7 +12,7 @@ public class EditMediaDialogHandlerTests
         => new(new Media { FilePath = "/music/song.mp4", Title = "Song" });
 
     [Fact]
-    public async Task HandleAsync_CancelledAfterRequestIsShown_CompletesAsCancelled()
+    public async Task HandleAsync_CanceledAfterRequestIsShown_CompletesAsCanceled()
     {
         var dialogService = Substitute.For<IDialogService>();
         var handler = new EditMediaDialogHandler(dialogService);

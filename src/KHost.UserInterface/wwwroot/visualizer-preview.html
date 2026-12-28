@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Visualization preview</title>
+    <link rel="stylesheet" href="css/app.css" />
+</head>
+<!-- Loaded only in a sandboxed frame by the Visualizations page: a preset's equations are code. -->
+<body class="kh-visualizer-preview">
+    <video id="visualizer-video" class="kh-visualizer-preview__layer kh-visualizer-preview__layer--video" muted loop playsinline preload="auto" hidden></video>
+    <canvas id="visualizer" class="kh-visualizer-preview__layer" hidden></canvas>
+    <canvas id="visualizer-eq" class="kh-visualizer-preview__layer" hidden></canvas>
+    <canvas id="lyrics" class="kh-visualizer-preview__layer" hidden></canvas>
+    <script src="js/visualizer/butterchurn.min.js"></script>
+    <script src="js/visualizer/visualizer-presets.js"></script>
+    <script src="js/visualizer/eq-visualizers.js"></script>
+    <script src="js/visualizer/visualizer.js"></script>
+    <script src="js/visualizer/lyrics-overlay.js"></script>
+    <script src="js/visualizer-preview.js"></script>
+</body>
+</html>

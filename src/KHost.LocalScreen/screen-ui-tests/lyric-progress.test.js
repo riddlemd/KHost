@@ -406,7 +406,7 @@ test('indexHtml_RowRoomForTheBars_MatchesTheBarsItDraws', () => {
     assert.equal(cssVh(/--kh-words-bars-gap: ([\d.]+)vh/), 4.2);
 
     // The room is the bar, its gap on the edge side and its gap on the words' side: the bare edge's
-    // and the words' own, or the marquee's tighter one where the marquee is the neighbour.
+    // and the words' own, or the marquee's tighter one where the marquee is the neighbor.
     assert.match(html, /\.kh-progress \{[^}]*--kh-progress-edge-gap: var\(--kh-progress-gap\);[^}]*--kh-progress-words-gap: var\(--kh-words-bars-gap\);/);
     assert.match(html, /\.kh-progress\[data-bars\] \{\s*height: calc\(max\(4px, var\(--kh-progress-bar-h\)\) \+ var\(--kh-progress-edge-gap\) \+ var\(--kh-progress-words-gap\)\);/);
     assert.match(html, /\.kh-progress\[data-beside-marquee="true"\] \{ --kh-progress-edge-gap: var\(--kh-progress-marquee-gap\); \}/);

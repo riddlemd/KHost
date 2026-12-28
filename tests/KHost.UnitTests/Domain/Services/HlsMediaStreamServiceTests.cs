@@ -174,7 +174,7 @@ public class HlsMediaStreamServiceTests : IDisposable
     public void BuildArguments_SeeksOnTheOutput_ForGraphicsWithNoAudioBesideThem()
     {
         // The stateful decode is what forces the slow seek, not the pairing. CompactDiscPlusGraphicsRenderer
-        // refuses this pairing before the encoder ever sees it, so this is defence in depth — but
+        // refuses this pairing before the encoder ever sees it, so this is defense in depth — but
         // the predicate has to be about the decode, or it is right only by coincidence.
         var arguments = HlsArguments.BuildArguments(
             new EncodeInputs("/songs/a.cdg", TimeSpan.FromSeconds(42), 0, 0, 2));
@@ -339,12 +339,12 @@ public class HlsMediaStreamServiceTests : IDisposable
     }
 
     [Fact]
-    public void BuildArguments_KeepsAmixFromNormalising()
+    public void BuildArguments_KeepsAmixFromNormalizing()
     {
         var arguments = HlsArguments.BuildArguments(
             new EncodeInputs("/songs/a.mp4", TimeSpan.Zero, 0, 0, 2) { Mix = ThreeTrackMix(100, 100) });
 
-        // Left to normalise, amix divides by the input count and drops the whole mix several dB.
+        // Left to normalize, amix divides by the input count and drops the whole mix several dB.
         Assert.Contains("amix=inputs=3:normalize=0", arguments);
     }
 

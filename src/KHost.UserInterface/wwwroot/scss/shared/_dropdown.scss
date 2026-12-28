@@ -10,7 +10,7 @@
         display: flex;
         align-items: center;
         gap: 0.75em;
-        // Or the label cannot shrink and the trigger pushes its neighbours off the header instead.
+        // Or the label cannot shrink and the trigger pushes its neighbors off the header instead.
         min-width: 0;
         height: var(--kh-control-height);
         padding: 0 0.75rem;
@@ -107,7 +107,7 @@
             font-weight: 600;
         }
 
-        // Weight carries this, not the rail's color: the greyscale themes have an accent barely
+        // Weight carries this, not the rail's color: the grayscale themes have an accent barely
         // distinguishable from the text, and "you are here" has to survive them too.
         &--current {
             border-left-color: var(--kh-primary-bright);

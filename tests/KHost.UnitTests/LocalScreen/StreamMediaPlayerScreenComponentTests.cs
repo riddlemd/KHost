@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace KHost.UnitTests.LocalScreen;
 
 /// <summary>The page reads the layout, each component's content and the screen state by name, so a
-/// misspelt field or key places nothing and says nothing.</summary>
+/// misspelled field or key places nothing and says nothing.</summary>
 public class StreamMediaPlayerScreenComponentTests
 {
     private readonly StreamMediaPlayer _player = new(NullLogger<StreamMediaPlayer>.Instance);
@@ -171,11 +171,11 @@ public class StreamMediaPlayerScreenComponentTests
     [Fact]
     public void SetScreenComponent_EachBadge_CarriesItsFieldsByThePagesNames()
     {
-        var card = ContentOf(ScreenItem.BreakMusicCard, new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbour Lights" });
-        Assert.Equal(("Slow Signal", "Harbour Lights"), (card.GetProperty("title").GetString(), card.GetProperty("artist").GetString()));
+        var card = ContentOf(ScreenItem.BreakMusicCard, new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbor Lights" });
+        Assert.Equal(("Slow Signal", "Harbor Lights"), (card.GetProperty("title").GetString(), card.GetProperty("artist").GetString()));
 
-        var song = ContentOf(ScreenItem.SongTitle, new SongTitleContent { Title = "Neon Harbour", Artist = null });
-        Assert.Equal("Neon Harbour", song.GetProperty("title").GetString());
+        var song = ContentOf(ScreenItem.SongTitle, new SongTitleContent { Title = "Neon Harbor", Artist = null });
+        Assert.Equal("Neon Harbor", song.GetProperty("title").GetString());
         Assert.Equal(JsonValueKind.Null, song.GetProperty("artist").ValueKind);
 
         var singer = ContentOf(ScreenItem.SingerName, new SingerNameContent { Name = "Jess" });

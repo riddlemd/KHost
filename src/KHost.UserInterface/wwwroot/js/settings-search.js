@@ -53,7 +53,7 @@
         },
     };
 
-    const NAMES = '.kh-form-label, .kh-form-check-label, .kh-app-settings__labelled, .kh-venue-settings-group__title';
+    const NAMES = '.kh-form-label, .kh-form-check-label, .kh-app-settings__labeled, .kh-venue-settings-group__title';
     const NOTES = '.kh-note';
     // Never read as a setting's name: its description, "takes effect…", a host's tag or count, choices.
     const SKIP = '.kh-note, .kh-app-settings__apply, .kh-host-tag, .kh-venue-settings__host-count, select, option, script, style';

@@ -173,7 +173,7 @@ public class PluginCatalogExtensionsTests
     [Fact]
     public void Serializing_ARelease_DoesNotWriteTheDerivedInstallableFlag()
     {
-        // The sync tool writes the catalog back out, so anything derived that serialises ends up
+        // The sync tool writes the catalog back out, so anything derived that serializes ends up
         // published as though a publisher had set it.
         var json = System.Text.Json.JsonSerializer.Serialize(Release("1.0.0"), System.Text.Json.JsonSerializerOptions.Web);
 

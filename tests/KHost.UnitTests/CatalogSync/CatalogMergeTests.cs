@@ -244,7 +244,7 @@ public class CatalogMergeTests
         => System.Text.Json.JsonSerializer.Serialize(catalog, System.Text.Json.JsonSerializerOptions.Web);
 
     [Fact]
-    public void Apply_NewEntry_CopiesTheHomepageAndLicence()
+    public void Apply_NewEntry_CopiesTheHomepageAndLicense()
     {
         var catalog = new PluginCatalog { SchemaVersion = 1 };
 
@@ -255,7 +255,7 @@ public class CatalogMergeTests
     }
 
     [Fact]
-    public void Apply_KeepsALicenceSomeoneAlreadyWrote()
+    public void Apply_KeepsALicenseSomeoneAlreadyWrote()
     {
         var catalog = new PluginCatalog { SchemaVersion = 1 };
         CatalogMerge.Apply(catalog, Facts("1.0.0"));

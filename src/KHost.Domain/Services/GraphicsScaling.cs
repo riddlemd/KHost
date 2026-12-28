@@ -40,8 +40,8 @@ public static class GraphicsScaling
     public static (int Width, int Height) FrameOfHeight(int height) => (height * 16 / 9, height);
 
     /// <summary>The largest whole-pixel multiple of the native picture that fits the frame.</summary>
-    /// <remarks>Whole pixels only: a fractional nearest-neighbour scale draws some blocks a pixel
-    /// wider than their neighbours, which reads as wobbling text.</remarks>
+    /// <remarks>Whole pixels only: a fractional nearest-neighbor scale draws some blocks a pixel
+    /// wider than their neighbors, which reads as wobbling text.</remarks>
     internal static int WholeScaleFor(int width, int height)
         => Math.Max(1, Math.Min(width / SourceWidth, height / SourceHeight));
 }

@@ -73,7 +73,7 @@ public class AppSettingsPageUpdatesTests : BunitContext
     }
 
     /// <summary>The button itself says what it is doing once pressed, not only a line further down the
-    /// panel: greyed out alone reads as broken.</summary>
+    /// panel: grayed out alone reads as broken.</summary>
     [Fact]
     public void Pressed_WhileItAsks_TheButtonSaysChecking()
     {
@@ -89,7 +89,7 @@ public class AppSettingsPageUpdatesTests : BunitContext
             Assert.Equal("Checking…", button.TextContent.Trim());
             Assert.NotNull(button.QuerySelector(".kh-loader--spinner"));
             Assert.True(button.HasAttribute("disabled"));
-            // Busy, so it draws at full strength rather than greyed out.
+            // Busy, so it draws at full strength rather than grayed out.
             Assert.Equal("true", button.GetAttribute("aria-busy"));
         });
 

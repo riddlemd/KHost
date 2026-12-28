@@ -144,7 +144,7 @@ public class HlsMediaStreamServiceEncodeTests : IDisposable
     }
 
     [RequiresFfmpegFact]
-    public async Task OpenAsync_CancelledWhileWaitingForThePlaylist_TearsDownTheOrphanedProcess()
+    public async Task OpenAsync_CanceledWhileWaitingForThePlaylist_TearsDownTheOrphanedProcess()
     {
         var source = await CreateSampleAsync(seconds: 4);
         using var cts = new CancellationTokenSource();
@@ -156,8 +156,8 @@ public class HlsMediaStreamServiceEncodeTests : IDisposable
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => _service.OpenAsync(source, cancellationToken: cts.Token));
 
-        // A cancelled caller must not leave ffmpeg running to app exit, nor its scratch directory
-        // sitting until CloseAllAsync: this session is torn down the moment the wait is cancelled.
+        // A canceled caller must not leave ffmpeg running to app exit, nor its scratch directory
+        // sitting until CloseAllAsync: this session is torn down the moment the wait is canceled.
         for (var i = 0; i < 100 && Directory.GetDirectories(_workingDirectory).Length > 0; i++)
             await Task.Delay(50);
 
@@ -236,7 +236,7 @@ public class HlsMediaStreamServiceEncodeTests : IDisposable
     }
 
     [RequiresFfmpegFact]
-    public async Task OpenAsync_PairsANonMp3NeighbourAsTheCompanion()
+    public async Task OpenAsync_PairsANonMp3NeighborAsTheCompanion()
     {
         var cdg = await CreateCdgPairAsync(seconds: 4);
         var mp3 = Path.ChangeExtension(cdg, ".mp3");

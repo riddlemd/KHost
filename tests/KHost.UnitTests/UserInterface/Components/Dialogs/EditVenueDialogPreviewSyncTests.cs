@@ -30,8 +30,8 @@ public class EditVenueDialogPreviewSyncTests : BunitContext
         mediaPools.ListsPools();
         var breakMusic = Substitute.For<IBreakMusicService>();
         breakMusic.Providers.Returns(new List<IBreakMusicProvider>());
-        var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ListsPlaylists();
+        var visualizations = Substitute.For<IVisualisationPlaylistService>();
+        visualizations.ListsPlaylists();
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
         var uploader = Substitute.For<IMediaUploader>();
@@ -42,7 +42,7 @@ public class EditVenueDialogPreviewSyncTests : BunitContext
         Services.AddSingleton(Substitute.For<IQrCodePngExporter>());
         Services.AddSingleton(uploader);
         Services.AddSingleton(mediaPools);
-        Services.AddSingleton(visualisations);
+        Services.AddSingleton(visualizations);
         Services.AddSingleton(plugins);
     }
 

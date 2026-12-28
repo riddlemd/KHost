@@ -6,7 +6,7 @@ namespace KHost.Common.Display;
 /// display's own.</summary>
 /// <remarks>A venue's own setting wins; one left unset takes the theme color it falls back to; a
 /// color with neither is null. <see cref="VisualisationPalette"/> is main, light and dark, for a
-/// visualisation that respects the venue's theme.</remarks>
+/// visualization that respects the venue's theme.</remarks>
 public sealed record ScreenColorSet
 {
     /// <inheritdoc cref="Venue.VenueSettings.ScreenBackgroundColor"/>

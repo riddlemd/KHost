@@ -53,7 +53,7 @@ public class WizardStepBackgroundsTests : BunitContext
     {
         Render<WizardStepBackgrounds>();
 
-        var shown = JSInterop.Invocations["khVisualiserPreview.show"]
+        var shown = JSInterop.Invocations["khVisualizerPreview.show"]
             .Select(call => call.Arguments[1]!.GetType().GetProperty("builtIn")!.GetValue(call.Arguments[1]))
             .ToList();
         Assert.Equal(["ambient-bokeh", "ambient-nebula"], shown);

@@ -8,7 +8,7 @@ namespace KHost.Domain.Services.BurnIn;
 /// words and their chase, count-ins and lead-ins, onto a transparent frame an encode lays over the
 /// picture.</summary>
 /// <remarks>The same rules the local screen draws by (<c>screen-ui/lyrics-overlay.js</c>), so a song
-/// reads alike whichever display it reaches: the page fitted and centred in the frame, colors the
+/// reads alike whichever display it reaches: the page fitted and centered in the frame, colors the
 /// timing leaves unset taken from the same theme, the wipe linear with no easing, a count-in that
 /// eases over one step and clears as the next page arrives, a line sized to its box's height, shrunk
 /// only to fit its width and then placed across it by its <see cref="LyricLine.Alignment"/>, a
@@ -111,7 +111,7 @@ public sealed class TimedLyricsPainter
 
     /// <summary>Straight alpha, because the frames are laid over a picture and ffmpeg reads
     /// <c>rgba</c> as straight.</summary>
-    /// <remarks>Premultiplied, a half-covered white glyph edge would arrive as grey at half alpha and
+    /// <remarks>Premultiplied, a half-covered white glyph edge would arrive as gray at half alpha and
     /// composite at a quarter of its brightness: a dirty rim round every word.</remarks>
     internal static SKAlphaType FrameAlphaType => SKAlphaType.Unpremul;
 
@@ -327,7 +327,7 @@ public sealed class TimedLyricsPainter
 
                 foreach (var (start, end, syllable) in ranges)
                 {
-                    // A lead-in's dot count centres on the syllable's own ink, a leading space excluded —
+                    // A lead-in's dot count centers on the syllable's own ink, a leading space excluded —
                     // the space is a real glyph with an advance, and including it would pull the count
                     // toward the word before.
                     var inkStart = start + syllable.Text.Length - syllable.Text.TrimStart().Length;
@@ -379,7 +379,7 @@ public sealed class TimedLyricsPainter
         // Under the words: a line-start block overlaps the first letter, and the words must win.
         PaintLeadIn(canvas, page, line, t);
 
-        // Every outline before any fill, so one syllable's edge never lands across its neighbour.
+        // Every outline before any fill, so one syllable's edge never lands across its neighbor.
         worker.Outline.StrokeWidth = Math.Max(2, line.FontSize * 0.09f);
         foreach (var syllable in line.Syllables) canvas.DrawText(syllable.Blob, 0, 0, worker.Outline);
 
@@ -497,7 +497,7 @@ public sealed class TimedLyricsPainter
     /// <param name="Left">The glyph advance box's left edge, a leading space included — what the wipe
     /// clips against.</param>
     /// <param name="InkLeft">The same edge with a leading space excluded — where a lead-in's dot count
-    /// centres, so the count sits over the word and not the gap before it.</param>
+    /// centers, so the count sits over the word and not the gap before it.</param>
     internal sealed record SyllableLayout(
         LyricSyllable Syllable, SKTextBlob Blob, float Left, float Right, float InkLeft, float InkRight);
 

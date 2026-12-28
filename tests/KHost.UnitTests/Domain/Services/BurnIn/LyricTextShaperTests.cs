@@ -58,7 +58,7 @@ public sealed class LyricTextShaperTests : IDisposable
     /// <summary>The same letter takes a different form at each end of a word; unjoined, all three are
     /// one glyph. Some faces draw the initial and medial forms alike, so only the ends are compared.</summary>
     [Fact]
-    public void Shape_ArabicWord_JoinsEachLetterToItsNeighbours()
+    public void Shape_ArabicWord_JoinsEachLetterToItsNeighbors()
     {
         var shaped = Shape("ببب", rightToLeft: true);
 

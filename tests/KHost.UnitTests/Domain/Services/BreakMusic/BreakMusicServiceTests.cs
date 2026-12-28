@@ -413,7 +413,7 @@ public class BreakMusicServiceTests : IDisposable
 
     // The console must still come up when the other app will not answer.
     [Fact]
-    public async Task InitializeAsync_ProviderThrowsOnTheLook_StillInitialises()
+    public async Task InitializeAsync_ProviderThrowsOnTheLook_StillInitializes()
     {
         _provider.ReadPlaybackAsync(Arg.Any<CancellationToken>())
             .Returns<BreakMusicPlayback?>(_ => throw new InvalidOperationException("no"));

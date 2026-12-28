@@ -90,13 +90,13 @@ internal sealed class ConsoleCloseGuard
         try
         {
             var choice = await _askNatively();
-            if (choice == CloseChoice.None) Cancelled();
+            if (choice == CloseChoice.None) Canceled();
             else Answer(choice, closeWindow);
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Could not ask whether to close KHost");
-            Cancelled();
+            Canceled();
         }
     }
 
@@ -110,13 +110,13 @@ internal sealed class ConsoleCloseGuard
                 songs,
                 onCloseKHost: () => { Answer(CloseChoice.Close, closeWindow); return Task.CompletedTask; },
                 onRestart: () => { Answer(CloseChoice.Restart, closeWindow); return Task.CompletedTask; },
-                onCancel: Cancelled);
+                onCancel: Canceled);
         }
         catch (Exception ex)
         {
             // A question that cannot be put must not trap the window: the next close asks again.
             _logger.LogWarning(ex, "Could not ask whether to close KHost");
-            Cancelled();
+            Canceled();
         }
     }
 
@@ -142,9 +142,9 @@ internal sealed class ConsoleCloseGuard
         closeWindow();
     }
 
-    private void Cancelled()
+    private void Canceled()
     {
-        _logger.LogInformation("KHost stays open: the host cancelled the close");
+        _logger.LogInformation("KHost stays open: the host canceled the close");
         Interlocked.Exchange(ref _askingNatively, 0);
         Interlocked.Exchange(ref _asking, 0);
     }

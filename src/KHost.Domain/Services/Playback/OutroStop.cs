@@ -32,11 +32,11 @@ public static class OutroStop
     /// turn back on. Unset is stored for off and for the default, so an untouched venue stays empty.</summary>
     public static void Set(Venue.VenueSettings settings, int seconds)
     {
-        var honoured = Math.Clamp(seconds, 0, MaxSeconds);
-        settings.OutroStopSeconds = honoured == 0 ? null : honoured;
+        var honored = Math.Clamp(seconds, 0, MaxSeconds);
+        settings.OutroStopSeconds = honored == 0 ? null : honored;
 
-        if (honoured > 0)
-            settings.OutroStopLastSeconds = honoured == DefaultLastSeconds ? null : honoured;
+        if (honored > 0)
+            settings.OutroStopLastSeconds = honored == DefaultLastSeconds ? null : honored;
     }
 
     /// <summary>The dashboard toggle: on brings back the last seconds used, off keeps them for next time.</summary>

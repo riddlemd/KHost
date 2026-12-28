@@ -34,10 +34,10 @@ public class EditVenueDialogLyricProgressTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(_mediaPools);
 
-        // The dialog reads the visualisation playlists as it opens; none is all these need.
-        var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ListsPlaylists();
-        Services.AddSingleton(visualisations);
+        // The dialog reads the visualization playlists as it opens; none is all these need.
+        var visualizations = Substitute.For<IVisualisationPlaylistService>();
+        visualizations.ListsPlaylists();
+        Services.AddSingleton(visualizations);
 
         // The dialog lists QR sources from the manifests; none here, but it has to resolve.
         var plugins = Substitute.For<IPluginRegistry>();

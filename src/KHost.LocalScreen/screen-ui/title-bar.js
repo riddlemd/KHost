@@ -3,7 +3,7 @@
 // than CSS app-region, which would leave a double-click on the picture and a drag threshold to the OS.
 
 /// Pointer travel before a press on the strip becomes a drag. Without it, the first press of a
-/// double-click on a maximised window would restore it before the second press arrives.
+/// double-click on a maximized window would restore it before the second press arrives.
 const TITLE_BAR_DRAG_THRESHOLD = 3;
 
 /// How long the pointer rests before the buttons fade off the picture.
@@ -12,7 +12,7 @@ const TITLE_BAR_IDLE_MS = 3000;
 function createTitleBar({ doc, send, requestFrame, setTimer = setTimeout, clearTimer = clearTimeout }) {
     const root = doc.documentElement;
     const bar = doc.getElementById('titlebar');
-    const maximiseButton = bar.querySelector('[data-window-action="maximise"]');
+    const maximizeButton = bar.querySelector('[data-window-action="maximize"]');
 
     let fullScreen = false;
     let gesture = null;
@@ -36,7 +36,7 @@ function createTitleBar({ doc, send, requestFrame, setTimer = setTimeout, clearT
     // Stopped here so the page's own double-click, which toggles full screen, never sees it.
     bar.addEventListener('dblclick', (e) => {
         e.stopPropagation();
-        if (!e.target.closest('button')) send({ type: 'window-maximise' });
+        if (!e.target.closest('button')) send({ type: 'window-maximize' });
     });
 
     bar.addEventListener('pointerdown', (e) => {
@@ -153,11 +153,11 @@ function createTitleBar({ doc, send, requestFrame, setTimer = setTimeout, clearT
             fullScreen = message.fullScreen === true;
 
             root.dataset.fullscreen = String(fullScreen);
-            root.dataset.maximised = String(message.maximised === true);
+            root.dataset.maximized = String(message.maximized === true);
 
-            const label = message.maximised === true ? 'Restore' : 'Maximise';
-            maximiseButton.title = label;
-            maximiseButton.setAttribute('aria-label', label);
+            const label = message.maximized === true ? 'Restore' : 'Maximize';
+            maximizeButton.title = label;
+            maximizeButton.setAttribute('aria-label', label);
 
             if (fullScreen && gesture) finish();
         },

@@ -2,7 +2,7 @@ using KHost.Domain.Services.Displays.LocalScreen;
 
 namespace KHost.UserInterface.Endpoints;
 
-/// <summary>The playing song's levels for the local screen's visualiser.</summary>
+/// <summary>The playing song's levels for the local screen's visualizer.</summary>
 /// <remarks>Plain HTTP, no auth, like the stream it sits beside: the token is unguessable and lives
 /// only as long as the song. A request made before the read finishes waits for it, so the screen
 /// fetches once rather than polling.</remarks>

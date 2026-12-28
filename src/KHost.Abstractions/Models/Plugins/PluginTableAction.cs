@@ -3,7 +3,7 @@ namespace KHost.Abstractions.Models.Plugins;
 /// <summary>A button in a plugin's table: on one row, or above the table for the whole thing.</summary>
 /// <remarks><see cref="PerformAsync"/> is a delegate rather than a key the host dispatches back,
 /// the same shape as <see cref="MediaProviderAction"/>: the plugin closes over whatever the action
-/// needs, so the host carries no map from strings to behaviour.</remarks>
+/// needs, so the host carries no map from strings to behavior.</remarks>
 public sealed record PluginTableAction
 {
     /// <summary>The button's label.</summary>

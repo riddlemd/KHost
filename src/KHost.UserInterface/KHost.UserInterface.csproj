@@ -101,9 +101,9 @@
   <ItemGroup>
     <!-- What package.json's copy:vendors copies, so the copy runs (and node starts) only when one of
          them changed or a copy is missing. -->
-    <_VisualiserScriptName Include="butterchurn.min.js;visualiser-presets.js;eq-visualisers.js;visualiser.js;lyrics-overlay.js;VISUALISER-NOTICE.md" />
-    <_VendorScriptSource Include="package.json;node_modules\sortablejs\Sortable.min.js;@(_VisualiserScriptName->'..\KHost.LocalScreen\screen-ui\%(Identity)')" />
-    <_VendorScriptCopy Include="wwwroot\js\Sortable.min.js;@(_VisualiserScriptName->'wwwroot\js\visualiser\%(Identity)')" />
+    <_VisualizerScriptName Include="butterchurn.min.js;visualizer-presets.js;eq-visualizers.js;visualizer.js;lyrics-overlay.js;VISUALIZER-NOTICE.md" />
+    <_VendorScriptSource Include="package.json;node_modules\sortablejs\Sortable.min.js;@(_VisualizerScriptName->'..\KHost.LocalScreen\screen-ui\%(Identity)')" />
+    <_VendorScriptCopy Include="wwwroot\js\Sortable.min.js;@(_VisualizerScriptName->'wwwroot\js\visualizer\%(Identity)')" />
   </ItemGroup>
 
   <Target Name="CopyVendorScripts" BeforeTargets="BeforeBuild" Inputs="@(_VendorScriptSource)" Outputs="@(_VendorScriptCopy)">

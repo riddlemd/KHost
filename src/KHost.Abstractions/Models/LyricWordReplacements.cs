@@ -19,7 +19,7 @@ public sealed class LyricWordReplacements
 /// <summary>One word to replace in the lyrics, and what goes in its place.</summary>
 public sealed class LyricWordReplacement
 {
-    /// <summary>The word to find: one word, matched whole, whatever its case or accents, spelt with
+    /// <summary>The word to find: one word, matched whole, whatever its case or accents, spelled with
     /// stretched letters or look-alike characters (<c>daaamn</c>, <c>d4mn</c>), and as a plural or
     /// possessive. A leading or trailing <c>*</c> also takes any start or ending (<c>damn*</c> finds
     /// <c>damned</c>).</summary>

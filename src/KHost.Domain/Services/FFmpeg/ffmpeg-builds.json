@@ -6,7 +6,7 @@
       "rid": "win-x64",
       "version": "9.0.2",
       "publisher": "gyan.dev (GyanD/codexffmpeg on GitHub)",
-      "licence": "GPL-3.0-or-later",
+      "license": "GPL-3.0-or-later",
       "notes": "Release essentials build. The GitHub release asset's own sha256 digest agrees with the one pinned here.",
       "downloads": [
         {
@@ -24,7 +24,7 @@
       "rid": "macos-arm64",
       "version": "9.1",
       "publisher": "Martin Riedl (ffmpeg.martin-riedl.de)",
-      "licence": "GPL-3.0-or-later",
+      "license": "GPL-3.0-or-later",
       "notes": "Native Apple silicon release build, signed with Martin Riedl's Developer ID (team KU3N25YGLU); links nothing outside the base system. Each release keeps its own versioned folder, which stays up after newer releases (OSXExperts deleted its 9.0 files when 9.1 shipped). The sha256 values match the .sha256 files the site publishes beside each zip.",
       "downloads": [
         {
@@ -45,7 +45,7 @@
       "rid": "macos-x64",
       "version": "9.0.2",
       "publisher": "evermeet.cx (Helmut K. C. Tessarek)",
-      "licence": "GPL-3.0-or-later",
+      "license": "GPL-3.0-or-later",
       "notes": "Intel build, not code-signed.",
       "downloads": [
         {

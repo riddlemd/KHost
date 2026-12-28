@@ -1,6 +1,6 @@
 'use strict';
 
-// A page for the screen chrome (screen-chrome.js): its three elements, a stand-in visualiser and the
+// A page for the screen chrome (screen-chrome.js): its three elements, a stand-in visualizer and the
 // real chrome built over them. Shared by the chrome's test files.
 
 const { loadScreen, plain } = require('./load-screen.js');
@@ -70,7 +70,7 @@ function find(root, match) {
     return null;
 }
 
-function chromePage({ stillSrc = null, visualiser = {}, elementAudioSource = () => null } = {}) {
+function chromePage({ stillSrc = null, visualizer = {}, elementAudioSource = () => null } = {}) {
     const screen = loadScreen();
     const nextSinger = fakeElement();
     nextSinger.hidden = true;
@@ -95,29 +95,29 @@ function chromePage({ stillSrc = null, visualiser = {}, elementAudioSource = () 
     const shown = [];
     const calls = [];
     const cards = [];
-    // Getters kept, so a test can hand in a visualiser whose state moves.
-    const fakeVisualiser = Object.defineProperties({
+    // Getters kept, so a test can hand in a visualizer whose state moves.
+    const fakeVisualizer = Object.defineProperties({
         active: false,
         setLook() {},
         freeze() {},
         setAudio() {},
-        show(look) { shown.push(plain(look)); return Promise.resolve(visualiser.showResult ?? true); },
+        show(look) { shown.push(plain(look)); return Promise.resolve(visualizer.showResult ?? true); },
         hide() { calls.push('hide'); },
-    }, Object.getOwnPropertyDescriptors(visualiser));
+    }, Object.getOwnPropertyDescriptors(visualizer));
     const background = fakeElement('audio');
 
     const chrome = screen.createScreenChrome({
         doc,
         overlay: { setColors: (c) => colors.push(plain(c)) },
-        visualiser: fakeVisualiser,
+        visualizer: fakeVisualizer,
         background,
-        loadVisualiserLevels: () => {},
+        loadVisualizerLevels: () => {},
         elementAudioSource,
         releaseElementTap: () => {},
         onNextSingerCard: (up) => cards.push(up),
     });
 
-    return { chrome, elements, root, colors, shown, calls, cards, background, visualiser: fakeVisualiser };
+    return { chrome, elements, root, colors, shown, calls, cards, background, visualizer: fakeVisualizer };
 }
 
 module.exports = { fakeElement, chromePage };

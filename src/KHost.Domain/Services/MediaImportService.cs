@@ -127,7 +127,7 @@ public class MediaImportService : BaseService, IMediaImportService
 
         lock (_startLock)
         {
-            // Not while the last run is still cancelling either: its ending would set Idle under
+            // Not while the last run is still canceling either: its ending would set Idle under
             // this one's feet.
             if (State != ImportState.Idle)
                 return Task.CompletedTask;

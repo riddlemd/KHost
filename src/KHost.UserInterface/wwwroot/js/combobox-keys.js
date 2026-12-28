@@ -16,7 +16,7 @@ export function init(element) {
         if (claimed) e.preventDefault();
     };
 
-    // On the element, so it runs before Blazor's delegated listener; cancelling the default
+    // On the element, so it runs before Blazor's delegated listener; canceling the default
     // action still leaves Blazor's own handler to see the key.
     element.addEventListener('keydown', onKeyDown);
 

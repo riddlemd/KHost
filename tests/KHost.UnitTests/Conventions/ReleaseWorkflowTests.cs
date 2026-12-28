@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using KHost.UnitTests.Domain.Services.Visualisations;
+using KHost.UnitTests.Domain.Services.Visualizations;
 
 namespace KHost.UnitTests.Conventions;
 
@@ -12,7 +12,7 @@ public partial class ReleaseWorkflowTests
     [Fact]
     public void ANativeCommandsOutputReadIntoAVariable_IsCheckedOnTheNextLine()
     {
-        var lines = File.ReadAllLines(Path.Combine(VisualiserPresetServiceTests.RepositoryRoot(),
+        var lines = File.ReadAllLines(Path.Combine(VisualizerPresetServiceTests.RepositoryRoot(),
             ".github", "workflows", "release.yml"));
 
         var missed = lines

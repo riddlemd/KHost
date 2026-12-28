@@ -33,7 +33,7 @@ public sealed class FileScreenKeyStore : IScreenKeyStore
 
         var path = PathFor(screenId);
 
-        // Owner-only where the platform honours it: a key another local user can read is a key.
+        // Owner-only where the platform honors it: a key another local user can read is a key.
         // Created that way rather than tightened after the write (a chmod afterwards leaves a moment
         // where the umask decides who can read it), beside the target and moved over it, so a
         // relaunch replacing an older key file gets the new mode too.

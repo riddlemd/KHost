@@ -2,7 +2,7 @@ using KHost.Abstractions.Models;
 
 namespace KHost.Abstractions.Services;
 
-/// <summary>The visualiser presets a host can put in a playlist: the host's own drawings, the presets
+/// <summary>The visualizer presets a host can put in a playlist: the host's own drawings, the presets
 /// it ships, and those it imported for itself.</summary>
 /// <remarks>Host-owned; a plugin has nothing to implement. An imported preset is a butterchurn
 /// preset file, and runs as code on whatever draws it, so importing one is trusting it. Every import

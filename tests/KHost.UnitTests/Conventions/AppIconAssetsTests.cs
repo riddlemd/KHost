@@ -122,7 +122,7 @@ public class AppIconAssetsTests
         var link = Path.Combine(KHost.LocalScreen.AppIcon.DirectoryName, runtimeName);
 
         var source = XDocument.Load(project).Descendants("None")
-            .Where(e => NormalisePath((string?)e.Attribute("Link")) == link)
+            .Where(e => NormalizePath((string?)e.Attribute("Link")) == link)
             .Select(e => ResolveFromProject(project, (string)e.Attribute("Include")!))
             .SingleOrDefault();
 
@@ -139,9 +139,9 @@ public class AppIconAssetsTests
     }
 
     private static string ResolveFromProject(string project, string relative)
-        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project)!, NormalisePath(relative)!));
+        => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project)!, NormalizePath(relative)!));
 
-    private static string? NormalisePath(string? path) => path?.Replace('\\', Path.DirectorySeparatorChar);
+    private static string? NormalizePath(string? path) => path?.Replace('\\', Path.DirectorySeparatorChar);
 
     private static void AssertPngDecodes(byte[] png, int size)
     {

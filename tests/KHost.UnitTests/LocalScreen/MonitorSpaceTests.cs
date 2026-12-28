@@ -26,19 +26,19 @@ public class MonitorSpaceTests
     }
 
     [Fact]
-    public void MonitorUnder_CentreOffEveryMonitor_TakesTheOneItOverlapsMost()
+    public void MonitorUnder_CenterOffEveryMonitor_TakesTheOneItOverlapsMost()
     {
-        // Centre below both displays, but most of the window is on the external.
+        // Center below both displays, but most of the window is on the external.
         var monitor = MonitorSpace.MonitorUnder(new WindowBounds(1400, 700, 1000, 900), Monitors);
 
         Assert.Equal(1470, monitor.Area.Left);
     }
 
-    /// <summary>A centre on the seam between two side-by-side monitors is on the one to the right.</summary>
+    /// <summary>A center on the seam between two side-by-side monitors is on the one to the right.</summary>
     [Fact]
-    public void MonitorUnder_CentreOnTheSharedEdge_IsTheMonitorThatStartsThere()
+    public void MonitorUnder_CenterOnTheSharedEdge_IsTheMonitorThatStartsThere()
     {
-        // Centre x = 1270 + 400 / 2 = 1470, the external's left edge and the primary's right.
+        // Center x = 1270 + 400 / 2 = 1470, the external's left edge and the primary's right.
         var monitor = MonitorSpace.MonitorUnder(new WindowBounds(1270, 100, 400, 300), Monitors);
 
         Assert.Equal(1470, monitor.Area.Left);
@@ -54,14 +54,14 @@ public class MonitorSpaceTests
 
     /// <summary>The projector it was left on is unplugged.</summary>
     [Fact]
-    public void Fit_OffEveryMonitor_OpensAtTheDefaultSizeCentredOnThePrimary()
+    public void Fit_OffEveryMonitor_OpensAtTheDefaultSizeCenteredOnThePrimary()
     {
         var fitted = MonitorSpace.Fit(new WindowBounds(5000, 100, 1600, 900), Monitors, Fallback);
 
         Assert.Equal(new WindowBounds((1470 - 1280) / 2, 34 + ((922 - 720) / 2), 1280, 720), fitted);
     }
 
-    /// <summary>The maximised rect stored as a window by an older build is larger than the
+    /// <summary>The maximized rect stored as a window by an older build is larger than the
     /// laptop's work area once the external is gone.</summary>
     [Fact]
     public void Fit_LargerThanItsWorkArea_OpensAtTheDefaultSizeInsideIt()
@@ -98,7 +98,7 @@ public class MonitorSpaceTests
         => Assert.Equal(expected, MonitorSpace.LaunchesFullScreen(remembered, moved, monitors));
 
     [Fact]
-    public void OntoSecondary_OnThePrimary_CentresItOnTheOtherMonitorAtItsOwnSize()
+    public void OntoSecondary_OnThePrimary_CentersItOnTheOtherMonitorAtItsOwnSize()
     {
         var placed = MonitorSpace.OntoSecondary(new WindowBounds(80, 80, 1280, 720), Monitors);
 

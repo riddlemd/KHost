@@ -6,8 +6,8 @@ const { loadScreen, plain, stubElement } = require('./load-screen.js');
 
 function titleBarPage() {
     const screen = loadScreen();
-    const maximise = stubElement();
-    const bar = stubElement({ querySelector: () => maximise, querySelectorAll: () => [] });
+    const maximize = stubElement();
+    const bar = stubElement({ querySelector: () => maximize, querySelectorAll: () => [] });
     const doc = stubElement({
         documentElement: stubElement(),
         getElementById: (id) => (id === 'titlebar' ? bar : null),
@@ -27,14 +27,14 @@ function dblclickOn(target) {
     return { target: { closest: (selector) => (selector === 'button' ? target : null) }, stopPropagation() {} };
 }
 
-test('createTitleBar_DoubleClick_MaximisesFromTheStripButNotFromItsButtons', () => {
+test('createTitleBar_DoubleClick_MaximizesFromTheStripButNotFromItsButtons', () => {
     const { bar, sent } = titleBarPage();
 
     bar.dispatch('dblclick', dblclickOn({ tagName: 'BUTTON' }));
     assert.deepEqual(sent, [], 'a button is pressed, not the strip');
 
     bar.dispatch('dblclick', dblclickOn(null));
-    assert.deepEqual(sent, [{ type: 'window-maximise' }]);
+    assert.deepEqual(sent, [{ type: 'window-maximize' }]);
 });
 
 test('createTitleBar_DragStartAnywhere_IsDefaultPrevented', () => {

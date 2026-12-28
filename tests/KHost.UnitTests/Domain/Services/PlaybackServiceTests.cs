@@ -100,7 +100,7 @@ public class PlaybackServiceTests : IDisposable
                 Tempo = call.ArgAt<int>(3),
             });
 
-        // Zero fade keeps stop synchronous; the fading behaviour has its own tests below.
+        // Zero fade keeps stop synchronous; the fading behavior has its own tests below.
         _service = MakeService(TimeSpan.Zero);
     }
 
@@ -2771,7 +2771,7 @@ public class PlaybackServiceTests : IDisposable
         await WaitUntilAsync(() => Restores() == 1);
     }
 
-    /// <summary>A screen owns its mixer, so the fade it was asked for is still honoured.</summary>
+    /// <summary>A screen owns its mixer, so the fade it was asked for is still honored.</summary>
     [Fact]
     public async Task StopAsync_KeepsTheFade_WhenAScreenIsCarryingTheSong()
     {
@@ -4515,7 +4515,7 @@ public class PlaybackServiceTests : IDisposable
         await service.LoadAsync(performance, media);
         await service.PlayAsync();
 
-        // Seek stops and restarts the clock, so concurrent seeks race that swap: unsynchronised,
+        // Seek stops and restarts the clock, so concurrent seeks race that swap: unsynchronized,
         // one assigns a Timer the other has already replaced, orphaned and never disposed.
         await Task.WhenAll(Enumerable.Range(0, 64).Select(i =>
             Task.Run(() => service.SeekAsync(TimeSpan.FromSeconds(i % 5)))));
@@ -7851,7 +7851,7 @@ public class PlaybackServiceTests : IDisposable
     [Theory]
     [InlineData(true, "DJ P")]
     [InlineData(false, "Priya")]
-    public async Task LoadAsync_ANameQueuedWithTheSong_IsHonouredOnlyIfTheVenueAllowsIt(bool allowAliases, string expected)
+    public async Task LoadAsync_ANameQueuedWithTheSong_IsHonoredOnlyIfTheVenueAllowsIt(bool allowAliases, string expected)
     {
         var (performance, media) = CreatePerformance();
         performance.SungAs = "DJ P";
@@ -8385,7 +8385,7 @@ public class PlaybackServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task APlayCancellingAFadingStop_WaitsForAReopenInsteadOfOpeningASecondStream()
+    public async Task APlayCancelingAFadingStop_WaitsForAReopenInsteadOfOpeningASecondStream()
     {
         using var service = MakeService(TimeSpan.FromSeconds(5));
         var (performance, media) = CreatePerformance();

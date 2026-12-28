@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using KHost.Domain.Services.Displays.LocalScreen;
-using KHost.Domain.Services.Visualisations;
+using KHost.Domain.Services.Visualizations;
 using KHost.UserInterface.Endpoints;
 using KHost.UserInterface.Startup;
 using Microsoft.AspNetCore.Builder;
@@ -17,7 +17,7 @@ public sealed class NativeShellRequestsTests
     [Theory]
     [InlineData("/media/image/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")]
     [InlineData("/media/session/song.m3u8")]
-    [InlineData(VisualiserPresetService.RoutePrefix + "classic")]
+    [InlineData(VisualizerPresetService.RoutePrefix + "classic")]
     [InlineData(FfmpegSongLevelsService.RoutePrefix + "token")]
     [InlineData(VideoBackdropService.RoutePrefix + "token")]
     [InlineData("/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/icon.png")]

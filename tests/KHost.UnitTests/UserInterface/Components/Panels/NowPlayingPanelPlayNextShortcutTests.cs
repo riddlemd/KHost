@@ -89,7 +89,7 @@ public class NowPlayingPanelPlayNextShortcutTests : BunitContext
         });
     }
 
-    /// <summary>The button goes grey the moment it is pressed and stays so until the start is done:
+    /// <summary>The button goes gray the moment it is pressed and stays so until the start is done:
     /// the bed fading out takes a second or two, and a button that still looks live then invites the
     /// second press that used to leave the screen silent.</summary>
     [Fact]

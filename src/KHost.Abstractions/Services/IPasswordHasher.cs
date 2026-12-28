@@ -14,6 +14,6 @@ public interface IPasswordHasher
     /// <summary>Whether <paramref name="password"/> matches a hash from <see cref="HashAsync"/>.
     /// </summary>
     /// <returns>False, never an exception, for a mismatch or a hash this hasher does not
-    /// recognise.</returns>
+    /// recognize.</returns>
     Task<bool> VerifyAsync(string password, string storedHash);
 }

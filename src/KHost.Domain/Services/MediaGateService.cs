@@ -43,7 +43,7 @@ public sealed class MediaGateService(
     {
         // Asked by name first, because that answer is free and the tag is not: reading a tag
         // opens the file, and for a provider's own container that means the plugin parsing the
-        // whole thing to hand back a marker it hardcodes. A gate that recognises the path already
+        // whole thing to hand back a marker it hardcodes. A gate that recognizes the path already
         // knows the file is its own, so there is nothing a tag could add.
         foreach (var gate in _gates.Values)
         {
@@ -51,7 +51,7 @@ public sealed class MediaGateService(
                 return await gate.CanAsync(action, media, cancellationToken);
         }
 
-        // Nothing recognised the name, so ask what the file says it belongs to. This is what
+        // Nothing recognized the name, so ask what the file says it belongs to. This is what
         // catches a gated render sitting under a name its owner does not claim.
         var key = await tags.ReadTagAsync(media.FilePath, IMediaPlaybackGate.MetadataTag, cancellationToken);
 

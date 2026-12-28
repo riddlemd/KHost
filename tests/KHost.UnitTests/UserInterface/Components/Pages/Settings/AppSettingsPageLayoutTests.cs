@@ -169,8 +169,8 @@ public class AppSettingsPageLayoutTests : BunitContext
     /// <summary>The same, for a moved row the page drew with no id of its own.</summary>
     [Theory]
     [InlineData("Song controls")]
-    public void MovedToTheVenue_HasNoRowLabelledHere(string label)
-        => Assert.DoesNotContain(label, Render<AppSettingsPage>().FindAll(".kh-app-settings__labelled, .kh-app-settings__row > .kh-form-check-label")
+    public void MovedToTheVenue_HasNoRowLabeledHere(string label)
+        => Assert.DoesNotContain(label, Render<AppSettingsPage>().FindAll(".kh-app-settings__labeled, .kh-app-settings__row > .kh-form-check-label")
             .Select(row => row.ChildNodes.First(node => node.TextContent.Trim().Length > 0).TextContent.Trim()));
 
     /// <summary>The label names the setting; what blank means is the note's job.</summary>
@@ -180,7 +180,7 @@ public class AppSettingsPageLayoutTests : BunitContext
         var page = Render<AppSettingsPage>();
         var row = page.Find("input#media-directory").Closest(".kh-app-settings__row")!;
 
-        Assert.DoesNotContain("blank", row.QuerySelector(".kh-app-settings__labelled")!.TextContent);
+        Assert.DoesNotContain("blank", row.QuerySelector(".kh-app-settings__labeled")!.TextContent);
         Assert.Contains("/karaoke", row.NextElementSibling!.QuerySelector(".kh-note")!.TextContent);
     }
 

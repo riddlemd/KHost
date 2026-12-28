@@ -4,22 +4,24 @@ using Microsoft.Extensions.Logging;
 namespace KHost.LocalScreen;
 
 /// <summary>Where a screen's window was last left, so it comes back there.</summary>
-/// <remarks>The rect is always the windowed one. Maximised and full screen are flags over it, not
-/// the monitor's own bounds: a screen may come back on a different monitor, and un-maximising has
-/// to return to a window rather than to a copy of the last monitor it filled.</remarks>
-internal sealed record WindowPlacement(int Left, int Top, int Width, int Height, bool FullScreen, bool Maximised = false)
+/// <remarks>The rect is always the windowed one. Maximized and full screen are flags over it, not
+/// the monitor's own bounds: a screen may come back on a different monitor, and un-maximizing has
+/// to return to a window rather than to a copy of the last monitor it filled. The maximized flag is
+/// stored under its older key, <c>Maximised</c>, so files written before the rename still read.</remarks>
+internal sealed record WindowPlacement(int Left, int Top, int Width, int Height, bool FullScreen,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Maximised")] bool Maximized = false)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public WindowBounds Bounds => new(Left, Top, Width, Height);
 
     /// <summary>What to remember of the window as it is now.</summary>
     /// <param name="fullScreenRestore">The rect leaving full screen returns to, which is the
-    /// maximised one when full screen was entered from maximised.</param>
+    /// maximized one when full screen was entered from maximized.</param>
     internal static WindowPlacement Capture(
-        WindowBounds current, bool fullScreen, WindowBounds fullScreenRestore, bool maximised, WindowBounds maximisedRestore)
+        WindowBounds current, bool fullScreen, WindowBounds fullScreenRestore, bool maximized, WindowBounds maximizedRestore)
     {
-        var windowed = maximised ? maximisedRestore : fullScreen ? fullScreenRestore : current;
-        return new WindowPlacement(windowed.Left, windowed.Top, windowed.Width, windowed.Height, fullScreen, maximised);
+        var windowed = maximized ? maximizedRestore : fullScreen ? fullScreenRestore : current;
+        return new WindowPlacement(windowed.Left, windowed.Top, windowed.Width, windowed.Height, fullScreen, maximized);
     }
 }
 

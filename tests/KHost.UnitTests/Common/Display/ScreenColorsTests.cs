@@ -108,7 +108,7 @@ public class ScreenColorsTests
         => Assert.Equal([Highlight, Highlight, Shadow],
             new Venue.VenueSettings { ThemeHighlightColor = Highlight, ThemeShadowColor = Shadow }.ResolveScreenColors().VisualisationPalette);
 
-    /// <summary>Text alone is no palette: a visualisation at such a venue keeps its own colors.</summary>
+    /// <summary>Text alone is no palette: a visualization at such a venue keeps its own colors.</summary>
     [Fact]
     public void VisualisationPalette_NoPrimaryHighlightOrShadow_IsNone()
         => Assert.Null(new Venue.VenueSettings { ThemeTextColor = Text }.ResolveScreenColors().VisualisationPalette);

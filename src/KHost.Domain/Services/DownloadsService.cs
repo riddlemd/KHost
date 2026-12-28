@@ -6,7 +6,7 @@ using KHost.Abstractions.Messaging.Messages;
 
 namespace KHost.Domain.Services;
 
-// A leaf on purpose: both PerformanceService (cancelling a download on dequeue) and MediaAcquisitionService
+// A leaf on purpose: both PerformanceService (canceling a download on dequeue) and MediaAcquisitionService
 // depend on this, so taking either back would close a cycle; IMessageBroker has none, so it is safe.
 public class DownloadsService : IDownloadsService
 {

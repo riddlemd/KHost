@@ -6,6 +6,6 @@ public record ImportTicket
     /// <summary>The library row created or reused for this import.</summary>
     public required Guid MediaId { get; init; }
 
-    /// <summary>Cancelled if this same import is cancelled elsewhere before it settles.</summary>
+    /// <summary>Canceled if this same import is canceled elsewhere before it settles.</summary>
     public CancellationToken Cancellation { get; init; }
 }

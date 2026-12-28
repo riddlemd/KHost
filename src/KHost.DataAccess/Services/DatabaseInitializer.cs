@@ -11,19 +11,19 @@ internal class DatabaseInitializer : IDatabaseInitializer
 {
     private readonly IDbContextFactory<DefaultContext> _contextFactory;
     private readonly ILogger<DatabaseInitializer> _logger;
-    private readonly IVisualisationPlaylistService _visualisationPlaylistService;
-    private readonly IVisualiserPresetService _visualiserPresetService;
+    private readonly IVisualisationPlaylistService _visualizationPlaylistService;
+    private readonly IVisualiserPresetService _visualizerPresetService;
 
     public DatabaseInitializer(
         IDbContextFactory<DefaultContext> contextFactory,
         ILogger<DatabaseInitializer> logger,
-        IVisualisationPlaylistService visualisationPlaylistService,
-        IVisualiserPresetService visualiserPresetService)
+        IVisualisationPlaylistService visualizationPlaylistService,
+        IVisualiserPresetService visualizerPresetService)
     {
         _contextFactory = contextFactory;
         _logger = logger;
-        _visualisationPlaylistService = visualisationPlaylistService;
-        _visualiserPresetService = visualiserPresetService;
+        _visualizationPlaylistService = visualizationPlaylistService;
+        _visualizerPresetService = visualizerPresetService;
     }
 
     public async Task InitializeAsync()
@@ -44,7 +44,7 @@ internal class DatabaseInitializer : IDatabaseInitializer
         await FoldUnfoldedMediaPathsAsync();
         await SweepStalledDownloadsAsync();
         await ReconcileFileLifetimeAsync();
-        await EnsureShippedVisualisationPlaylistsAsync();
+        await EnsureShippedVisualizationPlaylistsAsync();
 
         _logger.LogInformation("Database initialization complete");
     }
@@ -174,30 +174,30 @@ internal class DatabaseInitializer : IDatabaseInitializer
     /// <summary>Puts either shipped playlist back if it is somehow gone. The migrations seed new
     /// and upgraded databases once; this covers a row deleted out from under the app some other way,
     /// since the service itself refuses to delete them.</summary>
-    internal async Task EnsureShippedVisualisationPlaylistsAsync()
+    internal async Task EnsureShippedVisualizationPlaylistsAsync()
     {
         // Reads the live ambient set rather than a copy, so an ambient scene added later is
         // covered by a restore without this method needing to change.
-        var ambient = _visualiserPresetService.ReadAll()
+        var ambient = _visualizerPresetService.ReadAll()
             .Where(p => p.Source == VisualiserPresetSource.BuiltIn && p.Name.StartsWith("ambient-", StringComparison.Ordinal))
             .Select(p => p.Name)
             .ToList();
 
-        await EnsurePlaylistAsync(ShippedVisualisationPlaylists.BasicId, ShippedVisualisationPlaylists.BasicName,
-            ambient.Where(name => !ShippedVisualisationPlaylists.AdvancedScenes.Contains(name)));
-        await EnsurePlaylistAsync(ShippedVisualisationPlaylists.AdvancedId, ShippedVisualisationPlaylists.AdvancedName,
-            ambient.Where(ShippedVisualisationPlaylists.AdvancedScenes.Contains));
+        await EnsurePlaylistAsync(ShippedVisualizationPlaylists.BasicId, ShippedVisualizationPlaylists.BasicName,
+            ambient.Where(name => !ShippedVisualizationPlaylists.AdvancedScenes.Contains(name)));
+        await EnsurePlaylistAsync(ShippedVisualizationPlaylists.AdvancedId, ShippedVisualizationPlaylists.AdvancedName,
+            ambient.Where(ShippedVisualizationPlaylists.AdvancedScenes.Contains));
     }
 
     private async Task EnsurePlaylistAsync(Guid id, string name, IEnumerable<string> scenes)
     {
-        if (await _visualisationPlaylistService.ReadWithEntriesAsync(id) is not null)
+        if (await _visualizationPlaylistService.ReadWithEntriesAsync(id) is not null)
             return;
 
-        _logger.LogWarning("The shipped visualisation playlist {Name} was missing; recreating it", name);
+        _logger.LogWarning("The shipped visualization playlist {Name} was missing; recreating it", name);
 
         var entries = scenes.Select(scene => new VisualisationEntry { PresetSource = VisualiserPresetSource.BuiltIn, PresetName = scene }).ToList();
-        await _visualisationPlaylistService.CreateAsync(new VisualisationPlaylist { Id = id, Name = name });
-        await _visualisationPlaylistService.ReplaceEntriesAsync(id, entries);
+        await _visualizationPlaylistService.CreateAsync(new VisualisationPlaylist { Id = id, Name = name });
+        await _visualizationPlaylistService.ReplaceEntriesAsync(id, entries);
     }
 }

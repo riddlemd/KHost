@@ -92,7 +92,7 @@ function newLog() {
     return { on: true, ops: [], counts: {} };
 }
 
-// ---- The visualiser's scenario -------------------------------------------------------------
+// ---- The visualizer's scenario -------------------------------------------------------------
 
 const EQ_STYLES = [
     'spectrum-bars', 'mirrored-bars', 'oscilloscope', 'vu-meters',
@@ -114,7 +114,7 @@ function eqFeed(screen, k) {
         feed.bands = {
             left: Uint8Array.from({ length: 8 }, (_, i) => band(i, 0.9)),
             right: Uint8Array.from({ length: 8 }, (_, i) => band(i, 1.3)),
-            edges: screen.$('VISUALISER_BAND_EDGES'),
+            edges: screen.$('VISUALIZER_BAND_EDGES'),
         };
     } else {
         feed.spectrum = {
@@ -139,7 +139,7 @@ function runEq(style, { perFrame, keep = EQ_KEPT_FRAMES, made = [] } = {}) {
         return madeCanvas;
     };
     const canvas = recordingCanvas(log, 'eq', { width: 1280, height: 720 });
-    const eq = screen.createEqVisualiser(canvas, { seed: 1234, createCanvas });
+    const eq = screen.createEqVisualizer(canvas, { seed: 1234, createCanvas });
     eq.setStyle(style);
     eq.setOptions({ barCount: 32, colorScheme: 'classic' });
 

@@ -68,7 +68,7 @@ public partial class SettingsButton : IAsyncDisposable
         new SettingsPage { Title = "User Groups Manager", Icon = "people-fill", Route = "/settings/user-groups-manager" },
         new SettingsPage { Title = "Users Manager", Icon = "person-fill", Route = "/settings/users-manager" },
         new SettingsPage { Title = "Venues Manager", Icon = "geo-alt-fill", Route = "/settings/venues-manager" },
-        new SettingsPage { Title = "Visualisations Manager", Icon = "stars", Route = "/settings/visualisations-manager" },
+        new SettingsPage { Title = "Visualizations Manager", Icon = "stars", Route = "/settings/visualizations-manager" },
         new SettingsPage { Title = "App Settings", Icon = "gear-fill", Route = "/settings/app-settings", Group = ApplicationGroup },
         new SettingsPage { Title = "About", Icon = "info-circle", Route = "/settings/about", Group = ApplicationGroup }
     ];

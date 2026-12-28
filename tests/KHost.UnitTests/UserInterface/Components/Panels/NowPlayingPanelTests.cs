@@ -38,7 +38,7 @@ public class NowPlayingPanelTests : BunitContext
         var appSettings = Substitute.For<IAppSettingsService>();
         appSettings.Current.Returns(_ => _settings);
 
-        // The panel reads the venue's say on whether a name queued with a song is honoured.
+        // The panel reads the venue's say on whether a name queued with a song is honored.
 
         _venues.ReadSelectedVenueAsync().Returns((Venue?)null);
 

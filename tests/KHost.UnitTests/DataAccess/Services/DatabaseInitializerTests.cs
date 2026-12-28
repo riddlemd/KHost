@@ -11,57 +11,57 @@ namespace KHost.UnitTests.DataAccess.Services;
 /// KHost.IntegrationTests (Category=Database).</summary>
 public class DatabaseInitializerTests
 {
-    private readonly IVisualisationPlaylistService _visualisationPlaylistService = Substitute.For<IVisualisationPlaylistService>();
-    private readonly IVisualiserPresetService _visualiserPresetService = Substitute.For<IVisualiserPresetService>();
+    private readonly IVisualisationPlaylistService _visualizationPlaylistService = Substitute.For<IVisualisationPlaylistService>();
+    private readonly IVisualiserPresetService _visualizerPresetService = Substitute.For<IVisualiserPresetService>();
 
     private DatabaseInitializer CreateSut(IDbContextFactory<DefaultContext>? factory = null)
         => new(
             factory!,
             NullLogger<DatabaseInitializer>.Instance,
-            _visualisationPlaylistService,
-            _visualiserPresetService);
+            _visualizationPlaylistService,
+            _visualizerPresetService);
 
     [Fact]
-    public async Task EnsureShippedVisualisationPlaylistsAsync_DoesNothing_WhenBothRowsAreThere()
+    public async Task EnsureShippedVisualizationPlaylistsAsync_DoesNothing_WhenBothRowsAreThere()
     {
-        StubPlaylist(ShippedVisualisationPlaylists.BasicId);
-        StubPlaylist(ShippedVisualisationPlaylists.AdvancedId);
+        StubPlaylist(ShippedVisualizationPlaylists.BasicId);
+        StubPlaylist(ShippedVisualizationPlaylists.AdvancedId);
         var sut = CreateSut();
 
-        await sut.EnsureShippedVisualisationPlaylistsAsync();
+        await sut.EnsureShippedVisualizationPlaylistsAsync();
 
-        await _visualisationPlaylistService.DidNotReceive().CreateAsync(Arg.Any<VisualisationPlaylist>());
+        await _visualizationPlaylistService.DidNotReceive().CreateAsync(Arg.Any<VisualisationPlaylist>());
     }
 
     [Fact]
-    public async Task EnsureShippedVisualisationPlaylistsAsync_RecreatesBasicFromTheLiveShapeScenes_WhenItIsGone()
+    public async Task EnsureShippedVisualizationPlaylistsAsync_RecreatesBasicFromTheLiveShapeScenes_WhenItIsGone()
     {
-        StubPlaylist(ShippedVisualisationPlaylists.AdvancedId);
+        StubPlaylist(ShippedVisualizationPlaylists.AdvancedId);
         StubLiveAmbientSet();
         var sut = CreateSut();
 
-        await sut.EnsureShippedVisualisationPlaylistsAsync();
+        await sut.EnsureShippedVisualizationPlaylistsAsync();
 
-        await _visualisationPlaylistService.Received(1).CreateAsync(Arg.Any<VisualisationPlaylist>());
-        await _visualisationPlaylistService.Received(1).CreateAsync(
-            Arg.Is<VisualisationPlaylist>(p => p.Id == ShippedVisualisationPlaylists.BasicId && p.Name == "Basic Backgrounds"));
-        await _visualisationPlaylistService.Received(1).ReplaceEntriesAsync(ShippedVisualisationPlaylists.BasicId,
+        await _visualizationPlaylistService.Received(1).CreateAsync(Arg.Any<VisualisationPlaylist>());
+        await _visualizationPlaylistService.Received(1).CreateAsync(
+            Arg.Is<VisualisationPlaylist>(p => p.Id == ShippedVisualizationPlaylists.BasicId && p.Name == "Basic Backgrounds"));
+        await _visualizationPlaylistService.Received(1).ReplaceEntriesAsync(ShippedVisualizationPlaylists.BasicId,
             Arg.Is<IReadOnlyList<VisualisationEntry>>(entries => entries.Select(e => e.PresetName).SequenceEqual(new[] { "ambient-gradient", "ambient-bokeh" })));
     }
 
     [Fact]
-    public async Task EnsureShippedVisualisationPlaylistsAsync_RecreatesAdvancedFromTheLiveShaderScenes_WhenItIsGone()
+    public async Task EnsureShippedVisualizationPlaylistsAsync_RecreatesAdvancedFromTheLiveShaderScenes_WhenItIsGone()
     {
-        StubPlaylist(ShippedVisualisationPlaylists.BasicId);
+        StubPlaylist(ShippedVisualizationPlaylists.BasicId);
         StubLiveAmbientSet();
         var sut = CreateSut();
 
-        await sut.EnsureShippedVisualisationPlaylistsAsync();
+        await sut.EnsureShippedVisualizationPlaylistsAsync();
 
-        await _visualisationPlaylistService.Received(1).CreateAsync(Arg.Any<VisualisationPlaylist>());
-        await _visualisationPlaylistService.Received(1).CreateAsync(
-            Arg.Is<VisualisationPlaylist>(p => p.Id == ShippedVisualisationPlaylists.AdvancedId && p.Name == "Advanced Backgrounds"));
-        await _visualisationPlaylistService.Received(1).ReplaceEntriesAsync(ShippedVisualisationPlaylists.AdvancedId,
+        await _visualizationPlaylistService.Received(1).CreateAsync(Arg.Any<VisualisationPlaylist>());
+        await _visualizationPlaylistService.Received(1).CreateAsync(
+            Arg.Is<VisualisationPlaylist>(p => p.Id == ShippedVisualizationPlaylists.AdvancedId && p.Name == "Advanced Backgrounds"));
+        await _visualizationPlaylistService.Received(1).ReplaceEntriesAsync(ShippedVisualizationPlaylists.AdvancedId,
             Arg.Is<IReadOnlyList<VisualisationEntry>>(entries => entries.Select(e => e.PresetName).SequenceEqual(new[] { "ambient-clouds", "ambient-nebula" })
                 && entries.All(e => e.PresetSource == VisualiserPresetSource.BuiltIn)));
     }
@@ -71,22 +71,22 @@ public class DatabaseInitializerTests
     [Fact]
     public void AdvancedScenes_AreTheFieldScenesTheScreenShips()
     {
-        var script = File.ReadAllText(Path.Combine(KHost.UnitTests.Domain.Services.Visualisations.VisualiserPresetServiceTests.RepositoryRoot(),
-            "src", "KHost.LocalScreen", "screen-ui", "eq-visualisers.js"));
+        var script = File.ReadAllText(Path.Combine(KHost.UnitTests.Domain.Services.Visualizations.VisualizerPresetServiceTests.RepositoryRoot(),
+            "src", "KHost.LocalScreen", "screen-ui", "eq-visualizers.js"));
         var fields = script[script.IndexOf("const AMBIENT_FIELDS = {", StringComparison.Ordinal)..];
         fields = fields[..fields.IndexOf("\n};", StringComparison.Ordinal)];
         var names = System.Text.RegularExpressions.Regex.Matches(fields, @"^    '([^']+)':", System.Text.RegularExpressions.RegexOptions.Multiline)
             .Select(m => m.Groups[1].Value);
 
-        Assert.Equal(names, ShippedVisualisationPlaylists.AdvancedScenes);
+        Assert.Equal(names, ShippedVisualizationPlaylists.AdvancedScenes);
     }
 
     private void StubPlaylist(Guid id)
-        => _visualisationPlaylistService.ReadWithEntriesAsync(id).Returns(new VisualisationPlaylist { Id = id, Name = "Kept" });
+        => _visualizationPlaylistService.ReadWithEntriesAsync(id).Returns(new VisualisationPlaylist { Id = id, Name = "Kept" });
 
     private void StubLiveAmbientSet()
     {
-        _visualiserPresetService.ReadAll().Returns(
+        _visualizerPresetService.ReadAll().Returns(
         [
             new VisualiserPreset { Name = "spectrum-bars", Source = VisualiserPresetSource.BuiltIn },
             new VisualiserPreset { Name = "ambient-gradient", Source = VisualiserPresetSource.BuiltIn },
@@ -96,6 +96,6 @@ public class DatabaseInitializerTests
             new VisualiserPreset { Name = "retro-static", Source = VisualiserPresetSource.BuiltIn },
             new VisualiserPreset { Name = "Rovastar - Oozing Resistance", Source = VisualiserPresetSource.Bundled },
         ]);
-        _visualisationPlaylistService.CreateAsync(Arg.Any<VisualisationPlaylist>()).Returns(c => c.Arg<VisualisationPlaylist>());
+        _visualizationPlaylistService.CreateAsync(Arg.Any<VisualisationPlaylist>()).Returns(c => c.Arg<VisualisationPlaylist>());
     }
 }

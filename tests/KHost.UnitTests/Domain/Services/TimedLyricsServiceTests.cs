@@ -356,7 +356,7 @@ public class TimedLyricsServiceTests
         provider.GetTimedLyricsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Throws(new OperationCanceledException());
 
-        // A cancelled load is not a plugin that failed, and swallowing it would report "no words"
+        // A canceled load is not a plugin that failed, and swallowing it would report "no words"
         // for a song that was simply abandoned.
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => Service(provider).GetTimedLyricsAsync(SourceFile));
@@ -508,11 +508,11 @@ public class TimedLyricsServiceTests
     }
 
     /// <summary>Every adjustment the venue makes rebuilds lines; none of them moves where a line sits
-    /// in its box, or a centred line would be drawn against its edge on the screen and the burn-in alike.</summary>
+    /// in its box, or a centered line would be drawn against its edge on the screen and the burn-in alike.</summary>
     [Fact]
     public async Task GetTimedLyricsAsync_EveryAdjustment_KeepsWhereALineSitsInItsBox()
     {
-        var centred = AfterASilence() with
+        var centered = AfterASilence() with
         {
             Pages = [.. AfterASilence().Pages.Select(page => page with
             {
@@ -529,7 +529,7 @@ public class TimedLyricsServiceTests
             ThemeTextColor = "#828282",
         });
 
-        var lyrics = await Service(venues, Provider(claims: true, centred)).GetTimedLyricsAsync(SourceFile);
+        var lyrics = await Service(venues, Provider(claims: true, centered)).GetTimedLyricsAsync(SourceFile);
 
         Assert.NotNull(lyrics!.Pages[1].Lines[0].LeadIn);
         Assert.All(lyrics.Pages.SelectMany(page => page.Lines), line => Assert.Equal(LyricAlignment.Center, line.Alignment));

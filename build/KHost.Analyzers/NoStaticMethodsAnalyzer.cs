@@ -20,7 +20,7 @@ public sealed class NoStaticMethodsAnalyzer : DiagnosticAnalyzer
         "Design",
         DiagnosticSeverity.Hidden,
         isEnabledByDefault: true,
-        description: "This project declares contracts. Behaviour belongs in a project that may hold it.");
+        description: "This project declares contracts. Behavior belongs in a project that may hold it.");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
 

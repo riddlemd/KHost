@@ -580,7 +580,7 @@ public class BreakMusicService : BaseService, IBreakMusicService, IYieldsTheBack
     }
 
     /// <summary>The selected venue's choice, read when it acts, so a venue switch or save applies at
-    /// the next song. No venue is today's behaviour.</summary>
+    /// the next song. No venue is today's behavior.</summary>
     private async Task<BreakMusicDuringSong> DuringSongAsync()
         => (await ReadVenueSettingsAsync())?.BreakMusicDuringSong ?? BreakMusicDuringSong.SameTrack;
 

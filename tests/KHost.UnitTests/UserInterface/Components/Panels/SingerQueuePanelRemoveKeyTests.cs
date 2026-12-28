@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace KHost.UnitTests.UserInterface.Components.Panels;
 
 /// <summary>Delete and Backspace in the focused queue go through the row button's own confirm and
-/// refusals, and leave the neighbour selected; Ctrl+3 reaches the list through its shortcut hook.</summary>
+/// refusals, and leave the neighbor selected; Ctrl+3 reaches the list through its shortcut hook.</summary>
 public class SingerQueuePanelRemoveKeyTests : BunitContext
 {
     private const string QueueSelector = ".kh-singer-queue-panel__singer-queue";

@@ -24,7 +24,7 @@ public partial class EditVenueDialog : IAsyncDisposable
 
     [Parameter] public EventCallback<Venue> OnSave { get; set; }
 
-    [Inject] private IVisualisationPlaylistService VisualisationPlaylists { get; set; } = default!;
+    [Inject] private IVisualisationPlaylistService VisualizationPlaylists { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IScreenLayoutDraftService Drafts { get; set; } = default!;
     [Inject] private IHostsService Hosts { get; set; } = default!;
@@ -45,7 +45,7 @@ public partial class EditVenueDialog : IAsyncDisposable
     // render that follows it.
     private bool _revealErrors;
 
-    private IReadOnlyList<VisualisationPlaylist> _visualisationPlaylists = [];
+    private IReadOnlyList<VisualisationPlaylist> _visualizationPlaylists = [];
 
     /// <summary>One area down the left: its key, title, icon and its titled sections, top to bottom
     /// (the jumps under it while it is shown).</summary>
@@ -119,7 +119,7 @@ public partial class EditVenueDialog : IAsyncDisposable
         }
 
         // Read when the dialog opens, not held, since a new playlist would be missing.
-        _visualisationPlaylists = await VisualisationPlaylists.ReadAllWithoutEntriesAsync();
+        _visualizationPlaylists = await VisualizationPlaylists.ReadAllWithoutEntriesAsync();
     }
 
     protected override void OnInvalidSubmit() => _revealErrors = true;

@@ -107,7 +107,7 @@ public sealed record LyricPage
 /// <summary>One line of words, and where on the page it sits.</summary>
 public sealed record LyricLine
 {
-    /// <summary>Where the line goes, or null to let the screen stack it with its neighbours.</summary>
+    /// <summary>Where the line goes, or null to let the screen stack it with its neighbors.</summary>
     public LyricBox? Position { get; init; }
 
     /// <summary>Where the words sit across the line's box when they come out narrower than it.</summary>
@@ -141,7 +141,7 @@ public enum LyricAlignment
     /// right-to-left song. The default, and how a provider's authored layout is drawn.</summary>
     Start = 0,
 
-    /// <summary>Centred in the box.</summary>
+    /// <summary>Centered in the box.</summary>
     Center = 1,
 
     /// <summary>Against the edge the line is read towards: the box's right, or its left in a
@@ -162,7 +162,7 @@ public enum LyricAlignment
 /// the line's <see cref="LyricBox.X"/>; unused when <see cref="ArriveAtSyllable"/> names a later
 /// syllable. The line's <see cref="LyricBox.X"/> less this is the run it makes, ending where the words
 /// start: the box's left edge for a line at <see cref="LyricAlignment.Start"/>, further in for one
-/// centred or at its end. A right-to-left song makes the same run into the words' right end from
+/// centered or at its end. A right-to-left song makes the same run into the words' right end from
 /// outside it. Off <see cref="LyricAlignment.Start"/> the display shortens the run where it would
 /// set off outside <see cref="TimedLyrics.Bounds"/>.</param>
 public sealed record LyricLeadIn(double StartSeconds, double X)

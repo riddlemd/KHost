@@ -31,9 +31,9 @@ internal static class EntityFolding
     internal static string Fold(string? value)
         => string.IsNullOrEmpty(value) ? string.Empty : value.Unidecode(Algorithm).ToLowerInvariant().Trim();
 
-    /// <summary><see cref="Fold"/> with stylised spellings resolved first; media only.</summary>
+    /// <summary><see cref="Fold"/> with stylized spellings resolved first; media only.</summary>
     /// <remarks>A roster singer called "P!nk" is a different person from "Pink".</remarks>
-    internal static string FoldMedia(string? value) => Fold(StylisedSpelling.ResolveToPlainSpelling(value));
+    internal static string FoldMedia(string? value) => Fold(StylizedSpelling.ResolveToPlainSpelling(value));
 
     /// <summary>A file path in the one case <see cref="StringComparison.OrdinalIgnoreCase"/> compares
     /// in: two paths fold alike exactly when that comparison calls them equal.</summary>

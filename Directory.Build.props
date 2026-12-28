@@ -6,7 +6,7 @@
 
     The version here is the *contract* version, and it is the host's runtime gate. A plugin needs the
     KHost.Abstractions version recorded in its .deps.json; a host runs it only on the same major and
-    no older than that (Common/Plugins/ContractsVersion). So a major is how a break is signalled: a
+    no older than that (Common/Plugins/ContractsVersion). So a major is how a break is signaled: a
     removal, a changed signature, a member without a default body on an extension point, a changed
     enum value. A minor is an addition; a patch a fix in KHost.Common with no change of shape.
   -->

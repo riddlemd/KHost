@@ -90,7 +90,7 @@ public class SetupPageTests : BunitContext
         await cut.InvokeAsync(() => cut.Find("form").Submit());
 
         Assert.Equal(
-            (ShippedVisualisationPlaylists.AdvancedId, _card.Id, ImageScaling.Fill),
+            (ShippedVisualizationPlaylists.AdvancedId, _card.Id, ImageScaling.Fill),
             (created()!.Settings.VisualisationPlaylistId, created()!.Settings.BrandingImageMediaId, created()!.Settings.BrandingImageScaling));
         Assert.DoesNotContain(_appSettings.ReceivedCalls(), c => c.GetMethodInfo().Name.StartsWith("Save", StringComparison.Ordinal));
     }
@@ -107,7 +107,7 @@ public class SetupPageTests : BunitContext
         await cut.InvokeAsync(() => cut.Find("form").Submit());
 
         Assert.Equal(
-            (ShippedVisualisationPlaylists.BasicId, (Guid?)null, (ImageScaling?)null),
+            (ShippedVisualizationPlaylists.BasicId, (Guid?)null, (ImageScaling?)null),
             (created()!.Settings.VisualisationPlaylistId, created()!.Settings.BrandingImageMediaId, created()!.Settings.BrandingImageScaling));
         Assert.DoesNotContain(_appSettings.ReceivedCalls(), c => c.GetMethodInfo().Name.StartsWith("Save", StringComparison.Ordinal));
     }

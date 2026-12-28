@@ -25,7 +25,7 @@ public interface IPluginButtonHandler
 {
     /// <summary>Runs the button's action. An unknown key is a no-op.</summary>
     /// <param name="key">The button's key from the manifest.</param>
-    /// <param name="cancellationToken">Honour it if it fires; the host does not cancel a press.</param>
+    /// <param name="cancellationToken">Honor it if it fires; the host does not cancel a press.</param>
     /// <remarks>The host re-reads <see cref="DescribeButton"/> once it returns, so one button can
     /// change its own label, hide or disable itself. A second press on the same button is ignored
     /// until this returns. A throw is logged and the page stays up, so report failures a host should

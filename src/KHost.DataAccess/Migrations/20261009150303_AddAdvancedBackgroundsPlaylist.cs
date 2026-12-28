@@ -9,8 +9,8 @@ namespace KHost.DataAccess.Migrations
     public partial class AddAdvancedBackgroundsPlaylist : Migration
     {
         // Data only, like AddDefaultVisualisationPlaylist. The names are copied rather than read from
-        // ShippedVisualisationPlaylists so a later edit there cannot change what this step did.
-        private static readonly Guid AdvancedId = ShippedVisualisationPlaylists.AdvancedId;
+        // ShippedVisualizationPlaylists so a later edit there cannot change what this step did.
+        private static readonly Guid AdvancedId = ShippedVisualizationPlaylists.AdvancedId;
 
         private static readonly string[] AdvancedPresetNames =
         [

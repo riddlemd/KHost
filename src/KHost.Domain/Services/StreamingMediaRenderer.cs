@@ -11,7 +11,7 @@ namespace KHost.Domain.Services;
 /// <para>A face over <see cref="IMediaStreamService"/> rather than a replacement for it. The
 /// ffmpeg argument building was never the problem — being the only answer was.</para>
 ///
-/// <para>Honours <see cref="RenderTarget.BurnLyrics"/> for any song with timed words, whoever
+/// <para>Honors <see cref="RenderTarget.BurnLyrics"/> for any song with timed words, whoever
 /// supplied them: the words are painted into the same encode, so key, tempo and the mix still
 /// apply. A song with none gets the ordinary encode. A timed-lyric song for a display that draws
 /// its own words takes no cover art and no picture from an audio file.</para></remarks>

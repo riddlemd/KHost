@@ -68,7 +68,7 @@ public class ScreenCommandSerializationTests
                 ],
             },
         },
-        [nameof(SetVisualiserCommand)] = new SetVisualiserCommand { Enabled = true, PresetUrl = "http://host/media/visualiser-presets/Mine?v=1", Brightness = 80, Saturation = 150, Sensitivity = 200, LevelsUrl = "http://host/media/levels/abc", VideoUrl = "http://host/media/backdrops/def", VenuePalette = ["#6c63ff", "#c8b6ff", "#0b0a1a"], Idle = true },
+        [nameof(SetVisualizerCommand)] = new SetVisualizerCommand { Enabled = true, PresetUrl = "http://host/media/visualizer-presets/Mine?v=1", Brightness = 80, Saturation = 150, Sensitivity = 200, LevelsUrl = "http://host/media/levels/abc", VideoUrl = "http://host/media/backdrops/def", VenuePalette = ["#6c63ff", "#c8b6ff", "#0b0a1a"], Idle = true },
         [nameof(SetScreenThemeCommand)] = new SetScreenThemeCommand
         {
             Background = "#010101",
@@ -101,7 +101,7 @@ public class ScreenCommandSerializationTests
             Song = "Total Eclipse of the Heart",
             Artist = "Bonnie Tyler",
             Background = NextSingerBackground.Visualisation,
-            Visualiser = new SetVisualiserCommand { Enabled = true, BuiltIn = "ambient-embers", Brightness = 90 },
+            Visualizer = new SetVisualizerCommand { Enabled = true, BuiltIn = "ambient-embers", Brightness = 90 },
         },
         [nameof(SetScreenLayoutCommand)] = new SetScreenLayoutCommand
         {
@@ -155,12 +155,12 @@ public class ScreenCommandSerializationTests
         [$"{nameof(SetScreenComponentCommand)}:{nameof(BreakMusicCardContent)}"] = new SetScreenComponentCommand
         {
             Item = ScreenItem.BreakMusicCard,
-            Content = new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbour Lights" },
+            Content = new BreakMusicCardContent { Title = "Slow Signal", Artist = "Harbor Lights" },
         },
         [$"{nameof(SetScreenComponentCommand)}:{nameof(SongTitleContent)}"] = new SetScreenComponentCommand
         {
             Item = ScreenItem.SongTitle,
-            Content = new SongTitleContent { Title = "Neon Harbour", Artist = "The Static Hours" },
+            Content = new SongTitleContent { Title = "Neon Harbor", Artist = "The Static Hours" },
         },
         [$"{nameof(SetScreenComponentCommand)}:{nameof(SingerNameContent)}"] = new SetScreenComponentCommand
         {
@@ -226,7 +226,7 @@ public class ScreenCommandSerializationTests
     [Fact]
     public void RoundTrip_KeepsEveryScreenThemeColorAndTheVenuePalette()
     {
-        foreach (var name in new[] { nameof(SetScreenThemeCommand), nameof(SetVisualiserCommand) })
+        foreach (var name in new[] { nameof(SetScreenThemeCommand), nameof(SetVisualizerCommand) })
         {
             var original = Samples[name];
             var back = JsonSerializer.Deserialize<ScreenCommandBase>(JsonSerializer.Serialize(original, typeof(ScreenCommandBase), Options), Options);
@@ -294,7 +294,7 @@ public class ScreenCommandSerializationTests
         Assert.Equivalent(command.Progress, back.Progress, strict: true);
     }
 
-    /// <summary>A line's alignment reaches the screen, or a centred line is drawn at its box's edge.</summary>
+    /// <summary>A line's alignment reaches the screen, or a centered line is drawn at its box's edge.</summary>
     [Fact]
     public void RoundTrip_KeepsALinesAlignment()
     {
@@ -344,13 +344,13 @@ public class ScreenCommandSerializationTests
     }
 
     [Fact]
-    public void RoundTrip_KeepsTheVisualisersVideo()
+    public void RoundTrip_KeepsTheVisualizersVideo()
     {
         var json = JsonSerializer.Serialize(
-            (ScreenCommandBase)new SetVisualiserCommand { Enabled = true, VideoUrl = "http://host/media/backdrops/abc", Brightness = 70, Saturation = 40 },
+            (ScreenCommandBase)new SetVisualizerCommand { Enabled = true, VideoUrl = "http://host/media/backdrops/abc", Brightness = 70, Saturation = 40 },
             typeof(ScreenCommandBase), Options);
 
-        var back = Assert.IsType<SetVisualiserCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(json, Options));
+        var back = Assert.IsType<SetVisualizerCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(json, Options));
         Assert.Equal(("http://host/media/backdrops/abc", 70, 40), (back.VideoUrl, back.Brightness, back.Saturation));
     }
 

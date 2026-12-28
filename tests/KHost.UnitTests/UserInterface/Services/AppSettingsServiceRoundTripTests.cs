@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 namespace KHost.UnitTests.UserInterface.Services;
 
 /// <summary>Every setting the page edits reads from and writes to the configuration path the rest of
-/// the host binds, so a misspelt key cannot silently lose one.</summary>
+/// the host binds, so a misspelled key cannot silently lose one.</summary>
 public class AppSettingsServiceRoundTripTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), $"khost-settings-{Guid.NewGuid():n}");

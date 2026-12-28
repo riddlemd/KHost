@@ -11,7 +11,7 @@ public static class NetworkFailureText
     public static string Describe(string thing, Exception exception, CancellationToken callerToken = default)
         => IsNetworkFailure(exception, callerToken)
             ? $"Could not reach {thing}. Check this computer is online, then try again."
-            : $"{Capitalise(thing)} failed: {exception.Message}";
+            : $"{Capitalize(thing)} failed: {exception.Message}";
 
     public static bool IsNetworkFailure(Exception exception, CancellationToken callerToken = default) => exception switch
     {
@@ -26,6 +26,6 @@ public static class NetworkFailureText
         _ => false,
     };
 
-    private static string Capitalise(string text)
+    private static string Capitalize(string text)
         => text.Length > 0 && char.IsLower(text[0]) ? char.ToUpperInvariant(text[0]) + text[1..] : text;
 }

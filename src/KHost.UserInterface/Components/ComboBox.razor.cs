@@ -287,7 +287,7 @@ public partial class ComboBox<TItem> : IAsyncDisposable
     {
         _debounce?.Cancel();
         _debounce?.Dispose();
-        // Cleared, not just disposed: cancelling a disposed source throws out of DisposeAsync,
+        // Cleared, not just disposed: canceling a disposed source throws out of DisposeAsync,
         // which kills the circuit.
         _debounce = null;
     }
