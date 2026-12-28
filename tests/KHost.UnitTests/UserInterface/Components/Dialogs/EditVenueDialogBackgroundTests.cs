@@ -10,8 +10,8 @@ using KHost.DataAccess.Services;
 namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 
 /// <summary>What goes behind a song's words: a visualisation playlist, or black. There is no picker
-/// of background clips any more. And what is drawn while nothing plays: another playlist, or the
-/// placeholder image.</summary>
+/// of background clips any more. And what shows while nothing plays: the placeholder image, a
+/// visualization from another playlist, or a blank screen.</summary>
 public class EditVenueDialogBackgroundTests : BunitContext
 {
     private readonly IBreakMusicService _breakMusic = Substitute.For<IBreakMusicService>();
@@ -90,18 +90,63 @@ public class EditVenueDialogBackgroundTests : BunitContext
     }
 
     [Fact]
-    public void WhileNothingPlays_IsNoneForAVenueThatWasNeverAsked()
-        => Assert.Equal("", IdlePicker(Render(new Venue.VenueSettings())).GetAttribute("value"));
+    public void WhileNothingPlays_OffersThePlaceholderImageAVisualizationOrBlank()
+        => Assert.Equal(
+            ["Placeholder image", "Visualization", "Blank"],
+            IdleScreenSelect(Render(new Venue.VenueSettings())).QuerySelectorAll("option").Select(option => option.TextContent.Trim()));
 
     [Fact]
-    public void WhileNothingPlays_ShowsThePlaylistTheVenuePicked()
-        => Assert.Equal("Night", IdlePicker(Render(new Venue.VenueSettings { IdleVisualisationPlaylistId = _night.Id })).GetAttribute("value"));
+    public void WhileNothingPlays_IsThePlaceholderImageForAVenueThatWasNeverAsked()
+        => Assert.Equal(nameof(IdleScreen.PlaceholderImage), IdleScreenSelect(Render(new Venue.VenueSettings())).GetAttribute("value"));
+
+    [Theory]
+    [InlineData(IdleScreen.PlaceholderImage, false)]
+    [InlineData(IdleScreen.Visualization, true)]
+    [InlineData(IdleScreen.Blank, false)]
+    public void TheIdlePlaylist_ShowsOnlyForAVisualization(IdleScreen choice, bool shown)
+        => Assert.Equal(shown, IdlePlaylistRow(Render(new Venue.VenueSettings { IdleScreen = choice, IdleVisualisationPlaylistId = _night.Id })) is not null);
 
     [Fact]
-    public async Task WhileNothingPlays_PickingAPlaylist_ReachesTheVenueThatIsSaved_ApartFromTheSongs()
+    public void ChoosingAVisualization_ShowsTheIdlePlaylist()
+    {
+        var cut = Render(new Venue.VenueSettings());
+
+        IdleScreenSelect(cut).Change(nameof(IdleScreen.Visualization));
+
+        Assert.NotNull(IdlePlaylistRow(cut));
+    }
+
+    [Theory]
+    [InlineData(IdleScreen.Blank)]
+    [InlineData(IdleScreen.PlaceholderImage)]
+    public async Task ChoosingWhatShowsWhileNothingPlays_ReachesTheVenueThatIsSaved(IdleScreen choice)
     {
         Venue? saved = null;
-        var cut = Render(new Venue.VenueSettings { VisualisationPlaylistId = _night.Id }, venue => saved = venue);
+        var cut = Render(new Venue.VenueSettings { IdleScreen = IdleScreen.Visualization }, venue => saved = venue);
+
+        IdleScreenSelect(cut).Change(choice.ToString());
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(choice, saved!.Settings.IdleScreen);
+    }
+
+    [Fact]
+    public void TheIdlePlaylist_ShowsThePlaylistTheVenuePicked()
+        => Assert.Equal("Night", IdlePicker(Render(new Venue.VenueSettings { IdleScreen = IdleScreen.Visualization, IdleVisualisationPlaylistId = _night.Id })).GetAttribute("value"));
+
+    [Fact]
+    public void TheIdlePlaylist_IsNoneUntilOneIsPicked()
+    {
+        var cut = Render(new Venue.VenueSettings { IdleScreen = IdleScreen.Visualization });
+
+        Assert.Equal(("", "None: the placeholder image"), (IdlePicker(cut).GetAttribute("value"), IdlePicker(cut).GetAttribute("placeholder")));
+    }
+
+    [Fact]
+    public async Task TheIdlePlaylist_PickingOne_ReachesTheVenueThatIsSaved_ApartFromTheSongs()
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { IdleScreen = IdleScreen.Visualization, VisualisationPlaylistId = _night.Id }, venue => saved = venue);
 
         IdlePicker(cut).Focus();
         cut.FindAll(".kh-combobox__option").Single(option => option.TextContent == "Party").Click();
@@ -111,10 +156,10 @@ public class EditVenueDialogBackgroundTests : BunitContext
     }
 
     [Fact]
-    public async Task WhileNothingPlays_ClearingThePlaylist_ReachesTheVenueThatIsSaved()
+    public async Task TheIdlePlaylist_Clearing_ReachesTheVenueThatIsSaved()
     {
         Venue? saved = null;
-        var cut = Render(new Venue.VenueSettings { IdleVisualisationPlaylistId = _night.Id }, venue => saved = venue);
+        var cut = Render(new Venue.VenueSettings { IdleScreen = IdleScreen.Visualization, IdleVisualisationPlaylistId = _night.Id }, venue => saved = venue);
 
         IdlePicker(cut).Input("");
         await cut.Find("form").SubmitAsync();
@@ -124,12 +169,12 @@ public class EditVenueDialogBackgroundTests : BunitContext
 
     /// <summary>Add Venue keeps the placeholder image while nothing plays.</summary>
     [Fact]
-    public void ANewVenue_DrawsNoVisualisationWhileNothingPlays()
+    public void ANewVenue_ShowsThePlaceholderImageWhileNothingPlays()
     {
         var cut = Render<EditVenueDialog>(ps => ps.Add(p => p.IsOpen, true).Add(p => p.Venue, (Venue?)null));
 
-        Assert.Equal("", IdlePicker(cut).GetAttribute("value"));
-        Assert.Equal("None: the placeholder image", IdlePicker(cut).GetAttribute("placeholder"));
+        Assert.Equal(nameof(IdleScreen.PlaceholderImage), IdleScreenSelect(cut).GetAttribute("value"));
+        Assert.Null(IdlePlaylistRow(cut));
     }
 
     /// <summary>Add Venue starts on the built-in Basic Backgrounds.</summary>
@@ -150,10 +195,14 @@ public class EditVenueDialogBackgroundTests : BunitContext
             .Single(row => row.TextContent.Contains("Visualisation playlist"))
             .QuerySelector(".kh-combobox__input")!;
 
+    private static AngleSharp.Dom.IElement IdleScreenSelect(IRenderedComponent<EditVenueDialog> cut)
+        => cut.Find("#venue-idle-screen");
+
+    private static AngleSharp.Dom.IElement? IdlePlaylistRow(IRenderedComponent<EditVenueDialog> cut)
+        => cut.FindAll(".kh-venue-settings__row").SingleOrDefault(row => row.TextContent.Contains("Idle visualization playlist"));
+
     private static AngleSharp.Dom.IElement IdlePicker(IRenderedComponent<EditVenueDialog> cut)
-        => cut.FindAll(".kh-venue-settings__row")
-            .Single(row => row.TextContent.Contains("While nothing plays"))
-            .QuerySelector(".kh-combobox__input")!;
+        => IdlePlaylistRow(cut)!.QuerySelector(".kh-combobox__input")!;
 
     private IRenderedComponent<EditVenueDialog> Render(
         Venue.VenueSettings settings, Action<Venue>? onSave = null)

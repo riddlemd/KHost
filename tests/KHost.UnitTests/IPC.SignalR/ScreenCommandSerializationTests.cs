@@ -326,6 +326,24 @@ public class ScreenCommandSerializationTests
     }
 
     [Fact]
+    public void RoundTrip_KeepsAHidesBlank()
+    {
+        var json = JsonSerializer.Serialize((ScreenCommandBase)new HideImageCommand { Blank = true }, typeof(ScreenCommandBase), Options);
+
+        Assert.True(Assert.IsType<HideImageCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(json, Options)).Blank);
+    }
+
+    [Fact]
+    public void RoundTrip_KeepsTheBlankUnderAnAd()
+    {
+        var json = JsonSerializer.Serialize(
+            (ScreenCommandBase)new ShowImageCommand { Url = "http://host/media/image/ad", IsAd = true, Blank = true },
+            typeof(ScreenCommandBase), Options);
+
+        Assert.True(Assert.IsType<ShowImageCommand>(JsonSerializer.Deserialize<ScreenCommandBase>(json, Options)).Blank);
+    }
+
+    [Fact]
     public void RoundTrip_KeepsTheVisualisersVideo()
     {
         var json = JsonSerializer.Serialize(

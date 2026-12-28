@@ -13,9 +13,10 @@ using Microsoft.Extensions.Options;
 
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 
-/// <summary>While nothing plays, a venue that names an idle visualisation playlist gets one of its
-/// entries on the local screen in place of the placeholder image; a song, an ad still or a venue that
-/// names none puts things back as they were.</summary>
+/// <summary>While nothing plays, a venue that shows a visualization and names an idle playlist gets one
+/// of its entries on the local screen in place of the placeholder image; a song, an ad still or a venue
+/// that names none puts things back as they were. A venue may instead show the placeholder image or a
+/// blank screen.</summary>
 public class LocalScreenIdleVisualisationTests
 {
     private static readonly Guid IdlePlaylistId = Guid.NewGuid();
@@ -26,6 +27,7 @@ public class LocalScreenIdleVisualisationTests
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Venue.VenueSettings _settings = new()
     {
+        IdleScreen = IdleScreen.Visualization,
         IdleVisualisationPlaylistId = IdlePlaylistId,
         VisualisationPlaylistId = SongPlaylistId,
         BrandingImageMediaId = PlaceholderId,
@@ -147,6 +149,81 @@ public class LocalScreenIdleVisualisationTests
         await GoIdleAsync();
 
         Assert.Equal("Idle A", Assert.Single(Visualisers()).PresetName);
+    }
+
+    // --- Given the venue's choice for while nothing plays ---
+
+    [Fact]
+    public async Task GoingIdle_PlaceholderImageChosen_IgnoresASetIdlePlaylist()
+    {
+        _settings.IdleScreen = IdleScreen.PlaceholderImage;
+        using var provider = Provider();
+
+        await GoIdleAsync();
+
+        Assert.False(Assert.Single(Visualisers()).Enabled);
+        Assert.Equal($"http://host/media/image/{PlaceholderId}", Assert.Single(Commands().OfType<ShowImageCommand>()).Url);
+    }
+
+    [Fact]
+    public async Task GoingIdle_BlankChosen_SendsTheVisualiserOffAndABlank_AndNoPicture()
+    {
+        _settings.IdleScreen = IdleScreen.Blank;
+        using var provider = Provider();
+
+        await GoIdleAsync();
+
+        Assert.False(Assert.Single(Visualisers()).Enabled);
+        Assert.True(Assert.Single(Commands().OfType<HideImageCommand>()).Blank);
+        Assert.Empty(Commands().OfType<ShowImageCommand>());
+    }
+
+    /// <summary>Taken down first, the visualization would leave the placeholder text up until the blank came.</summary>
+    [Fact]
+    public async Task SelectedVenueChanged_BlankChosenOverTheIdleVisualization_SendsTheBlankBeforeTakingItDown()
+    {
+        using var provider = Provider();
+        await GoIdleAsync();
+        _screenServer.ClearReceivedCalls();
+
+        _settings.IdleScreen = IdleScreen.Blank;
+        _broker.Announce(new SelectedVenueChanged());
+
+        Assert.True(await WaitUntilAsync(() => Pictures().Count >= 2));
+        Assert.Collection(Pictures(),
+            blank => Assert.True(Assert.IsType<HideImageCommand>(blank).Blank),
+            off => Assert.False(Assert.IsType<SetVisualiserCommand>(off).Enabled));
+    }
+
+    /// <summary>A page reloaded mid-ad learns of the blank from the ad itself: a hide ahead of it would clear
+    /// a page still drawing the ad, and the venue's card would come up at the ad's end.</summary>
+    [Fact]
+    public async Task ScreenConnected_MidAdStill_BlankChosen_SendsOnlyTheAd_CarryingTheBlank()
+    {
+        _settings.IdleScreen = IdleScreen.Blank;
+        _playback.CurrentProgram.Returns(new PlaybackProgram.AdStill("http://host/media/image/ad", ImageScaling.Fit));
+        using var provider = Provider();
+
+        RaiseConnected();
+
+        Assert.True(await WaitUntilAsync(() => Commands().OfType<ShowImageCommand>().Any(show => show.IsAd)));
+        Assert.True(Assert.Single(Commands().OfType<ShowImageCommand>()).Blank);
+        Assert.Empty(Commands().OfType<HideImageCommand>());
+    }
+
+    [Fact]
+    public async Task ScreenConnected_MidAdStill_PlaceholderImageChosen_SendsTheCardAndAnAdCarryingNoBlank()
+    {
+        _settings.IdleScreen = IdleScreen.PlaceholderImage;
+        _playback.CurrentProgram.Returns(new PlaybackProgram.AdStill("http://host/media/image/ad", ImageScaling.Fit));
+        using var provider = Provider();
+
+        RaiseConnected();
+
+        Assert.True(await WaitUntilAsync(() => Commands().OfType<ShowImageCommand>().Any(show => show.IsAd)));
+        Assert.Collection(Commands().OfType<ShowImageCommand>(),
+            card => Assert.False(card.IsAd || card.Blank),
+            ad => Assert.False(ad.Blank));
     }
 
     // --- Given the venue or its playlist changes while idle ---

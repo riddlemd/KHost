@@ -277,3 +277,15 @@ test('showStill_TheVenuesPicture_ReplacesTheIdleLookForGood', () => {
 
     assert.deepEqual([page.state.drawing, ...shownOver(page)], [null, false, true]);
 });
+
+// The host's order when a venue moves from a visualization to a blank: the blank, then the look off.
+test('showIdleVisualiser_OffAfterABlank_NeverShowsThePlaceholderText', () => {
+    const page = idlePage();
+    hostDrawsIdle(page.chrome);
+
+    page.chrome.hideStill({ blank: true });
+    const beforeTheOff = [page.state.drawing, ...shownOver(page)];
+    page.chrome.showIdleVisualiser({ type: 'visualiser', enabled: false });
+
+    assert.deepEqual([beforeTheOff, [page.state.drawing, ...shownOver(page)]], [['ambient-bokeh', true, true], [null, true, true]]);
+});

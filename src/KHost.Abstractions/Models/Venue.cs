@@ -342,8 +342,12 @@ public class Venue : RepositoryModel
         /// display that draws the words itself shows one; burned-in words stay on black.</remarks>
         public Guid? VisualisationPlaylistId { get; set; }
 
-        /// <summary>The visualisation playlist drawn on the screen while nothing plays, in place of the
-        /// placeholder image, one entry each time the screen goes idle. Null shows the placeholder image.</summary>
+        /// <summary>What the screen shows while nothing plays. The placeholder image when unset.</summary>
+        public IdleScreen IdleScreen { get; set; }
+
+        /// <summary>The visualization playlist drawn on the screen while nothing plays when
+        /// <see cref="IdleScreen"/> is <see cref="Models.IdleScreen.Visualization"/>, one entry each time
+        /// the screen goes idle. Null shows the placeholder image; read for no other choice.</summary>
         /// <remarks>Picked apart from <see cref="VisualisationPlaylistId"/>. Null when unset, so a venue
         /// that has never been asked needs no backfill. Only the local screen draws one; video entries are
         /// passed over, and a playlist with nothing else to draw shows the placeholder image. The "Up

@@ -208,20 +208,22 @@ internal sealed class StreamMediaPlayer
 
     /// <summary>Puts a still up: nothing opens or plays, so only the host clock takes it down.</summary>
     /// <remarks>An ad's still is said to be one: the page puts the venue's picture back after a song,
-    /// never the ad the song was loaded over.</remarks>
-    public void ShowImage(string url, ImageScaling scaling, bool ad = false)
+    /// never the ad the song was loaded over. <paramref name="blank"/> tells a screen joining mid-ad that
+    /// the venue shows a blank once the ad is over.</remarks>
+    public void ShowImage(string url, ImageScaling scaling, bool ad = false, bool blank = false)
     {
         _logger.LogInformation("Showing {Kind} {Url} scaled {Scaling}", ad ? "ad still" : "still", url, scaling);
 
         // Lowercased here rather than in the page: the page should not have to know the enum's
         // spelling, only the CSS word it maps to.
-        Send(new { type = "show-image", url, scaling = scaling.ToString().ToLowerInvariant(), ad });
+        Send(new { type = "show-image", url, scaling = scaling.ToString().ToLowerInvariant(), ad, blank });
     }
 
-    /// <summary>Takes the still down; for a song the page keeps it to put back when the song stops.</summary>
-    public void HideImage(bool forSong = false)
+    /// <summary>Takes the still down; for a song the page keeps it to put back when the song stops. A
+    /// blank one leaves the screen empty while nothing plays, with no placeholder text.</summary>
+    public void HideImage(bool forSong = false, bool blank = false)
     {
-        Send(new { type = "hide-image", forSong });
+        Send(new { type = "hide-image", forSong, blank });
     }
 
     /// <summary>The whole band in one message.</summary>

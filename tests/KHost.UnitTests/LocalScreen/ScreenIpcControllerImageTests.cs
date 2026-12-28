@@ -38,6 +38,33 @@ public class ScreenIpcControllerImageTests : IAsyncDisposable
         Assert.Equal(forSong, page.RootElement.GetProperty("forSong").GetBoolean());
     }
 
+    /// <summary>A blank hide leaves the screen empty, with no placeholder text.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void HideImage_TellsThePageWhetherItIsBlank(bool blank)
+    {
+        _client.CommandReceived += Raise.EventWith(new ScreenCommandReceivedEventArgs { Command = new HideImageCommand { Blank = blank } });
+
+        using var page = JsonDocument.Parse(Assert.Single(_sentToPage, m => m.Contains("hide-image")));
+        Assert.Equal(blank, page.RootElement.GetProperty("blank").GetBoolean());
+    }
+
+    /// <summary>A page joining mid-ad is left blank at the ad's end only when told.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ShowImage_TellsThePageWhetherABlankIsUnderTheAd(bool blank)
+    {
+        _client.CommandReceived += Raise.EventWith(new ScreenCommandReceivedEventArgs
+        {
+            Command = new ShowImageCommand { Url = "http://host/media/image/ad", IsAd = true, Blank = blank },
+        });
+
+        using var page = JsonDocument.Parse(Assert.Single(_sentToPage, m => m.Contains("show-image")));
+        Assert.Equal(blank, page.RootElement.GetProperty("blank").GetBoolean());
+    }
+
     /// <summary>The page puts the venue's picture back after a song, never an ad's.</summary>
     [Theory]
     [InlineData(true)]

@@ -22,7 +22,7 @@ public class LocalScreenVisualiserIdleTests
     private readonly IVisualiserPresetService _presets = Substitute.For<IVisualiserPresetService>();
     private readonly IOptionsMonitor<HlsMediaStreamService.ServiceOptions> _streamOptions = Substitute.For<IOptionsMonitor<HlsMediaStreamService.ServiceOptions>>();
     private readonly ISongLevelsService _levels = Substitute.For<ISongLevelsService>();
-    private readonly Venue.VenueSettings _settings = new() { IdleVisualisationPlaylistId = PlaylistId };
+    private readonly Venue.VenueSettings _settings = new() { IdleScreen = IdleScreen.Visualization, IdleVisualisationPlaylistId = PlaylistId };
     private readonly List<IScreenCommand> _sent = [];
     private readonly VisualisationPlaylist _playlist = new()
     {
@@ -97,6 +97,18 @@ public class LocalScreenVisualiserIdleTests
         Assert.False(await SendIdleAsync());
 
         Assert.False(Last().Enabled);
+    }
+
+    [Theory]
+    [InlineData(IdleScreen.PlaceholderImage)]
+    [InlineData(IdleScreen.Blank)]
+    public async Task SendIdleAsync_AnotherChoiceThanVisualization_SendsTheVisualiserOff_AndAnswersFalse(IdleScreen choice)
+    {
+        _settings.IdleScreen = choice;
+
+        Assert.False(await SendIdleAsync());
+
+        Assert.False(Assert.Single(_sent.OfType<SetVisualiserCommand>()).Enabled);
     }
 
     [Fact]

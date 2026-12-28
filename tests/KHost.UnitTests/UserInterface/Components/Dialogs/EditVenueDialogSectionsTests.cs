@@ -143,7 +143,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         var cut = Render(new Venue
         {
             Name = "The Lounge",
-            Settings = { MarqueeEnabled = true, BreakMusicCardEnabled = true, WarnOnDuplicateSong = true, LyricWordFilterEnabled = true },
+            Settings = { MarqueeEnabled = true, BreakMusicCardEnabled = true, WarnOnDuplicateSong = true, LyricWordFilterEnabled = true, IdleScreen = IdleScreen.Visualization },
         });
 
         Assert.Equal(rows, RowLabels(cut, section));
@@ -153,7 +153,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     public static TheoryData<string, string[]> SectionRowOrders() => new()
     {
         { "Venue", ["Night ends at", "Notes"] },
-        { "Backgrounds", ["Placeholder image", "Visualisation playlist", "While nothing plays"] },
+        { "Backgrounds", ["Placeholder image", "Visualisation playlist", "While nothing plays", "Idle visualization playlist"] },
         { "Logos", ["Venue logo", "Host logo"] },
         {
             "Marquee",

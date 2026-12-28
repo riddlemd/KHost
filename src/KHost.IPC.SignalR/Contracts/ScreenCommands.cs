@@ -196,6 +196,11 @@ public sealed class ShowImageCommand : ScreenCommandBase
     /// <summary>An ad's still, not the venue's picture: a song loaded over it ends with the venue's
     /// picture put back, never the ad.</summary>
     public bool IsAd { get; init; }
+
+    /// <summary>Set on an ad's still for a screen joining mid-ad whose venue shows a blank while nothing
+    /// plays (see <see cref="HideImageCommand.Blank"/>): the ad's end leaves it blank, not on the placeholder.</summary>
+    /// <remarks>Rides on the ad rather than a hide ahead of it, which would clear a page still drawing the ad.</remarks>
+    public bool Blank { get; init; }
 }
 
 /// <summary>Takes the still down.</summary>
@@ -204,6 +209,11 @@ public sealed class HideImageCommand : ScreenCommandBase
     /// <summary>A song is taking the screen. The screen keeps the picture, hidden, and puts it back
     /// itself when the song stops; false means the picture is gone (a venue with no card).</summary>
     public bool ForSong { get; init; }
+
+    /// <summary>The venue shows a blank screen while nothing plays: neither a picture nor the
+    /// placeholder text, until the venue's picture comes back or a hide without it.</summary>
+    /// <remarks>An ad's still shows over the blank, which comes back at the ad's end.</remarks>
+    public bool Blank { get; init; }
 }
 
 /// <summary>Takes the "Up next" card down. Said outright: no picture command clears the card, so it
