@@ -178,9 +178,10 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
             _subscriptions.Add(source.Watch(broker, () => Redraw(flag)));
         }
 
-        // An edit to the venue's playlist, or to a preset it names, applies to the song under way.
-        _subscriptions.Add(broker.Subscribe<VisualisationPlaylistsChanged>(_ => Redraw(Overlay.Visualiser)));
-        _subscriptions.Add(broker.Subscribe<VisualiserPresetsChanged>(_ => Redraw(Overlay.Visualiser)));
+        // An edit to the venue's playlist, or to a preset it names, applies to the song under way, and
+        // to the idle screen's visualisation while nothing plays.
+        _subscriptions.Add(broker.Subscribe<VisualisationPlaylistsChanged>(_ => Redraw(Overlay.Visualiser | Overlay.IdleCard)));
+        _subscriptions.Add(broker.Subscribe<VisualiserPresetsChanged>(_ => Redraw(Overlay.Visualiser | Overlay.IdleCard)));
 
         // What is on the main channel decides the picture; who is at the mic decides the moment the
         // screen shows its components at.
@@ -918,6 +919,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
             switch (program)
             {
                 case PlaybackProgram.AdStill still:
+                    _visualiser.LeaveIdle();
                     await _visualiser.TakeDownAsync();
                     // A joiner (a page reloaded mid-ad) has never seen the venue's card, and the ad's
                     // end puts that back on the page itself: with none held, the room read the
@@ -932,13 +934,12 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
                     break;
 
                 case PlaybackProgram.Playing:
+                    _visualiser.LeaveIdle();
                     await SendAsync(new HideImageCommand { ForSong = true });
                     break;
 
                 default:
-                    // Between songs is the venue's card, never the last song's visualiser.
-                    await _visualiser.TakeDownAsync();
-                    await DrawIdleCardAsync(venue);
+                    await DrawIdleAsync(venue);
                     break;
             }
         }
@@ -951,6 +952,21 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         {
             _pictureLock.Release();
         }
+    }
+
+    /// <summary>Between songs: the venue's idle visualisation when it names a playlist with something to
+    /// draw, else its card. Never the last song's visualiser.</summary>
+    /// <remarks>The visualisation goes first and the clear after it, so a screen never shows the
+    /// placeholder text between the two; the clear drops a picture an earlier draw left up.</remarks>
+    private async Task DrawIdleAsync(VenueRead venue)
+    {
+        if (await _visualiser.SendIdleAsync(venue.SettingsAsync))
+        {
+            await SendAsync(new HideImageCommand());
+            return;
+        }
+
+        await DrawIdleCardAsync(venue);
     }
 
     /// <summary>The venue's card while nothing is playing, or a clear screen when it has none.</summary>
@@ -1080,7 +1096,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         /// <summary>The picture, redrawn only when the program has moved.</summary>
         Picture = 2,
 
-        /// <summary>The venue's card, redrawn while it is what is up.</summary>
+        /// <summary>The venue's card or idle visualisation, redrawn while it is what is up.</summary>
         IdleCard = 4,
 
         /// <summary>A screen that has just joined: the picture is drawn whatever was last sent.</summary>

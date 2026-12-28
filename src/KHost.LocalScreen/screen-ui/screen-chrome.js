@@ -1,5 +1,5 @@
 // What the screen draws over the whole picture rather than in a row: the next-singer card, the idle
-// picture and the venue's colors. None of it touches the transport, so the player hands it the few
+// picture (or the venue's idle visualisation in its place) and the venue's colors. None of it touches the transport, so the player hands it the few
 // things it shares and asks it to draw. The marquee, codes and cards are components of their own
 // (components/), placed by the screen layout.
 
@@ -38,6 +38,21 @@ function createScreenChrome({
     // Whether the visualiser on screen is the card's rather than a song's.
     let cardVisualiser = false;
 
+    // The venue's look while nothing plays (the host's idle visualiser, never a video), drawn in place of
+    // its picture, or null for a venue that shows its picture. Kept through a song, so the placeholder
+    // never comes back over the room between the song's end and the host sending it again.
+    let idleLook = null;
+    // Whether the visualiser on screen is the idle look rather than a song's or the card's.
+    let idleVisualiser = false;
+    // A song has played since the idle look last came: the host picks the next for the stretch after it,
+    // so the old one is not put back at the song's end (the room would see it swap a moment later).
+    let idleLookStale = false;
+
+    // From a new song's load until it plays: the idle look stays up meanwhile, as the picture does.
+    let songLoadingUp = false;
+    // From the host's stop until its fade runs out (or a play takes the song back).
+    let songFading = false;
+
     // A song has the screen: the venue's picture is kept (hidden) for when it is over, never drawn
     // over the song, since the still sits above it.
     let songUp = false;
@@ -61,7 +76,12 @@ function createScreenChrome({
     function showStill(message) {
         if (stopSeen) stillSinceStop = true;
         songUp = false;
+        songLoadingUp = false;
         adUp = message.ad === true;
+        // An ad's still covers the idle look, which the host sends again once the ad is over; the venue's
+        // own picture means the venue no longer draws one.
+        if (adUp) stopIdleVisualiser();
+        else forgetIdleLook();
         if (!adUp) venueStill = { url: message.url, scaling: message.scaling };
         // The placeholder is the 'nothing here' card, so it goes while a still is up.
         placeholder.hidden = true;
@@ -89,11 +109,12 @@ function createScreenChrome({
         if (message && message.forSong) return;
 
         songUp = false;
+        songLoadingUp = false;
         adUp = false;
         venueStill = null;
-        still.hidden = true;
         still.removeAttribute('src');
-        placeholder.hidden = false;
+        // The placeholder, unless the venue's idle look stands in for its picture.
+        showIdlePicture();
         keepCardBackground();
     }
 
@@ -101,13 +122,20 @@ function createScreenChrome({
     /// card the song loaded over.
     function songDrawing() {
         songUp = true;
+        songLoadingUp = false;
+        songFading = false;
         still.hidden = true;
         placeholder.hidden = true;
+        // A song that drew a look of its own took the visualiser over at its load; one with none is
+        // never left playing under the idle look.
+        stopIdleVisualiser();
+        if (idleLook) idleLookStale = true;
         if (cardGoesOnPlay) clearNextSinger();
     }
 
     /// A new song (not a reload of this one) has loaded: it takes the card down once it plays.
     function songLoading() {
+        songLoadingUp = true;
         if (!nextSinger.hidden) cardGoesOnPlay = true;
     }
 
@@ -115,6 +143,23 @@ function createScreenChrome({
     /// visualisation, one the song draws takes it over (the card no longer owns it, so its going leaves
     /// it up); one turned off leaves the card's up until the song plays. False: leave the visualiser be.
     function songVisualiser(enabled) {
+        if (idleVisualiser) {
+            // The song's own look replaces the idle one (kept, for after the song).
+            if (enabled) {
+                idleVisualiser = false;
+                return true;
+            }
+
+            // A song with none leaves the idle look up until it plays.
+            if (songLoadingUp) return false;
+
+            // The host taking it down with no song about: an ad's still, or a venue that no longer has one.
+            forgetIdleLook();
+            return true;
+        }
+
+        if (!enabled && idleLook && !songUp && !songFading && !songLoadingUp) forgetIdleLook();
+
         if (!cardVisualiser) return true;
         if (!enabled) return false;
 
@@ -126,11 +171,16 @@ function createScreenChrome({
     function songStopping() {
         stopSeen = true;
         stillSinceStop = false;
+        songFading = true;
     }
 
     /// A stop's fade has run out: the screen is the venue's again.
     function songEnded() {
         songUp = false;
+        songFading = false;
+        songLoadingUp = false;
+        // The fade took down whatever the visualiser drew, the idle look included.
+        if (!visualiser.active) idleVisualiser = false;
         // A song stopped before it played took nothing: the card stays for whoever comes next.
         cardGoesOnPlay = false;
         if (adUp && !stillSinceStop) putVenueStillBack();
@@ -214,9 +264,65 @@ function createScreenChrome({
         releaseElementTap();
     }
 
-    // The next break-music track is a new source, so the card's tap follows it.
+    /// The host's idle visualiser: the venue's look while nothing plays, in place of its picture. Drawn
+    /// at once, unless a song still holds the screen (it then waits for the song's end); over the
+    /// card's visualisation, it takes the visualiser over and the card sits over it.
+    function showIdleVisualiser(message) {
+        if (message.enabled !== true) {
+            forgetIdleLook();
+            showIdlePicture();
+            return;
+        }
+
+        // Never a video while nothing plays.
+        const { videoUrl, ...look } = message;
+        idleLook = look;
+        idleLookStale = false;
+        if (songUp || songFading || adUp) return;
+
+        cardVisualiser = false;
+        startIdleVisualiser(look);
+        showIdlePicture();
+    }
+
+    /// Puts the idle look up, hearing the break music where the page can tap it (not a provider playing
+    /// outside the page): else it draws its idle motion, as the card's does. One the screen cannot draw
+    /// leaves the placeholder.
+    function startIdleVisualiser(look) {
+        idleVisualiser = true;
+        visualiser.setLook(look);
+        loadVisualiserLevels(null);
+        visualiser.freeze(false);
+        visualiser.setAudio(elementAudioSource(background));
+        visualiser.show(look).then((up) => {
+            if (up || !idleVisualiser) return;
+
+            idleVisualiser = false;
+            idleLook = null;
+            showIdlePicture();
+        });
+    }
+
+    /// Takes down only what the idle look put up; the look itself is kept.
+    function stopIdleVisualiser() {
+        if (!idleVisualiser) return;
+
+        idleVisualiser = false;
+        visualiser.hide();
+        visualiser.setAudio(null);
+        releaseElementTap();
+    }
+
+    /// The venue no longer draws an idle look.
+    function forgetIdleLook() {
+        idleLook = null;
+        idleLookStale = false;
+        stopIdleVisualiser();
+    }
+
+    // The next break-music track is a new source, so the card's or the idle look's tap follows it.
     background.addEventListener('playing', () => {
-        if (cardVisualiser) visualiser.setAudio(elementAudioSource(background));
+        if (cardVisualiser || idleVisualiser) visualiser.setAudio(elementAudioSource(background));
     });
 
     /// Takes the card down, for the host's hide-next-singer or a new song loading. Deliberately not
@@ -234,10 +340,19 @@ function createScreenChrome({
 
     /// The venue's still if it set one, else the placeholder. Asked of the still's source, not its
     /// visibility: the card hid the still, and the host does not resend a picture it never took down.
+    /// A venue with an idle look shows that instead, and never the placeholder: put back up once nothing
+    /// else holds the visualiser, unless a song played since it came (the host's next one is on its way).
     function showIdlePicture() {
         if (songUp) {
             still.hidden = true;
             placeholder.hidden = true;
+            return;
+        }
+
+        if (idleLook && !adUp) {
+            still.hidden = true;
+            placeholder.hidden = true;
+            if (!songFading && !idleLookStale && !idleVisualiser && !visualiser.active) startIdleVisualiser(idleLook);
             return;
         }
 
@@ -304,5 +419,6 @@ function createScreenChrome({
         songVisualiser,
         songStopping,
         songEnded,
+        showIdleVisualiser,
     };
 }

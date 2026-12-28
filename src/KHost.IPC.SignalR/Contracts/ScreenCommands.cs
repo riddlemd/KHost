@@ -385,6 +385,11 @@ public sealed class SetVisualiserCommand : ScreenCommandBase
     /// respects the venue's theme; it draws in these in place of <see cref="ColorScheme"/>. Null
     /// draws in <see cref="ColorScheme"/>.</summary>
     public IReadOnlyList<string>? VenuePalette { get; init; }
+
+    /// <summary>True for the venue's look while nothing plays: drawn in place of the placeholder image,
+    /// under the "Up next" card, hearing the break music where the page can tap it. A song loading
+    /// takes it over or, once it plays, down. False for a song's.</summary>
+    public bool Idle { get; init; }
 }
 
 /// <summary>The colors the venue gives everything the screen draws besides the marquee, sent

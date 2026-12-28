@@ -10,11 +10,14 @@ using Microsoft.Extensions.Options;
 namespace KHost.Domain.Services.Displays.LocalScreen;
 
 /// <summary>Decides whether the local screen draws a visualiser under the playing song, and which,
-/// and sends it. Also picks the next-singer card's.</summary>
+/// and sends it. Also picks the next-singer card's, and the idle screen's while nothing plays.</summary>
 /// <remarks>Presentation the <see cref="LocalScreenDisplayProvider"/> owns, kept apart because it
 /// carries its own per-song memory: the pick, the probe's answer, the levels and the video.</remarks>
 internal sealed class LocalScreenVisualiser
 {
+    /// <summary>What a warning about an idle entry names it as drawn for.</summary>
+    private const string IdleDrawnFor = "the idle screen";
+
     private readonly ILogger _logger;
     private readonly IServiceProvider? _services;
     private readonly Func<IScreenCommand, Task<bool>> _send;
@@ -26,6 +29,10 @@ internal sealed class LocalScreenVisualiser
 
     /// <summary>What was decided for the song now loaded; replaced whole when the song changes.</summary>
     private SongState? _song;
+
+    /// <summary>The idle entry drawn since the screen last went idle, so a venue edit or a screen joining
+    /// draws the same one again; cleared when a song or an ad takes the screen.</summary>
+    private (Guid PlaylistId, Guid EntryId)? _idlePick;
 
     /// <param name="send">Sends a command to the screen; never throws.</param>
     /// <param name="lyricsFor">The words read for the song, or null when none were read for it.</param>
@@ -88,6 +95,31 @@ internal sealed class LocalScreenVisualiser
         await _send(Off);
     }
 
+    /// <summary>Draws the venue's idle visualisation while nothing plays, and answers whether it did;
+    /// false sends the visualiser off, and the screen shows the placeholder image instead.</summary>
+    /// <remarks>Drops the last song's levels, as <see cref="TakeDownAsync"/> does: there is no song to
+    /// draw from. Never throws.</remarks>
+    public async Task<bool> SendIdleAsync(Func<Task<Venue.VenueSettings?>> readVenue)
+    {
+        _services?.GetService<ISongLevelsService>()?.Clear();
+
+        await _lock.WaitAsync();
+        try
+        {
+            var idle = await ForIdleAsync(readVenue);
+            await _send(idle ?? Off);
+            return idle is not null;
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    /// <summary>The screen has left idle for a song or an ad: the next idle stretch takes the
+    /// playlist's next entry rather than the one drawn last.</summary>
+    public void LeaveIdle() => _idlePick = null;
+
     /// <summary>The venue playlist's next entry, taken the way a song takes one, with no levels:
     /// between singers there is no song for the host to read them from.</summary>
     /// <remarks>Never throws: the card matters more than what is behind it.</remarks>
@@ -99,13 +131,8 @@ internal sealed class LocalScreenVisualiser
             if (venue?.VisualisationPlaylistId is not { } playlistId) return null;
             if (_services?.GetService<IVisualisationPlaylistService>() is not { } playlists) return null;
 
-            // An empty or missing playlist answers null.
-            if (await playlists.SelectNextAsync(playlistId) is not { } entry) return null;
-
-            // The turn is taken all the same: looking on for a drawing would spend two.
-            if (entry.PresetSource == VisualiserPresetSource.Video) return null;
-
-            return VisualiserFor(entry, "the next-singer card", () => null, venue);
+            // One turn only: looking on for a drawing would spend two.
+            return (await NextDrawableAsync(playlists, playlistId, venue, "the next-singer card", turns: 1, idle: false))?.Command;
         }
         catch (Exception ex)
         {
@@ -113,6 +140,61 @@ internal sealed class LocalScreenVisualiser
             return null;
         }
     }
+
+    /// <summary>The venue's idle look: the entry already drawn this idle stretch while it is still in
+    /// the playlist and drawable, read afresh so an edit to it shows; else the playlist's next it can
+    /// draw. Null when the venue names no idle playlist, or nothing in it can be drawn.</summary>
+    private async Task<SetVisualiserCommand?> ForIdleAsync(Func<Task<Venue.VenueSettings?>> readVenue)
+    {
+        try
+        {
+            var venue = await readVenue();
+            if (venue?.IdleVisualisationPlaylistId is not { } playlistId
+                || _services?.GetService<IVisualisationPlaylistService>() is not { } playlists
+                || await playlists.ReadWithEntriesAsync(playlistId) is not { Entries.Count: > 0 } playlist)
+            {
+                _idlePick = null;
+                return null;
+            }
+
+            if (_idlePick is { } pick && pick.PlaylistId == playlistId
+                && playlist.Entries.FirstOrDefault(entry => entry.Id == pick.EntryId) is { } kept
+                && Drawable(kept, venue, IdleDrawnFor, idle: true) is { } keptCommand)
+                return keptCommand;
+
+            // Looked on past a video or a preset that is gone, a turn each, at most once round.
+            var next = await NextDrawableAsync(playlists, playlistId, venue, IdleDrawnFor, playlist.Entries.Count, idle: true);
+            _idlePick = next is { } found ? (playlistId, found.Entry.Id) : null;
+
+            return next?.Command;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not pick the visualisation for the idle screen; it shows the placeholder image");
+            _idlePick = null;
+            return null;
+        }
+    }
+
+    /// <summary>The playlist's next entry that draws, taking up to <paramref name="turns"/> turns.</summary>
+    private async Task<(VisualisationEntry Entry, SetVisualiserCommand Command)?> NextDrawableAsync(
+        IVisualisationPlaylistService playlists, Guid playlistId, Venue.VenueSettings venue, string drawnFor, int turns, bool idle)
+    {
+        for (var turn = 0; turn < turns; turn++)
+        {
+            // An empty or missing playlist answers null.
+            if (await playlists.SelectNextAsync(playlistId) is not { } entry) return null;
+
+            if (Drawable(entry, venue, drawnFor, idle) is { } command) return (entry, command);
+        }
+
+        return null;
+    }
+
+    /// <summary>The command that draws <paramref name="entry"/> with no song under it; null for a video,
+    /// which neither the card nor the idle screen plays, or a preset that cannot be found.</summary>
+    private SetVisualiserCommand? Drawable(VisualisationEntry entry, Venue.VenueSettings venue, string drawnFor, bool idle)
+        => entry.PresetSource == VisualiserPresetSource.Video ? null : VisualiserFor(entry, drawnFor, () => null, venue, idle);
 
     /// <summary>On only for a performance with timed words and nothing of its own to show under them
     /// (<see cref="SongBackdrops.ForPlaying"/> answering black): the performance's own background
@@ -194,7 +276,7 @@ internal sealed class LocalScreenVisualiser
     /// <remarks><paramref name="levelsUrl"/> is asked only once the preset resolves: it may start a
     /// read of the song's levels.</remarks>
     private SetVisualiserCommand? VisualiserFor(
-        IVisualisationLook entry, string drawnFor, Func<string?> levelsUrl, Venue.VenueSettings? venue)
+        IVisualisationLook entry, string drawnFor, Func<string?> levelsUrl, Venue.VenueSettings? venue, bool idle = false)
     {
         string? name = null, url = null, builtIn = null;
         if (entry.PresetSource == VisualiserPresetSource.BuiltIn)
@@ -240,6 +322,7 @@ internal sealed class LocalScreenVisualiser
 
             // A preset's colors are its own; only the host's drawings take the venue's.
             VenuePalette = builtIn is not null && entry.RespectsVenueTheme ? venue?.ResolveScreenColors().VisualisationPalette : null,
+            Idle = idle,
         };
     }
 
