@@ -24,7 +24,7 @@ public class ComponentWorkTests
     }
 
     [Fact]
-    public async Task LogFailures_LogsNothing_ForWorkThatSucceedsOrIsCancelled()
+    public async Task LogFailures_LogsNothing_ForWorkThatSucceedsOrIsCanceled()
     {
         Task.CompletedTask.LogFailures(_logger);
         Task.FromCanceled(new CancellationToken(canceled: true)).LogFailures(_logger);

@@ -22,11 +22,11 @@ public class WindowChromeTests
     }
 
     [Fact]
-    public void Handle_Minimise_MinimisesTheWindow()
+    public void Handle_Minimize_MinimizesTheWindow()
     {
-        Assert.True(Send(new { type = "window-minimise" }));
+        Assert.True(Send(new { type = "window-minimize" }));
 
-        _window.Received(1).Minimise();
+        _window.Received(1).Minimize();
     }
 
     [Fact]
@@ -45,50 +45,50 @@ public class WindowChromeTests
     }
 
     [Fact]
-    public void Handle_Maximise_FillsTheWorkAreaAndSaysSo()
+    public void Handle_Maximize_FillsTheWorkAreaAndSaysSo()
     {
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
 
         _window.Received(1).SetBounds(WorkArea);
-        Assert.True(_chrome.IsMaximised);
-        Assert.True(LastState().GetProperty("maximised").GetBoolean());
+        Assert.True(_chrome.IsMaximized);
+        Assert.True(LastState().GetProperty("maximized").GetBoolean());
     }
 
     [Fact]
-    public void Handle_MaximiseTwice_RestoresThePlaceItHad()
+    public void Handle_MaximizeTwice_RestoresThePlaceItHad()
     {
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
         _window.Bounds.Returns(WorkArea);
 
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
 
         _window.Received(1).SetBounds(Windowed);
-        Assert.False(_chrome.IsMaximised);
-        Assert.False(LastState().GetProperty("maximised").GetBoolean());
+        Assert.False(_chrome.IsMaximized);
+        Assert.False(LastState().GetProperty("maximized").GetBoolean());
     }
 
     /// <summary>The OS reports the resize while SetBounds runs, and the placement store reads the
-    /// flag then: set late, a maximised rect is remembered as the window's own size.</summary>
+    /// flag then: set late, a maximized rect is remembered as the window's own size.</summary>
     [Fact]
-    public void Handle_MaximiseAndRestore_FlagMovesBeforeTheWindowDoes()
+    public void Handle_MaximizeAndRestore_FlagMovesBeforeTheWindowDoes()
     {
         var seen = new List<bool>();
-        _window.When(w => w.SetBounds(Arg.Any<WindowBounds>())).Do(_ => seen.Add(_chrome.IsMaximised));
+        _window.When(w => w.SetBounds(Arg.Any<WindowBounds>())).Do(_ => seen.Add(_chrome.IsMaximized));
 
-        Send(new { type = "window-maximise" });
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
+        Send(new { type = "window-maximize" });
 
         Assert.Equal([true, false], seen);
     }
 
     [Fact]
-    public void Handle_DragAMaximisedWindow_FlagClearsBeforeTheWindowMoves()
+    public void Handle_DragAMaximizedWindow_FlagClearsBeforeTheWindowMoves()
     {
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
         _window.Bounds.Returns(WorkArea);
 
         var seen = new List<bool>();
-        _window.When(w => w.SetBounds(Arg.Any<WindowBounds>())).Do(_ => seen.Add(_chrome.IsMaximised));
+        _window.When(w => w.SetBounds(Arg.Any<WindowBounds>())).Do(_ => seen.Add(_chrome.IsMaximized));
 
         Send(new { type = "window-drag", phase = "start", screenX = 1440, screenY = 40, clientX = 1440, innerWidth = 1920 });
 
@@ -96,47 +96,47 @@ public class WindowChromeTests
     }
 
     [Fact]
-    public void Maximise_FromCode_FillsTheWorkAreaAndKeepsTheWindowToRestore()
+    public void Maximize_FromCode_FillsTheWorkAreaAndKeepsTheWindowToRestore()
     {
-        _chrome.Maximise();
+        _chrome.Maximize();
 
         _window.Received(1).SetBounds(WorkArea);
-        Assert.True(_chrome.IsMaximised);
+        Assert.True(_chrome.IsMaximized);
         Assert.Equal(Windowed, _chrome.RestoreBounds);
-        Assert.True(LastState().GetProperty("maximised").GetBoolean());
+        Assert.True(LastState().GetProperty("maximized").GetBoolean());
     }
 
     [Fact]
-    public void Maximise_AlreadyMaximised_KeepsTheFirstRestoreRect()
+    public void Maximize_AlreadyMaximized_KeepsTheFirstRestoreRect()
     {
-        _chrome.Maximise();
+        _chrome.Maximize();
         _window.Bounds.Returns(WorkArea);
 
-        _chrome.Maximise();
+        _chrome.Maximize();
 
         _window.Received(1).SetBounds(Arg.Any<WindowBounds>());
         Assert.Equal(Windowed, _chrome.RestoreBounds);
     }
 
     [Fact]
-    public void Maximise_InFullScreen_LeavesTheWindowAlone()
+    public void Maximize_InFullScreen_LeavesTheWindowAlone()
     {
         _chrome.FullScreen = true;
 
-        _chrome.Maximise();
+        _chrome.Maximize();
 
         _window.DidNotReceive().SetBounds(Arg.Any<WindowBounds>());
-        Assert.False(_chrome.IsMaximised);
+        Assert.False(_chrome.IsMaximized);
     }
 
     /// <summary>Windows at 150%: the window and the work area are in device pixels and the page in
     /// CSS pixels, so the grab point is scaled while the restored size is not.</summary>
     [Fact]
-    public void Handle_DragAMaximisedWindowAt150Percent_RestoresItUnderThePointerInDevicePixels()
+    public void Handle_DragAMaximizedWindowAt150Percent_RestoresItUnderThePointerInDevicePixels()
     {
         var workArea = new WindowBounds(0, 0, 2880, 1680);
         _window.WorkArea.Returns(workArea);
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
         _window.Bounds.Returns(workArea);
 
         // Grabbed half way along a bar 1920 CSS pixels wide.
@@ -146,14 +146,14 @@ public class WindowChromeTests
     }
 
     [Fact]
-    public void Handle_MaximiseInFullScreen_LeavesTheWindowAlone()
+    public void Handle_MaximizeInFullScreen_LeavesTheWindowAlone()
     {
         _chrome.FullScreen = true;
 
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
 
         _window.DidNotReceive().SetBounds(Arg.Any<WindowBounds>());
-        Assert.False(_chrome.IsMaximised);
+        Assert.False(_chrome.IsMaximized);
     }
 
     [Fact]
@@ -240,9 +240,9 @@ public class WindowChromeTests
     }
 
     [Fact]
-    public void Handle_DragAMaximisedWindow_RestoresItUnderThePointer()
+    public void Handle_DragAMaximizedWindow_RestoresItUnderThePointer()
     {
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
         _window.Bounds.Returns(WorkArea);
         _sent.Clear();
 
@@ -250,8 +250,8 @@ public class WindowChromeTests
         Send(new { type = "window-drag", phase = "start", screenX = 1440, screenY = 40, clientX = 1440, innerWidth = 1920 });
 
         _window.Received(1).SetBounds(new WindowBounds(1440 - 900, WorkArea.Top, 1200, 700));
-        Assert.False(_chrome.IsMaximised);
-        Assert.False(LastState().GetProperty("maximised").GetBoolean());
+        Assert.False(_chrome.IsMaximized);
+        Assert.False(LastState().GetProperty("maximized").GetBoolean());
     }
 
     [Fact]
@@ -265,16 +265,16 @@ public class WindowChromeTests
     }
 
     [Fact]
-    public void Handle_PullAnEdgeWhileMaximised_LeavesTheWindowAlone()
+    public void Handle_PullAnEdgeWhileMaximized_LeavesTheWindowAlone()
     {
-        Send(new { type = "window-maximise" });
+        Send(new { type = "window-maximize" });
         _window.ClearReceivedCalls();
 
         Send(new { type = "window-drag", phase = "start", edge = "e", screenX = 1900, screenY = 500, innerWidth = 1920 });
         Send(new { type = "window-drag", phase = "move", screenX = 1800, screenY = 500 });
 
         _window.DidNotReceive().SetBounds(Arg.Any<WindowBounds>());
-        Assert.True(_chrome.IsMaximised);
+        Assert.True(_chrome.IsMaximized);
     }
 
     [Theory]

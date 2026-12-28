@@ -34,17 +34,17 @@ public class ConfirmationDialogTests : BunitContext
     [Fact]
     public void Escape_Cancels()
     {
-        var cancelled = false;
+        var canceled = false;
         var confirmed = false;
         var cut = Render<ConfirmationDialog>(p => p
             .Add(d => d.IsOpen, true)
-            .Add(d => d.OnClose, () => cancelled = true)
+            .Add(d => d.OnClose, () => canceled = true)
             .Add(d => d.OnConfirm, () => confirmed = true));
 
         // shortcuts.js clicks the top dialog's escape target on Esc.
         cut.Find("[data-kh-escape]").Click();
 
-        Assert.True(cancelled);
+        Assert.True(canceled);
         Assert.False(confirmed);
     }
 

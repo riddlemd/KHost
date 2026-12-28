@@ -159,7 +159,7 @@ public class EditVenueModel : IValidatableObject
     /// <summary>The plugin whose code this venue shows, or null for none. Null is the default.</summary>
     public string? QrCodeSource { get; set; }
 
-    /// <summary>The visualisation playlist under a song's words; null leaves black.</summary>
+    /// <summary>The visualization playlist under a song's words; null leaves black.</summary>
     public Guid? VisualisationPlaylistId { get; set; }
 
     /// <summary>What the screen shows while nothing plays; the placeholder image for a new venue too.</summary>
@@ -467,7 +467,7 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.DefaultBackingVolume = DefaultBackingVolume == AudioMix.DefaultBackingVolume ? null : DefaultBackingVolume;
         venue.Settings.ColorBlindFriendlyLyrics = ColorBlindFriendlyLyrics;
         venue.Settings.ShowLyricsOffsetControl = ShowLyricsOffsetControl;
-        venue.Settings.LeadInGraceSeconds = LeadInGrace.Honoured(LeadInGraceSeconds);
+        venue.Settings.LeadInGraceSeconds = LeadInGrace.Honored(LeadInGraceSeconds);
         venue.Settings.DynamicLeadIns = DynamicLeadIns;
         // Left unset at the default, so a venue nobody touched keeps following it.
         LeadInPause.Set(venue.Settings, DynamicLeadInPauseSeconds);

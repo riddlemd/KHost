@@ -13,7 +13,7 @@ been deleted. Its measurements are kept here because the engine's design rests o
 (`CopyPlan`, `CutsCleanly`, `CanCopyVideo`, `CanCopyAudio`, `KeyframeSecondsFor`) are gone:
 benchmarked against plain streaming, pre-rendering bought ~0.1–0.2s of start latency and no
 reliable CPU saving, and it existed mainly for that format. So the format is **unplayable today** — the
-native path below is not an optimisation any more, it is the only way back. Where the sections
+native path below is not an optimization any more, it is the only way back. Where the sections
 below say a native path would "skip" that machinery, read it as already skipped for everyone.
 
 **This is a second render path, not a replacement.** ffmpeg stays: CDG + mp3 and mp4 (YouTube) have
@@ -202,7 +202,7 @@ i.e. the easy version.** It is strong evidence there is headroom, not evidence t
 free.
 
 **Cast — answered by the fallback.** A Chromecast receiver is handed the same HLS URL the screens
-get, and native stems have no analogue. Since the render path is staying anyway, a file in this
+get, and native stems have no analog. Since the render path is staying anyway, a file in this
 format that has to cast simply renders as it does now. Worth noting the consequence: casting one
 keeps the 84-second wait, so the two paths differ in more than fidelity.
 
@@ -213,7 +213,7 @@ needs one: with two paths coexisting, the host has to know whether the display t
 take the native one, and a display that cannot must still get the stream. That negotiation is the real cost of a second
 path, and it does not go away.
 
-**Two paths, one transport.** Both paths have to report the same state and honour the same
+**Two paths, one transport.** Both paths have to report the same state and honor the same
 pause/seek/stop, so the host cannot tell from the transport which one the display is running.
 
 ## Options

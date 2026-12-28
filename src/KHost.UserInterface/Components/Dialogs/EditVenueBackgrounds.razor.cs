@@ -12,7 +12,7 @@ public partial class EditVenueBackgrounds
     [Parameter, EditorRequired] public EditVenueModel Model { get; set; } = default!;
 
     /// <summary>Read by the dialog as it opens, so a playlist made since shows.</summary>
-    [Parameter] public IReadOnlyList<VisualisationPlaylist> VisualisationPlaylists { get; set; } = [];
+    [Parameter] public IReadOnlyList<VisualisationPlaylist> VisualizationPlaylists { get; set; } = [];
 
     [CascadingParameter] public EditContext? EditContext { get; set; }
 

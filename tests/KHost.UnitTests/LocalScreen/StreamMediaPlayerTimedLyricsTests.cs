@@ -109,7 +109,7 @@ public class StreamMediaPlayerTimedLyricsTests
 
     /// <summary>As the number the page compares against (LyricAlignment's own), under the page's name.</summary>
     [Fact]
-    public void SetTimedLyrics_ACentredLine_CarriesItsAlignment()
+    public void SetTimedLyrics_ACenteredLine_CarriesItsAlignment()
     {
         _player.SetTimedLyrics(new SetTimedLyricsCommand
         {

@@ -43,10 +43,10 @@ public class EditVenueDialogMarqueeTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(_mediaPools);
 
-        // The dialog reads the visualisation playlists as it opens; none is all these need.
-        var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ListsPlaylists();
-        Services.AddSingleton(visualisations);
+        // The dialog reads the visualization playlists as it opens; none is all these need.
+        var visualizations = Substitute.For<IVisualisationPlaylistService>();
+        visualizations.ListsPlaylists();
+        Services.AddSingleton(visualizations);
 
         // The dialog reads the venue's background folder on open; an empty pack is the
         // shape a venue that has never chosen one has.

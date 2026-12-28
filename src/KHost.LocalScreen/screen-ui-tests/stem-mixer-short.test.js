@@ -185,7 +185,7 @@ test('retime_TurningACutOn_SchedulesTheJumpAhead', async () => {
     assert.deepEqual(playing.gain.gain.calls.filter((c) => c[0] === 'curve').at(-1), ['curve', 'out', seam, page.fade]);
 });
 
-// The host greys a cut out only from its own clock, so a click in the last moment before a cut can
+// The host grays a cut out only from its own clock, so a click in the last moment before a cut can
 // reach the page once it is already inside it. Two cuts: 40 -> 60 and 80 -> 90, switched on at song 45.
 test('retime_ACutSwitchedOnWhenThePageIsInsideIt_JumpsToItsSeamAsASeekDoes', async () => {
     const page = shortPage([{ from: 10, to: 100 }]);

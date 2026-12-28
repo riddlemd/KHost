@@ -895,7 +895,7 @@ public class LocalScreenDisplayProviderTests
         Assert.Null(await DrawnCodeAsync(Offer()));
     }
 
-    /// <summary>SVG, not pixels: in a badge a few centimetres across, module edges decide whether a phone reads it.</summary>
+    /// <summary>SVG, not pixels: in a badge a few centimeters across, module edges decide whether a phone reads it.</summary>
     [Fact]
     public async Task AnOffer_IsDrawnAsAVector()
     {
@@ -2270,13 +2270,13 @@ public class LocalScreenDisplayProviderTests
         using var provider = DrawingProvider();
         _playback.CurrentPerformance.Returns(new Performance());
         _playback.CurrentSingerName.Returns("Jess");
-        _playback.CurrentMedia.Returns(new Media { Title = "Neon Harbour", Artist = "The Static Hours", FilePath = "/song.mp4" });
+        _playback.CurrentMedia.Returns(new Media { Title = "Neon Harbor", Artist = "The Static Hours", FilePath = "/song.mp4" });
 
         _realBroker.Announce(new PlaybackChanged());
 
         Assert.True(await WaitForComponentAsync<SingerNameContent>(ScreenItem.SingerName, singer => singer.Name == "Jess"));
         Assert.True(await WaitForComponentAsync<SongTitleContent>(ScreenItem.SongTitle,
-            song => song is { Title: "Neon Harbour", Artist: "The Static Hours" }));
+            song => song is { Title: "Neon Harbor", Artist: "The Static Hours" }));
     }
 
     [Fact]

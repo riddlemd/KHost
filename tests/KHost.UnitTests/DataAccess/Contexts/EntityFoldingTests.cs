@@ -19,9 +19,9 @@ public class EntityFoldingTests
     public void Fold_NothingIn_IsEmptyNotNull(string? input)
         => Assert.Equal(string.Empty, EntityFolding.Fold(input));
 
-    /// <summary>Media resolves stylised spellings before folding; a roster name does not.</summary>
+    /// <summary>Media resolves stylized spellings before folding; a roster name does not.</summary>
     [Fact]
-    public void FoldMedia_AStylisedSpelling_MatchesThePlainName()
+    public void FoldMedia_AStylizedSpelling_MatchesThePlainName()
     {
         Assert.Equal(EntityFolding.Fold("kesha"), EntityFolding.FoldMedia("Ke$ha"));
         Assert.NotEqual(EntityFolding.Fold("kesha"), EntityFolding.Fold("Ke$ha"));

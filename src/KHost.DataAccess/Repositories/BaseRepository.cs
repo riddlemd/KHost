@@ -197,7 +197,7 @@ internal abstract partial class BaseRepository<T> : IRepository<T> where T : Rep
         return PaginationComponent.BuildResult(items, totalCount, pageNumber, pageSize);
     }
 
-    /// <summary>How this repository folds text. Media adds stylisations; everything else does not.</summary>
+    /// <summary>How this repository folds text. Media adds stylizations; everything else does not.</summary>
     protected virtual Func<string?, string> Folder => EntityFolding.Fold;
 
     /// <summary>Builds a contains-pattern for a folded column, folding the query the same way.</summary>

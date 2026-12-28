@@ -121,7 +121,7 @@ public class MediaImportContentDedupTests : IDisposable
     }
 
     [Fact]
-    public async Task Import_RecognisesAFileImportedBeforeFingerprintsExisted()
+    public async Task Import_RecognizesAFileImportedBeforeFingerprintsExisted()
     {
         var bytes = Song();
         var original = WriteFile("song.mp4", bytes);

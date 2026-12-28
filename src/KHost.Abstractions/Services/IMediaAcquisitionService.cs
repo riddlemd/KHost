@@ -61,7 +61,7 @@ public interface IMediaAcquisitionService
     /// <remarks>An unknown id is logged and ignored.</remarks>
     Task FailImportAsync(Guid mediaId, string? reason = null);
 
-    /// <summary>Removes a cancelled row, checking FilePath: deletes if empty, else marks Broken.</summary>
+    /// <summary>Removes a canceled row, checking FilePath: deletes if empty, else marks Broken.</summary>
     /// <remarks>Settles the entry as Cancelled. Only a row still being acquired, in either phase, is
     /// touched: it is deleted when nothing is at its path, and kept as Broken when a file outlived the
     /// cancel, so a partial is never left with no row pointing at it. Ready and Broken rows are left

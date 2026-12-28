@@ -314,7 +314,7 @@ public sealed class FFmpegServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task InstallAsync_CallerCancels_SaysItWasCancelled()
+    public async Task InstallAsync_CallerCancels_SaysItWasCanceled()
     {
         var zip = Zip(("pkg/bin/ffmpeg", "runs:9.0"), ("pkg/bin/ffprobe", "runs:9.0"));
         var service = Service(build: Build(zip), handler: () => new ThrowingHandler(new InvalidOperationException("never reached")));
@@ -322,7 +322,7 @@ public sealed class FFmpegServiceTests : IDisposable
         var status = await service.InstallAsync(new CancellationToken(canceled: true));
 
         Assert.Equal(FFmpegInstallState.Failed, status.Install.State);
-        Assert.Equal("The FFmpeg download was cancelled.", status.Install.Error);
+        Assert.Equal("The FFmpeg download was canceled.", status.Install.Error);
     }
 
     private FFmpegService Service(
@@ -369,7 +369,7 @@ public sealed class FFmpegServiceTests : IDisposable
         Rid = "macos-arm64",
         Version = "9.0",
         Publisher = "test",
-        Licence = "GPL-2.0-or-later",
+        License = "GPL-2.0-or-later",
         Downloads =
         [
             new FFmpegDownload

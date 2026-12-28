@@ -5,7 +5,7 @@ using KHost.DataAccess.Repositories;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Messaging;
-using KHost.Domain.Services.Visualisations;
+using KHost.Domain.Services.Visualizations;
 using KHost.IPC.SignalR.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -26,7 +26,7 @@ public class LocalScreenPerformanceBackgroundTests
     private readonly IScreenServer _screenServer = Substitute.For<IScreenServer>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Venue.VenueSettings _settings = new() { VisualisationPlaylistId = PlaylistId };
-    private readonly IVisualisationPlaylistRepository _playlists = Substitute.For<IVisualisationPlaylistRepository>();
+    private readonly IVisualizationPlaylistRepository _playlists = Substitute.For<IVisualizationPlaylistRepository>();
     private readonly IVisualiserPresetService _presets = Substitute.For<IVisualiserPresetService>();
     private readonly IOptionsMonitor<HlsMediaStreamService.ServiceOptions> _streamOptions = Substitute.For<IOptionsMonitor<HlsMediaStreamService.ServiceOptions>>();
     private readonly IVenuesService _venues = Substitute.For<IVenuesService>();
@@ -72,8 +72,8 @@ public class LocalScreenPerformanceBackgroundTests
             .AddSingleton(_timedLyrics)
             .AddSingleton(_levels)
             .AddSingleton(_stems)
-            .AddSingleton<IVisualisationPlaylistService>(new VisualisationPlaylistService(
-                NullLogger<VisualisationPlaylistService>.Instance, _playlists, _broker))
+            .AddSingleton<IVisualisationPlaylistService>(new VisualizationPlaylistService(
+                NullLogger<VisualizationPlaylistService>.Instance, _playlists, _broker))
             .AddSingleton(_presets)
             .AddSingleton(_streamOptions)
             .AddSingleton(_library)
@@ -123,13 +123,13 @@ public class LocalScreenPerformanceBackgroundTests
         Saturation = 40,
     };
 
-    private List<SetVisualiserCommand> Sent()
+    private List<SetVisualizerCommand> Sent()
         => [.. _screenServer.ReceivedCalls()
             .Where(call => call.GetMethodInfo().Name == nameof(IScreenServer.BroadcastCommandAsync))
             .Select(call => call.GetArguments()[0])
-            .OfType<SetVisualiserCommand>()];
+            .OfType<SetVisualizerCommand>()];
 
-    private SetVisualiserCommand Last() => Sent().Last();
+    private SetVisualizerCommand Last() => Sent().Last();
 
     [Fact]
     public async Task LoadAsync_ABlackBackground_TurnsItOffAtAVenueWithAPlaylist()
@@ -321,7 +321,7 @@ public class LocalScreenPerformanceBackgroundTests
             .Select(call => call.GetArguments()[0])
             .OfType<ShowNextSingerCommand>()
             .Single();
-        Assert.Equal("Rovastar - Oozing Resistance", card.Visualiser!.PresetName);
+        Assert.Equal("Rovastar - Oozing Resistance", card.Visualizer!.PresetName);
     }
 
     private static async Task<bool> WaitUntilAsync(Func<bool> condition, int attempts = 500)

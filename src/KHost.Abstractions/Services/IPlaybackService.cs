@@ -26,7 +26,7 @@ public sealed class PerformanceEndedEventArgs : EventArgs
 /// reasons given on each.</remarks>
 public interface IPlaybackService : IDisposable
 {
-    /// <summary>Semitones; past this, the shift's artefacts cost more than the transposition is worth.</summary>
+    /// <summary>Semitones; past this, the shift's artifacts cost more than the transposition is worth.</summary>
     const int MaxPitch = 6;
 
     /// <summary>The lowest key shift, in semitones; the mirror of <see cref="MaxPitch"/>.</summary>

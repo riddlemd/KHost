@@ -90,10 +90,10 @@ public class MediaGateServiceTests
         Assert.True((await Service(gate).EvaluateAsync(action, Media())).Allowed);
     }
 
-    /// <summary>Shutting down is not a provider's bug. Swallowed into an allow, a cancelled load
+    /// <summary>Shutting down is not a provider's bug. Swallowed into an allow, a canceled load
     /// would report that the song may play at the moment the host is going away.</summary>
     [Fact]
-    public async Task Evaluate_AGateCancelled_PropagatesRatherThanAllowing()
+    public async Task Evaluate_AGateCanceled_PropagatesRatherThanAllowing()
     {
         _tags.ReadTagAsync(Arg.Any<string>(), IMediaPlaybackGate.MetadataTag, Arg.Any<CancellationToken>()).Returns("KHost.Plugins.Example");
         var gate = Substitute.For<IMediaPlaybackGate>();
@@ -172,7 +172,7 @@ public class MediaGateServiceTests
         Assert.Equal("Sign in to the provider.", result.Reason);
     }
 
-    /// <summary>A gate that recognises nothing must not answer for somebody else's file.</summary>
+    /// <summary>A gate that recognizes nothing must not answer for somebody else's file.</summary>
     [Fact]
     public async Task Evaluate_NoTagAndNoGateClaimsTheFile_Allows()
     {
@@ -183,7 +183,7 @@ public class MediaGateServiceTests
         await gate.DidNotReceive().CanAsync(Arg.Any<MediaAction>(), Arg.Any<Media>(), Arg.Any<CancellationToken>());
     }
 
-    /// <summary>A gate that recognises the path owns the file, and the tag is not consulted. The
+    /// <summary>A gate that recognizes the path owns the file, and the tag is not consulted. The
     /// two disagreeing is pathological; what this is really pinning is that the free question is
     /// asked first, since the tag costs the owning plugin a read of its own container.</summary>
     [Fact]

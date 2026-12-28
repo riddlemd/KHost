@@ -14,7 +14,7 @@ namespace KHost.UserInterface.Components.Panels;
 /// from the window's shared reading (<see cref="SelectedVenueChanges"/>), so another console, Edit
 /// Venue or another venue or host picked shows here. A save in flight keeps showing its own value.
 /// A failed save says so in a flash and logs why. With no venue there is nowhere to keep the setting:
-/// <see cref="HasVenue"/> is false, and the shortcut greys itself out.</remarks>
+/// <see cref="HasVenue"/> is false, and the shortcut grays itself out.</remarks>
 public abstract class VenueShortcutBase : ComponentBase, IDisposable
 {
     [Inject] private IVenuesService Venues { get; set; } = default!;
@@ -78,7 +78,7 @@ public abstract class VenueShortcutBase : ComponentBase, IDisposable
     }
 
     /// <summary>Applies <paramref name="change"/> to the settings in effect, saves it and shows the
-    /// result; with no venue selected nothing is saved and the shortcut greys out.</summary>
+    /// result; with no venue selected nothing is saved and the shortcut grays out.</summary>
     protected async Task SaveAsync(Action<Venue.VenueSettings> change)
     {
         Saving = true;

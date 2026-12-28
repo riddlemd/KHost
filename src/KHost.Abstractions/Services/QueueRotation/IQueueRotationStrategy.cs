@@ -15,7 +15,7 @@ public interface IQueueRotationStrategy
     /// after one finishes (<see cref="QueueRotationContext.FinishedSingerId"/> set). Leaving the
     /// finished singer out takes them off the rotation; that is the only singer a strategy may drop.
     /// Anyone else missing is put back at the end, and duplicates and ids not in the queue are
-    /// ignored, so a sloppy answer cannot lose a singer. Honouring
+    /// ignored, so a sloppy answer cannot lose a singer. Honoring
     /// <see cref="QueueRotationConfig.DropPosition"/> for the finished singer is the strategy's job;
     /// <c>KHost.Common</c>'s <c>DropPositionHelper</c> does it.</para>
     /// <para>The rotation is held while this runs: never call back into

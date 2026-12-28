@@ -12,7 +12,7 @@ public enum PluginInstallState
     Staged = 2,
     /// <summary>The install did not complete; see <see cref="PluginInstallInfo.Error"/>.</summary>
     Failed = 3,
-    /// <summary>The host cancelled the install before it finished.</summary>
+    /// <summary>The host canceled the install before it finished.</summary>
     Cancelled = 4,
 }
 

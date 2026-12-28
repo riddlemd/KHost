@@ -11,7 +11,7 @@ public class ComboBoxFocusTests : BunitContext
 
     private const string OptionSelector = ".kh-combobox__option";
 
-    private readonly List<Song> _catalogue = [new("Jolene"), new("Respect")];
+    private readonly List<Song> _catalog = [new("Jolene"), new("Respect")];
     private int _searches;
 
     public ComboBoxFocusTests() => JSInterop.Mode = JSRuntimeMode.Loose;
@@ -24,7 +24,7 @@ public class ComboBoxFocusTests : BunitContext
             .Add(c => c.Search, _ =>
             {
                 _searches++;
-                return Task.FromResult<IReadOnlyList<Song>>(_catalogue);
+                return Task.FromResult<IReadOnlyList<Song>>(_catalog);
             }));
 
     /// <summary>Off by default: a self-opening menu is a wall of rows over a library-sized list.</summary>
@@ -46,7 +46,7 @@ public class ComboBoxFocusTests : BunitContext
 
         combo.Find("input").Focus();
 
-        Assert.Equal(_catalogue.Count, combo.FindAll(OptionSelector).Count);
+        Assert.Equal(_catalog.Count, combo.FindAll(OptionSelector).Count);
     }
 
     /// <summary>Reopening over a chosen value sits a menu between the host and their own answer.</summary>

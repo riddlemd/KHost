@@ -31,7 +31,7 @@ public class WizardStepPlaceholderImageTests : BunitContext
     }
 
     [Fact]
-    public void ThePicker_IsLabelled()
+    public void ThePicker_IsLabeled()
         => Assert.Contains(Render().FindAll(".kh-placeholder-image .kh-form-label"), l => l.TextContent.Trim() == "Placeholder image");
 
     [Fact]

@@ -40,14 +40,14 @@ public class EditVenueDialogSectionsTests : BunitContext
         breakMusic.Providers.Returns(new List<IBreakMusicProvider> { library });
         breakMusic.LibraryProvider.Returns(library);
         breakMusic.ActiveProvider.Returns(library);
-        var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ListsPlaylists();
+        var visualizations = Substitute.For<IVisualisationPlaylistService>();
+        visualizations.ListsPlaylists();
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
 
         Services.AddSingleton(breakMusic);
         Services.AddSingleton(mediaPools);
-        Services.AddSingleton(visualisations);
+        Services.AddSingleton(visualizations);
         Services.AddSingleton(Substitute.For<IQrCodePngExporter>());
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(plugins);
@@ -153,7 +153,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     public static TheoryData<string, string[]> SectionRowOrders() => new()
     {
         { "Venue", ["Night ends at", "Notes"] },
-        { "Backgrounds", ["Placeholder image", "Visualisation playlist", "While nothing plays", "Idle visualization playlist"] },
+        { "Backgrounds", ["Placeholder image", "Visualization playlist", "While nothing plays", "Idle visualization playlist"] },
         { "Logos", ["Venue logo", "Host logo"] },
         {
             "Marquee",
@@ -254,7 +254,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         var scope = titled ?? Area(cut, key);
 
         // The venue's name and Enabled box lead the Venue area outside any section: not settings rows.
-        return scope.QuerySelectorAll(".kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behaviour__rotation-row")
+        return scope.QuerySelectorAll(".kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behavior__rotation-row")
             .Where(row => row.Closest(".kh-venue-settings__section") is not null)
             .Select(row => row.QuerySelector(".kh-form-label, .kh-form-check-label, button")!)
             .Select(label => label.ChildNodes

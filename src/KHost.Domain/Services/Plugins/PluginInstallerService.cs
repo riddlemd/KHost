@@ -132,7 +132,7 @@ public class PluginInstallerService : BaseService, IPluginInstallerService
 
     public void Cancel(Guid pluginId)
     {
-        // Only signalled here; the install task itself settles the row, so a cancel and a download
+        // Only signaled here; the install task itself settles the row, so a cancel and a download
         // that finished a moment earlier cannot both write a terminal state. Settle may dispose the
         // same Cts between the lookup and the call below, which Cancel() then reports by throwing.
         if (_active.TryGetValue(pluginId, out var active))

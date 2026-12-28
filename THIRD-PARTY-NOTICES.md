@@ -37,8 +37,8 @@ These ship inside a KHost build (host and/or screen app, or the browser assets).
 | Bootstrap Icons (`wwwroot/css/bootstrap-icons.css`, `wwwroot/css/fonts/bootstrap-icons.woff*`) | 1.11.3 | host UI (browser) | MIT | The Bootstrap Authors |
 | SortableJS (`wwwroot/js/Sortable.min.js`) | 1.15.7 | host UI (browser) | MIT | All contributors to SortableJS |
 | hls.js (`screen-ui/hls.light.min.js`, embedded in the screen executable) | 1.7.1 | screen | Apache-2.0 | Dailymotion and contributors |
-| butterchurn (`screen-ui/butterchurn.min.js`, embedded in the screen executable; copied unchanged to `wwwroot/js/visualiser/` for the Visualisations page's preview) | 2.6.7 | screen (visualiser); host UI (browser) | MIT | Jordan Berg |
-| butterchurn-presets, ten presets (`screen-ui/visualiser-presets.js`, embedded; copied unchanged to `wwwroot/js/visualiser/`) | 2.4.7 | screen (visualiser); host UI (browser) | MIT (the pack); see `screen-ui/VISUALISER-NOTICE.md` (copied beside the preview's copy) on the presets' own authors | Jordan Berg; presets by their named MilkDrop authors |
+| butterchurn (`screen-ui/butterchurn.min.js`, embedded in the screen executable; copied unchanged to `wwwroot/js/visualizer/` for the Visualizations page's preview) | 2.6.7 | screen (visualizer); host UI (browser) | MIT | Jordan Berg |
+| butterchurn-presets, ten presets (`screen-ui/visualizer-presets.js`, embedded; copied unchanged to `wwwroot/js/visualizer/`) | 2.4.7 | screen (visualizer); host UI (browser) | MIT (the pack); see `screen-ui/VISUALIZER-NOTICE.md` (copied beside the preview's copy) on the presets' own authors | Jordan Berg; presets by their named MilkDrop authors |
 
 License texts:
 - MIT and BSD-3-Clause are reproduced in [§4](#4-common-license-texts).
@@ -77,7 +77,7 @@ and a reader needs to know which files are derived and from what.
 | `src/KHost.Secrets/Interop/**` | [git-ecosystem/git-credential-manager](https://github.com/git-ecosystem/git-credential-manager) (`src/Core/`) | `838e3496` | MIT — [`licenses/MIT-git-credential-manager.txt`](licenses/MIT-git-credential-manager.txt) | © GitHub, Inc. and contributors |
 
 All three platform stores are upstream's: the macOS Keychain interop (CoreFoundation
-and Security.framework marshalling, `SecItem` result-code handling), the Windows
+and Security.framework marshaling, `SecItem` result-code handling), the Windows
 Credential Manager interop (`Advapi32`, `Win32Error`), and the Linux Secret Service
 interop (`libsecret`, GLib, GObject). KHost changed the namespace, disabled nullable
 annotations (upstream is unannotated), inlined the one-line `PlatformUtils` and
@@ -122,10 +122,10 @@ no room for it, and re-encoded once more.
 
 All but one are dedicated to the public domain under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) by their authors on
-Freesound; the licence was confirmed on each clip's own page. No attribution is
+Freesound; the license was confirmed on each clip's own page. No attribution is
 required, but it is given here.
 
-| File | Pad | Author / source | Licence | Changes |
+| File | Pad | Author / source | License | Changes |
 |---|---|---|---|---|
 | `airhorn.mp3` | Airhorn | [jacksonacademyashmore](https://freesound.org/people/jacksonacademyashmore/sounds/414208/) | CC0 1.0 | level-matched, re-encoded MP3 |
 | `boathorn.mp3` | Boathorn | [PearceWilsonKing](https://freesound.org/people/PearceWilsonKing/sounds/346108/) | CC0 1.0 | leading silence trimmed, level-matched, re-encoded MP3 |
@@ -144,7 +144,7 @@ required, but it is given here.
 | `buzzer.mp3` | Wrong! | [KevinVG207](https://freesound.org/people/KevinVG207/sounds/331912/) | CC0 1.0 | level-matched, re-encoded MP3 |
 
 **`fahh.mp3` (FAHH).** From [BigSoundBank](https://bigsoundbank.com/fah-scream-s3591.html), uploaded by an anonymous
-author ("Anonyme"). That page states no licence. It is included at the KHost
+author ("Anonyme"). That page states no license. It is included at the KHost
 maintainer's decision; it is not CC0, and it is the one clip to remove if its
 rights holder asks. Changes: level-matched, re-encoded MP3.
 

@@ -21,7 +21,7 @@ public interface IInteractionDispatcher
     /// <param name="request">The request to show; its type decides the dialog and the answer.</param>
     /// <returns>The answer; what a dismissed request returns is defined by the request type
     /// (null for <see cref="Requests.TextPromptRequest"/>).</returns>
-    /// <param name="cancellationToken">Cancelling before the host answers ends the wait with
+    /// <param name="cancellationToken">Canceling before the host answers ends the wait with
     /// <see cref="OperationCanceledException"/>; it does not close what is on screen.</param>
     /// <exception cref="InvalidOperationException">The host has no handler for this request type
     /// and <typeparamref name="TResponse"/>.</exception>

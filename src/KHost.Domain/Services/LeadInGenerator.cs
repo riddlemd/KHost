@@ -7,7 +7,7 @@ namespace KHost.Domain.Services;
 /// where the timing supplied none.</summary>
 /// <remarks>Applied to the timing itself, so the screen and the burn-in draw the same markers from
 /// the same data. A lead-in the timing did supply is never touched. The run is measured against the
-/// line's box, since nothing here can measure the words: for a line centred or at its end the room
+/// line's box, since nothing here can measure the words: for a line centered or at its end the room
 /// counts to the furthest in its words could start, and the drawers make the run into where they
 /// do start, setting off no further out than the frame.</remarks>
 public static class LeadInGenerator
@@ -77,7 +77,7 @@ public static class LeadInGenerator
         if (line.Position is not { } box || line.Syllables.Count == 0) return null;
 
         // Held inside the frame on the leading side; the drawers mirror the same run for right to left.
-        // The words start at the box's leading edge only at Start: centred, or at the end, they start
+        // The words start at the box's leading edge only at Start: centered, or at the end, they start
         // further in, by an amount only a drawer can measure, up to half the box or all of it. So the
         // room counts that far, and the drawers carry the run to where the words do start and hold
         // its set-off point inside the frame.
@@ -111,7 +111,7 @@ public static class LeadInGenerator
     }
 
     /// <summary>The furthest in from its box's leading edge a line's words can start, as a share of the
-    /// box's width: none at Start (or a value added after this host), half centred, all of it at the end.</summary>
+    /// box's width: none at Start (or a value added after this host), half centered, all of it at the end.</summary>
     private static double FurthestInset(LyricAlignment alignment) => alignment switch
     {
         LyricAlignment.Center => 0.5,

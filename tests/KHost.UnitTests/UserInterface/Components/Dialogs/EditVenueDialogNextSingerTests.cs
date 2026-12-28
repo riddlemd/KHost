@@ -31,9 +31,9 @@ public class EditVenueDialogNextSingerTests : BunitContext
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(_mediaPools);
 
-        var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ListsPlaylists();
-        Services.AddSingleton(visualisations);
+        var visualizations = Substitute.For<IVisualisationPlaylistService>();
+        visualizations.ListsPlaylists();
+        Services.AddSingleton(visualizations);
 
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
@@ -59,7 +59,7 @@ public class EditVenueDialogNextSingerTests : BunitContext
         [
             (nameof(NextSingerBackground.Over), "Placeholder image"),
             (nameof(NextSingerBackground.Blackout), "Black"),
-            (nameof(NextSingerBackground.Visualisation), "A visualisation"),
+            (nameof(NextSingerBackground.Visualisation), "A visualization"),
         ], offered);
     }
 

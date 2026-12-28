@@ -54,7 +54,7 @@ internal sealed class FfmpegProcessRunner : IFfmpegProcessRunner
     /// <param name="workingDirectory">Where it runs; null for this process's own.</param>
     /// <exception cref="Win32Exception">It could not be started.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was
-    /// cancelled; a timeout is a <see cref="FfmpegRun.TimedOut"/> run instead.</exception>
+    /// canceled; a timeout is a <see cref="FfmpegRun.TimedOut"/> run instead.</exception>
     internal static async Task<FfmpegRun> RunToExitAsync(
         string program, string arguments, string? workingDirectory, TimeSpan timeout, CancellationToken cancellationToken)
     {
@@ -94,10 +94,10 @@ internal sealed class FfmpegProcessRunner : IFfmpegProcessRunner
 
     /// <summary>Runs ffmpeg behind the show, reading its stdout as it comes: below normal priority, so
     /// the song's own encode and the screen come first; killed when <paramref name="cancellationToken"/>
-    /// is cancelled; stderr drained. The one place KHost runs ffmpeg for a background read or encode.</summary>
+    /// is canceled; stderr drained. The one place KHost runs ffmpeg for a background read or encode.</summary>
     /// <param name="readOutput">Reads stdout to its end (ffmpeg blocks once a pipe fills).</param>
     /// <exception cref="InvalidOperationException">It could not be started.</exception>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     internal static async Task<BackgroundFfmpegRun<T>> RunInBackgroundAsync<T>(
         string ffmpegPath, IEnumerable<string> arguments, Func<Stream, CancellationToken, Task<T>> readOutput,
         CancellationToken cancellationToken)
@@ -125,7 +125,7 @@ internal sealed class FfmpegProcessRunner : IFfmpegProcessRunner
         var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
         var output = await readOutput(process.StandardOutput.BaseStream, cancellationToken);
 
-        // Waited out even when cancelled (it was killed, so it ends at once): the caller then never
+        // Waited out even when canceled (it was killed, so it ends at once): the caller then never
         // sees the run as over while ffmpeg still holds its files.
         await process.WaitForExitAsync(CancellationToken.None);
         cancellationToken.ThrowIfCancellationRequested();

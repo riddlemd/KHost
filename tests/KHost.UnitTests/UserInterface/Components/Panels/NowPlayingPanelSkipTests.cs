@@ -195,7 +195,7 @@ public class NowPlayingPanelSkipTests : BunitContext
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void NobodyToSkipPast_SkipIsGreyedOut(int singers)
+    public void NobodyToSkipPast_SkipIsGrayedOut(int singers)
     {
         _queue.Users.Returns([.. new[] { _ann, _bob }.Take(singers)]);
 

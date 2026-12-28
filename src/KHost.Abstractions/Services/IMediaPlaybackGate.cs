@@ -29,7 +29,7 @@ public sealed record PlaybackGateResult(bool Allowed, string? Reason)
 }
 
 /// <summary>A plugin's say over its own media, from the queue to the screen.</summary>
-/// <remarks>An extension point: a plugin IMPLEMENTS it so a subscription provider can honour its own
+/// <remarks>An extension point: a plugin IMPLEMENTS it so a subscription provider can honor its own
 /// terms. The host routes each question to the one gate that owns the file and does what it
 /// answers; it adds no enforcement of its own, and the gate is not meant to be airtight against a
 /// host who owns the machine.

@@ -71,8 +71,8 @@ internal static class Program
         logger.LogInformation(
             stored is null
                 ? "No stored window placement; opening at {Left},{Top} {Width}x{Height}"
-                : "Restoring window placement {Left},{Top} {Width}x{Height} (full screen {FullScreen}, maximised {Maximised})",
-            left, top, width, height, stored?.FullScreen ?? false, stored?.Maximised ?? false);
+                : "Restoring window placement {Left},{Top} {Width}x{Height} (full screen {FullScreen}, maximized {Maximized})",
+            left, top, width, height, stored?.FullScreen ?? false, stored?.Maximized ?? false);
 
         // Every screen is its own process, and two on one profile would fight over Chromium's lock on it.
         var profile = ProfileDirectory(screenId);
@@ -117,9 +117,9 @@ internal static class Program
                 // window that exists — the page being ready is the first moment that is true.
                 var movedToSecondary = FitOntoMonitors(_screenWindow!, logger);
 
-                // After the fit, so un-maximising returns to a rect that is on a monitor now.
-                if (stored?.Maximised == true && !movedToSecondary)
-                    _chrome!.Maximise();
+                // After the fit, so un-maximizing returns to a rect that is on a monitor now.
+                if (stored?.Maximized == true && !movedToSecondary)
+                    _chrome!.Maximize();
 
                 // Unreadable monitors count as one: a window is the safe way to open.
                 int monitorCount;
@@ -349,7 +349,7 @@ internal static class Program
         catch { }
     }
 
-    /// <summary>Full screen and maximised are remembered as flags over the windowed rect; see <see cref="WindowPlacement"/>.</summary>
+    /// <summary>Full screen and maximized are remembered as flags over the windowed rect; see <see cref="WindowPlacement"/>.</summary>
     private static void Remember()
     {
         if (_placement is null || _screenWindow is null) return;
@@ -360,7 +360,7 @@ internal static class Program
                 _screenWindow.Bounds,
                 _isFullScreen,
                 new WindowBounds(_restoreLeft, _restoreTop, _restoreWidth, _restoreHeight),
-                _chrome?.IsMaximised ?? false,
+                _chrome?.IsMaximized ?? false,
                 _chrome?.RestoreBounds ?? default));
         }
         catch
@@ -480,7 +480,7 @@ internal static class Program
         return Convert.FromBase64String(File.ReadAllText(keyFilePath).Trim());
     }
 
-    /// <summary>Runs <paramref name="action"/> every <paramref name="interval"/> until cancelled.</summary>
+    /// <summary>Runs <paramref name="action"/> every <paramref name="interval"/> until canceled.</summary>
     /// <remarks>A throw is logged and the next tick runs anyway: one failed send must not end
     /// position reports for the rest of the night.</remarks>
     internal static async Task RepeatAsync(

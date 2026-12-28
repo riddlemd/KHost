@@ -43,7 +43,7 @@ public class MediaFolderWalkerTests : IDisposable
     }
 
     [Fact]
-    public async Task WalkAsync_Cancelled_Stops()
+    public async Task WalkAsync_Canceled_Stops()
     {
         Touch("a/one.mp3");
         using var cts = new CancellationTokenSource();

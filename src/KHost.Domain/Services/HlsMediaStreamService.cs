@@ -96,7 +96,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
     }
 
     /// <summary>Read per use, never snapshotted: a host changing the segment length in App
-    /// Settings expects the next song to honour it, not the next launch.</summary>
+    /// Settings expects the next song to honor it, not the next launch.</summary>
     private ServiceOptions Options => _options.CurrentValue;
 
     /// <summary>Where a library still is served, relative to the host; the console's endpoint maps it.</summary>

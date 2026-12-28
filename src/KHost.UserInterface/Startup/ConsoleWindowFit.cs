@@ -10,8 +10,8 @@ internal readonly record struct WindowRect(int Left, int Top, int Width, int Hei
 
 /// <summary>Where the console window opens and what the window is asked to do once it is up.</summary>
 /// <param name="Bounds">The windowed rect to open at.</param>
-/// <param name="Maximise">Whether to maximise it once it exists.</param>
-internal readonly record struct ConsoleWindowOpening(WindowRect Bounds, bool Maximise);
+/// <param name="Maximize">Whether to maximize it once it exists.</param>
+internal readonly record struct ConsoleWindowOpening(WindowRect Bounds, bool Maximize);
 
 /// <summary>The rules for where the console window opens: fitted to the screen it lands on, or back where it was left.</summary>
 /// <remarks>Pure, so they run without a window or a monitor. Riftway takes window sizes and reports displays in the same
@@ -25,10 +25,10 @@ internal static class ConsoleWindowFit
     private const int SmallestWidth = 800;
     private const int SmallestHeight = 600;
 
-    /// <summary>Smaller than any window a host would leave, and than Windows' minimised rect.</summary>
+    /// <summary>Smaller than any window a host would leave, and than Windows' minimized rect.</summary>
     private const int SmallestUsableSize = 200;
 
-    /// <summary>Windows parks a minimised window at -32000,-32000. A negative origin is otherwise legitimate: a monitor
+    /// <summary>Windows parks a minimized window at -32000,-32000. A negative origin is otherwise legitimate: a monitor
     /// to the left of the primary.</summary>
     private const int FurthestPlausibleOrigin = -10000;
 
@@ -38,7 +38,7 @@ internal static class ConsoleWindowFit
 
     /// <summary>Where the window opens, given what was stored and the monitors' work areas, primary first.</summary>
     /// <remarks>Nothing stored, or a stored rect with too little of it on any monitor now (a display was unplugged or
-    /// the resolution dropped), opens the first-run placement and never maximised: the flag belonged to a monitor that
+    /// the resolution dropped), opens the first-run placement and never maximized: the flag belonged to a monitor that
     /// may not be there. A rect that is on a monitor is kept, pulled wholly inside that monitor's work area.</remarks>
     internal static ConsoleWindowOpening Open(ConsoleWindowPlacement? stored, IReadOnlyList<WindowRect> workAreas)
     {
@@ -51,14 +51,14 @@ internal static class ConsoleWindowFit
             var work = workAreas.MaxBy(area => VisibleArea(remembered, area));
 
             if (IsReachableOn(remembered, work))
-                return new ConsoleWindowOpening(ClampInto(remembered, work), stored.Maximised);
+                return new ConsoleWindowOpening(ClampInto(remembered, work), stored.Maximized);
         }
 
-        return new ConsoleWindowOpening(Centred(workAreas[0]), false);
+        return new ConsoleWindowOpening(Centered(workAreas[0]), false);
     }
 
-    /// <summary>Whether a rect is worth remembering: one a host could reach, not a minimised window's.</summary>
-    /// <remarks>The move and size events fire as a window minimises, and Windows reports that as -32000,-32000 at
+    /// <summary>Whether a rect is worth remembering: one a host could reach, not a minimized window's.</summary>
+    /// <remarks>The move and size events fire as a window minimizes, and Windows reports that as -32000,-32000 at
     /// title-bar size; storing it would bring the console back there, out of reach, on every launch.</remarks>
     internal static bool IsSavable(WindowRect rect)
         => rect.Width >= SmallestUsableSize
@@ -66,8 +66,8 @@ internal static class ConsoleWindowFit
             && rect.Left > FurthestPlausibleOrigin
             && rect.Top > FurthestPlausibleOrigin;
 
-    /// <summary>The default size, or 90% of the work area where that does not fit, centred on the work area.</summary>
-    private static WindowRect Centred(WindowRect work)
+    /// <summary>The default size, or 90% of the work area where that does not fit, centered on the work area.</summary>
+    private static WindowRect Centered(WindowRect work)
     {
         var width = Shrunk(DefaultWidth, SmallestWidth, work.Width);
         var height = Shrunk(DefaultHeight, SmallestHeight, work.Height);

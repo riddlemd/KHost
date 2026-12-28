@@ -158,7 +158,7 @@ public class SongLevelsTests : IDisposable
     // --- reading PCM ---
 
     [Fact]
-    public async Task AnalyseAsync_ToneThenSilence_ReadsLoudThenNothing_ThirtyFramesASecond()
+    public async Task AnalyzeAsync_ToneThenSilence_ReadsLoudThenNothing_ThirtyFramesASecond()
     {
         // One second of 100Hz on the left and 4kHz on the right, then one of silence.
         var samples = SongLevels.SampleRate * 2;
@@ -171,7 +171,7 @@ public class SongLevelsTests : IDisposable
         }
 
         // Dribbled a few odd bytes at a time: a read that ends mid-sample must not shift the rest.
-        var frames = SongLevelsTrack.Decode(await SongLevels.AnalyseAsync(new DribbleStream(pcm, 7)))!;
+        var frames = SongLevelsTrack.Decode(await SongLevels.AnalyzeAsync(new DribbleStream(pcm, 7)))!;
 
         Assert.Equal(60, frames.Length);
         Assert.All(frames[2..28], frame =>
@@ -185,9 +185,9 @@ public class SongLevelsTests : IDisposable
     }
 
     [Fact]
-    public async Task AnalyseAsync_ShortOfOneWindow_StillReadsAFrame()
+    public async Task AnalyzeAsync_ShortOfOneWindow_StillReadsAFrame()
     {
-        var frames = SongLevelsTrack.Decode(await SongLevels.AnalyseAsync(new MemoryStream(new byte[100 * 4])))!;
+        var frames = SongLevelsTrack.Decode(await SongLevels.AnalyzeAsync(new MemoryStream(new byte[100 * 4])))!;
 
         Assert.Single(frames);
     }
@@ -233,9 +233,9 @@ public class SongLevelsTests : IDisposable
     [InlineData(-63.75, 0)]
     [InlineData(-90, 0)]
     [InlineData(-0.25, 254)]
-    public void Quantise_QuarterDecibelSteps_ClampedToAByte(double decibels, int expected)
+    public void Quantize_QuarterDecibelSteps_ClampedToAByte(double decibels, int expected)
     {
-        Assert.Equal(expected, SongLevels.Quantise(decibels, 0));
+        Assert.Equal(expected, SongLevels.Quantize(decibels, 0));
     }
 
     [Fact]

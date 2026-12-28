@@ -59,7 +59,7 @@ public class Venue : RepositoryModel
         /// <summary>How far the words are moved against the music at this venue, in milliseconds;
         /// positive shows them later. For a room whose screen runs ahead of or behind its sound, as
         /// some wireless displays do.</summary>
-        /// <remarks>Honoured up to two seconds either way. A change reaches the song already up.</remarks>
+        /// <remarks>Honored up to two seconds either way. A change reaches the song already up.</remarks>
         public int LyricsOffsetMilliseconds { get; set; }
 
         /// <summary>How long a stop fades the song out at this venue, in seconds: the Stop button,
@@ -108,7 +108,7 @@ public class Venue : RepositoryModel
         /// <summary>The least run-up, in seconds, a song whose words the screen draws is given before its
         /// first words at this venue: a short intro is topped up to it, one already this long is left as
         /// it is. Zero, the default, gives none.</summary>
-        /// <remarks>The console offers Off, 5 and 10; up to ten is honoured. Read as each song's words are
+        /// <remarks>The console offers Off, 5 and 10; up to ten is honored. Read as each song's words are
         /// sent, so a change applies from the next song.</remarks>
         public int LeadInGraceSeconds { get; set; }
 
@@ -336,7 +336,7 @@ public class Venue : RepositoryModel
         /// puts it back between singers. An ad or an idle screen keeps it. Off when unset.</summary>
         public bool MarqueeHideDuringSong { get; set; }
 
-        /// <summary>The visualisation playlist drawn under a playing song's words when the song has
+        /// <summary>The visualization playlist drawn under a playing song's words when the song has
         /// no picture of its own. Null, or a playlist with no entries, leaves black.</summary>
         /// <remarks>Null when unset, so a venue that has never been asked needs no backfill. Only a
         /// display that draws the words itself shows one; burned-in words stay on black.</remarks>
@@ -413,10 +413,10 @@ public class Venue : RepositoryModel
         // setting nor its theme color takes the screen's own.
 
         /// <summary>The theme's main color: the marquee divider, and the main color of a
-        /// visualisation that respects the venue's theme.</summary>
+        /// visualization that respects the venue's theme.</summary>
         public string? ThemePrimaryColor { get; set; }
 
-        /// <summary>The theme's accent: sung words, singer names, and a respecting visualisation's
+        /// <summary>The theme's accent: sung words, singer names, and a respecting visualization's
         /// light color.</summary>
         public string? ThemeHighlightColor { get; set; }
 
@@ -424,7 +424,7 @@ public class Venue : RepositoryModel
         public string? ThemeTextColor { get; set; }
 
         /// <summary>The theme's dark color: the screen's background, outlines, the panels behind
-        /// cards and bands, and a respecting visualisation's dark color.</summary>
+        /// cards and bands, and a respecting visualization's dark color.</summary>
         public string? ThemeShadowColor { get; set; }
 
         /// <summary>Behind everything the screen draws. Null takes the theme's shadow.</summary>

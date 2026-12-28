@@ -41,7 +41,7 @@ public class ProgramTests
         => Assert.Equal(expected, Program.ReadsOpenCodecsOnly(message));
 
     [Fact]
-    public async Task RepeatAsync_Cancelled_CompletesWithoutThrowing()
+    public async Task RepeatAsync_Canceled_CompletesWithoutThrowing()
     {
         using var cancellation = new CancellationTokenSource();
         var ranOnce = new TaskCompletionSource();

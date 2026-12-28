@@ -247,8 +247,8 @@ internal sealed class ScreenIpcController : IAsyncDisposable
             case SetTimedLyricsCommand cmd:
                 _player.SetTimedLyrics(cmd);
                 break;
-            case SetVisualiserCommand cmd:
-                _player.SetVisualiser(cmd);
+            case SetVisualizerCommand cmd:
+                _player.SetVisualizer(cmd);
                 break;
             case SetScreenLayoutCommand cmd:
                 _player.SetScreenLayout(cmd);

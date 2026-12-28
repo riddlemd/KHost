@@ -8,7 +8,7 @@
     <!-- xunit v3 test projects are executables. -->
     <OutputType>Exe</OutputType>
     <!-- xUnit1051 (pass TestContext.Current.CancellationToken to every call that takes a token)
-         came with xunit v3 and fires on ~1,360 existing calls. Off: fixing them only lets a cancelled
+         came with xunit v3 and fires on ~1,360 existing calls. Off: fixing them only lets a canceled
          run stop sooner, and changes nothing the tests check. -->
     <NoWarn>$(NoWarn);xUnit1051</NoWarn>
     <!-- A run with blame-hang-timeout dumps a hung test host as a mini dump (~60 MB), not the

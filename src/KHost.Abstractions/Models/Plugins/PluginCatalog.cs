@@ -5,11 +5,11 @@ namespace KHost.Abstractions.Models.Plugins;
 /// <summary>Installable plugins; fields default, not required, so a bad entry degrades alone.</summary>
 public sealed class PluginCatalog
 {
-    /// <summary>Unrecognised catalogs reject whole; see <see cref="SupportedSchemaVersion"/>.</summary>
+    /// <summary>Unrecognized catalogs reject whole; see <see cref="SupportedSchemaVersion"/>.</summary>
     public const int SupportedSchemaVersion = 1;
 
     /// <summary>The schema this document was written against. A value the host does not
-    /// recognise (see <see cref="SupportedSchemaVersion"/>) rejects the whole catalog.</summary>
+    /// recognize (see <see cref="SupportedSchemaVersion"/>) rejects the whole catalog.</summary>
     public int SchemaVersion { get; set; }
 
     /// <summary>Every plugin the catalog currently lists, installable or not.</summary>
@@ -20,7 +20,7 @@ public sealed class PluginCatalog
 public sealed class PluginCatalogEntry
 {
     /// <summary>Matches the plugin's own <c>manifest.json</c> id, which is how an installed row and
-    /// a catalog row are recognised as the same plugin.</summary>
+    /// a catalog row are recognized as the same plugin.</summary>
     public Guid Id { get; set; }
 
     /// <summary>Shown on the Available tab; not required to match the loaded plugin's own name.</summary>
@@ -39,7 +39,7 @@ public sealed class PluginCatalogEntry
     /// <summary>The plugin's website, copied from its manifest. Null when the publisher gave none.</summary>
     public string? Homepage { get; set; }
 
-    /// <summary>The plugin's licence, copied from its manifest. Null when the publisher gave none.</summary>
+    /// <summary>The plugin's license, copied from its manifest. Null when the publisher gave none.</summary>
     public string? License { get; set; }
 
     /// <summary>What the plugin claims to provide, for the browse list. The loaded row reports what

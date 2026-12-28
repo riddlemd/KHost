@@ -23,7 +23,7 @@ const SCREEN_SIZES = ['small', 'medium', 'large', 'extra-large'];
 /// with a row it knows (else off), its order, a size it knows (else medium) and only moments both it
 /// and the component know; each row's gap (how many components sit before it), and the edge margin.
 /// A component the host did not list is off; a later duplicate is ignored.
-function screenLayoutNormalise(message) {
+function screenLayoutNormalize(message) {
     const listed = Array.isArray(message && message.items) ? message.items : [];
 
     const items = [...SCREEN_COMPONENTS.values()].map((component, index) => {
@@ -126,7 +126,7 @@ function createScreenLayout({
     clearTimer = clearTimeout,
     ResizeObserverType = typeof ResizeObserver === 'function' ? ResizeObserver : null,
 } = {}) {
-    let layout = screenLayoutNormalise(null);
+    let layout = screenLayoutNormalize(null);
     let state = { performanceUnderWay: false };
     let words = null;
     let moment = null;
@@ -286,14 +286,14 @@ function createScreenLayout({
             fill(stacks[row], bands.map((key) => shownElement(key)));
             setData(gaps[row], 'idle', gapIdle ? 'true' : 'false');
 
-            // A band's neighbours in its column, toward the screen's edge and toward the words: the
+            // A band's neighbors in its column, toward the screen's edge and toward the words: the
             // top row's column runs from its edge down, the bottom row's from the words down.
             const towardEdge = row === 'top' ? -1 : 1;
             bands.forEach((key, i) => {
-                const neighbour = (step) => bands[i + step] || null;
+                const neighbor = (step) => bands[i + step] || null;
                 placements.set(key, {
-                    outer: neighbour(towardEdge) || 'edge',
-                    inner: neighbour(-towardEdge) || 'words',
+                    outer: neighbor(towardEdge) || 'edge',
+                    inner: neighbor(-towardEdge) || 'words',
                 });
             });
         }
@@ -311,8 +311,8 @@ function createScreenLayout({
             setData(element, 'row', st === 'off' ? null : entry.row);
             setData(element, 'size', slot.component.sized ? entry.size : null);
 
-            const neighbours = placements.get(key) || { outer: 'edge', inner: 'words' };
-            const placement = { row: entry.row, size: entry.size, state: st, outer: neighbours.outer, inner: neighbours.inner };
+            const neighbors = placements.get(key) || { outer: 'edge', inner: 'words' };
+            const placement = { row: entry.row, size: entry.size, state: st, outer: neighbors.outer, inner: neighbors.inner };
             const previous = slot.placement;
             slot.placement = placement;
             if (slot.component.placed && !(previous && Object.keys(placement).every((k) => previous[k] === placement[k]))) {
@@ -372,7 +372,7 @@ function createScreenLayout({
 
         /// The venue's layout (the host's `screen-layout` message), whole.
         setLayout(message) {
-            layout = screenLayoutNormalise(message);
+            layout = screenLayoutNormalize(message);
             apply();
         },
 

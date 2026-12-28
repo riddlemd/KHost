@@ -54,7 +54,7 @@ public static class ListKeyboardShortcuts
 
     /// <summary>The row to select once the row at <paramref name="removedIndex"/> is gone, as an
     /// index into the list <em>before</em> the removal: the row below, else the row above, else -1.</summary>
-    public static int NeighbourAfterRemoval(int removedIndex, int count)
+    public static int NeighborAfterRemoval(int removedIndex, int count)
     {
         if (removedIndex < 0 || removedIndex >= count) return -1;
         if (removedIndex + 1 < count) return removedIndex + 1;

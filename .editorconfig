@@ -10,7 +10,7 @@ root = true
 #           already enforces this at the boundary and the rule re-litigates it at runtime.
 #   CA2000  dispose before losing scope — 206 hits, almost all test fixtures and objects handed to
 #           DI, whose ownership the analyzer cannot see.
-#   CA1716  identifiers matching keywords — it guards VB consumers. Honouring it means renaming
+#   CA1716  identifiers matching keywords — it guards VB consumers. Honoring it means renaming
 #           IMediaPlayer.Stop, a tips range's `to`, and IDialogService's `error` to worse names.
 #   CA5394  insecure randomness — every hit is a shuffle strategy or a drop position, where
 #           System.Random is the right tool and a CSPRNG would be cargo cult.
@@ -48,7 +48,7 @@ dotnet_diagnostic.CA2264.severity = error
 
 # --- Async and disposal -------------------------------------------------------------------------
 # A ValueTask consumed twice is undefined, and a dropped one is a call nobody knows the result of.
-# A CancellationToken that stops at a boundary is a token nobody honours.
+# A CancellationToken that stops at a boundary is a token nobody honors.
 dotnet_diagnostic.CA2012.severity = error
 dotnet_diagnostic.CA2016.severity = error
 dotnet_diagnostic.CA2215.severity = error

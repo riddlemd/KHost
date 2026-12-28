@@ -17,7 +17,7 @@ public interface IPluginInstallerService
     PluginStagingState Staged();
 
     /// <summary>Downloads and stages a release, checksum and manifest checked; else untouched.</summary>
-    /// <returns>How the install ended — staged, failed with a reason, or cancelled; failures come back
+    /// <returns>How the install ended — staged, failed with a reason, or canceled; failures come back
     /// here rather than as exceptions. A release without an https URL and a checksum fails at once.
     /// While an install for the same plugin is already running, its current state is returned and
     /// nothing new starts.</returns>

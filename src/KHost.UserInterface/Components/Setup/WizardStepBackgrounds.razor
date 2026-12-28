@@ -11,8 +11,8 @@
         {
             <label class="kh-wizard-backgrounds__option @(_choice == option.Backgrounds ? "kh-wizard-backgrounds__option--chosen" : "")">
                 <iframe @ref="option.Frame" class="kh-wizard-backgrounds__preview" title="Preview of @option.Title"
-                        src="visualiser-preview.html" sandbox="allow-scripts" tabindex="-1"
-                        data-kh-visualiser-preview></iframe>
+                        src="visualizer-preview.html" sandbox="allow-scripts" tabindex="-1"
+                        data-kh-visualizer-preview></iframe>
                 <span class="kh-wizard-backgrounds__heading kh-form-check">
                     <input type="radio" class="kh-form-check-input" name="wizard-backgrounds"
                            id="@($"wizard-backgrounds-{option.Backgrounds}")"

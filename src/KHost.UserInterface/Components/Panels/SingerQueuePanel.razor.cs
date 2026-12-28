@@ -253,7 +253,7 @@ public partial class SingerQueuePanel : IAsyncDisposable
         if (PlaybackService.CurrentlyPerformingUserId == user.Id)
             return Task.CompletedTask;
 
-        return ConfirmRemoveUserAsync(user, selectNeighbour: true);
+        return ConfirmRemoveUserAsync(user, selectNeighbor: true);
     }
 
     /// <summary>Each singer's estimated wait, in queue order: the length of the next song of
@@ -286,9 +286,9 @@ public partial class SingerQueuePanel : IAsyncDisposable
         catch { }
     }
 
-    /// <param name="selectNeighbour">Keyboard removal keeps a row selected so the next key press
+    /// <param name="selectNeighbor">Keyboard removal keeps a row selected so the next key press
     /// still has something to act on; the queue clears the selection of a removed singer.</param>
-    private Task ConfirmRemoveUserAsync(KHostUser user, bool selectNeighbour = false)
+    private Task ConfirmRemoveUserAsync(KHostUser user, bool selectNeighbor = false)
     {
         if (_removePending) return Task.CompletedTask;
 
@@ -303,12 +303,12 @@ public partial class SingerQueuePanel : IAsyncDisposable
                     // Read at confirm time: the queue can move while the dialog is open.
                     var users = SingerQueueService.Users;
                     var index = users.ToList().FindIndex(u => u.Id == user.Id);
-                    var neighbour = ListKeyboardShortcuts.NeighbourAfterRemoval(index, users.Count);
-                    Guid? neighbourId = neighbour >= 0 ? users[neighbour].Id : null;
+                    var neighbor = ListKeyboardShortcuts.NeighborAfterRemoval(index, users.Count);
+                    Guid? neighborId = neighbor >= 0 ? users[neighbor].Id : null;
 
                     await SingerQueueService.RemoveUserAsync(user.Id);
 
-                    if (selectNeighbour && neighbourId is { } id)
+                    if (selectNeighbor && neighborId is { } id)
                         await SingerQueueService.SelectUserAsync(id);
                 }
                 finally

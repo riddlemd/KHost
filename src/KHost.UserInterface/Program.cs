@@ -114,7 +114,7 @@ internal static class Program
         app.MapSongLevels();
         app.MapVideoBackdrops();
         app.MapSoundBoard();
-        app.MapVisualiserPresets();
+        app.MapVisualizerPresets();
         app.MapThemeStylesheets();
         app.MapPluginIcons();
         app.MapPluginThemes();

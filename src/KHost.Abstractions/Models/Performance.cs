@@ -43,12 +43,12 @@ public class Performance : RepositoryModel
     /// <remarks>Shown to the host, never announced or drawn on a screen.</remarks>
     public string? SingerNotes { get; set; }
 
-    /// <summary>What this turn draws under its words; null draws the venue's visualisation playlist.</summary>
+    /// <summary>What this turn draws under its words; null draws the venue's visualization playlist.</summary>
     /// <remarks>Held to the same ranges as a playlist entry on save. Fixed once the song is loaded.</remarks>
     public PerformanceBackground? Background { get; set; }
 
     /// <summary>Plays the song's short version: its long no-singing stretches skipped (Beta: short mode).</summary>
-    /// <remarks>Honoured only while App Settings → Beta → Short mode is on, for a song that has a
+    /// <remarks>Honored only while App Settings → Beta → Short mode is on, for a song that has a
     /// short-version plan, on a display that plays the stems itself. Anything else plays the song in full.</remarks>
     public bool Short { get; set; }
 

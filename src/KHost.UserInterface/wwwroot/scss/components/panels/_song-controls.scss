@@ -150,7 +150,7 @@
     --to-frac: 0;
     --fill: transparent;
 
-    // The thumb's centre only travels between half a thumb from each end, so a raw percentage
+    // The thumb's center only travels between half a thumb from each end, so a raw percentage
     // runs ahead of it and the fill overshoots at both extremes.
     --from-pos: calc(var(--thumb) / 2 + var(--from-frac) * (100% - var(--thumb)));
     --to-pos: calc(var(--thumb) / 2 + var(--to-frac) * (100% - var(--thumb)));

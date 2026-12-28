@@ -124,7 +124,7 @@ public class MessageBrokerTests
         _broker.Subscribe<SongEnded>((_, token) => Task.FromCanceled(token));
 
         await Assert.ThrowsAsync<TaskCanceledException>(
-            () => _broker.PublishAsync(new SongEnded("Cancelled"), cancellation.Token));
+            () => _broker.PublishAsync(new SongEnded("Canceled"), cancellation.Token));
     }
 
     [Fact]

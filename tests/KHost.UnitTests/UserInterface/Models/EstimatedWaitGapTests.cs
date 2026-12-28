@@ -2,7 +2,7 @@ using KHost.UserInterface.Models;
 
 namespace KHost.UnitTests.UserInterface.Models;
 
-/// <summary>The singer changeover modifier's choices, and how a value off them is honoured.</summary>
+/// <summary>The singer changeover modifier's choices, and how a value off them is honored.</summary>
 public class EstimatedWaitGapTests
 {
     [Fact]

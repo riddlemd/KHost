@@ -1,7 +1,7 @@
 // Global console chords, matched here so ordinary typing never crosses the Blazor circuit. Each one
 // focuses or clicks a [data-kh-shortcut] element, so the element's own guards still decide.
 // Accel is Ctrl or Cmd: the hints read "ctrl", but a host on a Mac reaches for Cmd.
-// Which browser shortcuts are cancelled is browser-keys.js's business, not this file's.
+// Which browser shortcuts are canceled is browser-keys.js's business, not this file's.
 // None of them reach the page behind an open dialog: a chord there moves focus, or the queue, out
 // from under the question the dialog is asking.
 (function () {

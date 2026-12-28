@@ -24,7 +24,7 @@ public static class SongBackdrops
     /// <param name="hasMovingPicture">Whether that file carries a video stream that is not an attached
     /// picture (cover art).</param>
     /// <remarks>Never the venue's card, which is for when nothing is playing, and never its song
-    /// backgrounds. A visualiser, when there is one, is the answer here in place of black.</remarks>
+    /// backgrounds. A visualizer, when there is one, is the answer here in place of black.</remarks>
     public static SongBackdrop? ForPlaying(bool hasTimedLyrics, string sourcePath, bool hasMovingPicture)
         => !hasTimedLyrics ? null
             : hasMovingPicture && MayShowPictureFrom(sourcePath) ? SongBackdrop.OwnPicture

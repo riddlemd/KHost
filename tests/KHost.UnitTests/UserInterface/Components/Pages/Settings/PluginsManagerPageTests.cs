@@ -675,7 +675,7 @@ public class PluginsManagerPageTests : BunitContext
     private const string MetaItemSelector = ".kh-plugins-manager__meta-item";
 
     [Fact]
-    public void InstalledRow_ShowsTheAuthorLicenceAndLinksTheManifestDeclares()
+    public void InstalledRow_ShowsTheAuthorLicenseAndLinksTheManifestDeclares()
     {
         var plugin = Plugin(PluginStatus.Loaded);
         plugin.Manifest!.Author = "Jane Doe";

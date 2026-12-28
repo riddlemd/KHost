@@ -200,7 +200,7 @@ public class MediaRepositoryFtsTests : IDisposable
     }
 
     [Fact]
-    public async Task SearchAsync_PageSize_IsHonoured()
+    public async Task SearchAsync_PageSize_IsHonored()
     {
         await SeedAsync([.. Enumerable.Range(1, 12).Select(i => MakeMedia($"Chorus Number {i:00}", "The Band"))]);
 

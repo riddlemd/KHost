@@ -146,7 +146,7 @@ public class LeadInGeneratorTests
         Assert.Equal(220, LeadInOf(lyrics, 0, 0)!.X);
     }
 
-    /// <summary>A lyrics-file plugin's line: a box as wide as the frame, its words centred or at its
+    /// <summary>A lyrics-file plugin's line: a box as wide as the frame, its words centered or at its
     /// end. They start further in than the box's edge, by up to half the box or all of it, so there is
     /// room for the whole run; the drawers hold it inside the frame from where the words start.</summary>
     [Theory]
@@ -163,10 +163,10 @@ public class LeadInGeneratorTests
         Assert.Equal(-640 * LeadInGenerator.RunWidthFraction, LeadInOf(lyrics, 0, 0)!.X);
     }
 
-    /// <summary>Centred in a box narrower than the run, against the frame, the words can start no
+    /// <summary>Centered in a box narrower than the run, against the frame, the words can start no
     /// further in than half the box: the run is no longer than that.</summary>
     [Fact]
-    public void AddMissing_ACentredLineInANarrowBoxAgainstTheFrame_RunsOnlyAsFarAsItsWordsCouldStart()
+    public void AddMissing_ACenteredLineInANarrowBoxAgainstTheFrame_RunsOnlyAsFarAsItsWordsCouldStart()
     {
         var line = Line(15, 16) with { Position = new LyricBox(0, 100, 20, 50), Alignment = LyricAlignment.Center };
 
@@ -184,9 +184,9 @@ public class LeadInGeneratorTests
     }
 
     /// <summary>The dots over a word part way along need no run, but the line's room still decides
-    /// whether it gets any lead-in: a centred line across the frame gets its pause marked.</summary>
+    /// whether it gets any lead-in: a centered line across the frame gets its pause marked.</summary>
     [Fact]
-    public void AddMissing_ACentredLineAcrossTheFrame_GetsAPauseInsideItMarked()
+    public void AddMissing_ACenteredLineAcrossTheFrame_GetsAPauseInsideItMarked()
     {
         var line = Words((0.5, 1), (5, 6)) with { Position = new LyricBox(0, 100, 640, 50), Alignment = LyricAlignment.Center };
 

@@ -263,7 +263,7 @@ internal static class HlsArguments
                : " -hls_segment_filename seg_%05d.ts")
            + $" {HlsPlaylistFile.FileName}";
 
-    /// <summary>An fMP4 stream's initialisation segment, which every media segment needs first.</summary>
+    /// <summary>An fMP4 stream's initialization segment, which every media segment needs first.</summary>
     internal const string InitSegmentFileName = "init.mp4";
 
     /// <summary>A loose .cdg: this is asked of what ffmpeg opens, after a zipped pair is written out.</summary>
@@ -472,7 +472,7 @@ internal static class HlsArguments
 
     /// <summary>Scales the native picture up to <paramref name="height"/> at its own shape, with no
     /// bands; zero leaves it native.</summary>
-    /// <remarks>Whole pixels on nearest neighbour as far as they go, then one short bicubic step to the
+    /// <remarks>Whole pixels on nearest neighbor as far as they go, then one short bicubic step to the
     /// exact height where the height is not a multiple of the native one. Bicubic over lanczos: at
     /// ~1.1x it is as sharp, and rings less around hard color edges.</remarks>
     internal static string GraphicsFill(int height)
@@ -490,7 +490,7 @@ internal static class HlsArguments
     }
 
     /// <summary>Scales the native picture by the largest whole number that fits the frame, on
-    /// nearest neighbour, and centres it; a zero-sized frame leaves it native.</summary>
+    /// nearest neighbor, and centers it; a zero-sized frame leaves it native.</summary>
     /// <remarks>The burn-in frame only. A .cdg never reaches it, since its renderer burns no words.
     /// </remarks>
     internal static string GraphicsFit(int width, int height)

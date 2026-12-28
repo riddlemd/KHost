@@ -9,7 +9,7 @@ namespace KHost.Domain.Services;
 /// exists.</remarks>
 public static class LyricsOffset
 {
-    /// <summary>The largest offset honoured either way, whatever a hand-edited setting says.</summary>
+    /// <summary>The largest offset honored either way, whatever a hand-edited setting says.</summary>
     public const int MaxMilliseconds = 2000;
 
     public static int ClampMilliseconds(int milliseconds) => Math.Clamp(milliseconds, -MaxMilliseconds, MaxMilliseconds);

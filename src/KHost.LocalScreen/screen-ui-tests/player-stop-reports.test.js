@@ -81,7 +81,7 @@ function page() {
         clearInterval: (id) => timers.delete(id),
         reportError: noop, send: (payload) => sent.push(payload), a, b,
         leadIn: { active: false, armed: false, paused: false, start: noop, cancel: noop, resume: noop, pause: noop },
-        visualiser: { active: false, freeze: noop, hide: noop, setAudio: noop },
+        visualizer: { active: false, freeze: noop, hide: noop, setAudio: noop },
         screenChrome: { stops: 0, songDrawing: noop, songEnded: noop, songStopping() { this.stops++; } },
         overlay: { clear: noop },
         songLayers: [layer(), layer()],
@@ -105,7 +105,7 @@ function page() {
         var songOffsetSeconds = 0;
         var songRate = 1;
         var words = { led: false };
-        function retapVisualiser() {}
+        function retapVisualizer() {}
         function showWords() {}
         function showLyrics() {}
         function detachStems() {}

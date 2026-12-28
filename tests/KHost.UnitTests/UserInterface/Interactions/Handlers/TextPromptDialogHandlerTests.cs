@@ -11,7 +11,7 @@ public class TextPromptDialogHandlerTests
         => new("Title", null, []);
 
     [Fact]
-    public async Task HandleAsync_CancelledAfterRequestIsShown_CompletesAsCancelled()
+    public async Task HandleAsync_CanceledAfterRequestIsShown_CompletesAsCanceled()
     {
         // The substitute never calls back, so the task can only settle through cancellation.
         var dialogService = Substitute.For<IDialogService>();

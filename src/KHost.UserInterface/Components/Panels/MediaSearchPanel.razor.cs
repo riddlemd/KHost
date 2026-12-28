@@ -263,7 +263,7 @@ public partial class MediaSearchPanel : IDisposable
         finally
         {
             // Only the newest search owns the wait message. A superseded one is usually gone
-            // already (cancelling throws into it at once), but one whose answer had arrived and was
+            // already (canceling throws into it at once), but one whose answer had arrived and was
             // still queued to resume ends here after its replacement started.
             if (_searchCts == cts)
             {

@@ -21,7 +21,7 @@ public interface IMediaService : IRepositoryService<Media>
     Task<PaginatedResult<Media>> ReadAllAsync(int pageNumber, int pageSize, SortDescriptor? sort, MediaSearchOptions? options);
 
     /// <summary>Rows matching <paramref name="query"/>, filtered by <paramref name="options"/>.</summary>
-    /// <remarks>Matches title and artist together, reading a stylised spelling as its plain form
+    /// <remarks>Matches title and artist together, reading a stylized spelling as its plain form
     /// ("pink" finds "P!nk"). With no sort, a query may come back ranked by how well each row
     /// matches rather than in title order; a sort replaces that ranking. The plain
     /// <c>SearchAsync</c> overloads search the same way with null options, so they answer songs

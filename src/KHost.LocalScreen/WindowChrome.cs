@@ -4,9 +4,9 @@ using Microsoft.Extensions.Logging;
 namespace KHost.LocalScreen;
 
 /// <summary>The window's own buttons, drag strip and edges, which the page draws and this carries out.</summary>
-/// <remarks>The window is chromeless on every OS, so moving, sizing, maximising and closing all
-/// arrive as page messages. Maximise is a fill of the monitor's work area rather than the OS's own:
-/// a borderless window has no zoom on macOS and covers the taskbar when Windows maximises it.
+/// <remarks>The window is chromeless on every OS, so moving, sizing, maximizing and closing all
+/// arrive as page messages. Maximize is a fill of the monitor's work area rather than the OS's own:
+/// a borderless window has no zoom on macOS and covers the taskbar when Windows maximizes it.
 /// </remarks>
 internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
 {
@@ -18,7 +18,7 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
     private readonly Lock _gate = new();
 
     private bool _fullScreen;
-    private bool _maximised;
+    private bool _maximized;
     private WindowBounds _restore;
 
     private Gesture? _gesture;
@@ -27,9 +27,9 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
     /// with no page crashes the process.</summary>
     public Action<string>? SendToPage { get; set; }
 
-    public bool IsMaximised { get { lock (_gate) return _maximised; } }
+    public bool IsMaximized { get { lock (_gate) return _maximized; } }
 
-    /// <summary>Where the window goes back to when it stops being maximised.</summary>
+    /// <summary>Where the window goes back to when it stops being maximized.</summary>
     public WindowBounds RestoreBounds { get { lock (_gate) return _restore; } }
 
     /// <summary>Set by whoever drives full screen; the page hides the buttons, strip and edges while it is.</summary>
@@ -48,13 +48,13 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
         }
     }
 
-    /// <summary>Tells the page what to draw: no bar in full screen, and which maximise glyph.</summary>
+    /// <summary>Tells the page what to draw: no bar in full screen, and which maximize glyph.</summary>
     public void PublishState()
     {
-        bool fullScreen, maximised;
-        lock (_gate) (fullScreen, maximised) = (_fullScreen, _maximised);
+        bool fullScreen, maximized;
+        lock (_gate) (fullScreen, maximized) = (_fullScreen, _maximized);
 
-        SendToPage?.Invoke(JsonSerializer.Serialize(new { type = "window-state", fullScreen, maximised }));
+        SendToPage?.Invoke(JsonSerializer.Serialize(new { type = "window-state", fullScreen, maximized }));
     }
 
     /// <returns>False for a message that is not the window controls'.</returns>
@@ -66,11 +66,11 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
         {
             switch (type)
             {
-                case "window-minimise":
-                    window.Minimise();
+                case "window-minimize":
+                    window.Minimize();
                     return true;
-                case "window-maximise":
-                    ToggleMaximised();
+                case "window-maximize":
+                    ToggleMaximized();
                     return true;
                 case "window-close":
                     logger.LogInformation("Closed from the window's close button");
@@ -91,47 +91,47 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
         }
     }
 
-    /// <summary>Fills the work area, as the button does; for opening maximised as the window was left.</summary>
-    public void Maximise()
+    /// <summary>Fills the work area, as the button does; for opening maximized as the window was left.</summary>
+    public void Maximize()
     {
         lock (_gate)
         {
-            if (_fullScreen || _maximised) return;
-            SetMaximised(true);
+            if (_fullScreen || _maximized) return;
+            SetMaximized(true);
         }
 
         PublishState();
     }
 
-    private void ToggleMaximised()
+    private void ToggleMaximized()
     {
         lock (_gate)
         {
             // The buttons are hidden in full screen; a stale click must not resize a window that fills a monitor.
             if (_fullScreen) return;
 
-            SetMaximised(!_maximised);
+            SetMaximized(!_maximized);
         }
 
         PublishState();
     }
 
     // The flag moves before the window does: the OS reports the resize synchronously, and whoever
-    // remembers the window reads the flag to tell a maximise from the host resizing it.
-    private void SetMaximised(bool maximised)
+    // remembers the window reads the flag to tell a maximize from the host resizing it.
+    private void SetMaximized(bool maximized)
     {
-        if (maximised)
+        if (maximized)
         {
             _restore = window.Bounds;
-            _maximised = true;
+            _maximized = true;
 
             var area = window.WorkArea;
             window.SetBounds(area);
-            logger.LogInformation("Maximised to the work area {WorkArea}", area);
+            logger.LogInformation("Maximized to the work area {WorkArea}", area);
         }
         else
         {
-            _maximised = false;
+            _maximized = false;
             window.SetBounds(_restore);
         }
     }
@@ -142,7 +142,7 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
         var screenX = Number(root, "screenX");
         var screenY = Number(root, "screenY");
 
-        var unmaximised = false;
+        var unmaximized = false;
 
         lock (_gate)
         {
@@ -155,22 +155,22 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
                         ? ParseEdge(e.GetString())
                         : Edges.None;
 
-                    // A maximised window has no edges to pull; the page hides them, this makes sure.
-                    if (edge != Edges.None && _maximised) return;
+                    // A maximized window has no edges to pull; the page hides them, this makes sure.
+                    if (edge != Edges.None && _maximized) return;
 
                     var bounds = window.Bounds;
                     var scale = UnitsPerCssPixel(bounds.Width, Number(root, "innerWidth"));
 
-                    if (edge == Edges.None && _maximised)
+                    if (edge == Edges.None && _maximized)
                     {
-                        bounds = Unmaximise(bounds, Number(root, "clientX"), Number(root, "innerWidth"), scale);
-                        unmaximised = true;
+                        bounds = Unmaximize(bounds, Number(root, "clientX"), Number(root, "innerWidth"), scale);
+                        unmaximized = true;
                     }
 
                     _gesture = new Gesture(edge, bounds, screenX, screenY, scale);
                     logger.LogDebug(
-                        "Drag start: edge {Edge}, pointer {ScreenX},{ScreenY} (client {ClientX}, inner width {InnerWidth}), scale {Scale}, from {Bounds}, unmaximised {Unmaximised}",
-                        edge, screenX, screenY, Number(root, "clientX"), Number(root, "innerWidth"), scale, bounds, unmaximised);
+                        "Drag start: edge {Edge}, pointer {ScreenX},{ScreenY} (client {ClientX}, inner width {InnerWidth}), scale {Scale}, from {Bounds}, unmaximized {Unmaximized}",
+                        edge, screenX, screenY, Number(root, "clientX"), Number(root, "innerWidth"), scale, bounds, unmaximized);
                     break;
 
                 case "move" when _gesture is { } g:
@@ -190,18 +190,18 @@ internal sealed class WindowChrome(IScreenWindow window, ILogger logger)
             }
         }
 
-        if (unmaximised) PublishState();
+        if (unmaximized) PublishState();
     }
 
     /// <summary>Back to the size it had, with the pointer over the same share of the strip it grabbed.</summary>
-    private WindowBounds Unmaximise(WindowBounds current, double clientX, double innerWidth, double scale)
+    private WindowBounds Unmaximize(WindowBounds current, double clientX, double innerWidth, double scale)
     {
         var share = innerWidth > 0 ? Math.Clamp(clientX / innerWidth, 0, 1) : 0.5;
         var pointerX = current.Left + (clientX * scale);
         var left = (int)Math.Round(pointerX - (share * _restore.Width));
 
         var restored = _restore with { Left = left, Top = current.Top };
-        _maximised = false;
+        _maximized = false;
         window.SetBounds(restored);
 
         return restored;

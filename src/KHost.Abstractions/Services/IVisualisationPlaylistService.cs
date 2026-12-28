@@ -2,7 +2,7 @@ using KHost.Abstractions.Models;
 
 namespace KHost.Abstractions.Services;
 
-/// <summary>The host's visualisation playlists, and the pick of which entry draws under the next
+/// <summary>The host's visualization playlists, and the pick of which entry draws under the next
 /// song.</summary>
 /// <remarks>Host-owned; a plugin display may take it to draw what a venue chose and has nothing to
 /// implement. A host singleton, callable from any thread. Every create, update, delete and entry

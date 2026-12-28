@@ -255,9 +255,9 @@ internal sealed class StreamMediaPlayer
         }),
     };
 
-    public void SetVisualiser(SetVisualiserCommand command)
+    public void SetVisualizer(SetVisualizerCommand command)
     {
-        _logger.LogInformation("Visualiser {State}",
+        _logger.LogInformation("Visualizer {State}",
             command.Enabled
                 ? $"on, {(command.VideoUrl is not null ? "a video" : command.BuiltIn is not null ? $"built-in '{command.BuiltIn}'" : command.PresetUrl is null ? $"preset '{command.PresetName}'" : "an imported preset")}"
                   + $" at {command.Brightness}% brightness, {command.Saturation}% color"
@@ -266,14 +266,14 @@ internal sealed class StreamMediaPlayer
                   + (command.Idle ? ", while nothing plays" : "")
                 : "off");
 
-        Send(VisualiserMessage(command));
+        Send(VisualizerMessage(command));
     }
 
-    /// <summary>The page's own shape for a visualiser, sent alone for a song and inside the card for
+    /// <summary>The page's own shape for a visualizer, sent alone for a song and inside the card for
     /// one behind it.</summary>
-    private static object VisualiserMessage(SetVisualiserCommand command) => new
+    private static object VisualizerMessage(SetVisualizerCommand command) => new
     {
-        type = "visualiser", enabled = command.Enabled,
+        type = "visualizer", enabled = command.Enabled,
         presetName = command.PresetName, presetUrl = command.PresetUrl,
         // Lowercased here, as show-image's scaling is: the page knows its own words, not this enum.
         builtIn = command.BuiltIn, barCount = command.BarCount,
@@ -387,7 +387,7 @@ internal sealed class StreamMediaPlayer
             song = command.Song,
             artist = command.Artist,
             background = command.Background.ToString().ToLowerInvariant(),
-            visualiser = command.Visualiser is null ? null : VisualiserMessage(command.Visualiser),
+            visualizer = command.Visualizer is null ? null : VisualizerMessage(command.Visualizer),
         });
     }
 

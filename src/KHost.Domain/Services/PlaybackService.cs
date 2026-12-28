@@ -204,7 +204,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     private readonly TimeProvider _time;
 
     // Read per use rather than captured: the App Settings page writes the overlay live, and a
-    // value snapshotted at startup would leave the console needing a restart to honour it.
+    // value snapshotted at startup would leave the console needing a restart to honor it.
     private ServiceOptions Options => _optionsMonitor.CurrentValue;
 
     public event EventHandler? PositionChanged;
@@ -360,7 +360,7 @@ public class PlaybackService : BaseService, IPlaybackService, IStartsWithTheHost
     /// turn marked Short cannot (Beta: short mode).</summary>
     /// <remarks>Only where the page mixes the stems itself — the written key and tempo on KHost's
     /// own screen — since that is where the jumps are made. A plan with every switch off still
-    /// loads as pieces, so a cut switched back on mid-song can still be honoured.</remarks>
+    /// loads as pieces, so a cut switched back on mid-song can still be honored.</remarks>
     private async Task TakeShortVersionAsync(Media media, DisplayLoad load, PreLoadBudget budget)
     {
         if (_shortPlayback is null) return;

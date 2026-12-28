@@ -50,19 +50,19 @@ public class DialogHostSaveTests : BunitContext
         var host = Render<DialogHost>();
 
         ThemeDefinition? saved = null;
-        var cancelled = false;
+        var canceled = false;
 
         await _dialogService.RequestEditAsync(
             new ThemeDefinition { Id = "t1", Name = "Neon" },
             onSave: theme => { saved = theme; return Task.CompletedTask; },
-            onCancel: () => cancelled = true);
+            onCancel: () => canceled = true);
 
         host.Find(".kh-theme-edit-dialog__save-btn").Click();
 
         host.WaitForAssertion(() => Assert.NotNull(saved));
 
         Assert.Equal("Neon", saved!.Name);
-        Assert.False(cancelled);
+        Assert.False(canceled);
     }
 
     /// <summary>The dialog's own CancelAsync used to invoke OnClose itself before also calling
@@ -131,7 +131,7 @@ public class DialogHostSaveTests : BunitContext
     }
 
     [Fact]
-    public async Task CancellingAConfirmationThroughTheDialogHost_InvokesOnCancelOnce()
+    public async Task CancelingAConfirmationThroughTheDialogHost_InvokesOnCancelOnce()
     {
         var host = Render<DialogHost>();
         var cancels = 0;

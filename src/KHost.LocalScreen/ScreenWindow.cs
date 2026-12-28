@@ -26,7 +26,7 @@ internal interface IScreenWindow
 
     void SetLocation(int left, int top);
 
-    void Minimise();
+    void Minimize();
 
     void Close();
 }
@@ -34,19 +34,19 @@ internal interface IScreenWindow
 /// <summary>The rules that place a window on the monitors, all in Riftway's DIPs from the primary's top-left.</summary>
 internal static class MonitorSpace
 {
-    /// <summary>The monitor under the window's centre, else the one it overlaps most, else the first.</summary>
+    /// <summary>The monitor under the window's center, else the one it overlaps most, else the first.</summary>
     /// <remarks>A venue drives the console on one display and the screen on a television; taking
     /// the first monitor would drag the screen off the television and onto the console mid-show.
     /// </remarks>
     internal static ScreenMonitor MonitorUnder(WindowBounds window, IReadOnlyList<ScreenMonitor> monitors)
     {
-        var centreX = window.Left + (window.Width / 2);
-        var centreY = window.Top + (window.Height / 2);
+        var centerX = window.Left + (window.Width / 2);
+        var centerY = window.Top + (window.Height / 2);
 
         foreach (var monitor in monitors)
         {
             var a = monitor.Area;
-            if (centreX >= a.Left && centreX < a.Right && centreY >= a.Top && centreY < a.Bottom)
+            if (centerX >= a.Left && centerX < a.Right && centerY >= a.Top && centerY < a.Bottom)
                 return monitor;
         }
 
@@ -56,7 +56,7 @@ internal static class MonitorSpace
     /// <summary>Where a remembered window should open on the monitors there are now.</summary>
     /// <remarks>A remembered rect can be perfectly sensible and still land nowhere: a venue runs the
     /// screen on a projector, unplugs it, and the next launch restores onto coordinates that no
-    /// longer exist. Off every monitor it opens at <paramref name="fallback"/>'s size, centred on
+    /// longer exist. Off every monitor it opens at <paramref name="fallback"/>'s size, centered on
     /// the primary; larger than its monitor's work area it opens at that size where it was; and
     /// either way it is pulled wholly inside the work area so no corner is out of reach.</remarks>
     internal static WindowBounds Fit(WindowBounds remembered, IReadOnlyList<ScreenMonitor> monitors, WindowBounds fallback)
@@ -92,7 +92,7 @@ internal static class MonitorSpace
 
     /// <summary>Where a launching window goes when there is a monitor besides the primary.</summary>
     /// <remarks>The primary carries the console, so a window on it moves to the first other monitor
-    /// listed, keeping its size, centred and inside that work area. A window already on another
+    /// listed, keeping its size, centered and inside that work area. A window already on another
     /// monitor stays, so a venue with three displays keeps the one it chose.</remarks>
     internal static WindowBounds OntoSecondary(WindowBounds window, IReadOnlyList<ScreenMonitor> monitors)
     {
@@ -152,7 +152,7 @@ internal sealed class RiftwayScreenWindow(BrowserWindow window) : IScreenWindow
 
     public void SetLocation(int left, int top) => window.SetPosition(left, top);
 
-    public void Minimise() => window.Minimize();
+    public void Minimize() => window.Minimize();
 
     // The same exit the OS close button takes: the last window closing ends RiftwayApp.Run.
     public void Close() => window.Close();

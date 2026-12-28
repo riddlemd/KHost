@@ -11,7 +11,7 @@ public sealed record BarFeatures(double[] Chroma, double Rms, double[] Rhythm);
 /// <summary>Describes each bar of a decoded backing track for <see cref="ShortModeRules"/>.</summary>
 /// <remarks>Ported step for step from the reference the rules were approved by ear with
 /// (<c>mockups/short-mode/ref_v1.py</c>): mono at 22050 Hz, a 4096-point periodic Hann window every
-/// 512 samples centred on its hop (zero padded at the ends), chroma from the bins between 55 Hz and
+/// 512 samples centered on its hop (zero padded at the ends), chroma from the bins between 55 Hz and
 /// 5 kHz, rhythm as the positive change in log-magnitude from one window to the next.</remarks>
 public static class BarAnalysis
 {
@@ -43,7 +43,7 @@ public static class BarAnalysis
                 for (var c = 0; c < 12; c++) barChroma[c] += chroma[t, c];
             for (var c = 0; c < 12; c++) barChroma[c] /= Math.Max(1, b - a);
 
-            result.Add(new BarFeatures(Normalised(barChroma), Rms(samples, bars[bar], bars[bar + 1]), Normalised(Squeeze(flux, a, b))));
+            result.Add(new BarFeatures(Normalized(barChroma), Rms(samples, bars[bar], bars[bar + 1]), Normalized(Squeeze(flux, a, b))));
         }
 
         return result;
@@ -65,7 +65,7 @@ public static class BarAnalysis
 
         for (var t = 0; t < count; t++)
         {
-            // Window t is centred on sample t * Hop, with silence beyond either end.
+            // Window t is centered on sample t * Hop, with silence beyond either end.
             var first = t * Hop - half;
             for (var n = 0; n < WindowSize; n++)
             {
@@ -137,7 +137,7 @@ public static class BarAnalysis
         return Math.Sqrt(sum / (b - a));
     }
 
-    private static double[] Normalised(double[] values)
+    private static double[] Normalized(double[] values)
     {
         var length = Math.Sqrt(values.Sum(v => v * v)) + 1e-9;
         return [.. values.Select(v => v / length)];

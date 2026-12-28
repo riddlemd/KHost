@@ -107,7 +107,7 @@ public static partial class MixerHelpRules
         arguments.AddRange(opened);
         var mix = mixed is null ? "[0:a:0]" : mixed + ",";
 
-        // Each filter twice: a 24 dB/octave edge, so a band isn't mostly its neighbour's spill.
+        // Each filter twice: a 24 dB/octave edge, so a band isn't mostly its neighbor's spill.
         const string Stats = "astats=measure_perchannel=none:measure_overall=RMS_level";
         var low = FormattableString.Invariant($"lowpass=f={LowMidSplit},lowpass=f={LowMidSplit}");
         var mid = FormattableString.Invariant(

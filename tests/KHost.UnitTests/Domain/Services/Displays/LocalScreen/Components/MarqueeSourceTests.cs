@@ -218,7 +218,7 @@ public class MarqueeSourceTests
         Assert.Equal(["1. Ada - Africa", "#2 Bob (pick a song!)"], Turns(await BuildAsync()));
     }
 
-    /// <summary>Tags read the same regardless of how a host capitalises them while typing.</summary>
+    /// <summary>Tags read the same regardless of how a host capitalizes them while typing.</summary>
     [Fact]
     public async Task ReadAsync_EntryFormatTagsAreCaseInsensitive()
     {

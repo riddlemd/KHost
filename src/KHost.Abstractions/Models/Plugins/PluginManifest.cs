@@ -5,7 +5,7 @@ namespace KHost.Abstractions.Models.Plugins;
 public class PluginManifest
 {
     /// <summary>The plugin's own identity. Stays the same across every version the plugin ever
-    /// publishes; a catalog release and an installed row are recognised as one plugin by this id.</summary>
+    /// publishes; a catalog release and an installed row are recognized as one plugin by this id.</summary>
     public required Guid Id { get; set; }
 
     /// <summary>Shown throughout the host — the Plugins page, install progress, table dialogs.</summary>
@@ -30,7 +30,7 @@ public class PluginManifest
     /// <remarks>Added in contracts 1.3.0; an older host ignores it.</remarks>
     public string? Repository { get; set; }
 
-    /// <summary>The plugin's licence as an SPDX identifier (<c>MIT</c>, <c>GPL-3.0-only</c>) or a short
+    /// <summary>The plugin's license as an SPDX identifier (<c>MIT</c>, <c>GPL-3.0-only</c>) or a short
     /// name, shown on the Plugins page.</summary>
     /// <remarks>Added in contracts 1.3.0; an older host ignores it.</remarks>
     public string? License { get; set; }
@@ -60,7 +60,7 @@ public class PluginManifest
     /// <summary>Buttons the host draws, run through <see cref="Services.IPluginButtonHandler"/>.</summary>
     public List<PluginButtonDefinition> Buttons { get; set; } = [];
 
-    /// <summary>Extra extensions the folder scan recognises; it asserts, it does not convert.</summary>
+    /// <summary>Extra extensions the folder scan recognizes; it asserts, it does not convert.</summary>
     public List<string> ImportFormats { get; set; } = [];
 
     /// <summary>Lists this plugin as a QR code source; nothing draws until the venue picks it.</summary>

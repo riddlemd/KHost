@@ -10,7 +10,7 @@ public class ShowLyricsDialogHandlerTests
     private static ShowLyricsRequest MakeRequest() => new("Song - Artist");
 
     [Fact]
-    public async Task HandleAsync_CancelledAfterRequestIsShown_CompletesAsCancelled()
+    public async Task HandleAsync_CanceledAfterRequestIsShown_CompletesAsCanceled()
     {
         var dialogService = Substitute.For<IDialogService>();
         var handler = new ShowLyricsDialogHandler(dialogService);

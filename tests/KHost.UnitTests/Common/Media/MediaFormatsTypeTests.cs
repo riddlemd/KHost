@@ -98,7 +98,7 @@ public class MediaFormatsTypeTests : IDisposable
 
     /// <summary>Leading-dot and lowercase, so a caller may compare against them without folding.</summary>
     [Fact]
-    public void TheListedExtensions_AreNormalised()
+    public void TheListedExtensions_AreNormalized()
     {
         var listed = MediaFormats.AudioExtensions
             .Concat(MediaFormats.VideoExtensions)

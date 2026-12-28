@@ -148,7 +148,7 @@ internal sealed class LiveSoundController
         VoiceVolumes = new Dictionary<string, int>();
     }
 
-    /// <summary>Cancelled rather than left to fire: it would otherwise reopen an encode for the
+    /// <summary>Canceled rather than left to fire: it would otherwise reopen an encode for the
     /// song that has just been torn down.</summary>
     /// <remarks>Taken out, so it is this call's to dispose (see <see cref="ScheduleRebuild"/>).</remarks>
     public void CancelPendingRebuild()

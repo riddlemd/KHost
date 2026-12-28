@@ -142,47 +142,47 @@ public class WindowPlacementStoreTests : IDisposable
 
     private static readonly WindowBounds Current = new(1470, 31, 1920, 1049);
     private static readonly WindowBounds BeforeFullScreen = new(200, 150, 1280, 720);
-    private static readonly WindowBounds BeforeMaximise = new(1600, 100, 1280, 720);
+    private static readonly WindowBounds BeforeMaximize = new(1600, 100, 1280, 720);
 
     [Fact]
     public void Capture_Windowed_RemembersTheWindowAsItIs()
         => Assert.Equal(
             new WindowPlacement(1470, 31, 1920, 1049, false, false),
-            WindowPlacement.Capture(Current, false, BeforeFullScreen, false, BeforeMaximise));
+            WindowPlacement.Capture(Current, false, BeforeFullScreen, false, BeforeMaximize));
 
     /// <summary>Remembering the work area as the window's size is how a restore came back as large
-    /// as the monitor with no way to un-maximise.</summary>
+    /// as the monitor with no way to un-maximize.</summary>
     [Fact]
-    public void Capture_Maximised_RemembersTheWindowUnderneathAndTheFlag()
+    public void Capture_Maximized_RemembersTheWindowUnderneathAndTheFlag()
         => Assert.Equal(
             new WindowPlacement(1600, 100, 1280, 720, false, true),
-            WindowPlacement.Capture(Current, false, BeforeFullScreen, true, BeforeMaximise));
+            WindowPlacement.Capture(Current, false, BeforeFullScreen, true, BeforeMaximize));
 
     [Fact]
     public void Capture_FullScreen_RemembersTheWindowItLeavesTo()
         => Assert.Equal(
             new WindowPlacement(200, 150, 1280, 720, true, false),
-            WindowPlacement.Capture(Current, true, BeforeFullScreen, false, BeforeMaximise));
+            WindowPlacement.Capture(Current, true, BeforeFullScreen, false, BeforeMaximize));
 
-    /// <summary>Full screen entered from maximised leaves back to maximised, whose window is the one to keep.</summary>
+    /// <summary>Full screen entered from maximized leaves back to maximized, whose window is the one to keep.</summary>
     [Fact]
-    public void Capture_FullScreenFromMaximised_RemembersTheWindowBeneathBoth()
+    public void Capture_FullScreenFromMaximized_RemembersTheWindowBeneathBoth()
         => Assert.Equal(
             new WindowPlacement(1600, 100, 1280, 720, true, true),
-            WindowPlacement.Capture(Current, true, Current, true, BeforeMaximise));
+            WindowPlacement.Capture(Current, true, Current, true, BeforeMaximize));
 
     [Fact]
-    public void Schedule_Maximised_ReadsBackMaximised()
+    public void Schedule_Maximized_ReadsBackMaximized()
     {
         using (var store = Store("Screen 1"))
             store.Schedule(new WindowPlacement(1600, 100, 1280, 720, false, true));
 
-        Assert.True(Store("Screen 1").Read()!.Maximised);
+        Assert.True(Store("Screen 1").Read()!.Maximized);
     }
 
     /// <summary>A file written before the flag existed opens windowed.</summary>
     [Fact]
-    public void Read_FileWithoutTheMaximisedFlag_IsNotMaximised()
+    public void Read_FileWithoutTheMaximizedFlag_IsNotMaximized()
     {
         var path = Path.Combine(_root, "cache", "screens", "Screen 1.window.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -191,6 +191,32 @@ public class WindowPlacementStoreTests : IDisposable
         var placement = Store("Screen 1").Read();
 
         Assert.Equal(new WindowPlacement(80, 80, 1280, 720, false, false), placement);
+    }
+
+    /// <summary>Files keep the flag under its older key, so a window left maximized before the rename
+    /// still opens maximized.</summary>
+    [Fact]
+    public void Read_AFileWithTheOlderMaximisedKey_IsMaximized()
+    {
+        var path = Path.Combine(_root, "cache", "screens", "Screen 1.window.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{"Left":80,"Top":80,"Width":1280,"Height":720,"FullScreen":false,"Maximised":true}""");
+
+        var placement = Store("Screen 1").Read();
+
+        Assert.Equal(new WindowPlacement(80, 80, 1280, 720, false, true), placement);
+    }
+
+    /// <summary>Written under the older key too, so an older KHost reading the file still finds it.</summary>
+    [Fact]
+    public void Schedule_Maximized_WritesTheOlderMaximisedKey()
+    {
+        using (var store = Store("Screen 1"))
+            store.Schedule(new WindowPlacement(1600, 100, 1280, 720, false, true));
+
+        var json = File.ReadAllText(Path.Combine(_root, "cache", "screens", "Screen 1.window.json"));
+
+        Assert.True(JsonDocument.Parse(json).RootElement.GetProperty("Maximised").GetBoolean());
     }
 
     /// <summary>A drag reports every frame; the write waits for the window to settle, then lands

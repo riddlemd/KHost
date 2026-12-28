@@ -13,7 +13,7 @@ const shownOver = ({ elements }) => [elements.still.hidden, elements.placeholder
 function songPlayedAndEnded(chrome) {
     chrome.hideStill({ forSong: true });
     chrome.songLoading();
-    chrome.songVisualiser(false);
+    chrome.songVisualizer(false);
     chrome.songDrawing();
     chrome.songStopping();
     chrome.songEnded();

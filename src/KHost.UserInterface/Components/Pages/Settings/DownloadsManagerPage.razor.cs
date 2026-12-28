@@ -45,7 +45,7 @@ public partial class DownloadsManagerPage : IDisposable
         await DequeueQueuedPerformancesForAsync(activeMediaIds);
     }
 
-    // A media row can be enqueued while still Downloading, so cancelling here must also clear any
+    // A media row can be enqueued while still Downloading, so canceling here must also clear any
     // queue row waiting on it. DeleteAsync's own cancel then no-ops, already settled above.
     private async Task DequeueQueuedPerformancesForAsync(ICollection<Guid> mediaIds)
     {

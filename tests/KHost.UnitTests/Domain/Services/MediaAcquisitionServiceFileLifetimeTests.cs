@@ -110,10 +110,10 @@ public class MediaAcquisitionServiceFileLifetimeTests : IDisposable
         await _mediaService.DidNotReceive().UpdateAsync(Arg.Any<Media>());
     }
 
-    /// <summary>The row has history behind it, so a cancelled refetch puts it back to wait rather than
-    /// deleting it as a cancelled first download is.</summary>
+    /// <summary>The row has history behind it, so a canceled refetch puts it back to wait rather than
+    /// deleting it as a canceled first download is.</summary>
     [Fact]
-    public async Task DiscardImportAsync_ACancelledRefetch_KeepsTheRowAsNotDownloaded()
+    public async Task DiscardImportAsync_ACanceledRefetch_KeepsTheRowAsNotDownloaded()
     {
         var media = Row(MissingFile(), MediaStatus.NotDownloaded);
         await _service.BeginRefetchAsync(media);
@@ -125,7 +125,7 @@ public class MediaAcquisitionServiceFileLifetimeTests : IDisposable
     }
 
     [Fact]
-    public async Task DiscardImportAsync_ACancelledFirstDownload_StillDeletesTheRow()
+    public async Task DiscardImportAsync_ACanceledFirstDownload_StillDeletesTheRow()
     {
         var media = Row(MissingFile(), MediaStatus.Downloading);
 

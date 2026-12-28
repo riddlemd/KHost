@@ -16,7 +16,7 @@ public class SettingsSearchTests : BunitContext
     }
 
     [Fact]
-    public void RendersALabelledSearchBox_AClearButton_AndAQuietCountLine()
+    public void RendersALabeledSearchBox_AClearButton_AndAQuietCountLine()
     {
         JSInterop.SetupModule(i => i.Identifier == "KHostSettingsSearch.attach");
 

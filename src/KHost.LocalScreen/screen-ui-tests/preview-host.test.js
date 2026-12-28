@@ -30,7 +30,7 @@ const lyrics = {
 const timedLyrics = {
     type: 'timed-lyrics',
     lyrics,
-    intro: { title: 'Neon Harbour', artist: 'The Static Hours', singer: 'Jess' },
+    intro: { title: 'Neon Harbor', artist: 'The Static Hours', singer: 'Jess' },
     progress: { mode: 'bars', lastWordSeconds: 30, durationSeconds: 60, lanes: [{ color: null, spans: [{ start: 11, end: 30 }] }] },
 };
 
@@ -53,7 +53,7 @@ const classic = {
 
 const contents = [
     { type: 'screen-component', key: 'singer-name', content: { $type: 'singerName', name: 'Jess' } },
-    { type: 'screen-component', key: 'song-title', content: { title: 'Neon Harbour', artist: 'The Static Hours' } },
+    { type: 'screen-component', key: 'song-title', content: { title: 'Neon Harbor', artist: 'The Static Hours' } },
     { type: 'screen-component', key: 'guest-qr-code', content: { imageUrl: 'qr.svg', caption: 'Request a song' } },
     { type: 'screen-component', key: 'marquee', content: { entries: [{ kind: 'singer', text: 'Marco' }] } },
 ];

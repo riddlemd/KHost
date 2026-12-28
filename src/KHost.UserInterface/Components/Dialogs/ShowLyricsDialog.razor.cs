@@ -16,7 +16,7 @@ public partial class ShowLyricsDialog : IDisposable
     private Lyrics? _lyrics;
     private bool _loading;
 
-    /// <summary>Cancelled when the dialog closes, so a lookup nobody will read stops there.</summary>
+    /// <summary>Canceled when the dialog closes, so a lookup nobody will read stops there.</summary>
     private readonly CancellationTokenSource _closing = new();
 
     // DialogHost keys every dialog by request id, so a fresh instance is created per open; this

@@ -15,5 +15,5 @@ public partial class SettingRow
     // The note goes under the row, across the panel's width, so the label column holds only the
     // name and when it applies and lines up with the control beside it.
     private string RowClass => IsCheckbox ? "kh-app-settings__row kh-form-check" : "kh-app-settings__row";
-    private string LabelClass => IsCheckbox ? "kh-form-check-label" : "kh-app-settings__labelled";
+    private string LabelClass => IsCheckbox ? "kh-form-check-label" : "kh-app-settings__labeled";
 }

@@ -11,18 +11,18 @@ namespace KHost.IntegrationTests.DataAccess.Services;
 [Trait("Category", "Database")]
 public class DatabaseInitializerTests
 {
-    private readonly IVisualisationPlaylistService _visualisationPlaylistService = Substitute.For<IVisualisationPlaylistService>();
-    private readonly IVisualiserPresetService _visualiserPresetService = Substitute.For<IVisualiserPresetService>();
+    private readonly IVisualisationPlaylistService _visualizationPlaylistService = Substitute.For<IVisualisationPlaylistService>();
+    private readonly IVisualiserPresetService _visualizerPresetService = Substitute.For<IVisualiserPresetService>();
 
     private DatabaseInitializer CreateSut(IDbContextFactory<DefaultContext>? factory = null)
         => new(
             factory!,
             NullLogger<DatabaseInitializer>.Instance,
-            _visualisationPlaylistService,
-            _visualiserPresetService);
+            _visualizationPlaylistService,
+            _visualizerPresetService);
 
     private void StubPlaylist(Guid id)
-        => _visualisationPlaylistService.ReadWithEntriesAsync(id).Returns(new VisualisationPlaylist { Id = id, Name = "Kept" });
+        => _visualizationPlaylistService.ReadWithEntriesAsync(id).Returns(new VisualisationPlaylist { Id = id, Name = "Kept" });
 
     [Fact]
     public async Task SweepStalledDownloadsAsync_FlipsDownloadingRowsToBroken()
@@ -231,8 +231,8 @@ public class DatabaseInitializerTests
                 await seed.SaveChangesAsync();
             }
 
-            StubPlaylist(ShippedVisualisationPlaylists.BasicId);
-            StubPlaylist(ShippedVisualisationPlaylists.AdvancedId);
+            StubPlaylist(ShippedVisualizationPlaylists.BasicId);
+            StubPlaylist(ShippedVisualizationPlaylists.AdvancedId);
             var sut = CreateSut(factory);
 
             await sut.InitializeAsync();
@@ -259,8 +259,8 @@ public class DatabaseInitializerTests
                 await seed.Media.ExecuteUpdateAsync(s => s.SetProperty(m => EF.Property<string>(m, emptied), ""));
             }
 
-            StubPlaylist(ShippedVisualisationPlaylists.BasicId);
-            StubPlaylist(ShippedVisualisationPlaylists.AdvancedId);
+            StubPlaylist(ShippedVisualizationPlaylists.BasicId);
+            StubPlaylist(ShippedVisualizationPlaylists.AdvancedId);
 
             await CreateSut(factory).InitializeAsync();
 

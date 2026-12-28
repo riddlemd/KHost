@@ -52,7 +52,7 @@ public class EditPerformanceDialogTests : BunitContext
     private readonly Media _media = new() { Id = Guid.NewGuid(), FilePath = "/music/duet.ext", Title = "Duet" };
 
     private PerformanceEdit? _saved;
-    private int _cancelled;
+    private int _canceled;
 
     public EditPerformanceDialogTests()
     {
@@ -399,7 +399,7 @@ public class EditPerformanceDialogTests : BunitContext
         host.WaitForAssertion(() => Assert.NotNull(_saved));
         Assert.Equal(65, _saved!.Settings!.VoiceVolumes!["♀"]);
         Assert.Equal(0, _saved.Settings.VoiceVolumes["♂"]);
-        Assert.Equal(0, _cancelled);
+        Assert.Equal(0, _canceled);
     }
 
     /// <summary>Untouched backing stays null, so the turn goes on following the machine setting.</summary>
@@ -430,7 +430,7 @@ public class EditPerformanceDialogTests : BunitContext
     }
 
     [Fact]
-    public async Task Cancelling_HandsNothingBack()
+    public async Task Canceling_HandsNothingBack()
     {
         var host = await OpenAsync();
 
@@ -438,7 +438,7 @@ public class EditPerformanceDialogTests : BunitContext
         host.FindAll(Sliders)[0].Change("4");
         host.Find(Cancel).Click();
 
-        host.WaitForAssertion(() => Assert.Equal(1, _cancelled));
+        host.WaitForAssertion(() => Assert.Equal(1, _canceled));
         Assert.Null(_saved);
         Assert.Empty(host.FindAll(Save));
     }
@@ -544,7 +544,7 @@ public class EditPerformanceDialogTests : BunitContext
         var host = await OpenAsync();
 
         Assert.Equal("Venue", host.Find(Background).GetAttribute("value"));
-        Assert.Empty(host.FindAll(".kh-visualisation-look"));
+        Assert.Empty(host.FindAll(".kh-visualization-look"));
     }
 
     /// <summary>A song with no timed words plays its own picture, so nothing is drawn under it.</summary>
@@ -607,8 +607,8 @@ public class EditPerformanceDialogTests : BunitContext
         var host = await OpenAsync();
 
         Assert.Equal("Look", host.Find(Background).GetAttribute("value"));
-        Assert.Equal("0:_Mig_049", host.Find("#visualisation-preset").GetAttribute("value"));
-        Assert.Equal("140", host.Find("#visualisation-brightness").GetAttribute("value"));
+        Assert.Equal("0:_Mig_049", host.Find("#visualization-preset").GetAttribute("value"));
+        Assert.Equal("140", host.Find("#visualization-brightness").GetAttribute("value"));
     }
 
     [Fact]
@@ -634,8 +634,8 @@ public class EditPerformanceDialogTests : BunitContext
         var host = await OpenAsync();
 
         host.Find(Background).Change("Look");
-        host.Find("#visualisation-preset").Change("0:_Mig_049");
-        host.Find("#visualisation-brightness").Change("150");
+        host.Find("#visualization-preset").Change("0:_Mig_049");
+        host.Find("#visualization-brightness").Change("150");
         host.Find(Save).Click();
 
         host.WaitForAssertion(() => Assert.NotNull(_saved));
@@ -685,7 +685,7 @@ public class EditPerformanceDialogTests : BunitContext
         var host = await OpenAsync();
 
         Assert.True(host.Find(Background).HasAttribute("disabled"));
-        Assert.True(host.Find("fieldset.kh-visualisation-look").HasAttribute("disabled"));
+        Assert.True(host.Find("fieldset.kh-visualization-look").HasAttribute("disabled"));
     }
 
     // --- the short version (Beta: short mode) ---
@@ -749,7 +749,7 @@ public class EditPerformanceDialogTests : BunitContext
 
         await _dialogs.RequestEditPerformanceAsync(_performance, _media, "Ann",
             onSave ?? (edit => { _saved = edit; return Task.CompletedTask; }),
-            onCancel: () => _cancelled++);
+            onCancel: () => _canceled++);
 
         host.WaitForElement(Save);
         host.WaitForElement(".kh-song-control");

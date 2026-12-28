@@ -29,7 +29,7 @@ function assertSameFrames(actual, expected) {
 const SPRITE_STYLES = ['ambient-embers', 'ambient-bokeh'];
 
 for (const style of EQ_STYLES.filter((s) => !SPRITE_STYLES.includes(s))) {
-    test(`createEqVisualiser_${style}_DrawsWhatTheGoldenRecorded`, () => {
+    test(`createEqVisualizer_${style}_DrawsWhatTheGoldenRecorded`, () => {
         assertSameFrames(plain(runEq(style)), golden(`eq-${style}.json`));
     });
 }
@@ -66,7 +66,7 @@ function glowsOf(ops, made) {
     return { glows, rest };
 }
 
-for (const style of SPRITE_STYLES) test(`createEqVisualiser_${style}_DrawsEachGlowWhereTheGoldenDid`, () => {
+for (const style of SPRITE_STYLES) test(`createEqVisualizer_${style}_DrawsEachGlowWhereTheGoldenDid`, () => {
     const made = [];
     const actual = plain(runEq(style, { made }));
     const expected = golden(`eq-${style}.json`);
@@ -95,11 +95,11 @@ test('createLyricsOverlay_RightToLeft_DrawsWhatTheGoldenRecorded', () => {
     assertSameFrames(plain(runLyrics({ rightToLeft: true })), golden('lyrics-rtl.json'));
 });
 
-test('createEqVisualiser_SwitchedFromARetroSceneToAnAmbientOne_DrawsAsAFreshOneWould', () => {
+test('createEqVisualizer_SwitchedFromARetroSceneToAnAmbientOne_DrawsAsAFreshOneWould', () => {
     const frames = (before) => {
         const screen = loadScreen();
         const log = newLog();
-        const eq = screen.createEqVisualiser(recordingCanvas(log, 'eq', { width: 1280, height: 720 }), { seed: 1234, createCanvas: () => null });
+        const eq = screen.createEqVisualizer(recordingCanvas(log, 'eq', { width: 1280, height: 720 }), { seed: 1234, createCanvas: () => null });
         eq.setOptions({ colorScheme: 'classic' });
         if (before) { eq.setStyle(before); for (let k = 0; k < 3; k++) eq.draw(eqFeed(screen, k)); }
         eq.setStyle('ambient-gradient');
@@ -125,16 +125,16 @@ function steadyCounts(style, names) {
 }
 
 for (const style of ['spectrum-bars', 'mirrored-bars', 'oscilloscope', 'vu-meters']) {
-    test(`createEqVisualiser_${style}_MakesNoGradientBetweenSizeOrPaletteChanges`, () => {
+    test(`createEqVisualizer_${style}_MakesNoGradientBetweenSizeOrPaletteChanges`, () => {
         assert.deepEqual(steadyCounts(style, ['createLinearGradient', 'createRadialGradient']), { createLinearGradient: 0, createRadialGradient: 0 });
     });
 }
 
-test('createEqVisualiser_AmbientEmbers_MakesNoRadialGradientBetweenPaletteChanges', () => {
+test('createEqVisualizer_AmbientEmbers_MakesNoRadialGradientBetweenPaletteChanges', () => {
     assert.equal(steadyCounts('ambient-embers', ['createRadialGradient']).createRadialGradient, 0);
 });
 
-test('createEqVisualiser_AmbientEmbers_RemakesItsSpritesOnAPaletteChange', () => {
+test('createEqVisualizer_AmbientEmbers_RemakesItsSpritesOnAPaletteChange', () => {
     const made = [];
     const perFrame = [];
     runEq('ambient-embers', { keep: [], made, perFrame: (k) => { perFrame[k] = made.length; } });

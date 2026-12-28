@@ -43,7 +43,7 @@ public class MediaProbeServiceTests
         Assert.Same(expected, result);
     }
 
-    /// <summary>A plugin that does not recognise the file must not answer for it, or the first
+    /// <summary>A plugin that does not recognize the file must not answer for it, or the first
     /// plugin installed would describe every file in the library.</summary>
     [Fact]
     public async Task Probe_AFileNoPluginClaims_FallsBackToFfprobe()

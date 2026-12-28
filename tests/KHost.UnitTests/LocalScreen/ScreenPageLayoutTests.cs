@@ -154,13 +154,13 @@ public class ScreenPageLayoutTests
         Assert.Matches(new Regex(@":root\[data-pointer-idle=""true""\] \.kh-titlebar__buttons:hover\s*\{\s*opacity:\s*1;", RegexOptions.Singleline), Page);
     }
 
-    /// <summary>A maximised window is the picture alone; double-clicking the strip is the way out, so
+    /// <summary>A maximized window is the picture alone; double-clicking the strip is the way out, so
     /// the strip itself must stay.</summary>
     [Fact]
-    public void MaximisedHidesTheButtonsButKeepsTheStrip()
+    public void MaximizedHidesTheButtonsButKeepsTheStrip()
     {
-        Assert.Matches(new Regex(@":root\[data-maximised=""true""\] \.kh-titlebar__buttons\s*,[^{]*\{\s*display:\s*none;", RegexOptions.Singleline), Page);
-        Assert.DoesNotMatch(new Regex(@":root\[data-maximised=""true""\] \.kh-titlebar\s*[,{]", RegexOptions.Singleline), Page);
+        Assert.Matches(new Regex(@":root\[data-maximized=""true""\] \.kh-titlebar__buttons\s*,[^{]*\{\s*display:\s*none;", RegexOptions.Singleline), Page);
+        Assert.DoesNotMatch(new Regex(@":root\[data-maximized=""true""\] \.kh-titlebar\s*[,{]", RegexOptions.Singleline), Page);
     }
 
     /// <summary>The strip sits over the picture's top edge, so it has to be the one that wins there.</summary>

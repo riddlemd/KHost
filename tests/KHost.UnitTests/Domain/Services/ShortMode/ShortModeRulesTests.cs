@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using KHost.Domain.Services.ShortMode;
-using KHost.UnitTests.Domain.Services.Visualisations;
+using KHost.UnitTests.Domain.Services.Visualizations;
 
 namespace KHost.UnitTests.Domain.Services.ShortMode;
 
@@ -110,7 +110,7 @@ public class ShortModeRulesTests
     public void TheFades_AreTheScreenMixersOwn(string name, double seconds)
     {
         var script = File.ReadAllText(Path.Combine(
-            VisualiserPresetServiceTests.RepositoryRoot(), "src", "KHost.LocalScreen", "screen-ui", "stem-mixer.js"));
+            VisualizerPresetServiceTests.RepositoryRoot(), "src", "KHost.LocalScreen", "screen-ui", "stem-mixer.js"));
         var value = Regex.Match(script, $@"const {name} = ([\d.]+);").Groups[1].Value;
 
         Assert.Equal(seconds, double.Parse(value, CultureInfo.InvariantCulture));

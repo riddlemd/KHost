@@ -100,7 +100,7 @@ public class OutroStopToggleTests : BunitContext
     }
 
     [Fact]
-    public void WithNoVenue_IsGreyedOut()
+    public void WithNoVenue_IsGrayedOut()
     {
         _venue = null;
 

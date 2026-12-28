@@ -39,7 +39,7 @@ Linux has no download yet; run it from source (below).
   Each venue lays out its screen in Edit Venue → Screen layout: the marquee, QR codes, song and
   singer badges, the lyric progress bar and more sit in a top and a bottom row around the words,
   with per-edge margins for TVs that crop, and a live preview. The marquee takes template tags such
-  as `{singer}` and `{singers-count}`. The local screen can play a library video, or a visualisation,
+  as `{singer}` and `{singers-count}`. The local screen can play a library video, or a visualization,
   under the words.
 - **The "Up next" card.** Announce the next singer on the screen between songs. The card stays up
   through the end of a song and goes when the next one starts; a venue styles it (presets, panel,
@@ -155,7 +155,7 @@ whether it keeps up when no hardware encoder is available.
 
 Mac builds are for Apple silicon only; Intel Macs can run KHost from source.
 
-Known to work: an ASUS VivoBook 15 (Core i7-1065G7, 8 GB, Windows 11) ran a full night, visualisations
+Known to work: an ASUS VivoBook 15 (Core i7-1065G7, 8 GB, Windows 11) ran a full night, visualizations
 included.
 
 A song that is streamed is encoded while it plays, so the encode has to run faster than real time.

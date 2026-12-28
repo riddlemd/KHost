@@ -141,8 +141,8 @@ public class TimedLyricsPainterTests
     [InlineData(1.0, 40)]
     [InlineData(2.0, 120)]
     [InlineData(2.99, 199.2)]
-    public void Paint_ALeadIn_TravelsToTheLinesLeadingEdge(double t, double expectedCentre)
-        => Assert.InRange(Read(PaintAt(LeadIn(rightToLeft: false), t), IsGreen)[0].MeanX, expectedCentre - 2, expectedCentre + 2);
+    public void Paint_ALeadIn_TravelsToTheLinesLeadingEdge(double t, double expectedCenter)
+        => Assert.InRange(Read(PaintAt(LeadIn(rightToLeft: false), t), IsGreen)[0].MeanX, expectedCenter - 2, expectedCenter + 2);
 
     [Fact]
     public void Paint_ALeadIn_IsGoneOnceTheLineStarts()
@@ -166,12 +166,12 @@ public class TimedLyricsPainterTests
     public void Paint_ALeadInRightToLeft_TravelsInToTheRightEdge()
         => Assert.InRange(Read(PaintAt(LeadIn(rightToLeft: true), 2.0), IsGreen)[0].MeanX, 578.5, 581.5);
 
-    /// <summary>The dots sit centred over the target syllable's own ink — read here off where that
+    /// <summary>The dots sit centered over the target syllable's own ink — read here off where that
     /// syllable's wipe sits once it is fully sung — from the lead-in's own start, not before.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Paint_AMidLineLeadIn_ShowsDotsCentredOnItsSyllableFromTheStart(bool rightToLeft)
+    public void Paint_AMidLineLeadIn_ShowsDotsCenteredOnItsSyllableFromTheStart(bool rightToLeft)
     {
         var lyrics = MidLineLeadIn(rightToLeft);
         var sung = Read(PaintAt(lyrics, 4.5), IsGreen)[0];
@@ -245,11 +245,11 @@ public class TimedLyricsPainterTests
 
     // --- where a line's words sit in its box ---
 
-    /// <summary>Centred, the words' middle is the box's middle, whichever way the song reads.</summary>
+    /// <summary>Centered, the words' middle is the box's middle, whichever way the song reads.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Paint_ACentredLine_SitsInTheMiddleOfItsBox(bool rightToLeft)
+    public void Paint_ACenteredLine_SitsInTheMiddleOfItsBox(bool rightToLeft)
     {
         var words = Read(PaintAt(Aligned(LyricAlignment.Center, rightToLeft), 2.0), IsWhite)[0];
 
@@ -293,13 +293,13 @@ public class TimedLyricsPainterTests
     }
 
     /// <summary>The block makes the run the timing gave it (80 here), carried along to end where the
-    /// centred words start: their left end, or their right end right to left.</summary>
+    /// centered words start: their left end, or their right end right to left.</summary>
     [Theory]
     [InlineData(false, 2.0)]
     [InlineData(false, 2.99)]
     [InlineData(true, 2.0)]
     [InlineData(true, 2.99)]
-    public void Paint_ACentredLinesLeadIn_RunsToTheWordsLeadingEdge(bool rightToLeft, double t)
+    public void Paint_ACenteredLinesLeadIn_RunsToTheWordsLeadingEdge(bool rightToLeft, double t)
     {
         var lyrics = Aligned(LyricAlignment.Center, rightToLeft, leadIn: new LyricLeadIn(1, 120));
         var ink = Read(PaintAt(lyrics, t), IsGreen, IsWhite);
@@ -321,12 +321,12 @@ public class TimedLyricsPainterTests
         var box = rightToLeft ? new LyricBox(340, 100, 300, 60) : new LyricBox(0, 100, 300, 60);
         var leadIn = new LyricLeadIn(1, box.X - 300);
 
-        var centred = Read(PaintAt(Aligned(LyricAlignment.Center, rightToLeft, box, leadIn: leadIn), 1.0), IsGreen)[0];
+        var centered = Read(PaintAt(Aligned(LyricAlignment.Center, rightToLeft, box, leadIn: leadIn), 1.0), IsGreen)[0];
         var atStart = Read(PaintAt(Aligned(LyricAlignment.Start, rightToLeft, box, leadIn: leadIn), 1.0), IsGreen)[0];
 
-        Assert.True(centred.Count > 0, "the block was not on the frame as it set off");
-        if (rightToLeft) Assert.True(centred.MinX >= Width - 7, $"set off at x={centred.MinX}, inside the frame's right edge");
-        else Assert.True(centred.MaxX <= 6, $"set off at x={centred.MaxX}, inside the frame's left edge");
+        Assert.True(centered.Count > 0, "the block was not on the frame as it set off");
+        if (rightToLeft) Assert.True(centered.MinX >= Width - 7, $"set off at x={centered.MinX}, inside the frame's right edge");
+        else Assert.True(centered.MaxX <= 6, $"set off at x={centered.MaxX}, inside the frame's left edge");
         Assert.Equal(0, atStart.Count);
     }
 
@@ -334,7 +334,7 @@ public class TimedLyricsPainterTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Paint_ACentredLinesMidLineLeadIn_ShowsDotsOverItsSyllable(bool rightToLeft)
+    public void Paint_ACenteredLinesMidLineLeadIn_ShowsDotsOverItsSyllable(bool rightToLeft)
     {
         var lyrics = MidLineLeadIn(rightToLeft, alignment: LyricAlignment.Center);
         var sung = Read(PaintAt(lyrics, 4.5), IsGreen)[0];

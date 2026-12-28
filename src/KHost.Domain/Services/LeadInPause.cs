@@ -14,11 +14,11 @@ public static class LeadInPause
     public static readonly IReadOnlyList<int> Choices = [1, 2, 3, 4, 5];
 
     /// <summary>The pause <paramref name="settings"/> give: their own, else the default, held to the choices.</summary>
-    public static int Of(Venue.VenueSettings? settings) => Honoured(settings?.DynamicLeadInPauseSeconds ?? DefaultSeconds);
+    public static int Of(Venue.VenueSettings? settings) => Honored(settings?.DynamicLeadInPauseSeconds ?? DefaultSeconds);
 
     /// <summary>Held within the shortest and longest choice, so a hand-edited value never puts a marker
     /// on every line or on none.</summary>
-    public static int Honoured(int seconds) => Math.Clamp(seconds, Choices[0], Choices[^1]);
+    public static int Honored(int seconds) => Math.Clamp(seconds, Choices[0], Choices[^1]);
 
     /// <summary>The pause to add lead-ins at for <paramref name="settings"/>, or null while dynamic
     /// lead-ins are off there (or no venue is selected).</summary>
@@ -28,7 +28,7 @@ public static class LeadInPause
     /// an untouched venue keeps following it.</summary>
     public static void Set(Venue.VenueSettings settings, int seconds)
     {
-        var honoured = Honoured(seconds);
-        settings.DynamicLeadInPauseSeconds = honoured == DefaultSeconds ? null : honoured;
+        var honored = Honored(seconds);
+        settings.DynamicLeadInPauseSeconds = honored == DefaultSeconds ? null : honored;
     }
 }

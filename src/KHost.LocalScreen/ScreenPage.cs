@@ -20,7 +20,7 @@ public static class ScreenPage
     /// <remarks>Order here is immaterial: the page's own tag order decides what is defined first.</remarks>
     private static readonly string[] Scripts =
     [
-        // The console's own module: one list of browser keys cancelled, for every KHost window.
+        // The console's own module: one list of browser keys canceled, for every KHost window.
         "browser-keys.js",
         // hls.js before player.js, which reads Hls at load time to pick its playback path.
         "hls.light.min.js",
@@ -42,9 +42,9 @@ public static class ScreenPage
         "stem-mixer.js",
         "wake-watch.js",
         "butterchurn.min.js",
-        "visualiser-presets.js",
-        "eq-visualisers.js",
-        "visualiser.js",
+        "visualizer-presets.js",
+        "eq-visualizers.js",
+        "visualizer.js",
         "screen-chrome.js",
         "player.js",
     ];

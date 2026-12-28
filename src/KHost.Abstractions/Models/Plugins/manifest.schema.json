@@ -18,7 +18,7 @@
     "description": { "type": "string" },
     "homepage": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "The plugin's website, linked from the Plugins page. Needs KHost contracts 1.3.0 to show; older hosts ignore it." },
     "repository": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "Where the plugin's source lives, linked from the Plugins page." },
-    "license": { "type": "string", "description": "The plugin's licence: an SPDX identifier such as MIT or GPL-3.0-only, or a short name." },
+    "license": { "type": "string", "description": "The plugin's license: an SPDX identifier such as MIT or GPL-3.0-only, or a short name." },
     "support": { "type": "string", "format": "uri", "pattern": "^https?://", "description": "Where to get help or report a problem, linked from the Plugins page." },
     "icon": {
       "type": "string",
@@ -72,7 +72,7 @@
     },
     "importFormats": {
       "type": "array",
-      "description": "Extra file extensions (e.g. \".khv\") this plugin's playable output uses, so the media importer's folder scan recognises them.",
+      "description": "Extra file extensions (e.g. \".khv\") this plugin's playable output uses, so the media importer's folder scan recognizes them.",
       "items": { "type": "string" }
     },
     "qrCode": {

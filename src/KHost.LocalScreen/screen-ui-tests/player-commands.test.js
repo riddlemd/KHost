@@ -33,9 +33,9 @@ function page() {
     screen.screenChrome = screen.createScreenChrome({
         doc: dom.doc,
         overlay: { setColors() {} },
-        visualiser: { active: false, setLook() {}, freeze() {}, setAudio() {}, show: () => Promise.resolve(true), hide() {} },
+        visualizer: { active: false, setLook() {}, freeze() {}, setAudio() {}, show: () => Promise.resolve(true), hide() {} },
         background: dom.element('audio'),
-        loadVisualiserLevels() {},
+        loadVisualizerLevels() {},
         elementAudioSource: () => null,
         releaseElementTap() {},
     });

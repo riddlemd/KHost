@@ -1,10 +1,10 @@
 // What the screen draws over the whole picture rather than in a row: the next-singer card, the idle
-// picture (or the venue's idle visualisation in its place) and the venue's colors. None of it touches the transport, so the player hands it the few
+// picture (or the venue's idle visualization in its place) and the venue's colors. None of it touches the transport, so the player hands it the few
 // things it shares and asks it to draw. The marquee, codes and cards are components of their own
 // (components/), placed by the screen layout.
 
 // How a still fills a screen of another shape, from the host's word to CSS: fit shows all of it, fill
-// fills and crops, stretch distorts, original is native pixels centred.
+// fills and crops, stretch distorts, original is native pixels centered.
 const STILL_SCALING = { fit: 'contain', fill: 'cover', stretch: 'fill', original: 'none' };
 
 // What the next-singer card may be drawn over, as the host spells it.
@@ -23,9 +23,9 @@ const NEXT_WORD_SHADOW = {
 function createScreenChrome({
     doc,
     overlay,
-    visualiser,
+    visualizer,
     background,
-    loadVisualiserLevels,
+    loadVisualizerLevels,
     elementAudioSource,
     releaseElementTap,
     // Told whenever the next-singer card goes up or down (the layout's components sit it out).
@@ -35,15 +35,15 @@ function createScreenChrome({
     const placeholder = doc.getElementById('placeholder');
     const nextSinger = doc.getElementById('nextSinger');
 
-    // Whether the visualiser on screen is the card's rather than a song's.
-    let cardVisualiser = false;
+    // Whether the visualizer on screen is the card's rather than a song's.
+    let cardVisualizer = false;
 
-    // The venue's look while nothing plays (the host's idle visualiser, never a video), drawn in place of
+    // The venue's look while nothing plays (the host's idle visualizer, never a video), drawn in place of
     // its picture, or null for a venue that shows its picture. Kept through a song, so the placeholder
     // never comes back over the room between the song's end and the host sending it again.
     let idleLook = null;
-    // Whether the visualiser on screen is the idle look rather than a song's or the card's.
-    let idleVisualiser = false;
+    // Whether the visualizer on screen is the idle look rather than a song's or the card's.
+    let idleVisualizer = false;
     // A song has played since the idle look last came: the host picks the next for the stretch after it,
     // so the old one is not put back at the song's end (the room would see it swap a moment later).
     let idleLookStale = false;
@@ -83,7 +83,7 @@ function createScreenChrome({
         adUp = message.ad === true;
         // An ad's still covers the idle look, which the host sends again once the ad is over; the venue's
         // own picture means the venue no longer draws one.
-        if (adUp) stopIdleVisualiser();
+        if (adUp) stopIdleVisualizer();
         else forgetIdleLook();
         // An ad shows over the blank, which comes back at its end (a joiner learns of it from the ad);
         // the venue's picture replaces it.
@@ -100,7 +100,7 @@ function createScreenChrome({
         keepCardBackground();
     }
 
-    /// Black or a visualisation behind the card replaces the venue's picture while the card is up; a
+    /// Black or a visualization behind the card replaces the venue's picture while the card is up; a
     /// picture arriving meanwhile waits behind it until the card goes (clearNextSinger redraws it).
     function keepCardBackground() {
         if (nextSinger.hidden || nextSinger.dataset.background === 'over') return;
@@ -136,9 +136,9 @@ function createScreenChrome({
         songFading = false;
         still.hidden = true;
         placeholder.hidden = true;
-        // A song that drew a look of its own took the visualiser over at its load; one with none is
+        // A song that drew a look of its own took the visualizer over at its load; one with none is
         // never left playing under the idle look.
-        stopIdleVisualiser();
+        stopIdleVisualizer();
         if (idleLook) idleLookStale = true;
         if (cardGoesOnPlay) clearNextSinger();
     }
@@ -149,14 +149,14 @@ function createScreenChrome({
         if (!nextSinger.hidden) cardGoesOnPlay = true;
     }
 
-    /// The loading song's own visualiser setting, arriving before it plays. Over the card's
-    /// visualisation, one the song draws takes it over (the card no longer owns it, so its going leaves
-    /// it up); one turned off leaves the card's up until the song plays. False: leave the visualiser be.
-    function songVisualiser(enabled) {
-        if (idleVisualiser) {
+    /// The loading song's own visualizer setting, arriving before it plays. Over the card's
+    /// visualization, one the song draws takes it over (the card no longer owns it, so its going leaves
+    /// it up); one turned off leaves the card's up until the song plays. False: leave the visualizer be.
+    function songVisualizer(enabled) {
+        if (idleVisualizer) {
             // The song's own look replaces the idle one (kept, for after the song).
             if (enabled) {
-                idleVisualiser = false;
+                idleVisualizer = false;
                 return true;
             }
 
@@ -170,10 +170,10 @@ function createScreenChrome({
 
         if (!enabled && idleLook && !songUp && !songFading && !songLoadingUp) forgetIdleLook();
 
-        if (!cardVisualiser) return true;
+        if (!cardVisualizer) return true;
         if (!enabled) return false;
 
-        cardVisualiser = false;
+        cardVisualizer = false;
         return true;
     }
 
@@ -189,8 +189,8 @@ function createScreenChrome({
         songUp = false;
         songFading = false;
         songLoadingUp = false;
-        // The fade took down whatever the visualiser drew, the idle look included.
-        if (!visualiser.active) idleVisualiser = false;
+        // The fade took down whatever the visualizer drew, the idle look included.
+        if (!visualizer.active) idleVisualizer = false;
         // A song stopped before it played took nothing: the card stays for whoever comes next.
         cardGoesOnPlay = false;
         if (adUp && !stillSinceStop) putVenueStillBack();
@@ -222,7 +222,7 @@ function createScreenChrome({
 
         const background = CARD_BACKGROUNDS.includes(message.background) ? message.background : 'over';
         // Another announcement over this one may ask for something else behind it.
-        if (background !== 'visualisation') stopCardVisualiser();
+        if (background !== 'visualisation') stopCardVisualizer();
 
         nextSinger.dataset.background = background;
         nextSinger.hidden = false;
@@ -233,51 +233,51 @@ function createScreenChrome({
             return;
         }
 
-        // Black, or a visualisation, replaces the venue's picture, so it goes while the card is up.
+        // Black, or a visualization, replaces the venue's picture, so it goes while the card is up.
         still.hidden = true;
         placeholder.hidden = true;
-        if (background === 'visualisation') startCardVisualiser(message.visualiser);
+        if (background === 'visualisation') startCardVisualizer(message.visualizer);
     }
 
-    /// Puts the card's visualisation up, unless a song's is already drawing: the card sits over that
+    /// Puts the card's visualization up, unless a song's is already drawing: the card sits over that
     /// one and leaves it to the song. One that cannot be drawn leaves the card over the venue's picture.
-    function startCardVisualiser(card) {
-        if (!card || (visualiser.active && !cardVisualiser)) return;
+    function startCardVisualizer(card) {
+        if (!card || (visualizer.active && !cardVisualizer)) return;
 
         // The card never plays a video; one sent here draws nothing, leaving the card over the picture.
         const { videoUrl, ...look } = card;
 
-        cardVisualiser = true;
-        visualiser.setLook(look);
+        cardVisualizer = true;
+        visualizer.setLook(look);
         // No song to read levels from. It hears the break music where the page can tap it (not on an
         // engine without captureStream, nor a provider playing outside the page); else it draws its
         // idle motion.
-        loadVisualiserLevels(null);
-        visualiser.freeze(false);
-        visualiser.setAudio(elementAudioSource(background));
-        visualiser.show(look).then((up) => {
-            if (up || !cardVisualiser || nextSinger.hidden) return;
+        loadVisualizerLevels(null);
+        visualizer.freeze(false);
+        visualizer.setAudio(elementAudioSource(background));
+        visualizer.show(look).then((up) => {
+            if (up || !cardVisualizer || nextSinger.hidden) return;
 
-            cardVisualiser = false;
+            cardVisualizer = false;
             nextSinger.dataset.background = 'over';
             showIdlePicture();
         });
     }
 
     /// Takes down only what the card put up.
-    function stopCardVisualiser() {
-        if (!cardVisualiser) return;
+    function stopCardVisualizer() {
+        if (!cardVisualizer) return;
 
-        cardVisualiser = false;
-        visualiser.hide();
-        visualiser.setAudio(null);
+        cardVisualizer = false;
+        visualizer.hide();
+        visualizer.setAudio(null);
         releaseElementTap();
     }
 
-    /// The host's idle visualiser: the venue's look while nothing plays, in place of its picture. Drawn
+    /// The host's idle visualizer: the venue's look while nothing plays, in place of its picture. Drawn
     /// at once, unless a song still holds the screen (it then waits for the song's end); over the
-    /// card's visualisation, it takes the visualiser over and the card sits over it.
-    function showIdleVisualiser(message) {
+    /// card's visualization, it takes the visualizer over and the card sits over it.
+    function showIdleVisualizer(message) {
         if (message.enabled !== true) {
             forgetIdleLook();
             showIdlePicture();
@@ -290,36 +290,36 @@ function createScreenChrome({
         idleLookStale = false;
         if (songUp || songFading || adUp) return;
 
-        cardVisualiser = false;
-        startIdleVisualiser(look);
+        cardVisualizer = false;
+        startIdleVisualizer(look);
         showIdlePicture();
     }
 
     /// Puts the idle look up, hearing the break music where the page can tap it (not a provider playing
     /// outside the page): else it draws its idle motion, as the card's does. One the screen cannot draw
     /// leaves the placeholder.
-    function startIdleVisualiser(look) {
-        idleVisualiser = true;
-        visualiser.setLook(look);
-        loadVisualiserLevels(null);
-        visualiser.freeze(false);
-        visualiser.setAudio(elementAudioSource(background));
-        visualiser.show(look).then((up) => {
-            if (up || !idleVisualiser) return;
+    function startIdleVisualizer(look) {
+        idleVisualizer = true;
+        visualizer.setLook(look);
+        loadVisualizerLevels(null);
+        visualizer.freeze(false);
+        visualizer.setAudio(elementAudioSource(background));
+        visualizer.show(look).then((up) => {
+            if (up || !idleVisualizer) return;
 
-            idleVisualiser = false;
+            idleVisualizer = false;
             idleLook = null;
             showIdlePicture();
         });
     }
 
     /// Takes down only what the idle look put up; the look itself is kept.
-    function stopIdleVisualiser() {
-        if (!idleVisualiser) return;
+    function stopIdleVisualizer() {
+        if (!idleVisualizer) return;
 
-        idleVisualiser = false;
-        visualiser.hide();
-        visualiser.setAudio(null);
+        idleVisualizer = false;
+        visualizer.hide();
+        visualizer.setAudio(null);
         releaseElementTap();
     }
 
@@ -327,12 +327,12 @@ function createScreenChrome({
     function forgetIdleLook() {
         idleLook = null;
         idleLookStale = false;
-        stopIdleVisualiser();
+        stopIdleVisualizer();
     }
 
     // The next break-music track is a new source, so the card's or the idle look's tap follows it.
     background.addEventListener('playing', () => {
-        if (cardVisualiser || idleVisualiser) visualiser.setAudio(elementAudioSource(background));
+        if (cardVisualizer || idleVisualizer) visualizer.setAudio(elementAudioSource(background));
     });
 
     /// Takes the card down, for the host's hide-next-singer or a new song loading. Deliberately not
@@ -344,14 +344,14 @@ function createScreenChrome({
 
         nextSinger.hidden = true;
         onNextSingerCard(false);
-        stopCardVisualiser();
+        stopCardVisualizer();
         showIdlePicture();
     }
 
     /// The venue's still if it set one, else the placeholder. Asked of the still's source, not its
     /// visibility: the card hid the still, and the host does not resend a picture it never took down.
     /// A venue with an idle look shows that instead, and never the placeholder: put back up once nothing
-    /// else holds the visualiser, unless a song played since it came (the host's next one is on its way).
+    /// else holds the visualizer, unless a song played since it came (the host's next one is on its way).
     /// A venue showing a blank gets neither picture nor placeholder.
     function showIdlePicture() {
         if (songUp) {
@@ -363,7 +363,7 @@ function createScreenChrome({
         if (idleLook && !adUp) {
             still.hidden = true;
             placeholder.hidden = true;
-            if (!songFading && !idleLookStale && !idleVisualiser && !visualiser.active) startIdleVisualiser(idleLook);
+            if (!songFading && !idleLookStale && !idleVisualizer && !visualizer.active) startIdleVisualizer(idleLook);
             return;
         }
 
@@ -433,9 +433,9 @@ function createScreenChrome({
         hideStill,
         songDrawing,
         songLoading,
-        songVisualiser,
+        songVisualizer,
         songStopping,
         songEnded,
-        showIdleVisualiser,
+        showIdleVisualizer,
     };
 }

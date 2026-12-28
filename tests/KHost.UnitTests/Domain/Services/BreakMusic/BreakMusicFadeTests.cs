@@ -10,7 +10,7 @@ public class BreakMusicFadeTests
     [InlineData(3.0, 3)]
     [InlineData(-2.0, 0)]
     [InlineData(600.0, 60)]
-    public void Of_IsTheVenuesHeldToWhatIsHonoured(double? stored, double seconds)
+    public void Of_IsTheVenuesHeldToWhatIsHonored(double? stored, double seconds)
         => Assert.Equal(TimeSpan.FromSeconds(seconds), BreakMusicFade.Of(new Venue.VenueSettings { BreakMusicFadeSeconds = stored }));
 
     [Fact]

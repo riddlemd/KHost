@@ -2,7 +2,7 @@ namespace KHost.UnitTests.IPC.SignalR;
 
 /// <summary>A clock whose every timer fires when the task its due time is handed to completes, so a
 /// test decides when each backoff step ends and sees how long it asked for.</summary>
-/// <remarks>A cancelled <c>Task.Delay</c> disposes its timer, so a wait that never completes still
+/// <remarks>A canceled <c>Task.Delay</c> disposes its timer, so a wait that never completes still
 /// ends on cancellation.</remarks>
 internal sealed class ScriptedWaits(Func<TimeSpan, Task> wait) : TimeProvider
 {

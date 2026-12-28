@@ -23,8 +23,8 @@ public class EditVenueDialogGroupsTests : BunitContext
         mediaPools.ListsPools();
         var breakMusic = Substitute.For<IBreakMusicService>();
         breakMusic.Providers.Returns(new List<IBreakMusicProvider>());
-        var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ListsPlaylists();
+        var visualizations = Substitute.For<IVisualisationPlaylistService>();
+        visualizations.ListsPlaylists();
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
 
@@ -32,7 +32,7 @@ public class EditVenueDialogGroupsTests : BunitContext
         Services.AddSingleton(Substitute.For<IQrCodePngExporter>());
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(mediaPools);
-        Services.AddSingleton(visualisations);
+        Services.AddSingleton(visualizations);
         Services.AddSingleton(plugins);
     }
 

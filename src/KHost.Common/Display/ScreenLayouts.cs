@@ -78,7 +78,7 @@ public static class ScreenLayouts
         return Math.Max(rowEdge ?? 0, sideEdge ?? 0);
     }
 
-    /// <summary>The entry for one component; every component has one in a normalised layout.</summary>
+    /// <summary>The entry for one component; every component has one in a normalized layout.</summary>
     public static ScreenLayoutItem Find(this ScreenLayout layout, ScreenItem item) =>
         layout.Items.First(entry => entry.Item == item);
 
@@ -402,7 +402,7 @@ public static class ScreenLayouts
         return Normalise(layout);
     }
 
-    /// <summary>The ready-made layouts, each normalised (every component listed; unlisted ones off).</summary>
+    /// <summary>The ready-made layouts, each normalized (every component listed; unlisted ones off).</summary>
     public static IReadOnlyList<ScreenLayoutTemplate> Templates { get; } =
     [
         new("classic", "Classic",

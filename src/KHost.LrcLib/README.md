@@ -33,7 +33,7 @@ Both fields have defaults and are optional.
 
 #### `SearchAsync(SearchLyricsRequest, CancellationToken)`
 
-Full-text search across the LRCLIB catalogue. Maps to `GET /api/search`. Either `Query` or `TrackName` must be provided.
+Full-text search across the LRCLIB catalog. Maps to `GET /api/search`. Either `Query` or `TrackName` must be provided.
 
 ```csharp
 var results = await client.SearchAsync(new SearchLyricsRequest(Query: "brightside killers"));

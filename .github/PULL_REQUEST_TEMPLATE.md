@@ -1,6 +1,6 @@
 ## What this changes
 
-<!-- The behaviour that is different after this PR, from a host's point of view. -->
+<!-- The behavior that is different after this PR, from a host's point of view. -->
 
 ## Why
 

@@ -57,27 +57,27 @@ public class MediaSearchPanelSearchingTests : BunitContext
 
         panel.Find(".kh-split-button, button").Click();
 
-        // Not merely a greyed-out button: the message and the way out belong where the host is
+        // Not merely a grayed-out button: the message and the way out belong where the host is
         // already looking.
         Assert.NotNull(panel.Find(SearchingSelector));
         Assert.Contains("Searching", panel.Find(SearchingSelector).TextContent);
     }
 
     [Fact]
-    public void Cancelling_GivesThePanelBack_WithoutWaitingForTheProvider()
+    public void Canceling_GivesThePanelBack_WithoutWaitingForTheProvider()
     {
         var panel = Render<MediaSearchPanel>();
         panel.Find(".kh-split-button, button").Click();
 
         panel.Find($"{SearchingSelector} button").Click();
 
-        // The provider's task is still pending on purpose. Cancelling must not depend on it.
+        // The provider's task is still pending on purpose. Canceling must not depend on it.
         Assert.False(_pending.Task.IsCompleted);
         Assert.Empty(panel.FindAll(SearchingSelector));
     }
 
     [Fact]
-    public void AProviderThatFinishesAfterCancelling_DoesNotPutResultsBack()
+    public void AProviderThatFinishesAfterCanceling_DoesNotPutResultsBack()
     {
         var panel = Render<MediaSearchPanel>();
         panel.Find(".kh-split-button, button").Click();

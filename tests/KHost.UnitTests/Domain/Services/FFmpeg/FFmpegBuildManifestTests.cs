@@ -29,7 +29,7 @@ public partial class FFmpegBuildManifestTests
 
         Assert.Contains(rid, KnownRids);
         Assert.False(string.IsNullOrWhiteSpace(build.Version));
-        Assert.False(string.IsNullOrWhiteSpace(build.Licence));
+        Assert.False(string.IsNullOrWhiteSpace(build.License));
         Assert.NotEmpty(build.Downloads);
 
         foreach (var download in build.Downloads)

@@ -26,7 +26,7 @@ public partial class BreakMusicBar : IDisposable
         _subscriptions.Add(Broker.Subscribe<BreakMusicChanged>(_ => OnStateChanged()));
         _subscriptions.Add(Broker.Subscribe<AdsChanged>(_ => OnStateChanged()));
 
-        // The ad button greys out while a song is loaded and comes back in the gap.
+        // The ad button grays out while a song is loaded and comes back in the gap.
         _subscriptions.Add(Broker.Subscribe<PlaybackChanged>(_ => OnStateChanged()));
     }
 

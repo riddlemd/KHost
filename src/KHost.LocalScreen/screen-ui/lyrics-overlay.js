@@ -445,7 +445,7 @@ function createLyricsOverlay(canvas, clock) {
         const logicalH = (bounds && bounds.height) || DEFAULT_FRAME.height;
         scale = Math.min(canvas.width / logicalW, canvas.height / logicalH);
 
-        // Centred in whatever is left over, so the words sit in the middle of the picture.
+        // Centered in whatever is left over, so the words sit in the middle of the picture.
         offsetX = (canvas.width - logicalW * scale) / 2;
         offsetY = (canvas.height - logicalH * scale) / 2;
     }

@@ -84,7 +84,7 @@ public class EditTipDialogTests
     {
         var dialog = new EditTipDialog();
 
-        // Reflection rather than an initialiser: BL0005 warns on assigning a [Parameter] directly.
+        // Reflection rather than an initializer: BL0005 warns on assigning a [Parameter] directly.
         Set(dialog, nameof(EditTipDialog.IsOpen), true);
         Set(dialog, nameof(EditTipDialog.Tip), tip);
         Set(dialog, nameof(EditTipDialog.UserId), lockedUserId);

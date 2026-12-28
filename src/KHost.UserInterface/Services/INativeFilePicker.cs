@@ -12,6 +12,6 @@ public interface INativeFilePicker
     const string ConsoleWindowRenderer = "WebView";
 
     /// <summary>Asks for one file.</summary>
-    /// <returns>The chosen file's full path; null when the dialog was cancelled.</returns>
+    /// <returns>The chosen file's full path; null when the dialog was canceled.</returns>
     Task<string?> PickFileAsync(OpenDialogOptions options);
 }

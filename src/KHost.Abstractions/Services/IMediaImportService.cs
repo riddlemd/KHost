@@ -40,7 +40,7 @@ public enum ImportPhase
 /// the audio half of a karaoke pair becomes part of its graphics file's row rather than a row of its
 /// own. A host singleton, callable from any thread. Announces
 /// <see cref="KHost.Abstractions.Messaging.Messages.MediaImportChanged"/> as the run starts,
-/// progresses (at most a few times a second), is cancelled and finishes, and
+/// progresses (at most a few times a second), is canceled and finishes, and
 /// <see cref="KHost.Abstractions.Messaging.Messages.MediaLibraryChanged"/> on the same pace while it
 /// creates rows and once at the end.</remarks>
 public interface IMediaImportService

@@ -277,13 +277,13 @@ public class SongControlsTests : BunitContext
         var cut = Open();
         var sliders = cut.FindAll(Sliders);
 
-        // Key +3 of −6..+6: from the centre (0.5) rightward to 0.75.
+        // Key +3 of −6..+6: from the center (0.5) rightward to 0.75.
         var key = sliders[0].GetAttribute("style")!;
         Assert.Contains("--from-frac:0.5000", key);
         Assert.Contains("--to-frac:0.7500", key);
         Assert.Contains("--fill:var(--kh-success)", key);
 
-        // Tempo −25 of ±50: leftward from 0.25 back to the centre.
+        // Tempo −25 of ±50: leftward from 0.25 back to the center.
         var tempo = sliders[1].GetAttribute("style")!;
         Assert.Contains("--from-frac:0.2500", tempo);
         Assert.Contains("--to-frac:0.5000", tempo);
@@ -462,7 +462,7 @@ public class SongControlsTests : BunitContext
         var cut = Open();
         var arc = cut.FindAll(".kh-song-control--dial .kh-song-control__arc circle")[3];
 
-        // Tempo +25 of ±50 runs from the centre of the travel to three quarters along it. The
+        // Tempo +25 of ±50 runs from the center of the travel to three quarters along it. The
         // segment is dashed to its own length and pushed there by a negative offset.
         Assert.Equal("30.63 163.36", arc.GetAttribute("stroke-dasharray"));
         Assert.Equal("-61.26", arc.GetAttribute("stroke-dashoffset"));

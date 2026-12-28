@@ -1,6 +1,6 @@
 namespace KHost.Abstractions.Models;
 
-/// <summary>A named list of visualisations drawn under a song's words, one per song.</summary>
+/// <summary>A named list of visualizations drawn under a song's words, one per song.</summary>
 /// <remarks>A venue names one in <see cref="Venue.VenueSettings.VisualisationPlaylistId"/>; a venue
 /// that names none shows black under the words.</remarks>
 public class VisualisationPlaylist : RepositoryModel
@@ -22,11 +22,11 @@ public class VisualisationPlaylist : RepositoryModel
     /// another; false takes them in order, wrapping at the end.</summary>
     public bool Shuffle { get; set; }
 
-    /// <summary>The visualisations, in play order.</summary>
+    /// <summary>The visualizations, in play order.</summary>
     public List<VisualisationEntry> Entries { get; set; } = [];
 }
 
-/// <summary>Where a visualiser preset comes from, or that an entry draws a video instead.</summary>
+/// <summary>Where a visualizer preset comes from, or that an entry draws a video instead.</summary>
 public enum VisualiserPresetSource
 {
     /// <summary>One of the presets the host ships.</summary>
@@ -35,7 +35,7 @@ public enum VisualiserPresetSource
     /// <summary>A preset file the host imported for itself.</summary>
     Imported = 1,
 
-    /// <summary>One of the host's own drawings (a spectrum analyser, meters), drawn without a
+    /// <summary>One of the host's own drawings (a spectrum analyzer, meters), drawn without a
     /// preset; <see cref="VisualisationEntry.BarCount"/> and the color settings apply to these only.</summary>
     BuiltIn = 2,
 
@@ -44,7 +44,7 @@ public enum VisualiserPresetSource
     Video = 3,
 }
 
-/// <summary>How a built-in visualisation is colored.</summary>
+/// <summary>How a built-in visualization is colored.</summary>
 public enum VisualiserColorScheme
 {
     /// <summary>Green through yellow to red as a level rises, as a hi-fi's meters are.</summary>
@@ -102,7 +102,7 @@ public class VisualisationEntry : RepositoryModel, IVisualisationLook
     /// <summary>Percent of the preset's own brightness; 100 draws it as made.</summary>
     public int Brightness { get; set; } = 100;
 
-    /// <summary>Percent of the preset's own color; 0 is greyscale, 100 as made.</summary>
+    /// <summary>Percent of the preset's own color; 0 is grayscale, 100 as made.</summary>
     public int Saturation { get; set; } = 100;
 
     /// <summary>How hard the picture reacts to the music, in percent; 100 reacts as the preset was
@@ -112,7 +112,7 @@ public class VisualisationEntry : RepositoryModel, IVisualisationLook
     /// <summary>How many bars a built-in bar style draws, one of <see cref="BarCounts"/>.</summary>
     public int BarCount { get; set; } = DefaultBarCount;
 
-    /// <summary>How a built-in visualisation is colored.</summary>
+    /// <summary>How a built-in visualization is colored.</summary>
     public VisualiserColorScheme ColorScheme { get; set; }
 
     /// <summary>The color for <see cref="VisualiserColorScheme.Single"/>, as <c>#rrggbb</c>;
@@ -124,7 +124,7 @@ public class VisualisationEntry : RepositoryModel, IVisualisationLook
     public bool RespectsVenueTheme { get; set; } = true;
 }
 
-/// <summary>A visualiser preset a host can put in a playlist.</summary>
+/// <summary>A visualizer preset a host can put in a playlist.</summary>
 public sealed class VisualiserPreset
 {
     /// <summary>What an entry names it by; unique within its <see cref="Source"/>.</summary>

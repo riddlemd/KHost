@@ -29,7 +29,7 @@ public class MediaBrowserPairingTests
     }
 
     [Fact]
-    public void GroupKaraokePairs_LeavesANonAudioNeighbourOnItsOwnRow()
+    public void GroupKaraokePairs_LeavesANonAudioNeighborOnItsOwnRow()
     {
         var grouped = MediaBrowser.GroupKaraokePairs([File("song.cdg"), File("song.mp4")]);
 

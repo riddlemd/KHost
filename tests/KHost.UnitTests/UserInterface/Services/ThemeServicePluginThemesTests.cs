@@ -15,7 +15,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace KHost.UnitTests.UserInterface.Services;
 
 /// <summary>Themes a loaded plugin ships sit with the built-ins: read-only, served as the plugin wrote them,
-/// labelled with the plugin, and gone with it.</summary>
+/// labeled with the plugin, and gone with it.</summary>
 public sealed class ThemeServicePluginThemesTests : IDisposable
 {
     private const string PluginId = "7e000000-0000-4000-8000-0000000007e3";
@@ -58,7 +58,7 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
         return plugin;
     }
 
-    private async Task<ThemeService> InitialisedAsync()
+    private async Task<ThemeService> InitializedAsync()
     {
         var env = Substitute.For<IWebHostEnvironment>();
         env.WebRootPath.Returns(Path.Combine(_root, "web"));
@@ -68,11 +68,11 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     }
 
     [Fact]
-    public async Task ALoadedPluginsTheme_IsListedAfterTheBuiltIns_ReadOnly_AndLabelled()
+    public async Task ALoadedPluginsTheme_IsListedAfterTheBuiltIns_ReadOnly_AndLabeled()
     {
         AddPlugin(PluginStatus.Loaded, ("neon-night", "Neon Night"));
 
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         Assert.Equal(["grape", "neon-night"], service.AllThemes.Select(t => t.Id));
         var theme = service.Read("neon-night")!;
@@ -90,7 +90,7 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     {
         AddPlugin(status, ("neon-night", "Neon Night"));
 
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         Assert.Null(service.Read("neon-night"));
     }
@@ -100,7 +100,7 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     public async Task APluginTheme_InUse_IsLinkedToThePluginsStylesheet()
     {
         AddPlugin(PluginStatus.Loaded, ("neon-night", "Neon Night"));
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         await service.SetThemeAsync("neon-night");
 
@@ -112,7 +112,7 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     public async Task PluginStylesheetPath_AnythingNotDeclared_IsNull()
     {
         AddPlugin(PluginStatus.Loaded, ("neon-night", "Neon Night"));
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         Assert.Null(service.PluginStylesheetPath(PluginId, "grape"));
         Assert.Null(service.PluginStylesheetPath(Guid.NewGuid().ToString(), "neon-night"));
@@ -124,7 +124,7 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     public async Task APluginTheme_Duplicates_IntoAnEditableTheme()
     {
         AddPlugin(PluginStatus.Loaded, ("neon-night", "Neon Night"));
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         var values = await service.ReadVariablesAsync("neon-night");
 
@@ -138,7 +138,7 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     {
         var plugin = AddPlugin(PluginStatus.Loaded, ("grape", "Grape?"));
 
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         Assert.Equal(["grape"], service.AllThemes.Select(t => t.Id));
         Assert.Null(service.Read("grape")!.PluginName);
@@ -150,13 +150,13 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     [Fact]
     public async Task AHostsOwnThemeNamedAsAPluginTheme_KeepsWorking_AndThePluginsIsLeftOutWithAWarning()
     {
-        var first = await InitialisedAsync();
+        var first = await InitializedAsync();
         await first.SaveAsync(new ThemeDefinition { Id = first.BuildId("Neon"), Name = "Neon", IsEnabled = true,
             Variables = new() { ["--kh-primary"] = "#00ffcc" } });
         await first.SetThemeAsync("neon");
 
         var plugin = AddPlugin(PluginStatus.Loaded, ("neon", "Neon (pack)"));
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         Assert.Equal("neon", service.CurrentTheme);
         var neon = Assert.Single(service.AllThemes, t => t.Id == "neon");
@@ -193,7 +193,7 @@ public sealed class ThemeServicePluginThemesTests : IDisposable
     {
         await _cache.SaveAsync("theme", "neon-night");
 
-        var service = await InitialisedAsync();
+        var service = await InitializedAsync();
 
         Assert.Equal("grape", service.CurrentTheme);
     }

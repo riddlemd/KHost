@@ -9,18 +9,18 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// would publish a rule nothing outside the host could apply.</remarks>
 public static class LeadInGrace
 {
-    /// <summary>The longest grace honoured, whatever a hand-edited setting says.</summary>
+    /// <summary>The longest grace honored, whatever a hand-edited setting says.</summary>
     public const double MaxSeconds = 10;
 
-    /// <summary>The graces Edit Venue offers, off first, ending at the longest honoured.</summary>
+    /// <summary>The graces Edit Venue offers, off first, ending at the longest honored.</summary>
     public static readonly IReadOnlyList<int> Choices = [0, 5, (int)MaxSeconds];
 
     /// <summary>The grace <paramref name="settings"/> give, in seconds: their own held within zero (off)
     /// and <see cref="MaxSeconds"/>; none with no venue.</summary>
-    public static int Of(Venue.VenueSettings? settings) => Honoured(settings?.LeadInGraceSeconds ?? 0);
+    public static int Of(Venue.VenueSettings? settings) => Honored(settings?.LeadInGraceSeconds ?? 0);
 
-    /// <summary>Held within zero (off) and <see cref="MaxSeconds"/>, as a song honours it.</summary>
-    public static int Honoured(int seconds) => Math.Clamp(seconds, 0, (int)MaxSeconds);
+    /// <summary>Held within zero (off) and <see cref="MaxSeconds"/>, as a song honors it.</summary>
+    public static int Honored(int seconds) => Math.Clamp(seconds, 0, (int)MaxSeconds);
 
     /// <summary>The longest offered grace no longer than <paramref name="seconds"/>, so a hand-edited
     /// value shows as one of the choices; anything under the first is off.</summary>

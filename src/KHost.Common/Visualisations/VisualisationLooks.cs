@@ -3,7 +3,7 @@ using KHost.Common.Display;
 
 namespace KHost.Common.Visualisations;
 
-/// <summary>Holds a visualisation's look to what a display can draw, the same for a playlist entry
+/// <summary>Holds a visualization's look to what a display can draw, the same for a playlist entry
 /// and for a performance's own background.</summary>
 public static class VisualisationLooks
 {

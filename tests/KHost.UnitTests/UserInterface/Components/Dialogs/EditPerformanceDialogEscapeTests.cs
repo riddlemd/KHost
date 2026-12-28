@@ -15,7 +15,7 @@ namespace KHost.UnitTests.UserInterface.Components.Dialogs;
 /// <summary>Esc in Edit Performance, whose form holds only the alias: key, tempo, levels, Short and
 /// the background must ask too. Opened through the real DialogService and DialogHost, so "asks" is
 /// the Unsaved changes dialog on screen and "closed" is the edit dialog gone, its caller told it was
-/// cancelled.</summary>
+/// canceled.</summary>
 public class EditPerformanceDialogEscapeTests : BunitContext
 {
     private const string Sliders = ".kh-song-control--slider .kh-song-control__track";
@@ -34,7 +34,7 @@ public class EditPerformanceDialogEscapeTests : BunitContext
         Id = Guid.NewGuid(), SingerId = Guid.NewGuid(), MediaId = Guid.NewGuid(), Pitch = -2, Tempo = 15, SungAs = "flo", QueuePosition = 2,
     };
     private readonly Media _media = new() { Id = Guid.NewGuid(), FilePath = "/music/duet.mp3", Title = "Duet" };
-    private int _cancelled;
+    private int _canceled;
 
     public EditPerformanceDialogEscapeTests()
     {
@@ -147,13 +147,13 @@ public class EditPerformanceDialogEscapeTests : BunitContext
     private void AssertAsked(IRenderedComponent<DialogHost> host)
     {
         host.WaitForElement(Prompt);
-        Assert.Equal(0, _cancelled);
+        Assert.Equal(0, _canceled);
         Assert.NotEmpty(host.FindAll(Save));
     }
 
     private void AssertClosedWithoutAsking(IRenderedComponent<DialogHost> host)
     {
-        host.WaitForAssertion(() => Assert.Equal(1, _cancelled));
+        host.WaitForAssertion(() => Assert.Equal(1, _canceled));
         Assert.Empty(host.FindAll(Save));
         Assert.Empty(host.FindAll(Prompt));
     }
@@ -161,7 +161,7 @@ public class EditPerformanceDialogEscapeTests : BunitContext
     private async Task<IRenderedComponent<DialogHost>> OpenAsync()
     {
         var host = Render<DialogHost>();
-        await _dialogs.RequestEditPerformanceAsync(_performance, _media, "Ann", _ => Task.CompletedTask, onCancel: () => _cancelled++);
+        await _dialogs.RequestEditPerformanceAsync(_performance, _media, "Ann", _ => Task.CompletedTask, onCancel: () => _canceled++);
         host.WaitForElement(Save);
         host.WaitForElement(".kh-song-control");
         host.WaitForAssertion(() => Assert.False(host.Find(Save).HasAttribute("disabled")));

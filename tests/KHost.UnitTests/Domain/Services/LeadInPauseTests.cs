@@ -3,7 +3,7 @@ using KHost.Domain.Services;
 
 namespace KHost.UnitTests.Domain.Services;
 
-/// <summary>The venue's "Lead-in after a pause of": its default, the range honoured, and what is stored.</summary>
+/// <summary>The venue's "Lead-in after a pause of": its default, the range honored, and what is stored.</summary>
 public class LeadInPauseTests
 {
     /// <summary>A venue that never chose, or none selected, waits three seconds.</summary>

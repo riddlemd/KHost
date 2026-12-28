@@ -69,7 +69,7 @@
 }
 
 // Truncates rather than wrapping, so a long description cannot make one row twice the height
-// of its neighbours and break the scan down the list.
+// of its neighbors and break the scan down the list.
 .kh-plugins-manager__sub {
     @include truncate.one-line;
     font-size: 0.85rem;

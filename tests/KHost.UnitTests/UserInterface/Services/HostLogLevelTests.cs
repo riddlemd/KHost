@@ -15,7 +15,7 @@ public class HostLogLevelTests
     [InlineData("Debug", LogLevel.Debug)]
     [InlineData("trace", LogLevel.Trace)]
     [InlineData("Warning", LogLevel.Warning)]
-    public void Read_TheConventionalKey_IsHonoured(string configured, LogLevel expected)
+    public void Read_TheConventionalKey_IsHonored(string configured, LogLevel expected)
         => Assert.Equal(expected, HostLogLevel.Read(Configuration(configured)));
 
     [Theory]
@@ -26,7 +26,7 @@ public class HostLogLevelTests
 
     /// <summary>The key the smoke tests set and saw ignored, reaching the host as it does at startup.</summary>
     [Fact]
-    public void Read_FromTheEnvironment_IsHonoured()
+    public void Read_FromTheEnvironment_IsHonored()
     {
         const string variable = "KHOST_TEST_Logging__LogLevel__Default";
         Environment.SetEnvironmentVariable(variable, "Debug");
@@ -43,7 +43,7 @@ public class HostLogLevelTests
     }
 
     [Fact]
-    public void Read_FromTheCommandLine_IsHonoured()
+    public void Read_FromTheCommandLine_IsHonored()
     {
         var configuration = new ConfigurationBuilder().AddCommandLine(["--Logging:LogLevel:Default=Debug"]).Build();
 

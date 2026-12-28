@@ -94,17 +94,17 @@ public class ScreenComponentSourcesTests
     [Fact]
     public async Task SongTitle_DuringAPerformance_NamesTheSongAndArtist()
     {
-        _playback.CurrentMedia.Returns(new Media { Title = " Neon Harbour ", Artist = "The Static Hours", FilePath = "/song.mp4" });
+        _playback.CurrentMedia.Returns(new Media { Title = " Neon Harbor ", Artist = "The Static Hours", FilePath = "/song.mp4" });
 
         var song = Assert.IsType<SongTitleContent>(await new SongTitleSource().ReadAsync(Context(performing: true)));
 
-        Assert.Equal(("Neon Harbour", "The Static Hours"), (song.Title, song.Artist));
+        Assert.Equal(("Neon Harbor", "The Static Hours"), (song.Title, song.Artist));
     }
 
     [Fact]
     public async Task SongTitle_NoArtist_NamesTheSongAlone()
     {
-        _playback.CurrentMedia.Returns(new Media { Title = "Neon Harbour", Artist = "  ", FilePath = "/song.mp4" });
+        _playback.CurrentMedia.Returns(new Media { Title = "Neon Harbor", Artist = "  ", FilePath = "/song.mp4" });
 
         var song = Assert.IsType<SongTitleContent>(await new SongTitleSource().ReadAsync(Context(performing: true)));
 
@@ -183,11 +183,11 @@ public class ScreenComponentSourcesTests
     public async Task BreakMusicCard_Playing_NamesTheTrack()
     {
         _breakMusic.State.Returns(BreakMusicState.Playing);
-        _breakMusic.CurrentTrack.Returns(new BreakMusicTrack { Title = "Slow Signal", Artist = "Harbour Lights" });
+        _breakMusic.CurrentTrack.Returns(new BreakMusicTrack { Title = "Slow Signal", Artist = "Harbor Lights" });
 
         var card = Assert.IsType<BreakMusicCardContent>(await new BreakMusicCardSource().ReadAsync(Context()));
 
-        Assert.Equal(("Slow Signal", "Harbour Lights"), (card.Title, card.Artist));
+        Assert.Equal(("Slow Signal", "Harbor Lights"), (card.Title, card.Artist));
     }
 
     [Theory]

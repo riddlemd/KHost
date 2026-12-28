@@ -1,6 +1,6 @@
 namespace KHost.Abstractions.Services;
 
-/// <summary>Fingerprints media to recognise a file already in the library after a move or rename.</summary>
+/// <summary>Fingerprints media to recognize a file already in the library after a move or rename.</summary>
 /// <remarks>Three tiers of increasing cost, meant to be asked in order: size, then the cheap
 /// fingerprint for files of equal size, then the full hash only where the cheap one matches. Values
 /// are stored on library rows and compared on later runs, so each must be stable for unchanged

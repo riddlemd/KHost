@@ -12,7 +12,7 @@ public sealed record PluginMetaItem(string Icon, string Text, string Title, stri
 /// catalog declares. Anything the publisher left out is simply not listed.</summary>
 internal static class PluginMeta
 {
-    /// <summary>Author, licence, website, source and help for an installed plugin.</summary>
+    /// <summary>Author, license, website, source and help for an installed plugin.</summary>
     public static IReadOnlyList<PluginMetaItem> ForInstalled(PluginManifest? manifest)
     {
         if (manifest is null) return [];
@@ -27,7 +27,7 @@ internal static class PluginMeta
         return items;
     }
 
-    /// <summary>Author, licence, release date, download size and website for a catalog entry. The
+    /// <summary>Author, license, release date, download size and website for a catalog entry. The
     /// source link already has its own button on the row.</summary>
     public static IReadOnlyList<PluginMetaItem> ForAvailable(PluginCatalogEntry entry, PluginCatalogRelease? release)
     {
@@ -62,7 +62,7 @@ internal static class PluginMeta
     internal static string ReleaseDate(DateTimeOffset released)
         => released.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture);
 
-    /// <summary>The site's name without "www.", which is what a host recognises at a glance.</summary>
+    /// <summary>The site's name without "www.", which is what a host recognizes at a glance.</summary>
     internal static string HostOf(string url)
     {
         var host = new Uri(url).Host;
@@ -76,7 +76,7 @@ internal static class PluginMeta
             items.Add(new("person", $"by {author.Trim()}", "Author"));
 
         if (!string.IsNullOrWhiteSpace(license))
-            items.Add(new("file-earmark-text", license.Trim(), "Licence"));
+            items.Add(new("file-earmark-text", license.Trim(), "License"));
     }
 
     private static void AddLink(List<PluginMetaItem> items, string icon, string? value, Func<string, string> text, string title)

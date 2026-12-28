@@ -15,21 +15,21 @@ public sealed class ConsoleWindowFitTests
     private static readonly WindowRect Right = new(1920, 0, 2560, 1400);
 
     [Fact]
-    public void Open_NothingStoredOnARoomyScreen_OpensAtTheDefaultSizeCentred()
+    public void Open_NothingStoredOnARoomyScreen_OpensAtTheDefaultSizeCentered()
     {
         var opening = ConsoleWindowFit.Open(null, [Desktop]);
 
         Assert.Equal(new WindowRect(240, 66, 1440, 900), opening.Bounds);
-        Assert.False(opening.Maximise);
+        Assert.False(opening.Maximize);
     }
 
     [Fact]
-    public void Open_NothingStoredOnAScreenSmallerThanTheDefault_ShrinksToNinetyPercentAndCentres()
+    public void Open_NothingStoredOnAScreenSmallerThanTheDefault_ShrinksToNinetyPercentAndCenters()
     {
         var opening = ConsoleWindowFit.Open(null, [ScaledLaptop]);
 
         Assert.Equal(new WindowRect(64, 34, 1152, 604), opening.Bounds);
-        Assert.False(opening.Maximise);
+        Assert.False(opening.Maximize);
     }
 
     [Fact]
@@ -41,7 +41,7 @@ public sealed class ConsoleWindowFitTests
     }
 
     [Fact]
-    public void Open_NothingStoredWithTheWorkAreaStartingBelowABar_CentresOnTheWorkAreaNotTheMonitor()
+    public void Open_NothingStoredWithTheWorkAreaStartingBelowABar_CentersOnTheWorkAreaNotTheMonitor()
     {
         var opening = ConsoleWindowFit.Open(null, [new WindowRect(0, 34, 1470, 922)]);
 
@@ -65,18 +65,18 @@ public sealed class ConsoleWindowFitTests
         var opening = ConsoleWindowFit.Open(stored, [Desktop]);
 
         Assert.Equal(new WindowRect(300, 120, 1100, 700), opening.Bounds);
-        Assert.False(opening.Maximise);
+        Assert.False(opening.Maximize);
     }
 
     [Fact]
-    public void Open_StoredMaximised_RestoresTheWindowedRectThenAsksToMaximise()
+    public void Open_StoredMaximized_RestoresTheWindowedRectThenAsksToMaximize()
     {
         var stored = new ConsoleWindowPlacement(300, 120, 1100, 700, true);
 
         var opening = ConsoleWindowFit.Open(stored, [Desktop]);
 
         Assert.Equal(new WindowRect(300, 120, 1100, 700), opening.Bounds);
-        Assert.True(opening.Maximise);
+        Assert.True(opening.Maximize);
     }
 
     [Fact]
@@ -98,8 +98,8 @@ public sealed class ConsoleWindowFitTests
         var opening = ConsoleWindowFit.Open(stored, [Desktop]);
 
         Assert.Equal(new WindowRect(240, 66, 1440, 900), opening.Bounds);
-        // Maximised belonged to the monitor that is gone; the fallback is the plain default.
-        Assert.False(opening.Maximise);
+        // Maximized belonged to the monitor that is gone; the fallback is the plain default.
+        Assert.False(opening.Maximize);
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public sealed class ConsoleWindowFitTests
 
         // Pulled in off its left edge, kept on that monitor.
         Assert.Equal(new WindowRect(-2560, -300, 1200, 800), opening.Bounds);
-        Assert.False(opening.Maximise);
+        Assert.False(opening.Maximize);
     }
 
     /// <summary>A menu bar or a top taskbar: the title bar must come out from under it.</summary>
@@ -159,22 +159,22 @@ public sealed class ConsoleWindowFitTests
         Assert.Equal(new WindowRect(200, 34, 1200, 800), opening.Bounds);
     }
 
-    /// <summary>A maximised rect saved by an older build, or a monitor whose scale went up since.</summary>
+    /// <summary>A maximized rect saved by an older build, or a monitor whose scale went up since.</summary>
     [Fact]
-    public void Open_StoredMaximisedLargerThanItsMonitor_ShrinksAndStillMaximises()
+    public void Open_StoredMaximizedLargerThanItsMonitor_ShrinksAndStillMaximizes()
     {
         var stored = new ConsoleWindowPlacement(0, 0, 2400, 1300, true);
 
         var opening = ConsoleWindowFit.Open(stored, [ScaledLaptop]);
 
         Assert.Equal(new WindowRect(0, 0, 1280, 672), opening.Bounds);
-        Assert.True(opening.Maximise);
+        Assert.True(opening.Maximize);
     }
 
     [Theory]
     [InlineData(300, 120, 1100, 700, true)]
     [InlineData(-1500, 40, 1200, 800, true)]   // on a monitor to the left of the primary
-    [InlineData(-32000, -32000, 160, 39, false)] // exactly what Windows reports for a minimised window
+    [InlineData(-32000, -32000, 160, 39, false)] // exactly what Windows reports for a minimized window
     [InlineData(-32000, -32000, 1280, 720, false)]
     [InlineData(80, 80, 160, 39, false)]       // on screen but too small to grab
     public void IsSavable_OnlyARectAHostCouldReach(int left, int top, int width, int height, bool savable)

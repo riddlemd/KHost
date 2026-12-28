@@ -10,7 +10,7 @@ public interface IMediaFolderWalker
     /// <param name="onFound">Told the running total after each folder is listed.</param>
     /// <param name="cancellationToken">Stops the walk at once, even while a folder listing is still
     /// waiting on a network drive.</param>
-    /// <exception cref="OperationCanceledException">The walk was cancelled.</exception>
+    /// <exception cref="OperationCanceledException">The walk was canceled.</exception>
     Task<MediaFolderWalk> WalkAsync(
         IReadOnlyList<string> folders,
         IReadOnlySet<string> extensions,

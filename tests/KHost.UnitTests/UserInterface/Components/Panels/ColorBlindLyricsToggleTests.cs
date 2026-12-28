@@ -93,9 +93,9 @@ public class ColorBlindLyricsToggleTests : BunitContext
         _flash.Received(1).Show("Color-blind friendly lyrics could not be saved.", FlashType.Warning);
     }
 
-    /// <summary>With no venue there is nowhere to keep it: the button stays, greyed out, saying why.</summary>
+    /// <summary>With no venue there is nowhere to keep it: the button stays, grayed out, saying why.</summary>
     [Fact]
-    public async Task NoVenueSelected_TheButtonIsGreyedOut_AndSaysWhy()
+    public async Task NoVenueSelected_TheButtonIsGrayedOut_AndSaysWhy()
     {
         _stored = null;
 

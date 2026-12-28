@@ -1,6 +1,6 @@
 namespace KHost.Abstractions.Models;
 
-/// <summary>What a visualisation draws and how it is tuned, whether it is a playlist's entry or one
+/// <summary>What a visualization draws and how it is tuned, whether it is a playlist's entry or one
 /// performance's own background.</summary>
 /// <remarks>The ranges and defaults are <see cref="VisualisationEntry"/>'s constants; the host holds
 /// every value to them on save.</remarks>
@@ -22,7 +22,7 @@ public interface IVisualisationLook
     int Brightness { get; set; }
 
     /// <summary>Percent of the preset's own color, <see cref="VisualisationEntry.MinSaturation"/> to
-    /// <see cref="VisualisationEntry.MaxSaturation"/>; 0 is greyscale.</summary>
+    /// <see cref="VisualisationEntry.MaxSaturation"/>; 0 is grayscale.</summary>
     int Saturation { get; set; }
 
     /// <summary>How hard the picture reacts to the music in percent,
@@ -32,7 +32,7 @@ public interface IVisualisationLook
     /// <summary>How many bars a built-in bar style draws, one of <see cref="VisualisationEntry.BarCounts"/>.</summary>
     int BarCount { get; set; }
 
-    /// <summary>How a built-in visualisation is colored.</summary>
+    /// <summary>How a built-in visualization is colored.</summary>
     VisualiserColorScheme ColorScheme { get; set; }
 
     /// <summary>The color for <see cref="VisualiserColorScheme.Single"/>, as <c>#rrggbb</c>.</summary>

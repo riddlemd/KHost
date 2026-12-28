@@ -29,7 +29,7 @@
         return element && typeof element.closest === 'function' ? element.closest(selector) : null;
     }
 
-    // Returns the reason a key is cancelled, or null to leave it alone. Pure, so the harness can
+    // Returns the reason a key is canceled, or null to leave it alone. Pure, so the harness can
     // drive it with plain objects.
     function decide(event, options) {
         const native = options.surface === 'native';
@@ -77,7 +77,7 @@
 
         if (key === 'ArrowLeft' || key === 'ArrowRight') {
             if (event.altKey && !accel) {
-                // The song search uses Alt+arrows itself; cancelled so nothing else does.
+                // The song search uses Alt+arrows itself; canceled so nothing else does.
                 if (closest(target, '[data-kh-alt-arrows]')) return 'history';
                 // On a Mac Option+arrow in a field is a word jump and never navigates.
                 if (inText && options.isMac) return null;

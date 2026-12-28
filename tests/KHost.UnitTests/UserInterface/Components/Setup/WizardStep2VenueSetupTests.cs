@@ -25,7 +25,7 @@ public class WizardStep2VenueSetupTests : BunitContext
     [InlineData(VenueBackgrounds.Advanced)]
     public async Task OnNext_CreatesTheVenue_OnThePlaylistHanded(VenueBackgrounds chosen)
     {
-        var expected = chosen == VenueBackgrounds.Advanced ? ShippedVisualisationPlaylists.AdvancedId : ShippedVisualisationPlaylists.BasicId;
+        var expected = chosen == VenueBackgrounds.Advanced ? ShippedVisualizationPlaylists.AdvancedId : ShippedVisualizationPlaylists.BasicId;
         var cut = Render<WizardStep2VenueSetup>(ps => ps.Add(p => p.Backgrounds, chosen));
 
         await cut.InvokeAsync(() => cut.Find("form").Submit());
@@ -49,7 +49,7 @@ public class WizardStep2VenueSetupTests : BunitContext
 
     /// <summary>The wizard's venue keeps the placeholder image while nothing plays.</summary>
     [Fact]
-    public async Task OnNext_CreatesTheVenue_DrawingNoVisualisationWhileNothingPlays()
+    public async Task OnNext_CreatesTheVenue_DrawingNoVisualizationWhileNothingPlays()
     {
         var cut = Render<WizardStep2VenueSetup>(ps => ps.Add(p => p.Backgrounds, VenueBackgrounds.Advanced));
 

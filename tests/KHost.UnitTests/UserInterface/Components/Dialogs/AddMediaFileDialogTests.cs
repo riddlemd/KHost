@@ -68,9 +68,9 @@ public class AddMediaFileDialogTests : BunitContext
     }
 
     [Fact]
-    public void CancellingBrowse_KeepsTheTypedPath()
+    public void CancelingBrowse_KeepsTheTypedPath()
     {
-        // Given a typed path and a dialog that is cancelled
+        // Given a typed path and a dialog that is canceled
         var cut = RenderInConsole();
         cut.Find("#add-media-path").Input("/typed/bed.mp3");
         _picker.PickFileAsync(Arg.Any<OpenDialogOptions>()).Returns((string?)null);

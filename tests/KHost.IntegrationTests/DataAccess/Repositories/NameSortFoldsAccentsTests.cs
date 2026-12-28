@@ -57,9 +57,9 @@ public class NameSortFoldsAccentsTests : IDisposable
     }
 
     [Fact]
-    public async Task VisualisationPlaylists_SortByName_InFoldedOrder()
+    public async Task VisualizationPlaylists_SortByName_InFoldedOrder()
     {
-        var repository = new VisualisationPlaylistRepository(_database, NullLogger<BaseRepository<VisualisationPlaylist>>.Instance);
+        var repository = new VisualizationPlaylistRepository(_database, NullLogger<BaseRepository<VisualisationPlaylist>>.Instance);
         foreach (var name in Names)
             await repository.CreateAsync(new VisualisationPlaylist { Name = name });
 

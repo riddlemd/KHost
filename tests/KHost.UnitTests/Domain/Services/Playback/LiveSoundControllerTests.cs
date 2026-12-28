@@ -3,23 +3,23 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.Domain.Services.Playback;
 
-/// <summary>The rebuild settle's cancellation source is cancelled and disposed only by whoever took it
+/// <summary>The rebuild settle's cancellation source is canceled and disposed only by whoever took it
 /// out of the controller, so a rebuild finishing as a new change (or a stop) lands never disposes a
 /// source the other is about to cancel.</summary>
 public class LiveSoundControllerTests
 {
-    /// <summary>Records when it was disposed, and whether it had been cancelled by then.</summary>
+    /// <summary>Records when it was disposed, and whether it had been canceled by then.</summary>
     private sealed class WatchedSource : CancellationTokenSource
     {
         public int Disposals;
-        public bool CancelledWhenDisposed;
+        public bool CanceledWhenDisposed;
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
                 Interlocked.Increment(ref Disposals);
-                CancelledWhenDisposed = IsCancellationRequested;
+                CanceledWhenDisposed = IsCancellationRequested;
             }
 
             base.Dispose(disposing);
@@ -65,12 +65,12 @@ public class LiveSoundControllerTests
         var secondSettle = sound.Settling;
         var first = _sources[0];
         Assert.Equal(1, first.Disposals);
-        Assert.True(first.CancelledWhenDisposed);
+        Assert.True(first.CanceledWhenDisposed);
 
         _releaseRebuild.SetResult();
         await Task.WhenAll(firstSettle, secondSettle).WaitAsync(TimeSpan.FromSeconds(5));
 
-        // Took the first source out, so the new change cancelled and disposed it; the rebuild
+        // Took the first source out, so the new change canceled and disposed it; the rebuild
         // finishing afterwards must not dispose it a second time (or before the cancel).
         Assert.Equal(1, first.Disposals);
     }
@@ -86,7 +86,7 @@ public class LiveSoundControllerTests
         sound.CancelPendingRebuild();
         var first = _sources[0];
         Assert.Equal(1, first.Disposals);
-        Assert.True(first.CancelledWhenDisposed);
+        Assert.True(first.CanceledWhenDisposed);
 
         _releaseRebuild.SetResult();
         await settle.WaitAsync(TimeSpan.FromSeconds(5));

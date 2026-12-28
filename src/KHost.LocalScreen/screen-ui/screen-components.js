@@ -34,7 +34,7 @@ const SCREEN_COMPONENTS = new Map();
 ///  - `hiddenIn`: parts (SCREEN_PARTS) it sits out because something else says the same thing then
 ///    (Song & artist under the intro card, Up next under the next-singer card). In a song it keeps
 ///    its room out of sight, so the words keep their size; between singers it gives the room back.
-///  - `placed(element, placement, ctx)`: told its row, size, state and neighbours after each pass.
+///  - `placed(element, placement, ctx)`: told its row, size, state and neighbors after each pass.
 function registerComponent(key, {
     create,
     update,

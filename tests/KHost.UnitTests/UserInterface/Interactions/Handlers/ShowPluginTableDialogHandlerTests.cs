@@ -16,7 +16,7 @@ public class ShowPluginTableDialogHandlerTests
     };
 
     [Fact]
-    public async Task HandleAsync_CancelledAfterRequestIsShown_CompletesAsCancelled()
+    public async Task HandleAsync_CanceledAfterRequestIsShown_CompletesAsCanceled()
     {
         var dialogService = Substitute.For<IDialogService>();
         var handler = new ShowPluginTableDialogHandler(dialogService);

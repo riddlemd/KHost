@@ -34,7 +34,7 @@ public partial class VenuesManagerPage : IDisposable
     private async Task OpenAddDialogAsync()
     {
         // Null, not a stand-in Venue: the dialog reads Venue is null as Add, which is what starts
-        // EditVenueModel on its own defaults — including the default visualisation playlist.
+        // EditVenueModel on its own defaults — including the default visualization playlist.
         await DialogService.RequestEditAsync(null, async (Venue? venue) => await SaveAsync(venue));
     }
 

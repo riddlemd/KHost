@@ -24,7 +24,7 @@ public interface IUsersService : IRepositoryService<KHostUser>
     /// folded away.</remarks>
     Task<KHostUser?> FindByNameAsync(string name);
 
-    /// <summary>The singer a provider's id names, or null; recognises a returning guest by id.</summary>
+    /// <summary>The singer a provider's id names, or null; recognizes a returning guest by id.</summary>
     /// <remarks>Matched exactly, with case: a provider's id is not a name.</remarks>
     Task<KHostUser?> ReadByForeignKeyAsync(string source, string key);
 

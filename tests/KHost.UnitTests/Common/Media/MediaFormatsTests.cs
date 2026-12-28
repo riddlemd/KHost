@@ -13,7 +13,7 @@ public class MediaFormatsTests
     [InlineData("gif")]
     [InlineData("WEBP")]
     [InlineData("bmp")]
-    public void IsImage_ImageFormats_AreRecognised(string format)
+    public void IsImage_ImageFormats_AreRecognized(string format)
         => Assert.True(MediaFormats.IsImage(format));
 
     [Theory]
@@ -268,7 +268,7 @@ public class MediaFormatsTests
     }
 
     /// <summary>The scenario the reviewer named for the fix: a graphics file whose case does not
-    /// match the audio's, still recognised as the pair's other half through IsKaraokeTrack.</summary>
+    /// match the audio's, still recognized as the pair's other half through IsKaraokeTrack.</summary>
     [Fact]
     public void IsKaraokeTrack_AnMp3WithACaseMismatchedCdgBesideIt_IsOne()
     {

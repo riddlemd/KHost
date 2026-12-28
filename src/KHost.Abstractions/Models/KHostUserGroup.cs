@@ -1,6 +1,6 @@
 namespace KHost.Abstractions.Models;
 
-/// <summary>A named set of members, e.g. the singers a VIP rotation favours.</summary>
+/// <summary>A named set of members, e.g. the singers a VIP rotation favors.</summary>
 public class KHostUserGroup : RepositoryModel
 {
     /// <summary>Id of the built-in Admins group, for staff left out of the singer queue.</summary>

@@ -71,7 +71,7 @@ public class LeadInGraceTests
     public void PreRollSeconds_ANegativeGrace_HoldsNothing()
         => Assert.Equal(0, LeadInGrace.PreRollSeconds(WordsAt(0), -5));
 
-    /// <summary>A venue's grace as a song honours it: up to ten seconds, never below off; none
+    /// <summary>A venue's grace as a song honors it: up to ten seconds, never below off; none
     /// with no venue.</summary>
     [Theory]
     [InlineData(5, 5)]

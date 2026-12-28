@@ -104,7 +104,7 @@ internal sealed class VenuePlaybackSettingsMigration
         return endsAt == ShowNight.DefaultEndsAt ? null : settings => settings.NightEndsAt = endsAt;
     }
 
-    // As every song honoured it: one past the limit was the limit; none, or a value naming no number
+    // As every song honored it: one past the limit was the limit; none, or a value naming no number
     // (which read as none), is what a venue already has.
     private static Action<Venue.VenueSettings>? ReadLyricsOffset(string saved)
     {
@@ -112,12 +112,12 @@ internal sealed class VenuePlaybackSettingsMigration
         return offset == 0 ? null : settings => settings.LyricsOffsetMilliseconds = offset;
     }
 
-    // As the stop honoured it: a time that reads, held within what is honoured; below zero was no fade.
+    // As the stop honored it: a time that reads, held within what is honored; below zero was no fade.
     private static Action<Venue.VenueSettings>? ReadStopFade(string saved)
     {
         if (!TimeSpan.TryParse(saved, CultureInfo.InvariantCulture, out var fade)) return null;
 
-        var seconds = StopFade.Honoured(fade.TotalSeconds);
+        var seconds = StopFade.Honored(fade.TotalSeconds);
         return seconds == StopFade.DefaultSeconds ? null : settings => settings.StopFadeSeconds = seconds;
     }
 
@@ -126,8 +126,8 @@ internal sealed class VenuePlaybackSettingsMigration
     {
         if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
 
-        var honoured = Math.Clamp(seconds, 0, OutroStop.MaxSeconds);
-        return honoured == 0 ? null : settings => settings.OutroStopSeconds = honoured;
+        var honored = Math.Clamp(seconds, 0, OutroStop.MaxSeconds);
+        return honored == 0 ? null : settings => settings.OutroStopSeconds = honored;
     }
 
     // As the toggle read it: never Off; five is what every venue already turns back on.
@@ -135,40 +135,40 @@ internal sealed class VenuePlaybackSettingsMigration
     {
         if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
 
-        var honoured = Math.Clamp(seconds, 1, OutroStop.MaxSeconds);
-        return honoured == OutroStop.DefaultLastSeconds ? null : settings => settings.OutroStopLastSeconds = honoured;
+        var honored = Math.Clamp(seconds, 1, OutroStop.MaxSeconds);
+        return honored == OutroStop.DefaultLastSeconds ? null : settings => settings.OutroStopLastSeconds = honored;
     }
 
-    // As providers were handed it: a time that reads, never negative, held within what is honoured.
+    // As providers were handed it: a time that reads, never negative, held within what is honored.
     private static Action<Venue.VenueSettings>? ReadBreakMusicFade(string saved)
     {
         if (!TimeSpan.TryParse(saved, CultureInfo.InvariantCulture, out var fade)) return null;
 
-        var seconds = BreakMusicFade.Honoured(fade.TotalSeconds);
+        var seconds = BreakMusicFade.Honored(fade.TotalSeconds);
         return seconds == BreakMusicFade.DefaultSeconds ? null : settings => settings.BreakMusicFadeSeconds = seconds;
     }
 
-    // As a load honoured it: a whole number held to a fader's range.
+    // As a load honored it: a whole number held to a fader's range.
     private static Action<Venue.VenueSettings>? ReadDefaultBacking(string saved)
     {
         if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var level)) return null;
 
-        var honoured = AudioLevels.ClampVolume(level);
-        return honoured == AudioMix.DefaultBackingVolume ? null : settings => settings.DefaultBackingVolume = honoured;
+        var honored = AudioLevels.ClampVolume(level);
+        return honored == AudioMix.DefaultBackingVolume ? null : settings => settings.DefaultBackingVolume = honored;
     }
 
     // Only on is carried: off is what every venue already does.
     private static Action<Venue.VenueSettings>? ReadColorBlind(string saved)
         => bool.TryParse(saved, out var on) && on ? settings => settings.ColorBlindFriendlyLyrics = true : null;
 
-    // As the screen honoured it: a whole number held within off and ten seconds; off is what every
+    // As the screen honored it: a whole number held within off and ten seconds; off is what every
     // venue already does.
     private static Action<Venue.VenueSettings>? ReadLeadInGrace(string saved)
     {
         if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
 
-        var honoured = LeadInGrace.Honoured(seconds);
-        return honoured == 0 ? null : settings => settings.LeadInGraceSeconds = honoured;
+        var honored = LeadInGrace.Honored(seconds);
+        return honored == 0 ? null : settings => settings.LeadInGraceSeconds = honored;
     }
 
     // Only on is carried: off is what every venue already does.
@@ -181,8 +181,8 @@ internal sealed class VenuePlaybackSettingsMigration
     {
         if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
 
-        var honoured = LeadInPause.Honoured(seconds);
-        return honoured == LeadInPause.DefaultSeconds ? null : settings => settings.DynamicLeadInPauseSeconds = honoured;
+        var honored = LeadInPause.Honored(seconds);
+        return honored == LeadInPause.DefaultSeconds ? null : settings => settings.DynamicLeadInPauseSeconds = honored;
     }
 
     // Only on is carried: off is what every venue already does.
@@ -203,13 +203,13 @@ internal sealed class VenuePlaybackSettingsMigration
                 ? settings => settings.EstimatedWaitRounding = rounding
                 : null;
 
-    // As App Settings honoured it: a whole number, counted as the nearest choice; anything else was Off.
+    // As App Settings honored it: a whole number, counted as the nearest choice; anything else was Off.
     private static Action<Venue.VenueSettings>? ReadEstimatedWaitGap(string saved)
     {
         if (!int.TryParse(saved, NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds)) return null;
 
-        var honoured = EstimatedWaitGap.NearestChoice(seconds);
-        return honoured == 0 ? null : settings => settings.EstimatedWaitGapSeconds = honoured;
+        var honored = EstimatedWaitGap.NearestChoice(seconds);
+        return honored == 0 ? null : settings => settings.EstimatedWaitGapSeconds = honored;
     }
 
     // As App Settings read it: trimmed, blank read as Local, which is what every venue already does.

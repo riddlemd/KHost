@@ -5,7 +5,7 @@ using KHost.DataAccess.Repositories;
 using KHost.Domain.Services;
 using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.Messaging;
-using KHost.Domain.Services.Visualisations;
+using KHost.Domain.Services.Visualizations;
 using KHost.IPC.SignalR.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -14,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace KHost.UnitTests.Domain.Services.Displays.LocalScreen;
 
 /// <summary>What the "Up next" card is drawn over: the venue's picture unless it chose otherwise,
-/// and a visualisation only when the venue's playlist has one to give.</summary>
+/// and a visualization only when the venue's playlist has one to give.</summary>
 public class LocalScreenNextSingerCardTests
 {
     private static readonly Guid PlaylistId = Guid.NewGuid();
@@ -22,7 +22,7 @@ public class LocalScreenNextSingerCardTests
     private readonly IScreenServer _screenServer = Substitute.For<IScreenServer>();
     private readonly MessageBroker _broker = new(NullLogger<MessageBroker>.Instance);
     private readonly Venue.VenueSettings _settings = new() { VisualisationPlaylistId = PlaylistId };
-    private readonly IVisualisationPlaylistRepository _playlists = Substitute.For<IVisualisationPlaylistRepository>();
+    private readonly IVisualizationPlaylistRepository _playlists = Substitute.For<IVisualizationPlaylistRepository>();
     private readonly IVisualiserPresetService _presets = Substitute.For<IVisualiserPresetService>();
     private readonly IOptionsMonitor<HlsMediaStreamService.ServiceOptions> _streamOptions = Substitute.For<IOptionsMonitor<HlsMediaStreamService.ServiceOptions>>();
     private readonly ISongLevelsService _levels = Substitute.For<ISongLevelsService>();
@@ -55,8 +55,8 @@ public class LocalScreenNextSingerCardTests
             services: new ServiceCollection()
                 .AddSingleton(_playback)
                 .AddSingleton(_levels)
-                .AddSingleton<IVisualisationPlaylistService>(new VisualisationPlaylistService(
-                    NullLogger<VisualisationPlaylistService>.Instance, _playlists, _broker, new Random(1)))
+                .AddSingleton<IVisualisationPlaylistService>(new VisualizationPlaylistService(
+                    NullLogger<VisualizationPlaylistService>.Instance, _playlists, _broker, new Random(1)))
                 .AddSingleton(_presets)
                 .AddSingleton(_streamOptions)
                 .BuildServiceProvider(),
@@ -90,7 +90,7 @@ public class LocalScreenNextSingerCardTests
 
         Assert.IsType<HideNextSingerCommand>(Commands().First());
         Assert.Single(Commands().OfType<HideImageCommand>());
-        Assert.Contains(Commands().OfType<SetVisualiserCommand>(), visualiser => !visualiser.Enabled);
+        Assert.Contains(Commands().OfType<SetVisualizerCommand>(), visualizer => !visualizer.Enabled);
     }
 
     [Fact]
@@ -130,7 +130,7 @@ public class LocalScreenNextSingerCardTests
 
         var card = Assert.Single(Cards());
         Assert.Equal(NextSingerBackground.Over, card.Background);
-        Assert.Null(card.Visualiser);
+        Assert.Null(card.Visualizer);
     }
 
     [Fact]
@@ -143,11 +143,11 @@ public class LocalScreenNextSingerCardTests
 
         var card = Assert.Single(Cards());
         Assert.Equal(NextSingerBackground.Blackout, card.Background);
-        Assert.Null(card.Visualiser);
+        Assert.Null(card.Visualizer);
     }
 
     [Fact]
-    public async Task NextSingerAnnounced_Visualisation_SendsThePlaylistsNextEntryWithNoLevels()
+    public async Task NextSingerAnnounced_Visualization_SendsThePlaylistsNextEntryWithNoLevels()
     {
         _settings.NextSingerBackground = NextSingerBackground.Visualisation;
         using var provider = Provider();
@@ -156,17 +156,17 @@ public class LocalScreenNextSingerCardTests
 
         var card = Assert.Single(Cards());
         Assert.Equal(NextSingerBackground.Visualisation, card.Background);
-        Assert.NotNull(card.Visualiser);
-        Assert.True(card.Visualiser!.Enabled);
-        Assert.Equal("Rovastar - Oozing Resistance", card.Visualiser.PresetName);
-        Assert.Equal((80, 150, 200), (card.Visualiser.Brightness, card.Visualiser.Saturation, card.Visualiser.Sensitivity));
-        Assert.Null(card.Visualiser.LevelsUrl);
+        Assert.NotNull(card.Visualizer);
+        Assert.True(card.Visualizer!.Enabled);
+        Assert.Equal("Rovastar - Oozing Resistance", card.Visualizer.PresetName);
+        Assert.Equal((80, 150, 200), (card.Visualizer.Brightness, card.Visualizer.Saturation, card.Visualizer.Sensitivity));
+        Assert.Null(card.Visualizer.LevelsUrl);
         _levels.DidNotReceive().Begin(Arg.Any<IReadOnlyList<SongLevelsInput>>());
     }
 
     /// <summary>The card takes a turn in the rotation like a song, so a second card moves on.</summary>
     [Fact]
-    public async Task NextSingerAnnounced_Visualisation_TakesTheNextTurnInTheRotation()
+    public async Task NextSingerAnnounced_Visualization_TakesTheNextTurnInTheRotation()
     {
         _settings.NextSingerBackground = NextSingerBackground.Visualisation;
         using var provider = Provider();
@@ -174,11 +174,11 @@ public class LocalScreenNextSingerCardTests
         await AnnounceAsync();
         await AnnounceAsync();
 
-        Assert.Equal(["Rovastar - Oozing Resistance", "_Mig_049"], Cards().Select(card => card.Visualiser!.PresetName));
+        Assert.Equal(["Rovastar - Oozing Resistance", "_Mig_049"], Cards().Select(card => card.Visualizer!.PresetName));
     }
 
     [Fact]
-    public async Task NextSingerAnnounced_VisualisationWithNoPlaylist_FallsBackToOver()
+    public async Task NextSingerAnnounced_VisualizationWithNoPlaylist_FallsBackToOver()
     {
         _settings.NextSingerBackground = NextSingerBackground.Visualisation;
         _settings.VisualisationPlaylistId = null;
@@ -188,11 +188,11 @@ public class LocalScreenNextSingerCardTests
 
         var card = Assert.Single(Cards());
         Assert.Equal(NextSingerBackground.Over, card.Background);
-        Assert.Null(card.Visualiser);
+        Assert.Null(card.Visualizer);
     }
 
     [Fact]
-    public async Task NextSingerAnnounced_VisualisationWithAnEmptyPlaylist_FallsBackToOver()
+    public async Task NextSingerAnnounced_VisualizationWithAnEmptyPlaylist_FallsBackToOver()
     {
         _settings.NextSingerBackground = NextSingerBackground.Visualisation;
         _playlist.Entries.Clear();
@@ -202,11 +202,11 @@ public class LocalScreenNextSingerCardTests
 
         var card = Assert.Single(Cards());
         Assert.Equal(NextSingerBackground.Over, card.Background);
-        Assert.Null(card.Visualiser);
+        Assert.Null(card.Visualizer);
     }
 
     [Fact]
-    public async Task NextSingerAnnounced_VisualisationWhosePresetIsGone_FallsBackToOver()
+    public async Task NextSingerAnnounced_VisualizationWhosePresetIsGone_FallsBackToOver()
     {
         _settings.NextSingerBackground = NextSingerBackground.Visualisation;
         foreach (var entry in _playlist.Entries)
@@ -220,12 +220,12 @@ public class LocalScreenNextSingerCardTests
 
         var card = Assert.Single(Cards());
         Assert.Equal(NextSingerBackground.Over, card.Background);
-        Assert.Null(card.Visualiser);
+        Assert.Null(card.Visualizer);
     }
 
     /// <summary>A video is drawn only under a song; its turn is spent, not passed to the next entry.</summary>
     [Fact]
-    public async Task NextSingerAnnounced_VisualisationPicksAVideo_DrawsNoVisualiserAndSpendsTheTurn()
+    public async Task NextSingerAnnounced_VisualizationPicksAVideo_DrawsNoVisualizerAndSpendsTheTurn()
     {
         _settings.NextSingerBackground = NextSingerBackground.Visualisation;
         _playlist.Entries[0].PresetSource = VisualiserPresetSource.Video;
@@ -239,13 +239,13 @@ public class LocalScreenNextSingerCardTests
         var cards = Cards();
         Assert.Equal(2, cards.Count);
         Assert.Equal(NextSingerBackground.Over, cards[0].Background);
-        Assert.Null(cards[0].Visualiser);
-        Assert.Equal("_Mig_049", cards[1].Visualiser?.PresetName);
+        Assert.Null(cards[0].Visualizer);
+        Assert.Equal("_Mig_049", cards[1].Visualizer?.PresetName);
     }
 
     /// <summary>A screen that relaunches or reconnects is given the card the host still has up, as it
     /// was sent: the console's button would otherwise say up over a screen showing none. Sent again
-    /// whole, so a card's visualisation does not take another turn in the rotation.</summary>
+    /// whole, so a card's visualization does not take another turn in the rotation.</summary>
     [Fact]
     public async Task ScreenConnected_WithTheCardUp_SendsTheSameCardAgain()
     {
@@ -259,7 +259,7 @@ public class LocalScreenNextSingerCardTests
         Assert.True(await WaitForAsync(() => Cards().Count > 0));
         var card = Assert.Single(Cards());
         Assert.Equal(("Ada", "Today"), (card.Singer, card.Song));
-        Assert.Equal("Rovastar - Oozing Resistance", card.Visualiser?.PresetName);
+        Assert.Equal("Rovastar - Oozing Resistance", card.Visualizer?.PresetName);
     }
 
     [Fact]

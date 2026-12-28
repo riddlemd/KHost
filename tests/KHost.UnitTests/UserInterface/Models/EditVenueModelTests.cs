@@ -385,9 +385,9 @@ public class EditVenueModelTests
             (model.VisualisationPlaylistId, model.BrandingImageMediaId, model.BrandingImageScaling));
     }
 
-    /// <summary>Add Venue keeps the placeholder image while nothing plays: no idle visualisation.</summary>
+    /// <summary>Add Venue keeps the placeholder image while nothing plays: no idle visualization.</summary>
     [Fact]
-    public void From_ANewVenue_DrawsNoVisualisationWhileNothingPlays()
+    public void From_ANewVenue_DrawsNoVisualizationWhileNothingPlays()
         => Assert.Null(EditVenueModel.From(null).IdleVisualisationPlaylistId);
 
     [Fact]
@@ -395,7 +395,7 @@ public class EditVenueModelTests
         => Assert.Equal(IdleScreen.PlaceholderImage, EditVenueModel.From(null).IdleScreen);
 
     [Fact]
-    public void From_AnExistingVenueThatNeverPickedOne_DrawsNoVisualisationWhileNothingPlays()
+    public void From_AnExistingVenueThatNeverPickedOne_DrawsNoVisualizationWhileNothingPlays()
         => Assert.Null(EditVenueModel.From(new Venue { Name = "Old Room" }).IdleVisualisationPlaylistId);
 
     /// <summary>Each logo is its own setting, read and written apart from the placeholder image.</summary>

@@ -42,13 +42,13 @@ public partial class EditVenueTheme
 
     private IReadOnlyList<ThemeRole> ThemeRoles =>
     [
-        new("primary", "Primary", "Marquee singers and divider, and a visualisation's main color.", ScreenColorDefaults.ThemePrimary,
+        new("primary", "Primary", "Marquee singers and divider, and a visualization's main color.", ScreenColorDefaults.ThemePrimary,
             () => Model.ThemePrimaryColor, v => Model.ThemePrimaryColor = v, nameof(EditVenueModel.ThemePrimaryColor)),
-        new("highlight", "Highlight", "Sung words, the next singer's name, marquee songs, and a visualisation's light color.", ScreenColorDefaults.ThemeHighlight,
+        new("highlight", "Highlight", "Sung words, the next singer's name, marquee songs, and a visualization's light color.", ScreenColorDefaults.ThemeHighlight,
             () => Model.ThemeHighlightColor, v => Model.ThemeHighlightColor = v, nameof(EditVenueModel.ThemeHighlightColor)),
         new("text", "Text", "Unsung words and the text of every card and band.", ScreenColorDefaults.ThemeText,
             () => Model.ThemeTextColor, v => Model.ThemeTextColor = v, nameof(EditVenueModel.ThemeTextColor)),
-        new("shadow", "Shadow", "The background, outlines, panels, and a visualisation's dark color.", ScreenColorDefaults.ThemeShadow,
+        new("shadow", "Shadow", "The background, outlines, panels, and a visualization's dark color.", ScreenColorDefaults.ThemeShadow,
             () => Model.ThemeShadowColor, v => Model.ThemeShadowColor = v, nameof(EditVenueModel.ThemeShadowColor)),
     ];
 

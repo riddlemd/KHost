@@ -4,7 +4,7 @@ using System.Reflection;
 namespace KHost.UserInterface.Services;
 
 /// <summary>One setting the App Settings page edits: where it lives in configuration, how it reads
-/// back (default and normaliser included), and what the overlay holds for it.</summary>
+/// back (default and normalizer included), and what the overlay holds for it.</summary>
 internal abstract class AppSettingDescriptor(string? section, string key, bool omitWhenNull)
 {
     /// <summary>The overlay object holding <see cref="Key"/>; null for a key at the overlay's root.</summary>

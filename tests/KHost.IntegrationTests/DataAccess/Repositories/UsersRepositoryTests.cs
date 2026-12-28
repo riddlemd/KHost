@@ -85,7 +85,7 @@ public class UsersRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task FindByName_MatchesAcrossUnicodeNormalisation()
+    public async Task FindByName_MatchesAcrossUnicodeNormalization()
     {
         // Composed on the way in, decomposed on the way back: what macOS hands out for the
         // same name read off a filesystem versus typed by hand.
@@ -95,7 +95,7 @@ public class UsersRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task CreateAsync_RejectsANameDifferingOnlyInNormalisation()
+    public async Task CreateAsync_RejectsANameDifferingOnlyInNormalization()
     {
         await _database.SeedAsync(User("Zo\u00EB"));
 

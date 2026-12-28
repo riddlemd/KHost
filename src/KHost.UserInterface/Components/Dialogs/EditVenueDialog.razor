@@ -65,7 +65,7 @@
                         <EditVenueScreenLayout Model="_model" VenueId="Venue?.Id" @bind-ShowingDraft="_showingDraft"
                                                LayoutChanged="RedrawSections" />
 
-                        <EditVenueBackgrounds Model="_model" VisualisationPlaylists="_visualisationPlaylists" />
+                        <EditVenueBackgrounds Model="_model" VisualizationPlaylists="_visualizationPlaylists" />
 
                         <EditVenueLogos Model="_model" />
 
@@ -87,7 +87,7 @@
                     </VenueSettingsArea>
 
                     <VenueSettingsArea Key="queue" Title="Queue &amp; singers" Active="@(_area == "queue")" CountChanged="AreaCountChanged">
-                        <EditVenueQueueBehaviour Model="_model" />
+                        <EditVenueQueueBehavior Model="_model" />
 
                         <VenueSettingsSection Title="Singers &amp; guests">
                             <label class="kh-venue-settings__row kh-form-check">

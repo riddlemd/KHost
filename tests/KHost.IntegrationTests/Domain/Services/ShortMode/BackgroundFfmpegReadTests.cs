@@ -44,7 +44,7 @@ public class BackgroundFfmpegReadTests : IDisposable
     }
 
     [RequiresFfmpegFact]
-    public async Task Decoder_Cancelled_Stops()
+    public async Task Decoder_Canceled_Stops()
     {
         var tone = await ToneAsync("long.wav", seconds: 60);
 

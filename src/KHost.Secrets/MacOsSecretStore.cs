@@ -3,7 +3,7 @@ using KHost.Secrets.Interop.MacOS;
 namespace KHost.Secrets;
 
 /// <summary>The login keychain, via the ported MacOSKeychain: a thin adapter.</summary>
-/// <remarks>CoreFoundation marshalling and SecItem shapes stay upstream's so fixes stay diffable.</remarks>
+/// <remarks>CoreFoundation marshaling and SecItem shapes stay upstream's so fixes stay diffable.</remarks>
 public sealed class MacOsSecretStore : ISecretStore
 {
     private readonly ICredentialStore _keychain = new MacOSKeychain();

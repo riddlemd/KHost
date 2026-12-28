@@ -52,14 +52,14 @@ public class EditVenueDialogHostTests : BunitContext
         breakMusic.Providers.Returns(new List<IBreakMusicProvider> { library });
         breakMusic.LibraryProvider.Returns(library);
         breakMusic.ActiveProvider.Returns(library);
-        var visualisations = Substitute.For<IVisualisationPlaylistService>();
-        visualisations.ListsPlaylists();
+        var visualizations = Substitute.For<IVisualisationPlaylistService>();
+        visualizations.ListsPlaylists();
         var plugins = Substitute.For<IPluginRegistry>();
         plugins.Plugins.Returns([]);
 
         Services.AddSingleton(breakMusic);
         Services.AddSingleton(mediaPools);
-        Services.AddSingleton(visualisations);
+        Services.AddSingleton(visualizations);
         Services.AddSingleton(Substitute.For<IQrCodePngExporter>());
         Services.AddSingleton(Substitute.For<IMediaUploader>());
         Services.AddSingleton(plugins);

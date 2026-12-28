@@ -106,13 +106,13 @@ const SONG_LIMIT_DB = 20 * Math.log10(0.977);
 function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buffers = null, pieces = null, songVolume = 100) {
     const ctx = stemAudioContext();
 
-    // The room's level and the stop fade. What the visualiser taps, so it hears what the room does.
+    // The room's level and the stop fade. What the visualizer taps, so it hears what the room does.
     const master = ctx.createGain();
     master.gain.setValueAtTime(clampLevel(volume), ctx.currentTime);
     master.connect(ctx.destination);
 
     // The start and stop envelope, in series before the master rather than on it: the two then
-    // multiply, so neither a level change nor the stop fade can cancel an edge or be cancelled by one.
+    // multiply, so neither a level change nor the stop fade can cancel an edge or be canceled by one.
     const edge = ctx.createGain();
     edge.gain.setValueAtTime(0, ctx.currentTime);
 
@@ -421,7 +421,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
         /// so without this a finished mix reads as playing forever.
         get ended() { return startedAt !== null && songTime() >= (pieces ? shortLength() : longest()); },
 
-        /// What the room hears, after the level and any fade, for a visualiser to listen to.
+        /// What the room hears, after the level and any fade, for a visualizer to listen to.
         /// A tap fans out from it; the route to the speakers is left as it is.
         analysisSource() { return { context: ctx, node: master }; },
 
@@ -540,7 +540,7 @@ function createStemMixer(stems, startOffsetSeconds, reportError, volume = 1, buf
             if (startedAt === null) { position = at; return true; }
 
             // Still in the start lead: nothing has sounded, so the plain way costs nothing. Already
-            // inside a cut just switched on (the host greys a cut out only from its own clock): the
+            // inside a cut just switched on (the host grays a cut out only from its own clock): the
             // sound is in the part now left out, so it jumps to the seam as a seek does.
             if (now < startedAt || song < pieces[pieceAt(at)].from) {
                 stopSources();

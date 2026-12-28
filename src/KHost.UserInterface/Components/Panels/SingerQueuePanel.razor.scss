@@ -61,7 +61,7 @@
                 box-shadow: 0 0 12px var(--kh-primary-glow);
             }
 
-            // The whole row drags, so there is no grip to grey out; the cursor carries the meaning.
+            // The whole row drags, so there is no grip to gray out; the cursor carries the meaning.
             &--locked {
                 cursor: not-allowed;
             }

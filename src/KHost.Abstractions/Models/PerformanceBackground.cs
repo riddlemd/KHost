@@ -1,8 +1,8 @@
 namespace KHost.Abstractions.Models;
 
-/// <summary>What one performance draws under its words in place of the venue's visualisation
+/// <summary>What one performance draws under its words in place of the venue's visualization
 /// playlist.</summary>
-/// <remarks>Applies only where a visualiser would be drawn at all: a song with timed words and no
+/// <remarks>Applies only where a visualizer would be drawn at all: a song with timed words and no
 /// picture of its own, on a display that draws its own words. A song's own picture is never
 /// replaced. A <see cref="PerformanceBackgroundType.Look"/> that no longer resolves (an imported
 /// preset since deleted, a video row gone or not a video) draws the venue's playlist instead.</remarks>

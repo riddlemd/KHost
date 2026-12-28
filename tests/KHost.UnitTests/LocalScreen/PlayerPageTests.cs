@@ -310,10 +310,10 @@ public class PlayerPageTests
     }
 
     // A context that lived through a sleep can read 'running' and deliver silence; the tap on an
-    // encoded song (or the card's break music) would then hold the visualiser on silence all night,
+    // encoded song (or the card's break music) would then hold the visualizer on silence all night,
     // since a tap always wins over the host's levels.
     [Fact]
-    public void Build_Always_RebuildsTheVisualiserTapOnAFreshContextAfterAWake()
+    public void Build_Always_RebuildsTheVisualizerTapOnAFreshContextAfterAWake()
     {
         var page = Page();
 
@@ -390,39 +390,39 @@ public class PlayerPageTests
         Assert.Contains("element.volume = currentVolume;", ramp, StringComparison.Ordinal);
     }
 
-    // player.js builds the visualiser as it loads, from the engine and the presets; any of the three
+    // player.js builds the visualizer as it loads, from the engine and the presets; any of the three
     // missing or late and the page throws before it says ready, which is a screen that never comes up.
     [Fact]
-    public void Build_Always_PutsTheVisualiserAndItsEngineBeforeThePlayer()
+    public void Build_Always_PutsTheVisualizerAndItsEngineBeforeThePlayer()
     {
         var page = Page();
 
         var engine = page.IndexOf("t.butterchurn=e()", StringComparison.Ordinal);
-        var presets = page.IndexOf("const VISUALISER_PRESETS", StringComparison.Ordinal);
-        var visualiser = page.IndexOf("function createVisualiser(", StringComparison.Ordinal);
-        var player = page.IndexOf("createVisualiser(visualiserCanvas", StringComparison.Ordinal);
+        var presets = page.IndexOf("const VISUALIZER_PRESETS", StringComparison.Ordinal);
+        var visualizer = page.IndexOf("function createVisualizer(", StringComparison.Ordinal);
+        var player = page.IndexOf("createVisualizer(visualizerCanvas", StringComparison.Ordinal);
 
-        Assert.True(engine >= 0 && presets >= 0 && visualiser >= 0, "the visualiser is not all on the page");
-        Assert.True(player > engine && player > presets && player > visualiser,
-            "the player would build a visualiser that is not defined yet");
+        Assert.True(engine >= 0 && presets >= 0 && visualizer >= 0, "the visualizer is not all on the page");
+        Assert.True(player > engine && player > presets && player > visualizer,
+            "the player would build a visualizer that is not defined yet");
         Assert.DoesNotContain("<script src=\"butterchurn.min.js\"></script>", page, StringComparison.Ordinal);
     }
 
     // Under the words and over the song's own elements: the other way round it covers the lyrics.
     [Fact]
-    public void Build_Always_DrawsTheVisualiserUnderTheWords()
+    public void Build_Always_DrawsTheVisualizerUnderTheWords()
     {
         var page = Page();
 
         var videoB = page.IndexOf("<video id=\"video-b\"", StringComparison.Ordinal);
-        var visualiser = page.IndexOf("<canvas id=\"visualiser\"", StringComparison.Ordinal);
+        var visualizer = page.IndexOf("<canvas id=\"visualizer\"", StringComparison.Ordinal);
         var lyrics = page.IndexOf("<canvas id=\"lyrics\"", StringComparison.Ordinal);
 
-        Assert.True(videoB >= 0 && visualiser > videoB && lyrics > visualiser,
-            "the visualiser must sit after the video elements and before the words in the page");
+        Assert.True(videoB >= 0 && visualizer > videoB && lyrics > visualizer,
+            "the visualizer must sit after the video elements and before the words in the page");
     }
 
-    // A library video in the visualiser's place: on the stage over the song's own elements, under the words.
+    // A library video in the visualizer's place: on the stage over the song's own elements, under the words.
     [Fact]
     public void Build_Always_PlaysTheBackdropVideoUnderTheWords()
     {
@@ -430,7 +430,7 @@ public class PlayerPageTests
 
         var stage = page.IndexOf("<div id=\"stage\">", StringComparison.Ordinal);
         var videoB = page.IndexOf("<video id=\"video-b\"", StringComparison.Ordinal);
-        var backdrop = page.IndexOf("<video id=\"visualiser-video\"", StringComparison.Ordinal);
+        var backdrop = page.IndexOf("<video id=\"visualizer-video\"", StringComparison.Ordinal);
         var lyrics = page.IndexOf("<canvas id=\"lyrics\"", StringComparison.Ordinal);
 
         Assert.True(stage >= 0 && videoB > stage && backdrop > videoB && lyrics > backdrop,
@@ -443,7 +443,7 @@ public class PlayerPageTests
     {
         var page = Page();
 
-        var tag = Regex.Match(page, "<video id=\"visualiser-video\"[^>]*>").Value;
+        var tag = Regex.Match(page, "<video id=\"visualizer-video\"[^>]*>").Value;
 
         Assert.Equal(["hidden", "loop", "muted", "playsinline", "preload=\"auto\""],
             tag.Split(' ', StringSplitOptions.RemoveEmptyEntries)[2..].Select(a => a.TrimEnd('>')).Order());

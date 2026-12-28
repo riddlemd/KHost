@@ -65,7 +65,7 @@ internal class MediaPoolRepository : BaseSearchableRepository<MediaPool, MediaPo
         var stored = await context.MediaPools.AsTracking().FirstOrDefaultAsync(p => p.Id == entity.Id);
         if (stored is null)
         {
-            // Not there to update: keep the base behaviour (EF reports the missing row).
+            // Not there to update: keep the base behavior (EF reports the missing row).
             await base.UpdateAsync(entity);
             return;
         }

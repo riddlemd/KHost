@@ -482,7 +482,7 @@ public class MediaAcquisitionServiceTests
     [Fact]
     public async Task DiscardImportAsync_ProcessingRowWhoseFileIsGone_DeletesIt()
     {
-        // A cancelled render that cleaned up after itself is as discardable as a cancelled
+        // A canceled render that cleaned up after itself is as discardable as a canceled
         // download: what decides is the file, not which phase it reached.
         var media = new Media { Id = Guid.NewGuid(), FilePath = NoSuchPath(), Title = "Song Title", Status = MediaStatus.Processing };
         _mediaService.ReadAsync(media.Id).Returns(media);
@@ -686,7 +686,7 @@ public class MediaAcquisitionServiceTests
     public async Task ReportDownloadProgressAsync_UnknownMediaId_NoOps()
     {
         // Nothing to assert against but that it does not throw. DownloadsService itself already
-        // covers the silent-no-op behaviour for an id it never registered.
+        // covers the silent-no-op behavior for an id it never registered.
         await _service.ReportDownloadProgressAsync(Guid.NewGuid(), 0.5);
     }
 }

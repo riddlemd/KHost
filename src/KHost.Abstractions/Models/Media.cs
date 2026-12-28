@@ -54,7 +54,7 @@ public enum ImageScaling
     /// <summary>Fills the screen by distorting the picture to match it.</summary>
     Stretch = 2,
 
-    /// <summary>Native pixels, centred. Crops if larger than the screen, bars if smaller.</summary>
+    /// <summary>Native pixels, centered. Crops if larger than the screen, bars if smaller.</summary>
     Original = 3,
 }
 

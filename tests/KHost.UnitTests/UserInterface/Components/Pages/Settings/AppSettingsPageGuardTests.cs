@@ -48,7 +48,7 @@ public class AppSettingsPageGuardTests : BunitContext
 
         await NavigateAsync(page);
 
-        // Held, not cancelled: the host has not answered yet, and the page must still be here
+        // Held, not canceled: the host has not answered yet, and the page must still be here
         // for them to answer on.
         Assert.DoesNotContain("media-manager", Navigation.Uri);
         await _dialog.Received(1).ShowUnsavedChangesAsync(

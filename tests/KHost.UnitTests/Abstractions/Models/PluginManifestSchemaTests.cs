@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using KHost.Abstractions.Models.Plugins;
-using KHost.UnitTests.Domain.Services.Visualisations;
+using KHost.UnitTests.Domain.Services.Visualizations;
 
 namespace KHost.UnitTests.Abstractions.Models;
 
@@ -12,7 +12,7 @@ namespace KHost.UnitTests.Abstractions.Models;
 public class PluginManifestSchemaTests
 {
     private static JsonObject Schema()
-        => JsonNode.Parse(File.ReadAllText(Path.Combine(VisualiserPresetServiceTests.RepositoryRoot(),
+        => JsonNode.Parse(File.ReadAllText(Path.Combine(VisualizerPresetServiceTests.RepositoryRoot(),
             "src", "KHost.Abstractions", "Models", "Plugins", "manifest.schema.json")))!.AsObject();
 
     [Fact]

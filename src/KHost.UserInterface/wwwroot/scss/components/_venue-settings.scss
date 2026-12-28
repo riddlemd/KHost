@@ -133,9 +133,9 @@
         white-space: normal;
     }
 
-    // A label with its note under it, as one block, so the control beside them centres against the
+    // A label with its note under it, as one block, so the control beside them centers against the
     // pair. A note left as the row's sibling instead lands a control's height below the words it explains.
-    &__labelled {
+    &__labeled {
         display: flex;
         flex-direction: column;
         min-width: 0;
@@ -227,7 +227,7 @@
 
 .kh-venue-settings {
     // A row whose setting is the host's own tonight: tinted.
-    :is(.kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behaviour__rotation-row):has(.kh-host-tag--host) {
+    :is(.kh-venue-settings__row, .kh-venue-settings__field, .kh-venue-queue-behavior__rotation-row):has(.kh-host-tag--host) {
         padding-left: 0.5rem;
         border-radius: 4px;
         box-shadow: inset 3px 0 0 var(--kh-primary-bright);

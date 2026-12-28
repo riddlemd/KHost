@@ -216,7 +216,7 @@ public class PerformancesRepositoryQueryTests : IDisposable
     }
 
     [Fact]
-    public async Task ReadRecentVenueVisitsBySingerAsync_HonoursTheCount()
+    public async Task ReadRecentVenueVisitsBySingerAsync_HonorsTheCount()
     {
         var alice = Guid.NewGuid();
         var venues = Enumerable.Range(0, 4).Select(_ => Guid.NewGuid()).ToList();

@@ -141,8 +141,8 @@ public class ListKeyboardShortcutsTests
     [InlineData(0, 1, -1)]
     [InlineData(-1, 3, -1)]
     [InlineData(3, 3, -1)]
-    public void NeighbourAfterRemoval_PrefersTheRowBelow(int removed, int count, int expected)
-        => Assert.Equal(expected, ListKeyboardShortcuts.NeighbourAfterRemoval(removed, count));
+    public void NeighborAfterRemoval_PrefersTheRowBelow(int removed, int count, int expected)
+        => Assert.Equal(expected, ListKeyboardShortcuts.NeighborAfterRemoval(removed, count));
 
     [Fact]
     public async Task DispatchAsync_Remove_CallsRemove()

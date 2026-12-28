@@ -276,7 +276,7 @@ public class PluginInstallerServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Cancel_DownloadInFlight_SettlesAsCancelled()
+    public async Task Cancel_DownloadInFlight_SettlesAsCanceled()
     {
         var zip = BuildZip();
         var gate = new SemaphoreSlim(0, 1);

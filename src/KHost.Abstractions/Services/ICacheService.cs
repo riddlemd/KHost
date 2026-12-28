@@ -6,7 +6,7 @@ namespace KHost.Abstractions.Services;
 /// the queue and the selected venue.</summary>
 /// <remarks>Host-owned. A plugin can reach it, but keys are one namespace shared with the host's
 /// own state, so a plugin key can overwrite the host's; a plugin's settings and secrets belong on
-/// <see cref="IPluginContext"/> instead. Values are serialised, so store plain data; one that does
+/// <see cref="IPluginContext"/> instead. Values are serialized, so store plain data; one that does
 /// not survive the round trip loads as the default. A host singleton, callable from any thread.
 /// Announces nothing.</remarks>
 public interface ICacheService
