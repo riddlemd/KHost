@@ -204,6 +204,11 @@ public partial class AppSettingsPage : IDisposable
     internal static string FFmpegDirectoryExample(bool windows)
         => windows ? @"C:\ffmpeg\bin" : "/usr/local/bin";
 
+    /// <summary>Only a Windows screen can listen to the computer, so elsewhere the row says why it's off.</summary>
+    internal static string ComputerSoundNote(bool windows) => windows
+        ? "While nothing plays, break music from another app (Spotify, YouTube Music) moves the visualization and the \u201cUp next\u201d card's."
+        : "Windows only. Here the visualization hears KHost's own break music and moves on its own otherwise.";
+
     private string CheckSummary(DateTimeOffset checkedAt)
     {
         var missing = new[] { (_ffmpegStatus.FFmpeg, "FFmpeg"), (_ffmpegStatus.FFprobe, "FFprobe") }

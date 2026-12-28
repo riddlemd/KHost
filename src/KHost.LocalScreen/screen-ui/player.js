@@ -142,6 +142,10 @@ const still = document.getElementById('still');
 
 const hostLost = document.getElementById('hostlost');
 
+// The computer's own sound (a Windows screen only): what the idle look and the card's hear while the
+// page's own break music isn't playing.
+const systemAudio = createSystemAudio({ createContext: () => new AudioContext(), send, reportError });
+
 // Not `chrome`: a global lexical by that name shadows Chromium's own window.chrome.
 const screenChrome = createScreenChrome({
     doc: document,
@@ -152,6 +156,7 @@ const screenChrome = createScreenChrome({
     elementAudioSource,
     releaseElementTap,
     onNextSingerCard: (up) => screenLayout.setNextSingerCard(up),
+    systemAudio,
 });
 
 // window.khostScreen is the preload's bridge (preload.js); absent when the page runs in a test.
@@ -991,6 +996,8 @@ const commandHandlers = {
     'bg-stop': onBgStop,
     'bg-volume': onBgVolume,
     'bg-mute': onBgMute,
+    'system-audio': systemAudio.setAvailable,
+    'system-audio-chunk': systemAudio.receive,
 };
 
 function handleCommand(raw) {
@@ -1077,6 +1084,7 @@ const watchForWake = createWakeWatch((asleepMs) => {
     });
 
     rebuildElementTapAfterWake();
+    systemAudio.rebuildAfterWake();
     if (stemMixer) rebuildStemsAfterWake();
 });
 

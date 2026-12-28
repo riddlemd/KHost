@@ -30,6 +30,7 @@ namespace KHost.IPC.SignalR.Contracts;
 [JsonDerivedType(typeof(SetScreenLayoutCommand), "setScreenLayout")]
 [JsonDerivedType(typeof(SetScreenComponentCommand), "setScreenComponent")]
 [JsonDerivedType(typeof(SetScreenStateCommand), "setScreenState")]
+[JsonDerivedType(typeof(SetSystemAudioCommand), "setSystemAudio")]
 [JsonDerivedType(typeof(CloseWindowCommand), "closeWindow")]
 public abstract class ScreenCommandBase : IScreenCommand { }
 
@@ -598,6 +599,14 @@ public sealed class SetScreenStateCommand : ScreenCommandBase
 {
     /// <summary>A singer's turn is loaded, playing or paused. An ad is not a performance.</summary>
     public bool PerformanceUnderWay { get; init; }
+}
+
+/// <summary>Whether the screen may listen to this computer's own sound (App Settings) for the idle
+/// visualization and the "Up next" card's, so break music playing in another app moves it.</summary>
+/// <remarks>Only a Windows screen can; elsewhere it is read and nothing is captured.</remarks>
+public sealed class SetSystemAudioCommand : ScreenCommandBase
+{
+    public bool Allowed { get; init; }
 }
 
 /// <summary>What a component shows; one type per component, so each is drawn from its own fields.</summary>

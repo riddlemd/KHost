@@ -34,6 +34,7 @@ public class AppSettingsServiceRoundTripTests : IDisposable
         { "Beta:MixerHelp", "True", nameof(AppSettings.MixerHelp), "True" },
         { "Beta:ShortMode", "True", nameof(AppSettings.ShortMode), "True" },
         { "LocalScreen:LaunchOnStartup", "True", nameof(AppSettings.LaunchScreenOnStartup), "True" },
+        { "LocalScreen:FollowComputerSound", "False", nameof(AppSettings.IdleVisualizationFollowsComputerSound), "False" },
         { "Updates:Automatic", "False", nameof(AppSettings.AutomaticUpdates), "False" },
         { "Updates:Channel", "Test", nameof(AppSettings.UpdateChannel), "Test" },
         { "FFmpegPath", "/opt/ffmpeg", nameof(AppSettings.FFmpegPath), "/opt/ffmpeg" },
@@ -157,7 +158,8 @@ public AppSettingsServiceRoundTripTests()
                 "Provider": null
               },
               "LocalScreen": {
-                "LaunchOnStartup": false
+                "LaunchOnStartup": false,
+                "FollowComputerSound": true
               },
               "Updates": {
                 "Automatic": true,

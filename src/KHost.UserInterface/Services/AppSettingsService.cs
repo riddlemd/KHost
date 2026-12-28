@@ -9,6 +9,7 @@ using KHost.Domain.Services.VideoEncoding;
 using Microsoft.Extensions.Primitives;
 using KHost.Common.Storage;
 using AdOptions = KHost.Domain.Services.Ads.AdService.ServiceOptions;
+using ScreenOptions = KHost.Domain.Services.Displays.LocalScreen.LocalScreenProvider.ServiceOptions;
 using MixerHelpOptions = KHost.Domain.Services.MixerHelp.MixerHelpService.ServiceOptions;
 using PluginsOptions = KHost.Domain.Services.MediaAcquisitionService.ServiceOptions;
 using ShortModeOptions = KHost.Domain.Services.ShortMode.ShortModePlans.ServiceOptions;
@@ -71,6 +72,8 @@ internal sealed class AppSettingsService : IAppSettingsService
         BreakMusicProvider,
 
         Flag("LocalScreen", "LaunchOnStartup", s => s.LaunchScreenOnStartup),
+        // On unless turned off; read live by the screen's display, which tells a Windows screen at once.
+        Flag(ScreenOptions.SectionName, nameof(ScreenOptions.FollowComputerSound), s => s.IdleVisualizationFollowsComputerSound, fallback: true),
 
         // On unless turned off; read once at launch (AppUpdateService.AutomaticAtStartup).
         Flag(AppUpdateService.SectionName, AppUpdateService.AutomaticName, s => s.AutomaticUpdates, fallback: true),

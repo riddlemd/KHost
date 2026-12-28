@@ -51,6 +51,8 @@
     <PackageReference Include="Riftway" />
     <!-- CEF itself, for the OS this builds for: the publish RID, else the SDK's own. -->
     <PackageReference Include="Riftway.Runtime.$(KHostRiftwayRid)" />
+    <!-- Windows only at run time (WasapiSystemAudioCapture); referenced on every OS so it compiles everywhere. -->
+    <PackageReference Include="NAudio.Wasapi" />
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Extensions.Logging" />
     <PackageReference Include="Serilog.Sinks.Console" />
@@ -92,6 +94,7 @@
     <EmbeddedResource Include="screen-ui\visualizer-presets.js" LogicalName="screen-ui/visualizer-presets.js" />
     <EmbeddedResource Include="screen-ui\visualizer.js" LogicalName="screen-ui/visualizer.js" />
     <EmbeddedResource Include="screen-ui\eq-visualizers.js" LogicalName="screen-ui/eq-visualizers.js" />
+    <EmbeddedResource Include="screen-ui\system-audio.js" LogicalName="screen-ui/system-audio.js" />
     <EmbeddedResource Include="screen-ui\screen-chrome.js" LogicalName="screen-ui/screen-chrome.js" />
     <!-- Only a preview's: ScreenPage.Build inlines it for the venue editor, never for a screen. -->
     <EmbeddedResource Include="screen-ui\preview-host.js" LogicalName="screen-ui/preview-host.js" />

@@ -8,6 +8,9 @@
     <!-- Media -->
     <PackageVersion Include="FFMpegCore" Version="5.4.0" />
     <PackageVersion Include="QRCoder" Version="1.6.0" />
+    <!-- The screen's idle visualization hears the computer's own sound on Windows (WASAPI loopback);
+         net9.0 and guarded by [SupportedOSPlatform("windows")], so it builds on every OS. -->
+    <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
     <!-- Lyric burn-in: Skia paints the frames, HarfBuzz shapes the words (joins, right to left). -->
     <PackageVersion Include="SkiaSharp" Version="3.119.3-preview.1.1" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Win32" Version="3.119.3-preview.1.1" />

@@ -30,6 +30,8 @@ function createScreenChrome({
     releaseElementTap,
     // Told whenever the next-singer card goes up or down (the layout's components sit it out).
     onNextSingerCard = () => {},
+    // This computer's own sound (system-audio.js), where the screen can hear it; null where it can't.
+    systemAudio = null,
 }) {
     const still = doc.getElementById('still');
     const placeholder = doc.getElementById('placeholder');
@@ -141,6 +143,7 @@ function createScreenChrome({
         stopIdleVisualizer();
         if (idleLook) idleLookStale = true;
         if (cardGoesOnPlay) clearNextSinger();
+        else retapIdleAudio();
     }
 
     /// A new song (not a reload of this one) has loaded: it takes the card down once it plays.
@@ -157,6 +160,7 @@ function createScreenChrome({
             // The song's own look replaces the idle one (kept, for after the song).
             if (enabled) {
                 idleVisualizer = false;
+                releaseSystemAudio();
                 return true;
             }
 
@@ -174,6 +178,7 @@ function createScreenChrome({
         if (!enabled) return false;
 
         cardVisualizer = false;
+        releaseSystemAudio();
         return true;
     }
 
@@ -195,6 +200,8 @@ function createScreenChrome({
         cardGoesOnPlay = false;
         if (adUp && !stillSinceStop) putVenueStillBack();
         showIdlePicture();
+        // A card left up over the song hears the computer again.
+        retapIdleAudio();
     }
 
     /// The song was loaded over an ad's still, which it kept: the venue's picture goes back on the
@@ -254,11 +261,12 @@ function createScreenChrome({
         // idle motion.
         loadVisualizerLevels(null);
         visualizer.freeze(false);
-        visualizer.setAudio(elementAudioSource(background));
+        visualizer.setAudio(idleAudioSource());
         visualizer.show(look).then((up) => {
             if (up || !cardVisualizer || nextSinger.hidden) return;
 
             cardVisualizer = false;
+            releaseSystemAudio();
             nextSinger.dataset.background = 'over';
             showIdlePicture();
         });
@@ -272,6 +280,7 @@ function createScreenChrome({
         visualizer.hide();
         visualizer.setAudio(null);
         releaseElementTap();
+        releaseSystemAudio();
     }
 
     /// The host's idle visualizer: the venue's look while nothing plays, in place of its picture. Drawn
@@ -303,11 +312,12 @@ function createScreenChrome({
         visualizer.setLook(look);
         loadVisualizerLevels(null);
         visualizer.freeze(false);
-        visualizer.setAudio(elementAudioSource(background));
+        visualizer.setAudio(idleAudioSource());
         visualizer.show(look).then((up) => {
             if (up || !idleVisualizer) return;
 
             idleVisualizer = false;
+            releaseSystemAudio();
             idleLook = null;
             showIdlePicture();
         });
@@ -321,6 +331,7 @@ function createScreenChrome({
         visualizer.hide();
         visualizer.setAudio(null);
         releaseElementTap();
+        releaseSystemAudio();
     }
 
     /// The venue no longer draws an idle look.
@@ -330,10 +341,42 @@ function createScreenChrome({
         stopIdleVisualizer();
     }
 
-    // The next break-music track is a new source, so the card's or the idle look's tap follows it.
-    background.addEventListener('playing', () => {
-        if (cardVisualizer || idleVisualizer) visualizer.setAudio(elementAudioSource(background));
-    });
+    /// What the idle look and the card's hear: the page's own break music while it plays (tapped
+    /// directly), else this computer's sound where the screen can hear it (break music in another app),
+    /// else the break music element as before (silence until it plays: the look draws its own motion).
+    /// Never the computer while a song has the screen: the card can sit over one, and nothing listens then.
+    function idleAudioSource() {
+        if (!backgroundPlaying() && !songUp && systemAudio) {
+            const computer = systemAudio.listen();
+            if (computer) {
+                releaseElementTap();
+                return computer;
+            }
+        }
+
+        releaseSystemAudio();
+        return elementAudioSource(background);
+    }
+
+    function backgroundPlaying() {
+        // An element that plays to its end pauses itself, so paused alone says it.
+        return background.paused === false;
+    }
+
+    function releaseSystemAudio() {
+        if (systemAudio) systemAudio.release();
+    }
+
+    /// Asked whenever what the looks could hear moves: the break music starting, pausing or ending, or
+    /// the computer's sound coming or going.
+    function retapIdleAudio() {
+        if (cardVisualizer || idleVisualizer) visualizer.setAudio(idleAudioSource());
+    }
+
+    // The next break-music track is a new source, so the card's or the idle look's tap follows it; one
+    // that stops hands them to the computer's sound.
+    for (const type of ['playing', 'pause', 'ended', 'emptied']) background.addEventListener(type, retapIdleAudio);
+    if (systemAudio) systemAudio.onChange(retapIdleAudio);
 
     /// Takes the card down, for the host's hide-next-singer or a new song loading. Deliberately not
     /// every command: a picture, a marquee or a code update is not somebody taking the screen back,

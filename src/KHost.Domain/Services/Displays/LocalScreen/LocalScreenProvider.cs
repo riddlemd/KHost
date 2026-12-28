@@ -17,6 +17,11 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
         /// <summary>The screen's minimum log level, a Microsoft.Extensions.Logging name; the
         /// host fills it with its own when unset.</summary>
         public string? LogLevel { get; set; }
+
+        /// <summary>Whether the screen's idle visualization (and the "Up next" card's) may listen to this
+        /// computer's own sound, so break music another app plays moves it. On unless turned off; only a
+        /// Windows screen can, and the setting is read live.</summary>
+        public bool FollowComputerSound { get; set; } = true;
     }
 
     private const int ExitGraceMilliseconds = 2000;
