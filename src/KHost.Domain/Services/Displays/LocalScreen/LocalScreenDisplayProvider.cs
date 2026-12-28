@@ -12,6 +12,7 @@ using KHost.IPC.SignalR.Contracts;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace KHost.Domain.Services.Displays.LocalScreen;
 
@@ -57,7 +58,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
 
     /// <summary>Everything a screen that has just joined is owed.</summary>
     private static readonly Overlay Everything =
-        Overlay.Volume | Overlay.Picture | Overlay.Theme | Overlay.Layout | Overlay.State | AllComponents;
+        Overlay.Volume | Overlay.Picture | Overlay.Theme | Overlay.Layout | Overlay.State | Overlay.SystemAudio | AllComponents;
 
     private readonly IScreenServer _screenServer;
     private readonly IReadOnlyList<IScreenProvider> _launchers;
@@ -190,6 +191,11 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         // How the words are adjusted moved, so the song on screen gets them again, mid-song.
         _subscriptions.Add(broker.Subscribe<TimedLyricsSettingsChanged>((_, _) => ReplaceTimedLyricsAsync()));
         _subscriptions.Add(broker.Subscribe<ShortPlaybackChanged>((_, _) => RetimeShortVersionAsync()));
+
+        // App Settings save live: the screen is told at once (a save that changes nothing resends nothing).
+        if (services?.GetService<IOptionsMonitor<LocalScreenProvider.ServiceOptions>>()?.OnChange(_ => Redraw(Overlay.SystemAudio))
+            is { } optionsChanges)
+            _subscriptions.Add(optionsChanges);
         _subscriptions.Add(broker.Subscribe<NextSingerAnnounced>((announced, _) => ShowNextSingerAsync(announced.Card)));
         // Awaited, so the host's button settles once the card is down.
         _subscriptions.Add(broker.Subscribe<NextSingerWithdrawn>(async (_, _) =>
@@ -541,6 +547,10 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         }
     }
 
+    /// <summary>The App Setting; on when none is registered, as it is by default.</summary>
+    private bool FollowsComputerSound()
+        => _services?.GetService<IOptionsMonitor<LocalScreenProvider.ServiceOptions>>()?.CurrentValue.FollowComputerSound ?? true;
+
     /// <summary>A field read, deliberately: see <see cref="_connected"/>.</summary>
     private IScreenConnection? ConnectedScreen() => _connected?.Connection;
 
@@ -776,6 +786,12 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         {
             try { await ApplyVolumeAsync(); }
             catch (Exception ex) { _logger.LogWarning(ex, "Could not set the screen's volume"); }
+        }
+
+        if (overlays.HasFlag(Overlay.SystemAudio))
+        {
+            try { await SendOverlayAsync(new SetSystemAudioCommand { Allowed = FollowsComputerSound() }); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Could not tell the screen whether to listen to this computer's sound"); }
         }
 
         // Ahead of the overlays, which read the database: the picture is what the room notices late.
@@ -1127,6 +1143,9 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
 
         /// <summary>Whether someone is singing, for the screen's moments.</summary>
         State = 128,
+
+        /// <summary>Whether the screen may listen to this computer's sound (App Settings).</summary>
+        SystemAudio = 256,
     }
 
     private enum PictureCause

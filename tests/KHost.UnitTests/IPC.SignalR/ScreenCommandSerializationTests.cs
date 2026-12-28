@@ -68,6 +68,7 @@ public class ScreenCommandSerializationTests
                 ],
             },
         },
+        [nameof(SetSystemAudioCommand)] = new SetSystemAudioCommand { Allowed = true },
         [nameof(SetVisualizerCommand)] = new SetVisualizerCommand { Enabled = true, PresetUrl = "http://host/media/visualizer-presets/Mine?v=1", Brightness = 80, Saturation = 150, Sensitivity = 200, LevelsUrl = "http://host/media/levels/abc", VideoUrl = "http://host/media/backdrops/def", VenuePalette = ["#6c63ff", "#c8b6ff", "#0b0a1a"], Idle = true },
         [nameof(SetScreenThemeCommand)] = new SetScreenThemeCommand
         {

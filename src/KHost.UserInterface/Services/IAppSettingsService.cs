@@ -47,6 +47,11 @@ public sealed record AppSettings
     /// <remarks>Off by default: a machine with no second display puts the screen over the console.</remarks>
     public bool LaunchScreenOnStartup { get; set; }
 
+    /// <summary>The idle visualization and the "Up next" card's react to what this computer plays (break music
+    /// in Spotify or YouTube Music, say), when the screen's own break music isn't playing.</summary>
+    /// <remarks>On by default: hearing the break music is the point. Only a Windows screen can listen.</remarks>
+    public bool IdleVisualizationFollowsComputerSound { get; set; } = true;
+
     /// <summary>Downloads a new version in the background at launch and installs it the next time KHost starts;
     /// off, a new version is only announced. Checked once a run, at launch, either way.</summary>
     /// <remarks>On by default. Read as KHost starts, so a change applies from the next start.</remarks>

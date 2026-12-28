@@ -1,6 +1,7 @@
 using System.Text.Json;
 using KHost.Abstractions.Services;
 using KHost.Domain.Services;
+using KHost.Domain.Services.Displays.LocalScreen;
 using KHost.Domain.Services.VideoEncoding;
 using KHost.UserInterface.Services;
 using Microsoft.Extensions.Configuration;
@@ -191,6 +192,35 @@ public class AppSettingsServiceTests : IDisposable
     [Fact]
     public void LaunchScreenOnStartup_ReadsWhatTheOverlayHolds()
         => Assert.True(Service(new KeyValuePair<string, string?>("LocalScreen:LaunchOnStartup", "true")).Current.LaunchScreenOnStartup);
+
+    /// <summary>On unless turned off: hearing break music another app plays is what the setting is for.</summary>
+    [Fact]
+    public void IdleVisualizationFollowsComputerSound_Unset_IsOn()
+        => Assert.True(Service().Current.IdleVisualizationFollowsComputerSound);
+
+    /// <summary>Saved where the screen's options bind from, so the display reads the host's choice.</summary>
+    [Fact]
+    public async Task IdleVisualizationFollowsComputerSound_TurnedOff_ReachesTheScreensOptions()
+    {
+        await Service().SaveAsync(new AppSettings { IdleVisualizationFollowsComputerSound = false });
+
+        var saved = new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(_directory, AppSettingsService.OverlayFileName))
+            .Build();
+        Assert.False(saved.GetSection(LocalScreenProvider.ServiceOptions.SectionName)
+            .Get<LocalScreenProvider.ServiceOptions>()!.FollowComputerSound);
+    }
+
+    /// <summary>Read live by the screen's display: no restart.</summary>
+    [Fact]
+    public async Task IdleVisualizationFollowsComputerSound_Changed_AsksForNoRestart()
+    {
+        var service = Service();
+
+        await service.SaveAsync(new AppSettings { IdleVisualizationFollowsComputerSound = false });
+
+        Assert.False(service.RestartRequired);
+    }
 
     /// <summary>Read once on start: toggling it opens no screen, so the page must flag a restart.</summary>
     [Fact]

@@ -70,7 +70,7 @@ function find(root, match) {
     return null;
 }
 
-function chromePage({ stillSrc = null, visualizer = {}, elementAudioSource = () => null } = {}) {
+function chromePage({ stillSrc = null, visualizer = {}, elementAudioSource = () => null, releaseElementTap = () => {}, systemAudio = null } = {}) {
     const screen = loadScreen();
     const nextSinger = fakeElement();
     nextSinger.hidden = true;
@@ -113,8 +113,9 @@ function chromePage({ stillSrc = null, visualizer = {}, elementAudioSource = () 
         background,
         loadVisualizerLevels: () => {},
         elementAudioSource,
-        releaseElementTap: () => {},
+        releaseElementTap,
         onNextSingerCard: (up) => cards.push(up),
+        systemAudio,
     });
 
     return { chrome, elements, root, colors, shown, calls, cards, background, visualizer: fakeVisualizer };

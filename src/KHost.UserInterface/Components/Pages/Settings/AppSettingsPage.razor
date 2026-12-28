@@ -115,6 +115,16 @@
                                         <InputCheckbox id="launch-screen-on-startup" class="kh-form-check-input"
                                                        @bind-Value="_model.LaunchScreenOnStartup" />
                                     </SettingRow>
+                                    <SettingRow Label="Idle visualization follows this computer's sound" Applies="takes effect on save" IsCheckbox="true">
+                                        <Note>
+                                            <span class="kh-note">@ComputerSoundNote(OperatingSystem.IsWindows())</span>
+                                        </Note>
+                                        <ChildContent>
+                                            <InputCheckbox id="idle-visualization-computer-sound" class="kh-form-check-input"
+                                                           @bind-Value="_model.IdleVisualizationFollowsComputerSound"
+                                                           disabled="@(!OperatingSystem.IsWindows())" />
+                                        </ChildContent>
+                                    </SettingRow>
                                 </div>
                             </section>
 

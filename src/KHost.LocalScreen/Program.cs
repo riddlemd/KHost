@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using KHost.IPC.SignalR;
+using KHost.LocalScreen.SystemAudio;
 using Microsoft.Extensions.Logging;
 using Riftway;
 using Serilog;
@@ -44,11 +45,13 @@ internal static class Program
         var logger = loggerFactory.CreateLogger("LocalScreen");
 
         var player = new StreamMediaPlayer(loggerFactory.CreateLogger<StreamMediaPlayer>());
+        var systemAudio = new SystemAudioFeed(SystemAudioCaptures.ForThisComputer(), loggerFactory.CreateLogger<SystemAudioFeed>());
 
         _ipc = new ScreenIpcController(
             ProjectExtensions.CreateScreenClient(loggerFactory),
             player,
-            loggerFactory.CreateLogger<ScreenIpcController>());
+            loggerFactory.CreateLogger<ScreenIpcController>(),
+            systemAudio);
 
         // The close button's own path, not app.Quit(): macOS removes the copy of the app it made at
         // launch after this, but neither after app.Quit() nor after a kill (#23). Before the window
@@ -102,6 +105,8 @@ internal static class Program
                 var openCodecsOnly = ReadsOpenCodecsOnly(message);
 
                 player.SendToBrowser = SendToPage;
+                systemAudio.SendToPage = SendToPage;
+                systemAudio.PageReset();
                 _chrome!.SendToPage = SendToPage;
                 _chrome.PublishState();
 
@@ -149,12 +154,13 @@ internal static class Program
                     && type.GetString() == "ready")
                 {
                     logger.LogWarning("The screen page loaded again; asking the host to draw everything again");
+                    systemAudio.PageReset();
                     _chrome!.PublishState();
                     _ = _ipc!.RedrawPageAsync();
                     return;
                 }
 
-                if (!player.HandleBrowserMessage(root, message) && !_chrome!.Handle(root))
+                if (!player.HandleBrowserMessage(root, message) && !systemAudio.HandlePageMessage(root) && !_chrome!.Handle(root))
                     HandleWindowMessage(window!, root, logger);
             }
         });
@@ -201,6 +207,7 @@ internal static class Program
             window.WebContents.RenderProcessGone += (_, e) =>
             {
                 player.ForgetPageState();
+                systemAudio.PageReset();
 
                 if (crashReloads.TryTake())
                 {
@@ -243,6 +250,7 @@ internal static class Program
 
         _placement.Dispose();
         _ipc.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        systemAudio.Dispose();
         Log.CloseAndFlush();
         _closing.Dispose();
 

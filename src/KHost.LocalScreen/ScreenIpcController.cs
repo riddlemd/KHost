@@ -1,4 +1,5 @@
 using KHost.IPC.SignalR.Contracts;
+using KHost.LocalScreen.SystemAudio;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.LocalScreen;
@@ -10,6 +11,8 @@ internal sealed class ScreenIpcController : IAsyncDisposable
     private readonly StreamMediaPlayer _player;
 
     private readonly ILogger<ScreenIpcController> _logger;
+
+    private readonly SystemAudioFeed? _systemAudio;
 
     // Serialized so a load settles before a following Play, rather than racing on the page.
     private readonly SemaphoreSlim _commandGate = new(1, 1);
@@ -37,11 +40,13 @@ internal sealed class ScreenIpcController : IAsyncDisposable
     private readonly Lock _pendingLock = new();
     private readonly SemaphoreSlim _pendingGate = new(1, 1);
 
-    public ScreenIpcController(IScreenClient client, StreamMediaPlayer player, ILogger<ScreenIpcController> logger)
+    public ScreenIpcController(
+        IScreenClient client, StreamMediaPlayer player, ILogger<ScreenIpcController> logger, SystemAudioFeed? systemAudio = null)
     {
         _client = client;
         _player = player;
         _logger = logger;
+        _systemAudio = systemAudio;
 
         _client.CommandReceived += OnCommandReceived;
         _client.StateChanged += OnClientStateChanged;
@@ -197,6 +202,8 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 _player.SetShortPieces(cmd.Pieces);
                 break;
             case PlayCommand:
+                // Ahead of the play: the page also lets go, but no capture may run under a song.
+                _systemAudio?.SongPlaying();
                 _player.Play();
                 break;
             case PauseCommand:
@@ -258,6 +265,9 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 break;
             case SetScreenStateCommand cmd:
                 _player.SetScreenState(cmd);
+                break;
+            case SetSystemAudioCommand cmd:
+                _systemAudio?.SetAllowed(cmd.Allowed);
                 break;
             default:
                 _logger.LogWarning("Unhandled command: {Type}", command.GetType().Name);
