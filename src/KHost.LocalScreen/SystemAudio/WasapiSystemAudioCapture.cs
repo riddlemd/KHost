@@ -12,6 +12,7 @@ internal sealed class WasapiSystemAudioCapture : ISystemAudioCapture
     private readonly Lock _lock = new();
     private readonly MMDeviceEnumerator _devices = new();
     private readonly MMDeviceNotificationClient? _notifications;
+    private readonly DefaultDeviceChanges _defaultChanges = new();
 
     private WasapiRecorder? _recorder;
     private CaptureDataAvailableHandler? _onData;
@@ -113,7 +114,8 @@ internal sealed class WasapiSystemAudioCapture : ISystemAudioCapture
 
     private void OnDefaultDeviceChanged(object? sender, DefaultDeviceChangedEventArgs e)
     {
-        if (e.Flow == DataFlow.Render && e.Role == Role.Multimedia)
+        // Once per new device, not once per role it takes (one switch in Sound settings sends several).
+        if (_defaultChanges.IsNew(e.Flow == DataFlow.Render, e.Role == Role.Communications, e.DeviceId))
             DefaultDeviceChanged?.Invoke();
     }
 
