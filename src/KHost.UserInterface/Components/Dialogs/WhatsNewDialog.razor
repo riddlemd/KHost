@@ -1,0 +1,61 @@
+@using KHost.UserInterface.Services.WhatsNew
+
+@{
+    // No strip at all when there is nothing to say under the title.
+    RenderFragment? subHeader = SubTitle is { } subTitle
+        ? @<span class="@(_rootClassName)__from">@subTitle</span>
+        : null;
+}
+
+<Dialog IsOpen="IsOpen" Class="@_rootClassName" OnClose="CloseAsync" SubHeader="@subHeader">
+    <Header>
+        <Icon Name="stars" /> @Title
+    </Header>
+    <Body>
+        @if (_releases is null && _failed is null)
+        {
+            <div class="@(_rootClassName)__status">Reading the release notes…</div>
+        }
+        else if (_failed is not null)
+        {
+            <div class="@(_rootClassName)__status @(_rootClassName)__status--failed">
+                <div><strong>Couldn't load what's new.</strong></div>
+                <div>KHost couldn't reach GitHub. Read the notes there, or open them again later from About › What's new.</div>
+            </div>
+        }
+        else if (_releases!.Count == 0)
+        {
+            <div class="@(_rootClassName)__status">There are no notes for this version on GitHub yet.</div>
+        }
+        else
+        {
+            @foreach (var release in _releases)
+            {
+                <section class="@(_rootClassName)__release">
+                    @if (_releases.Count > 1)
+                    {
+                        <h3 class="@(_rootClassName)__version">@release.Version</h3>
+                    }
+                    @if (release.Blocks.Count == 0)
+                    {
+                        <p class="@(_rootClassName)__elsewhere">This version's notes are on
+                            <a href="@release.PageUrl" @onclick="() => Open(release.PageUrl)" @onclick:preventDefault>GitHub</a>.</p>
+                    }
+                    else
+                    {
+                        <ReleaseNotesView Blocks="release.Blocks" PageUrl="@release.PageUrl" />
+                    }
+                </section>
+            }
+        }
+    </Body>
+    <Footer>
+        <span class="@(_rootClassName)__hint">Open this again any time from <strong>About › What's new</strong>.</span>
+        <button class="@(_rootClassName)__github-btn kh-button kh-button--secondary" @onclick="OpenOnGitHub">
+            <Icon Name="box-arrow-up-right" /> Read on GitHub
+        </button>
+        @* Focused on open (focusFirstInput takes [autofocus]): Enter closes it. *@
+        <button class="@(_rootClassName)__close-btn kh-button kh-button--primary" autofocus @onclick="CloseAsync">Close</button>
+    </Footer>
+</Dialog>
+

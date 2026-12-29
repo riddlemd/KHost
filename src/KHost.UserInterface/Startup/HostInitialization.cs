@@ -68,6 +68,11 @@ internal static class HostInitialization
         InitializeOrExit("Venue initialization",
             () => app.Services.GetRequiredService<IVenuesService>().InitializeAsync());
 
+        // Before anything can run the setup wizard: a fresh install must be told apart from an update
+        // by whether a venue existed when KHost started. Not fatal: at worst nobody sees what's new.
+        InitializeOrWarn("What's new check",
+            () => app.Services.GetRequiredService<KHost.UserInterface.Services.WhatsNew.WhatsNewService>().InitializeAsync());
+
         // Right after the venue, so every venue reader below starts on what is in effect tonight.
         // Not fatal: with no host the venue's own settings run the night.
         InitializeOrWarn("Host initialization",

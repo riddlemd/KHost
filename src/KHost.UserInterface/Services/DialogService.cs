@@ -104,6 +104,14 @@ public class DialogService : IDialogService
         return Task.CompletedTask;
     }
 
+    public Task ShowWhatsNewAsync(WhatsNew.WhatsNewRange range, Action? onClose = null)
+    {
+        _logger.LogDebug("Dialog requested: {DialogType} {From}..{To}", nameof(WhatsNewDialog), range.From, range.To);
+        Show(new WhatsNewDialog.DialogRequest(range, onClose), onClose);
+
+        return Task.CompletedTask;
+    }
+
     public Task ShowSoundBoardAsync(Action? onClose = null)
     {
         _logger.LogDebug("Dialog requested: {DialogType}", nameof(SoundBoardDialog));

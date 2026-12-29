@@ -55,6 +55,9 @@ public interface IDialogService
     /// <summary>Tonight's night log.</summary>
     Task ShowNightLogAsync(Action? onClose = null);
 
+    /// <summary>"What's new": the release notes of every version in <paramref name="range"/>, read from GitHub.</summary>
+    Task ShowWhatsNewAsync(KHost.UserInterface.Services.WhatsNew.WhatsNewRange range, Action? onClose = null);
+
     /// <summary>Mixer help (Beta): the music channel's moves for the song on now.</summary>
     Task ShowMixerHelpAsync(Guid mediaId, Guid performanceId, string songTitle, string artist, string singer, Action? onClose = null);
 

@@ -1,0 +1,43 @@
+// Its width is in wwwroot/scss/components/dialogs/_dialog.scss: the dialog's frame is Dialog's markup,
+// which this file's scope doesn't reach.
+.kh-whats-new-dialog {
+    &__from {
+        color: var(--kh-text-muted);
+    }
+
+    &__status {
+        padding: 2em 1em;
+        text-align: center;
+        color: var(--kh-text-secondary);
+
+        > div + div {
+            margin-top: 0.4em;
+        }
+    }
+
+    &__release + &__release {
+        margin-top: 1.4em;
+    }
+
+    &__version {
+        margin: 0 0 0.4em;
+        padding-bottom: 0.25em;
+        border-bottom: 1px solid var(--kh-border);
+        font-family: var(--kh-font-display);
+        font-size: 1.25em;
+        font-weight: 400;
+        color: var(--kh-accent-bright);
+    }
+
+    &__elsewhere a {
+        color: var(--kh-primary-bright);
+    }
+
+    // The footer's buttons sit right; the hint takes the room on the left.
+    &__hint {
+        margin-right: auto;
+        align-self: center;
+        color: var(--kh-text-muted);
+        font-size: 0.85em;
+    }
+}

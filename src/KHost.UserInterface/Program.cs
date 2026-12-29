@@ -120,6 +120,7 @@ internal static class Program
         app.MapPluginThemes();
         app.MapPluginSounds();
         app.MapScreenPreview();
+        app.MapWhatsNew();
 
         app.RegisterLifetimeHooks();
 

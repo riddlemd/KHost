@@ -2,9 +2,22 @@
 
 @* Every notice, the update card included, renders here: the stack's look is this component's scoped
    SCSS, which reaches only markup this component writes itself. *@
-@if (Updates?.AvailableVersion is not null || Flash.Messages.Count > 0)
+@if (Updates?.AvailableVersion is not null || Flash.Messages.Count > 0 || WhatsNewWaiting is not null)
 {
     <div class="kh-flash-stack">
+        @* After an update that started mid-show (WhatsNewOpener opens the dialog only in a quiet room):
+           it stays until opened or dismissed, and hides while the dialog is up. *@
+        @if (WhatsNewWaiting is { } waiting)
+        {
+            <div class="kh-flash kh-flash--success kh-flash--whats-new" role="status" aria-live="polite">
+                <Icon Name="stars" />
+                <span class="kh-flash__text">KHost was updated to @waiting.To.</span>
+                <button class="kh-flash__action kh-button kh-button--primary" @onclick="OpenWhatsNewAsync">See what's new</button>
+                <button class="kh-flash__dismiss kh-button--icon-minimal" title="Dismiss. What's new stays in About." @onclick="DismissWhatsNew">
+                    <Icon Name="x-lg" />
+                </button>
+            </div>
+        }
         @* Only with automatic updates off (an automatic one installs quietly as KHost next starts), and
            it stays: nothing was downloaded, so there is nothing to restart for, only a setting to change. *@
         @if (Updates?.AvailableVersion is { } available)

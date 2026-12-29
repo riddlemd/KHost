@@ -3,6 +3,7 @@ using KHost.Abstractions.Services;
 using KHost.Abstractions.Messaging;
 using KHost.Abstractions.Messaging.Messages;
 using KHost.UserInterface.Services;
+using KHost.UserInterface.Services.WhatsNew;
 using Microsoft.AspNetCore.Components;
 
 namespace KHost.UserInterface.Components;
@@ -27,6 +28,13 @@ public partial class FlashBanner : IDisposable
 
     private AppUpdateService? Updates { get; set; }
 
+    // Optional, like Updates: a test rendering the banner alone needn't register it.
+    private IWhatsNew? WhatsNew { get; set; }
+
+    private IDialogService? Dialogs { get; set; }
+
+    private WhatsNewRange? WhatsNewWaiting => WhatsNew is { IsShowing: false, Pending: { } pending } ? pending : null;
+
     private readonly SubscriptionSet _subscriptions = new();
 
     // Touched only on the renderer's dispatcher: a flash arrives on whichever thread showed it,
@@ -38,7 +46,17 @@ public partial class FlashBanner : IDisposable
         _subscriptions.Add(Broker.Subscribe<FlashChanged>(OnFlashChanged));
         Updates = Services.GetService<AppUpdateService>();
         if (Updates is not null) Updates.Changed += OnUpdateChanged;
+        WhatsNew = Services.GetService<IWhatsNew>();
+        Dialogs = Services.GetService<IDialogService>();
+        if (WhatsNew is not null) WhatsNew.Changed += OnUpdateChanged;
     }
+
+    private Task OpenWhatsNewAsync()
+        => WhatsNewWaiting is { } waiting && Dialogs is not null
+            ? WhatsNewDialogs.ShowAsync(Dialogs, WhatsNew!, waiting)
+            : Task.CompletedTask;
+
+    private void DismissWhatsNew() => WhatsNew?.MarkSeen();
 
     private void OnUpdateChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -72,5 +90,6 @@ public partial class FlashBanner : IDisposable
     {
         _subscriptions.Dispose();
         if (Updates is not null) Updates.Changed -= OnUpdateChanged;
+        if (WhatsNew is not null) WhatsNew.Changed -= OnUpdateChanged;
     }
 }

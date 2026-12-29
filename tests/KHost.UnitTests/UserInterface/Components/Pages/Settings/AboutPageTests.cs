@@ -1,6 +1,7 @@
 using Bunit;
 using KHost.UserInterface.Components.Pages.Settings;
 using KHost.UserInterface.Services;
+using KHost.UserInterface.Services.WhatsNew;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KHost.UnitTests.UserInterface.Components.Pages.Settings;
@@ -14,6 +15,8 @@ public class AboutPageTests : BunitContext
     private readonly IExternalLinkService _externalLinks = Substitute.For<IExternalLinkService>();
     private readonly ILiveLogService _liveLog = Substitute.For<ILiveLogService>();
     private readonly IAppSettingsService _settings = Substitute.For<IAppSettingsService>();
+    private readonly IWhatsNew _whatsNew = Substitute.For<IWhatsNew>();
+    private readonly IDialogService _dialogs = Substitute.For<IDialogService>();
 
     public AboutPageTests()
     {
@@ -36,6 +39,8 @@ public class AboutPageTests : BunitContext
         Services.AddSingleton(_liveLog);
         _settings.Current.Returns(new AppSettings());
         Services.AddSingleton(_settings);
+        Services.AddSingleton(_whatsNew);
+        Services.AddSingleton(_dialogs);
     }
 
     /// <summary>Next to the version, so a host reporting a problem says whether they are on a test build's channel.</summary>
@@ -115,6 +120,20 @@ public class AboutPageTests : BunitContext
             .Single(link => link.TextContent.Contains("Report an Issue")).Click());
 
         _externalLinks.Received(1).Open("https://github.com/riddlemd/KHost/issues");
+    }
+
+    /// <summary>A host who closed it after an update, or never saw it, can read it again.</summary>
+    [Fact]
+    public async Task WhatsNewLink_Clicked_OpensWhatsNewForThisVersion()
+    {
+        var range = new WhatsNewRange(null, "9.9.9");
+        _whatsNew.ForThisVersion().Returns(range);
+        var cut = Render<AboutPage>();
+
+        await cut.InvokeAsync(() => cut.FindAll(LinkSelector)
+            .Single(link => link.TextContent.Contains("What's new")).Click());
+
+        await _dialogs.Received(1).ShowWhatsNewAsync(range, Arg.Any<Action?>());
     }
 
     [Fact]

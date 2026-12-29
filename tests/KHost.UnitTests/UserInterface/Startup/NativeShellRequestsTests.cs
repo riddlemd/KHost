@@ -34,7 +34,9 @@ public sealed class NativeShellRequestsTests
     public void IsHostEndpoint_EveryEndpointTheConsolePageLoads_IsPassedOn()
     {
         // The preview frame is loaded by the host's full address in the window (see EditVenueScreenLayout).
-        string[] loadedByFullAddress = [ScreenPreviewEndpoints.Path];
+        // So is "What's new"'s YouTube page, and it must be: through the window it would come from an
+        // app:// page with no Referer, which YouTube refuses (WhatsNewEndpoints).
+        string[] loadedByFullAddress = [ScreenPreviewEndpoints.Path, WhatsNewEndpoints.YouTubeRoute];
 
         var app = new RoutesOnly();
         var maps = typeof(SoundBoardEndpoints).Assembly.GetTypes()

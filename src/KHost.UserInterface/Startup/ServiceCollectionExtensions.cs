@@ -5,6 +5,7 @@ using KHost.UserInterface.Interactions;
 using KHost.UserInterface.Interactions.Handlers;
 using KHost.UserInterface.Services;
 using KHost.UserInterface.Services.RedirectProviders;
+using KHost.UserInterface.Services.WhatsNew;
 
 namespace KHost.UserInterface.Startup;
 
@@ -33,6 +34,15 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IMediaFolderReader, MediaFolderReader>();
         services.AddSingleton<IDisplaySwitcher, DisplaySwitcher>();
         services.AddSingleton<IDialogService, DialogService>();
+        services.AddSingleton<IReleaseNotesFeed, GithubReleaseNotesFeed>();
+        services.AddSingleton<WhatsNewService>();
+        services.AddSingleton<IWhatsNew>(sp => sp.GetRequiredService<WhatsNewService>());
+        services.AddHttpClient(GithubReleaseNotesFeed.HttpClientName, http =>
+        {
+            http.Timeout = TimeSpan.FromSeconds(20);
+            // GitHub's API refuses a request with no User-Agent.
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("KHost/2.0 (+https://github.com/riddlemd/KHost)");
+        });
         services.AddSingleton<ISoundBoardService, SoundBoardService>();
         // Starts with the host, so it hears the first song even if the board is never opened.
         services.AddSingleton<SoundBoardSong>();

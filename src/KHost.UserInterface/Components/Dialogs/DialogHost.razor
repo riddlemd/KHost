@@ -117,6 +117,11 @@
                     OnClose="@(() => Dismiss(r))" />
                 break;
 
+            case WhatsNewDialog.DialogRequest r:
+                <WhatsNewDialog @key="r.Id" IsOpen="true" Range="@r.Range"
+                    OnClose="@(() => Dismiss(r))" />
+                break;
+
             case SoundBoardDialog.DialogRequest r:
                 <SoundBoardDialog @key="r.Id" IsOpen="true"
                     OnClose="@(() => Dismiss(r))" />
