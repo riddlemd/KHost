@@ -57,6 +57,8 @@ internal static class KHostTestDefaults
         context.Services.AddSingleton(services.Flash);
         context.Services.AddSingleton(services.Dialogs);
         context.Services.AddSingleton<ICloseIntent>(new CloseIntent());
+        // Nothing waiting: MainLayout's WhatsNewOpener stays quiet unless a fixture says otherwise.
+        context.Services.AddSingleton(Substitute.For<KHost.UserInterface.Services.WhatsNew.IWhatsNew>());
         context.Services.AddSingleton(services.Users);
         context.Services.AddSingleton(services.Media);
 

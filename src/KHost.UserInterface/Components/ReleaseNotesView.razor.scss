@@ -1,0 +1,74 @@
+// Release notes inside "What's new": the theme's text, its accent for area headings.
+.kh-release-notes {
+    line-height: 1.5;
+    color: var(--kh-text);
+
+    &__heading {
+        margin: 1.1em 0 0.35em;
+        font-size: 1em;
+        font-weight: 700;
+        color: var(--kh-primary-bright);
+
+        &:first-child {
+            margin-top: 0.2em;
+        }
+    }
+
+    p {
+        margin: 0.4em 0;
+    }
+
+    // The console's base styles drop list markers; notes read as bullets.
+    ul {
+        margin: 0.25em 0 0.6em;
+        padding-left: 1.3em;
+        list-style: disc;
+
+        ul {
+            list-style: circle;
+        }
+    }
+
+    li + li {
+        margin-top: 0.2em;
+    }
+
+    code {
+        padding: 0 0.3em;
+        border-radius: 4px;
+        background: var(--kh-bg-input);
+        font-size: 0.9em;
+    }
+
+    &__link {
+        color: var(--kh-primary-bright);
+    }
+
+    &__video-elsewhere {
+        margin: -0.5em 0 0.9em;
+        color: var(--kh-text-muted);
+        font-size: 0.85em;
+    }
+
+    &__youtube {
+        display: block;
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        margin: 0.6em 0 0.9em;
+        border: 1px solid var(--kh-border);
+        border-radius: var(--kh-radius);
+        background: #000;
+    }
+
+    &__video,
+    &__image {
+        display: block;
+        width: 100%;
+        max-height: 50vh;
+        margin: 0.6em 0 0.9em;
+        border: 1px solid var(--kh-border);
+        border-radius: var(--kh-radius);
+        background: #000;
+        object-fit: contain;
+    }
+}

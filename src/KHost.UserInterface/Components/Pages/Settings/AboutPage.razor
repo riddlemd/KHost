@@ -23,6 +23,9 @@
                 @if (AppInfo.RepositoryUrl.Length > 0)
                 {
                     <div class="kh-about__links">
+                        <button class="kh-about__link kh-about__whats-new" @onclick="ShowWhatsNewAsync">
+                            <Icon Name="stars" /> What's new
+                        </button>
                         <button class="kh-about__link" @onclick="() => OpenLink(AppInfo.RepositoryUrl)">
                             <Icon Name="github" /> GitHub Repository
                         </button>

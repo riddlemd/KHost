@@ -70,3 +70,8 @@
         border-top: 1px solid var(--kh-border);
     }
 }
+
+// "What's new": wider than a form, so a feature video gets room; still inside a small window.
+.kh-dialog.kh-whats-new-dialog {
+    width: min(92vw, max(720px, 55vw));
+}

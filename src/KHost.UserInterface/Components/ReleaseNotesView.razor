@@ -1,0 +1,76 @@
+@using KHost.UserInterface.Services.WhatsNew
+
+@{
+    RenderFragment Inline(NotesInline run)
+    {
+        RenderFragment content = run.Code
+            ? @<code>@run.Text</code>
+            : @<text>@run.Text</text>;
+
+        if (run.Italic) { var inner = content; content = @<em>@inner</em>; }
+        if (run.Bold) { var inner = content; content = @<strong>@inner</strong>; }
+
+        if (run.Url is { } url)
+        {
+            var inner = content;
+            // The OS's browser, never the console window.
+            content = @<a class="kh-release-notes__link" href="@url" title="@url" @onclick="() => Open(url)" @onclick:preventDefault>@inner</a>;
+        }
+
+        return content;
+    }
+
+    RenderFragment Inlines(IReadOnlyList<NotesInline> runs) => @<text>@foreach (var run in runs) { @Inline(run) }</text>;
+
+    RenderFragment List(NotesList list) => @<ul>
+        @foreach (var item in list.Items)
+        {
+            <li>
+                @Inlines(item.Text)
+                @if (item.Children is { } children)
+                {
+                    @List(children)
+                }
+            </li>
+        }
+    </ul>;
+}
+
+@* Drawn block by block, never as markup: nothing in the notes can run in the console. *@
+<div class="kh-release-notes">
+    @foreach (var block in Blocks)
+    {
+        @switch (block)
+        {
+            case NotesHeading heading:
+                <h4 class="kh-release-notes__heading">@Inlines(heading.Text)</h4>
+                break;
+            case NotesParagraph paragraph:
+                <p>@Inlines(paragraph.Text)</p>
+                break;
+            case NotesList list:
+                @List(list)
+                break;
+            case NotesVideo video:
+                @* Muted to start, so a clip never plays into the room's speakers by surprise. *@
+                <video class="kh-release-notes__video" src="@video.Url" controls muted playsinline preload="metadata"></video>
+                @if (PageUrl is { Length: > 0 } releasePage)
+                {
+                    @* The console's Chromium plays WebM (VP9) but not MP4 (H.264): a clip it can't play
+                       still has somewhere to be watched. *@
+                    <div class="kh-release-notes__video-elsewhere">Video not playing?
+                        <a class="kh-release-notes__link" href="@releasePage" @onclick="() => Open(releasePage)" @onclick:preventDefault>Watch it on GitHub</a>.</div>
+                }
+                break;
+            case NotesYouTube youtube:
+                <iframe class="kh-release-notes__youtube" src="@YouTubeSource(youtube.VideoId)" title="YouTube video"
+                        allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
+                <div class="kh-release-notes__video-elsewhere">Video not playing?
+                    <a class="kh-release-notes__link" href="@youtube.WatchUrl" @onclick="() => Open(youtube.WatchUrl)" @onclick:preventDefault>Watch it on YouTube</a>.</div>
+                break;
+            case NotesImage image:
+                <img class="kh-release-notes__image" src="@image.Url" alt="@image.Alt" loading="lazy" />
+                break;
+        }
+    }
+</div>
