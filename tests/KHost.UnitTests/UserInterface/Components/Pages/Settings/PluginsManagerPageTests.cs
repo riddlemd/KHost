@@ -1118,6 +1118,48 @@ public class PluginsManagerPageTests : BunitContext
         Assert.True(cut.Find(ActionButtonSelector).HasAttribute("disabled"));
     }
 
+    private const string PageButtonSelector = ".kh-plugins-manager__actions .kh-plugins-manager__page";
+
+    /// <summary>A plugin's pages open from its row, beside its settings, ahead of its own buttons.</summary>
+    [Fact]
+    public void Row_ALoadedPluginsPages_EachGetAButtonThatOpensIt()
+    {
+        var plugin = Plugin(PluginStatus.Loaded, Setting("maxResults", PluginSettingType.Int, "Max Results"));
+        var offline = new PluginPage("offline", "Offline songs", "/plugins/test/web", "index.html", "cloud-arrow-down");
+        plugin.Pages.Add(offline);
+        plugin.Pages.Add(new PluginPage("stats", "Stats", "/plugins/test/web", "stats.html", null));
+        _buttons.ButtonsFor(plugin.Id).Returns([(Button("session", "Sign in"), PluginButtonState.Default)]);
+        Arrange(plugin, enabled: true);
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(DisclosureSelector).Click();
+
+        Assert.Single(cut.FindAll(SettingInputSelector));
+        var actions = cut.FindAll(".kh-plugins-manager__actions .kh-button").Select(b => b.TextContent.Trim()).ToList();
+        Assert.Equal(["Offline songs", "Stats", "Sign in"], actions);
+
+        cut.FindAll(PageButtonSelector)[0].Click();
+
+        _dialogs.Received(1).ShowPluginPageAsync(plugin.Id, offline, Arg.Any<Action?>());
+    }
+
+    /// <summary>A page is served only while its plugin runs, so a plugin waiting on a restart offers none.</summary>
+    [Theory]
+    [InlineData(PluginStatus.Enabled)]
+    [InlineData(PluginStatus.Disabled)]
+    [InlineData(PluginStatus.Errored)]
+    public void Row_APluginThatIsNotRunning_OffersNoPages(PluginStatus status)
+    {
+        var plugin = Plugin(status);
+        plugin.Pages.Add(new PluginPage("offline", "Offline songs", "/plugins/test/web", "index.html", null));
+        Arrange(plugin, enabled: true);
+
+        var cut = Render<PluginsManagerPage>();
+        cut.Find(DisclosureSelector).Click();
+
+        Assert.Empty(cut.FindAll(PageButtonSelector));
+    }
+
     [Fact]
     public void Row_WithNoButtons_DrawsNoActionsBlock()
     {

@@ -1,0 +1,29 @@
+.kh-plugin-page {
+    display: flex;
+    flex-direction: column;
+}
+
+// The page asks for its height (page-kit.js); the frame keeps to the room the window has and the page
+// scrolls inside it beyond that.
+.kh-plugin-page__frame {
+    display: block;
+    width: 100%;
+    height: min(var(--kh-plugin-page-height, 420px), 70vh);
+    border: 0;
+    background: var(--kh-bg-card);
+}
+
+.kh-plugin-page__tab-link {
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    padding: 0.5em 1em;
+    font-size: 0.75rem;
+    color: var(--kh-text-muted);
+    text-decoration: none;
+
+    &:hover {
+        color: var(--kh-primary-bright);
+    }
+}

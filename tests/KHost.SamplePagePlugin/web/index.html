@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sample counter</title>
+<link rel="stylesheet" href="/plugins/_kit/page-kit.css">
+<link rel="stylesheet" href="app.css">
+<script src="/plugins/_kit/page-kit.js"></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div class="kh-stack">
+    <p class="kh-note">A page shipped by the Sample Page plugin, answered by its own code.</p>
+    <div class="kh-card sample-counter">
+        <span class="kh-label">Count</span>
+        <span class="sample-counter__value" id="count">&hellip;</span>
+    </div>
+    <div class="kh-row">
+        <button type="button" class="kh-button" id="add">Add one</button>
+        <button type="button" class="kh-button kh-button--secondary" id="add-ten">Add ten</button>
+        <button type="button" class="kh-button kh-button--secondary" id="close">Close</button>
+    </div>
+    <p class="kh-note kh-note--warning" id="error" hidden></p>
+</div>
+</body>
+</html>

@@ -5,7 +5,8 @@ namespace KHost.Abstractions.Interactions;
 /// <remarks>
 /// <para>A plugin takes this in its constructor; it never implements it. Send the request types in
 /// <see cref="Requests"/>: <see cref="Requests.TextPromptRequest"/> to have the host type values in,
-/// <see cref="Requests.ShowPluginTableRequest"/> to show a list.</para>
+/// <see cref="Requests.ShowPluginTableRequest"/> to show a list, <see cref="Requests.ShowPluginPageRequest"/>
+/// to open one of the plugin's own pages.</para>
 /// <para>What comes back from a <see cref="Requests.TextPromptRequest"/> is the plugin's to keep, not
 /// the host's: nothing from that round trip is saved to the plugin's settings. A value worth keeping
 /// goes in <see cref="Services.IPluginContext.SetSecretAsync"/>; a password is hashed before it is

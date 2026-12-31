@@ -20,7 +20,10 @@ public class StartupRedirectMiddleware(
         "/favicon",
         "/_content",
         // The setup wizard's own backgrounds step frames it, before setup is complete.
-        "/visualizer-preview.html"
+        "/visualizer-preview.html",
+        // Plugins' icons, themes, sounds and pages (an API call has no file extension): a page asked for its data
+        // must get it, not the setup wizard.
+        "/plugins/"
     ];
 
     private static readonly string[] StaticFileExtensions =

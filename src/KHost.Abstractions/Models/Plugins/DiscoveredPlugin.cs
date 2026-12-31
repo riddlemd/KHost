@@ -30,6 +30,11 @@ public class DiscoveredPlugin
     /// or not the plugin is loaded (a pad names the pack it waits for), played only while it is.</summary>
     public List<PluginSoundFile> Sounds { get; } = [];
 
+    /// <summary>The pages the manifest declares that passed the host's checks; served and offered only while
+    /// the plugin is loaded.</summary>
+    /// <remarks>Added in contracts 1.8.0.</remarks>
+    public List<PluginPage> Pages { get; } = [];
+
     /// <summary>What the plugin registered on load; empty until loaded, unscanned when disabled.</summary>
     public List<string> Capabilities { get; } = [];
 

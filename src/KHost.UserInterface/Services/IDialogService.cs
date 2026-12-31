@@ -46,6 +46,11 @@ public interface IDialogService
 
     /// <summary>Draws a table a plugin described; a plugin cannot ship markup of its own.</summary>
     Task ShowPluginTableAsync(ShowPluginTableRequest table, Action? onClose = null);
+
+    /// <summary>Opens a plugin's own page (manifest <c>pages</c>) in a dialog; the page sizes, titles and closes it.</summary>
+    /// <param name="pluginId">The plugin's id, as its page address names it.</param>
+    /// <param name="page">The page, as <see cref="KHost.Domain.Services.Plugins.IPluginPageService.Find"/> gave it.</param>
+    Task ShowPluginPageAsync(string pluginId, KHost.Abstractions.Models.Plugins.PluginPage page, Action? onClose = null);
     /// <summary>Keyboard shortcuts plus a short quick guide; not the About page.</summary>
     Task ShowHelpAsync(Action? onClose = null);
 

@@ -1,0 +1,19 @@
+@namespace KHost.UserInterface.Components.Dialogs
+
+<Dialog IsOpen="IsOpen" Class="kh-plugin-page-dialog" OnClose="OnClose">
+    <Header>
+        <Icon Name="@(Page.Icon ?? DefaultIcon)" />
+        <span>@_title</span>
+    </Header>
+    <Body>
+        <div class="kh-plugin-page">
+            @* Same origin as the console, so the page kit's posts can be told apart by window and origin. The page
+               sets its own height (page-kit.js), held to the room the dialog has. *@
+            <iframe class="kh-plugin-page__frame" src="@Source" title="@_title" @ref="_frame"
+                    style="--kh-plugin-page-height: @(_height)px"></iframe>
+            <a class="kh-plugin-page__tab-link" href="@TabSource" target="_blank" rel="noopener noreferrer">
+                <Icon Name="box-arrow-up-right" /> Open in a browser tab
+            </a>
+        </div>
+    </Body>
+</Dialog>
