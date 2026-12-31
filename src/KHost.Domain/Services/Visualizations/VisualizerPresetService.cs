@@ -134,7 +134,18 @@ public sealed class VisualizerPresetService : IVisualiserPresetService
         if (NameFrom(fileName) is not { } name)
             return Refused("That file has no usable name.");
 
-        var bytes = await ReadAtMostAsync(content, MaxBytes + 1, cancellationToken);
+        byte[] bytes;
+        try
+        {
+            bytes = await ReadAtMostAsync(content, MaxBytes + 1, cancellationToken);
+        }
+        catch (IOException ex)
+        {
+            // An upload that breaks off (the console reconnecting) is not the file's size or the disk.
+            _logger.LogWarning(ex, "Could not read the visualizer preset upload {FileName}", fileName);
+            return Refused($"Could not read the file: {ex.Message}");
+        }
+
         if (bytes.Length > MaxBytes)
             return Refused($"That file is over {MaxBytes / 1024} KB, far larger than any preset.");
 
@@ -145,27 +156,30 @@ public sealed class VisualizerPresetService : IVisualiserPresetService
         bool replaced;
         try
         {
-            Directory.CreateDirectory(_directory);
-
             var path = PathFor(name);
-            replaced = File.Exists(path);
-
-            // Written aside and moved in, so a screen fetching mid-import never reads half a file.
             var staging = path + ".importing";
+
             try
             {
+                Directory.CreateDirectory(_directory);
+                replaced = File.Exists(path);
+
+                // Written aside and moved in, so a screen fetching mid-import never reads half a file.
                 await File.WriteAllBytesAsync(staging, bytes, cancellationToken);
 
                 // Windows refuses the replace while a screen or a virus scan holds the file a moment.
                 await BriefFileHolds.RetryAsync(() => File.Move(staging, path, overwrite: true));
             }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                DeleteStaging(staging);
+
+                _logger.LogWarning(ex, "Could not save the visualizer preset {Name} to {Path}", name, path);
+                return Refused($"Could not save the preset: {ex.Message}");
+            }
             catch
             {
-                try { File.Delete(staging); }
-                catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-                {
-                    _logger.LogDebug(cleanup, "Could not remove {Path}", staging);
-                }
+                DeleteStaging(staging);
 
                 throw;
             }
@@ -285,6 +299,15 @@ public sealed class VisualizerPresetService : IVisualiserPresetService
     private static bool IsStoredName(string? name) => name is not null && NameFrom(name + ".json") == name;
 
     private string PathFor(string name) => Path.Combine(_directory, name + ".json");
+
+    private void DeleteStaging(string staging)
+    {
+        try { File.Delete(staging); }
+        catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(cleanup, "Could not remove {Path}", staging);
+        }
+    }
 
     private static VisualiserPresetImport Refused(string error) => new() { Error = error };
 
