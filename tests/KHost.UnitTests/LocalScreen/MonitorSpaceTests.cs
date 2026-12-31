@@ -62,13 +62,109 @@ public class MonitorSpaceTests
     }
 
     /// <summary>The maximized rect stored as a window by an older build is larger than the
-    /// laptop's work area once the external is gone.</summary>
+    /// laptop's work area once the external is gone: only the height that does not fit is cut (it used to
+    /// drop to the default size, losing a width that fitted).</summary>
     [Fact]
-    public void Fit_LargerThanItsWorkArea_OpensAtTheDefaultSizeInsideIt()
+    public void Fit_LargerThanItsWorkArea_CutsEachSizeToFitOnItsOwn()
     {
         var fitted = MonitorSpace.Fit(new WindowBounds(0, 34, 1470, 1000), Monitors, Fallback);
 
-        Assert.Equal(new WindowBounds(0, 34, 1280, 720), fitted);
+        Assert.Equal(new WindowBounds(0, 34, 1470, 922), fitted);
+    }
+
+    [Fact]
+    public void Fit_WiderThanItsWorkAreaOnly_KeepsItsHeight()
+    {
+        var fitted = MonitorSpace.Fit(new WindowBounds(0, 100, 1400, 700), [Retina], Fallback);
+
+        Assert.Equal(new WindowBounds(0, 100, 1400, 700), fitted);
+
+        var wider = MonitorSpace.Fit(new WindowBounds(0, 100, 2000, 700), [Retina], Fallback);
+
+        Assert.Equal(new WindowBounds(0, 100, 1470, 700), wider);
+    }
+
+    /// <summary>A sliver of window on a monitor (it used to count as on it) is a monitor mostly gone.</summary>
+    [Theory]
+    [InlineData(1351, false)]  // 119 px across on the laptop
+    [InlineData(1350, true)]   // 120 px: enough of a title bar to grab
+    public void Fit_OnlyASliverOnAMonitor_CountsAsOffEveryMonitor(int left, bool kept)
+    {
+        var fitted = MonitorSpace.Fit(new WindowBounds(left, 100, 1280, 720), [Retina], Fallback);
+
+        var centered = new WindowBounds((1470 - 1280) / 2, 34 + ((922 - 720) / 2), 1280, 720);
+        Assert.Equal(kept ? new WindowBounds(1470 - 1280, 100, 1280, 720) : centered, fitted);
+    }
+
+    /// <summary>The screen's policy: the monitor under its center, even when most of it is on another (the console
+    /// takes the one it overlaps most; see ConsoleWindowFitTests).</summary>
+    [Fact]
+    public void Fit_CenteredOnOneMonitorButMostlyOnAnother_StaysOnTheOneUnderItsCenter()
+    {
+        var desktop = new ScreenMonitor(new(0, 0, 1920, 1080), new(0, 0, 1920, 1032));
+        var right = new ScreenMonitor(new(1920, 0, 2560, 1440), new(1920, 0, 2560, 1400));
+
+        // Center at 1919,1000 is on the desktop; 599x900 of it is on the taller right monitor, 601x532 on the desktop.
+        var fitted = MonitorSpace.Fit(new WindowBounds(1319, 500, 1200, 1000), [desktop, right], Fallback);
+
+        Assert.Equal(new WindowBounds(720, 32, 1200, 1000), fitted);
+    }
+
+    [Fact]
+    public void Open_StoredMaximizedOnItsMonitor_Maximizes()
+    {
+        var stored = new WindowPlacement(100, 100, 1280, 720, Maximized: true);
+
+        var opening = MonitorSpace.Open(stored.Bounds, stored, [Retina], Fallback);
+
+        Assert.True(opening.Maximize);
+        Assert.Equal(stored.Bounds, opening.Placed);
+    }
+
+    /// <summary>The monitor it filled may be gone: it opens as a window at the default, like the console.</summary>
+    [Fact]
+    public void Open_StoredMaximizedOffEveryMonitor_OpensNotMaximized()
+    {
+        var stored = new WindowPlacement(5000, 100, 1280, 720, Maximized: true);
+
+        var opening = MonitorSpace.Open(stored.Bounds, stored, [Retina], Fallback);
+
+        Assert.False(opening.Maximize);
+        Assert.Equal(new WindowBounds((1470 - 1280) / 2, 34 + ((922 - 720) / 2), 1280, 720), opening.Placed);
+    }
+
+    /// <summary>Carried off the primary onto the second monitor, it goes full screen there instead.</summary>
+    [Fact]
+    public void Open_StoredMaximizedOnThePrimaryWithASecondMonitor_GoesFullScreenOnTheSecondInstead()
+    {
+        var stored = new WindowPlacement(80, 80, 1280, 720, Maximized: true);
+
+        var opening = MonitorSpace.Open(stored.Bounds, stored, Monitors, Fallback);
+
+        Assert.True(opening.MovedToSecondary);
+        Assert.False(opening.Maximize);
+        Assert.True(opening.FullScreen);
+    }
+
+    [Fact]
+    public void Open_StoredFullScreenWithOneMonitor_OpensAsAWindow()
+    {
+        var stored = new WindowPlacement(80, 80, 1280, 720, FullScreen: true);
+
+        var opening = MonitorSpace.Open(stored.Bounds, stored, [Retina], Fallback);
+
+        Assert.False(opening.FullScreen);
+        Assert.False(opening.MovedToSecondary);
+    }
+
+    [Fact]
+    public void Open_NothingStoredOnTheSecondMonitor_StaysThereAsAWindow()
+    {
+        var opening = MonitorSpace.Open(new WindowBounds(1600, 100, 1280, 720), null, Monitors, Fallback);
+
+        Assert.Equal(new WindowBounds(1600, 100, 1280, 720), opening.Placed);
+        Assert.False(opening.FullScreen);
+        Assert.False(opening.Maximize);
     }
 
     [Fact]
