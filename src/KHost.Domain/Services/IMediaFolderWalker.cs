@@ -19,4 +19,10 @@ public interface IMediaFolderWalker
 }
 
 /// <param name="UnreadableFolders">How many folders the walk could not list.</param>
-public sealed record MediaFolderWalk(IReadOnlyList<string> Files, int UnreadableFolders);
+/// <param name="Listings">Every file of each folder the walk read, whatever its extension, one list per
+/// folder: the run pairs audio with graphics against these rather than reading the folders again. None
+/// when the walker kept no listings.</param>
+public sealed record MediaFolderWalk(
+    IReadOnlyList<string> Files,
+    int UnreadableFolders,
+    IReadOnlyList<IReadOnlyList<string>>? Listings = null);

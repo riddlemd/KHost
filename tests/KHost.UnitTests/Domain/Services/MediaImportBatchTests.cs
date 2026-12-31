@@ -253,6 +253,38 @@ public class MediaImportBatchTests
         Assert.Equal(1, _service.FailedCount);
     }
 
+    /// <summary>The content check has the same time limit as the import's own steps: a file whose hash
+    /// stalls is not judged, and goes on to the import, which reads it once it answers.</summary>
+    [Fact]
+    public async Task Import_AContentCheckThatNeverAnswers_SendsTheFileOnToTheImportAndTheRestCarryOn()
+    {
+        var all = Paths(3);
+        // Every file the size of a library row, so each one's content is compared.
+        _fingerprints.TryGetSize(Arg.Any<string>()).Returns(1234L);
+        _repository.GetByFileSizesAsync(Arg.Any<IEnumerable<long>>())
+            .Returns((IReadOnlyList<Media>)[new Media { FilePath = "/lib/other.mp4", Title = "Other", FileSize = 1234, SampledHash = "other", ContentHash = "other-full" }]);
+        var hung = new TaskCompletionSource<string?>();
+        _fingerprints.ComputeSampledHashAsync(all[0], Arg.Any<CancellationToken>())
+            .Returns(hung.Task, Task.FromResult<string?>("first"));
+
+        await _service.StartAsync(all);
+
+        var advanced = TimeSpan.Zero;
+        await EventuallyAsync(() =>
+        {
+            if (advanced < TimeSpan.FromMinutes(5))
+            {
+                _time.Advance(TimeSpan.FromSeconds(5));
+                advanced += TimeSpan.FromSeconds(5);
+            }
+
+            return _service.State == ImportState.Idle;
+        });
+
+        Assert.Equal(3, _service.ImportedCount);
+        Assert.Equal(0, _service.FailedCount);
+    }
+
     /// <summary>A stat that throws (a dropped share) is not a verdict on the file: it goes on to the import,
     /// which reports the real failure.</summary>
     [Fact]
