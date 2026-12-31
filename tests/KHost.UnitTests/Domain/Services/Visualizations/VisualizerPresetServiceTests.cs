@@ -69,6 +69,76 @@ public class VisualizerPresetServiceTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_directory, "Huge.json")));
     }
 
+    /// <summary>An upload that breaks off partway is refused as unread, not as oversize, and never escapes.</summary>
+    [Fact]
+    public async Task ImportAsync_AnUploadThatBreaksOff_IsRefusedAsNotRead()
+    {
+        var result = await _service.ImportAsync("Swirl.json", new BreaksOffStream(), TestContext.Current.CancellationToken);
+
+        Assert.Null(result.Preset);
+        Assert.StartsWith("Could not read the file", result.Error);
+        Assert.Empty(Directory.Exists(_directory) ? Directory.GetFiles(_directory) : []);
+    }
+
+    private sealed class BreaksOffStream : MemoryStream
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            => throw new IOException("The upload was interrupted.");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => throw new IOException("The upload was interrupted.");
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new IOException("The upload was interrupted.");
+    }
+
+    [Fact]
+    public async Task ImportAsync_AFolderAtThePresetsPath_IsRefusedAsNotSavedNotAsOversize()
+    {
+        Directory.CreateDirectory(Path.Combine(_directory, "Swirl.json"));
+
+        var result = await ImportAsync("Swirl.json", Preset);
+
+        Assert.Null(result.Preset);
+        Assert.Contains("Could not save the preset", result.Error);
+        Assert.DoesNotContain("256 KB", result.Error);
+        Assert.False(File.Exists(Path.Combine(_directory, "Swirl.json.importing")));
+    }
+
+    [Fact]
+    public async Task ImportAsync_APresetFileHeldOpen_IsRefusedAndLeavesNoStagingFile()
+    {
+        await ImportAsync("Swirl.json", Preset);
+        var target = Path.Combine(_directory, "Swirl.json");
+        using var held = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var result = await ImportAsync("Swirl.json", Preset);
+
+        Assert.Null(result.Preset);
+        Assert.Contains("Could not save the preset", result.Error);
+        Assert.False(File.Exists(target + ".importing"));
+    }
+
+    [Fact]
+    public async Task ImportAsync_AReadOnlyPresetFile_IsRefusedAndLeavesNoStagingFile()
+    {
+        await ImportAsync("Swirl.json", Preset);
+        var target = Path.Combine(_directory, "Swirl.json");
+        File.SetAttributes(target, FileAttributes.ReadOnly);
+
+        try
+        {
+            var result = await ImportAsync("Swirl.json", Preset);
+
+            Assert.Null(result.Preset);
+            Assert.Contains("Could not save the preset", result.Error);
+            Assert.False(File.Exists(target + ".importing"));
+        }
+        finally
+        {
+            File.SetAttributes(target, FileAttributes.Normal);
+        }
+    }
+
     [Fact]
     public async Task ImportAsync_JustInsideTheLimit_IsTaken()
     {
@@ -117,8 +187,9 @@ public class VisualizerPresetServiceTests : IDisposable
         var target = Path.Combine(_directory, "Swirl.json");
         Directory.CreateDirectory(target);
 
-        await Assert.ThrowsAnyAsync<Exception>(() => ImportAsync("Swirl.json", Preset));
+        var result = await ImportAsync("Swirl.json", Preset);
 
+        Assert.Null(result.Preset);
         Assert.Empty(Directory.GetFiles(_directory));
     }
 
