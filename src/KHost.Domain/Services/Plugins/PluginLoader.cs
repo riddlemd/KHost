@@ -93,6 +93,7 @@ public static partial class PluginLoader
         manifest.ImportFormats = Whole(manifest.ImportFormats, "importFormats", notes);
         manifest.Themes = Whole(manifest.Themes, "themes", notes);
         manifest.Sounds = Whole(manifest.Sounds, "sounds", notes);
+        manifest.Pages = Whole(manifest.Pages, "pages", notes);
 
         return manifest;
     }
@@ -156,6 +157,9 @@ public static partial class PluginLoader
                 if (plugin.Sounds.Count > 0)
                     plugin.Capabilities.Add("Sounds");
 
+                if (plugin.Pages.Count > 0)
+                    plugin.Capabilities.Add("Pages");
+
                 plugin.Status = PluginStatus.Loaded;
             }
             catch (Exception ex)
@@ -203,8 +207,8 @@ public static partial class PluginLoader
             return Errored(directory, manifest, $"Entry assembly '{manifest.EntryAssembly}' not found.");
 
         // Nothing to run and nothing to offer is a broken plugin, not an empty one.
-        if (!hasCode && manifest.Themes.Count == 0 && manifest.Sounds.Count == 0)
-            return Errored(directory, manifest, "No entry assembly, and no themes, sounds or other content to load.");
+        if (!hasCode && manifest.Themes.Count == 0 && manifest.Sounds.Count == 0 && manifest.Pages.Count == 0)
+            return Errored(directory, manifest, "No entry assembly, and no themes, sounds, pages or other content to load.");
 
         var plugin = new DiscoveredPlugin
         {
@@ -219,6 +223,7 @@ public static partial class PluginLoader
         ApplyIcon(plugin, directory, manifest);
         ApplyThemes(plugin, directory, manifest);
         ApplySounds(plugin, directory, manifest);
+        ApplyPages(plugin, directory, manifest);
 
         return plugin;
     }
@@ -238,6 +243,112 @@ public static partial class PluginLoader
     {
         foreach (var (id, name, path) in KeepDeclaredFiles(plugin, directory, manifest.Sounds.Select(s => (s.File, s.Name)), SoundFiles))
             plugin.Sounds.Add(new PluginSoundFile(id, name, path));
+    }
+
+    /// <summary>Keeps each declared page whose folder sits inside the plugin's own, holds its entry page, no
+    /// symbolic link and at most <see cref="PluginPage.MaxTotalBytes"/> of served files, under a usable key;
+    /// each one refused is told to the author in Warnings, as are files the host will never serve.</summary>
+    /// <remarks>Read whether or not the plugin is enabled, like sounds; served only while it is loaded.</remarks>
+    private static void ApplyPages(DiscoveredPlugin plugin, string directory, PluginManifest manifest)
+    {
+        var root = Path.GetFullPath(directory) + Path.DirectorySeparatorChar;
+
+        foreach (var declared in manifest.Pages)
+        {
+            var key = declared.Key ?? "";
+
+            if (!ThemeIdPattern().IsMatch(key))
+            {
+                plugin.Warnings.Add($"Page '{key}': a page's key may hold only lowercase letters, digits and dashes.");
+                continue;
+            }
+
+            if (plugin.Pages.Any(p => p.Key == key))
+            {
+                plugin.Warnings.Add($"Page '{key}' is declared twice; the first is kept.");
+                continue;
+            }
+
+            var folderName = (declared.Folder ?? "").Trim();
+            var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(directory, folderName)));
+
+            // The host serves this folder, so it must be a folder of the plugin's own and never the plugin's root.
+            if (folderName.Length == 0 || Path.IsPathRooted(folderName) || !(folder + Path.DirectorySeparatorChar).StartsWith(root, StringComparison.Ordinal)
+                || folder.Length < root.Length)
+            {
+                plugin.Warnings.Add($"Page '{key}': its folder '{folderName}' must be a folder inside the plugin's own.");
+                continue;
+            }
+
+            if (!Directory.Exists(folder))
+            {
+                plugin.Warnings.Add($"Page '{key}': its folder '{folderName}' is missing.");
+                continue;
+            }
+
+            if (PassesThroughLink(root, folder))
+            {
+                plugin.Warnings.Add($"Page '{key}': its folder '{folderName}' is or passes through a symbolic link.");
+                continue;
+            }
+
+            var entry = string.IsNullOrWhiteSpace(declared.Entry) ? PluginPage.DefaultEntry : declared.Entry.Trim().Replace('\\', '/');
+
+            if (!PluginPageFiles.IsServableName(entry) || !string.Equals(Path.GetExtension(entry), ".html", StringComparison.OrdinalIgnoreCase))
+            {
+                plugin.Warnings.Add($"Page '{key}': its entry '{entry}' must be an .html file inside its folder, named with letters, digits, dots, dashes and underscores.");
+                continue;
+            }
+
+            var survey = PluginPageFiles.Survey(folder);
+
+            if (survey is null)
+            {
+                plugin.Warnings.Add($"Page '{key}': its folder nests deeper than {PluginPageFiles.MaxDepth} levels or holds more than {PluginPageFiles.MaxFiles} files.");
+                continue;
+            }
+
+            if (survey.Link is { } link)
+            {
+                plugin.Warnings.Add($"Page '{key}': '{link}' is a symbolic link; a page folder may hold none.");
+                continue;
+            }
+
+            if (survey.ServedBytes > PluginPage.MaxTotalBytes)
+            {
+                plugin.Warnings.Add($"Page '{key}': its files come to more than {PluginPage.MaxTotalBytes / (1024 * 1024)} MB.");
+                continue;
+            }
+
+            var page = new PluginPage(key, string.IsNullOrWhiteSpace(declared.Title) ? DisplayNames.FromId(key) : declared.Title.Trim(),
+                folder, entry, string.IsNullOrWhiteSpace(declared.Icon) ? null : declared.Icon.Trim());
+
+            if (PluginPageFiles.Resolve(page, entry) is null)
+            {
+                plugin.Warnings.Add($"Page '{key}': its entry '{entry}' is missing.");
+                continue;
+            }
+
+            if (survey.NeverServed.Count > 0)
+                plugin.Warnings.Add($"Page '{key}': KHost never serves {string.Join(", ", survey.NeverServed.Take(5))}"
+                    + (survey.NeverServed.Count > 5 ? $" and {survey.NeverServed.Count - 5} more" : "")
+                    + " (only plain names of .html, .css, .js, .svg, .png and .woff2 files are served).");
+
+            plugin.Pages.Add(page);
+        }
+    }
+
+    /// <summary>Whether <paramref name="folder"/>, or any folder between the plugin's root and it, is a link.</summary>
+    private static bool PassesThroughLink(string root, string folder)
+    {
+        for (var step = new DirectoryInfo(folder);
+             step is not null && (Path.TrimEndingDirectorySeparator(step.FullName) + Path.DirectorySeparatorChar).Length > root.Length;
+             step = step.Parent)
+        {
+            if (PluginPageFiles.IsLink(step)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>The one check every file a plugin declares for the host to serve goes through, in order:
@@ -427,6 +538,12 @@ public static partial class PluginLoader
                 services.AddSingleton(sp => new PluginButtonBinding(
                     manifest.Id.ToString(),
                     (IPluginButtonHandler)sp.GetRequiredService(implementationType)));
+
+            // Its pages' calls arrive by plugin id too (PluginPageService), to the same shared instance.
+            if (typeof(IPluginPageHandler).IsAssignableFrom(implementationType))
+                services.AddSingleton(sp => new PluginPageBinding(
+                    manifest.Id.ToString(),
+                    (IPluginPageHandler)sp.GetRequiredService(implementationType)));
 
             registered++;
         }

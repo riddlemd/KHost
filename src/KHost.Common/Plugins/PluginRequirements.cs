@@ -57,6 +57,10 @@ public static class PluginRequirements
     /// introduced them. An older host would find nothing it knows in such a plugin.</summary>
     public static ContractsVersion SoundPacks { get; } = ContractsVersion.Parse("1.4.0");
 
+    /// <summary>What a plugin with no entry assembly that ships pages needs: the contracts that introduced them,
+    /// so an older host refuses it rather than loading a plugin with nothing it knows in it.</summary>
+    public static ContractsVersion PluginPages { get; } = ContractsVersion.Parse("1.8.0");
+
     /// <summary>Where the plugin in <paramref name="folder"/> keeps its <c>.deps.json</c>: beside its
     /// entry assembly, under the same name.</summary>
     public static string DepsJsonPath(string folder, PluginManifest manifest)
@@ -69,7 +73,7 @@ public static class PluginRequirements
     {
         // No code, so no .deps.json: what it needs is the contracts that first allowed what it carries.
         if (string.IsNullOrWhiteSpace(manifest.EntryAssembly))
-            return manifest.Sounds.Count > 0 ? SoundPacks : ContentOnly;
+            return manifest.Pages.Count > 0 ? PluginPages : manifest.Sounds.Count > 0 ? SoundPacks : ContentOnly;
 
         var path = DepsJsonPath(folder, manifest);
         ContractsVersion? fromDeps = null;

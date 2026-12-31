@@ -24,6 +24,10 @@ public sealed class NativeShellRequestsTests
     [InlineData("/css/themes/custom/mine.css")]
     [InlineData(SoundBoardEndpoints.RoutePrefix + "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d")]
     [InlineData("/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/sounds/cheer")]
+    [InlineData("/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/pages/offline/index.html")]
+    [InlineData("/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/pages/offline/api/songs")]
+    [InlineData(PluginPageKitEndpoints.StylesheetRoute)]
+    [InlineData(PluginPageKitEndpoints.ScriptRoute)]
     public void IsHostEndpoint_TheHostsOwnRoutes_IsTrue(string path)
         => Assert.True(NativeShellRequests.IsHostEndpoint(path));
 
@@ -230,6 +234,31 @@ public sealed class NativeShellRequestsTests
         Assert.Equal("127.0.0.1", sent.Host);
         Assert.Equal(5251, sent.Port);
         Assert.StartsWith(SoundBoardEndpoints.RoutePrefix, sent.AbsolutePath);
+    }
+
+    /// <summary>A page's API call from the window: the method, body and the page's token header go to the host
+    /// as sent, and the host's answer comes back as it is.</summary>
+    [Fact]
+    public async Task HandleAsync_APluginPagesApiCall_GoesToTheHostWithItsTokenAndBody()
+    {
+        var handler = new RecordingHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("{\"count\":1}", System.Text.Encoding.UTF8, "application/json"),
+        });
+        using var host = Host(handler);
+
+        var response = await Handle(
+            "app://localhost/plugins/88f42c92-f15a-443c-afa0-0983f05fdbb4/pages/offline/api/count", host, method: "POST",
+            body: "{\"by\":1}"u8.ToArray(),
+            headers: new Dictionary<string, string> { ["X-KHost-Page-Token"] = "abc", ["Content-Type"] = "application/json", ["Sec-Fetch-Site"] = "same-origin" });
+
+        var sent = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Post, sent.Method);
+        Assert.Equal("abc", sent.Headers.GetValues("X-KHost-Page-Token").Single());
+        Assert.Equal("same-origin", sent.Headers.GetValues("Sec-Fetch-Site").Single());
+        Assert.Equal("{\"by\":1}"u8.ToArray(), handler.Bodies.Single());
+        Assert.Equal(200, response!.StatusCode);
+        Assert.StartsWith("application/json", response.ContentType);
     }
 
     [Fact]

@@ -56,6 +56,8 @@
     <ProjectReference Include="..\..\src\KHost.Secrets\KHost.Secrets.csproj" />
     <ProjectReference Include="..\..\src\KHost.Telemetry\KHost.Telemetry.csproj" />
     <ProjectReference Include="..\..\src\KHost.UserInterface\KHost.UserInterface.csproj" />
+    <!-- The plugin the plugin page tests install: its dll comes from here, its manifest and page from its folder. -->
+    <ProjectReference Include="..\KHost.SamplePagePlugin\KHost.SamplePagePlugin.csproj" />
   </ItemGroup>
 
   <!-- Shared test helpers, compiled into both test projects. -->

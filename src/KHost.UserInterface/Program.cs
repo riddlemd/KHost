@@ -119,6 +119,10 @@ internal static class Program
         app.MapPluginIcons();
         app.MapPluginThemes();
         app.MapPluginSounds();
+        app.MapPluginPageFiles();
+        app.MapPluginPageApi();
+        app.MapPluginPageKitStylesheet();
+        app.MapPluginPageKitScript();
         app.MapScreenPreview();
         app.MapWhatsNew();
 

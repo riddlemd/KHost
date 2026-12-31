@@ -1,0 +1,12 @@
+{
+  "$schema": "../../src/KHost.Abstractions/Models/Plugins/manifest.schema.json",
+  "id": "5a3e0000-0000-4000-8000-00000000a9e1",
+  "name": "Sample Page",
+  "version": "1.0.0",
+  "author": "KHost",
+  "description": "A test plugin with one page that counts through its own API.",
+  "entryAssembly": "KHost.SamplePagePlugin.dll",
+  "pages": [
+    { "key": "counter", "title": "Sample counter", "folder": "web", "entry": "index.html", "icon": "123" }
+  ]
+}

@@ -52,6 +52,47 @@ public class PluginManifestSchemaTests
         Assert.Equal(["file", "name"], item["properties"]!.AsObject().Select(p => p.Key).Order());
     }
 
+    [Fact]
+    public void Pages_DescribeAKeyTitleFolderEntryAndIcon()
+    {
+        var item = Schema()["properties"]!["pages"]!["items"]!;
+
+        Assert.Equal(["folder", "key"], item["required"]!.AsArray().Select(r => r!.GetValue<string>()).Order());
+        Assert.Equal(["entry", "folder", "icon", "key", "title"], item["properties"]!.AsObject().Select(p => p.Key).Order());
+    }
+
+    /// <summary>An author's editor flags the keys, folders and entries discovery refuses (PluginPageDiscoveryTests).</summary>
+    [Theory]
+    [InlineData("key", "offline-songs", true)]
+    [InlineData("key", "Offline", false)]
+    [InlineData("key", "off_line", false)]
+    [InlineData("folder", "web", true)]
+    [InlineData("folder", "assets/web", true)]
+    [InlineData("folder", ".", false)]
+    [InlineData("folder", "./", false)]
+    [InlineData("folder", "", false)]
+    [InlineData("folder", "..", false)]
+    [InlineData("folder", "../other", false)]
+    [InlineData("folder", "web/../..", false)]
+    [InlineData("folder", "/etc", false)]
+    [InlineData("folder", "C:/web", false)]
+    [InlineData("folder", "web\\sub", false)]
+    [InlineData("entry", "index.html", true)]
+    [InlineData("entry", "app/start.html", true)]
+    [InlineData("entry", "../index.html", false)]
+    [InlineData("entry", ".index.html", false)]
+    [InlineData("entry", "start.js", false)]
+    public void Pages_Patterns_RefuseWhatDiscoveryRefuses(string field, string value, bool accepted)
+    {
+        var pattern = Schema()["properties"]!["pages"]!["items"]!["properties"]![field]!["pattern"]!.GetValue<string>();
+
+        Assert.Equal(accepted, Regex.IsMatch(value, pattern));
+    }
+
+    [Fact]
+    public void Pages_Description_NamesTheContractsThatBroughtThem()
+        => Assert.Contains("1.8.0", Schema()["properties"]!["pages"]!["description"]!.GetValue<string>());
+
     /// <summary>The schema can't read the loader's list, so this keeps the two the same: an author's
     /// editor must accept exactly the clips the loader keeps.</summary>
     [Fact]

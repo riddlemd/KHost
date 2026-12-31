@@ -95,6 +95,13 @@
     <EmbeddedResource Include="..\..\licenses\Apache-2.0.txt" LogicalName="legal/Apache-2.0.txt" />
   </ItemGroup>
 
+  <!-- The page kit plugins' pages load from /plugins/_kit/ (PluginPageKit): embedded, since the window's host
+       serves no files of the console's own. -->
+  <ItemGroup>
+    <EmbeddedResource Include="PageKit\page-kit.css" LogicalName="plugin-page-kit/page-kit.css" />
+    <EmbeddedResource Include="PageKit\page-kit.js" LogicalName="plugin-page-kit/page-kit.js" />
+  </ItemGroup>
+
   <!-- SCSS is compiled by AspNetCore.SassCompiler; npm only stages vendor scripts. The copies are
        gitignored, so on a clean checkout they did not exist when items were evaluated: staged ahead of
        the build and added as Content, they reach the first build's static asset manifest too. -->

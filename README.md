@@ -95,6 +95,8 @@ A plugin runs in-process and can add:
   be queued or played from it (`IMediaPlaybackGate`);
 - **QR codes** it offers the screens, which the venue chooses whether to draw;
 - **buttons** on its row on the Plugins page, and tables and prompts reached from them;
+- **pages**: its own HTML (manifest `pages`), opened in a dialog from its row or in a browser tab, styled by
+  the host's page kit and answering its own API calls (`IPluginPageHandler`, contracts 1.8.0);
 - **themes**: console stylesheets listed in its `manifest.json`, shown read-only beside the built-in
   ones. A plugin that ships only themes needs no code at all (contracts 1.2.0).
 

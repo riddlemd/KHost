@@ -1,5 +1,6 @@
 using KHost.Abstractions.Models.Plugins;
 using KHost.Abstractions.Services;
+using KHost.UserInterface.Components.Dialogs;
 using KHost.UserInterface.Models;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
@@ -15,6 +16,7 @@ public partial class InstalledPluginRow
 {
     [Inject] private IPluginButtonService PluginButtons { get; set; } = default!;
     [Inject] private IExternalLinkService ExternalLinks { get; set; } = default!;
+    [Inject] private IDialogService Dialogs { get; set; } = default!;
 
     [Parameter, EditorRequired] public DiscoveredPlugin Plugin { get; set; } = default!;
     [Parameter] public PluginSettingsDraft? Draft { get; set; }
@@ -78,6 +80,11 @@ public partial class InstalledPluginRow
         PluginsManagerPage.RowState.Incompatible => "kh-badge--info",
         _ => "kh-badge--ext",
     };
+
+    /// <summary>Opens one of the plugin's pages in a dialog.</summary>
+    private Task OpenPageAsync(PluginPage page) => Dialogs.ShowPluginPageAsync(Plugin.Id, page);
+
+    private static string PageIcon(PluginPage page) => page.Icon ?? PluginPageDialog.DefaultIcon;
 
     /// <summary>An unknown style falls back to primary, not a class that resolves to nothing.</summary>
     private static string ButtonStyleClass(string? style) => style switch

@@ -119,6 +119,34 @@
           }
         }
       }
+    },
+    "pages": {
+      "type": "array",
+      "description": "Pages this plugin ships: folders of HTML, CSS and JavaScript KHost serves at /plugins/{id}/pages/{key}/ and opens in a dialog from the plugin's row on the Plugins page (also reachable in a browser tab at the same address). A page calls its plugin through khost.api() from /plugins/_kit/page-kit.js, answered by IPluginPageHandler, and styles itself with /plugins/_kit/page-kit.css. Needs KHost contracts 1.8.0 or later.",
+      "items": {
+        "type": "object",
+        "required": ["key", "folder"],
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+            "description": "Names the page in its address and in ShowPluginPageRequest: lowercase letters, digits and dashes, unique within this manifest."
+          },
+          "title": { "type": "string", "description": "The dialog's title and the Plugins-page button's label; omitted falls back to the key." },
+          "folder": {
+            "type": "string",
+            "pattern": "^(?!/)(?![A-Za-z]:)(?!\\.?/?$)(?!(.*/)?\\.\\.(/|$))[^\\\\]+$",
+            "description": "A folder inside the plugin's own, relative to this manifest (never the plugin's root). Only .html, .css, .js, .svg, .png and .woff2 files with plain names are served, 5 MB in all; no symbolic links."
+          },
+          "entry": {
+            "type": "string",
+            "pattern": "^([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.(html)$",
+            "description": "The .html file the page opens on, relative to the folder; omitted is index.html."
+          },
+          "icon": { "type": "string", "description": "Bootstrap Icons name drawn before the button's label, without the bi- prefix." }
+        }
+      }
     }
   }
 }

@@ -144,6 +144,14 @@ public class DialogService : IDialogService
         return Task.CompletedTask;
     }
 
+    public Task ShowPluginPageAsync(string pluginId, KHost.Abstractions.Models.Plugins.PluginPage page, Action? onClose = null)
+    {
+        _logger.LogDebug("Dialog requested: {DialogType} plugin={PluginId} page={PageKey}", nameof(PluginPageDialog), pluginId, page.Key);
+        Show(new PluginPageDialog.DialogRequest(pluginId, page, onClose), onClose);
+
+        return Task.CompletedTask;
+    }
+
     public Task ShowErrorAsync(
         KHostException error,
         string title = "Something went wrong",

@@ -33,7 +33,7 @@ public class PluginExtensionInterfaceTests
         Assert.Equal(
             [
                 "IBreakMusicProvider", "IDisplayProvider", "IMediaPlaybackGate", "IMediaProbe", "IMediaProvider",
-                "IMediaRefetcher", "IMediaRenderer", "IPlayableMediaSource", "IPluginButtonHandler",
+                "IMediaRefetcher", "IMediaRenderer", "IPlayableMediaSource", "IPluginButtonHandler", "IPluginPageHandler",
                 "IQueueRotationMode", "ITimedLyricsProvider",
             ],
             PluginLoader.ExtensionInterfaces.Select(type => type.Name).Order());
