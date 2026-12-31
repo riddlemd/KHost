@@ -75,6 +75,53 @@ public class MediaFolderWalkerTests : IDisposable
         Assert.Equal(0, walk.UnreadableFolders);
     }
 
+    /// <summary>A hidden file or folder is part of the library like any other, as it always was.</summary>
+    [Fact]
+    public async Task WalkAsync_FindsHiddenFilesAndWalksIntoHiddenFolders()
+    {
+        Touch(".hidden.mp3", ".tucked/away.cdg");
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(Path.Combine(_root, ".hidden.mp3"), FileAttributes.Hidden | FileAttributes.System);
+            File.SetAttributes(Path.Combine(_root, ".tucked"), FileAttributes.Directory | FileAttributes.Hidden);
+        }
+
+        var walk = await _walker.WalkAsync([_root], _extensions, _ => { }, CancellationToken.None);
+
+        Assert.Equal(2, walk.Files.Count);
+    }
+
+    /// <summary>One read of each folder gives both its files and its subfolders.</summary>
+    [Fact]
+    public async Task WalkAsync_ReadsEachFolderOnce()
+    {
+        Touch("a/one.mp3", "a/b/two.mp3", "top.cdg");
+        var reads = new List<string>();
+        var walker = new MediaFolderWalker(folder =>
+        {
+            reads.Add(folder);
+            return FolderEntries.Read(folder);
+        });
+
+        await walker.WalkAsync([_root], _extensions, _ => { }, CancellationToken.None);
+
+        Assert.Equal(3, reads.Count);
+        Assert.Equal(reads.Distinct().Count(), reads.Count);
+    }
+
+    /// <summary>The run pairs audio with graphics against what the walk read, so the walk hands back
+    /// every file of each folder, not just the ones it imports.</summary>
+    [Fact]
+    public async Task WalkAsync_HandsBackEveryFileOfEachFolderItRead()
+    {
+        Touch("a/one.mp3", "a/notes.txt", "top.cdg");
+
+        var walk = await _walker.WalkAsync([_root], _extensions, _ => { }, CancellationToken.None);
+
+        var listed = walk.Listings!.SelectMany(files => files).Select(Path.GetFileName).Order().ToList();
+        Assert.Equal(["notes.txt", "one.mp3", "top.cdg"], listed);
+    }
+
     private void Touch(params string[] relative)
     {
         foreach (var path in relative)

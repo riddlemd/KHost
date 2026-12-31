@@ -75,6 +75,10 @@ public class MediaImportService : BaseService, IMediaImportService
     public IDictionary<string, MediaType> TypeOverrides { get; } =
         new ConcurrentDictionary<string, MediaType>(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>How a run reads a folder the walk did not hand over; a test counts or fakes the reads here.
+    /// </summary>
+    internal Func<string, FolderEntries> ReadFolder { get; init; } = FolderEntries.Read;
+
     public MediaImportService(
         ILogger<MediaImportService> logger,
         IMediaFileParsingService parser,
@@ -157,10 +161,11 @@ public class MediaImportService : BaseService, IMediaImportService
     /// graphics file is the one that becomes the row. Imported on its own the .mp3 is a second row
     /// for the same song that plays the backing track against a blank screen. A zipped pair carries
     /// its audio inside, so it is never an audio file here and always passes. Each folder is listed
-    /// once, not once per file.</remarks>
+    /// once, not once per file: through the run's shared listings when a run is asking, so a folder the
+    /// walk read is not read again.</remarks>
     internal static IEnumerable<string> WithoutPairedAudio(IEnumerable<string> filePaths)
     {
-        var listings = new FolderListings();
+        var listings = FolderListings.Current ?? new FolderListings();
 
         return filePaths.Where(path =>
             !MediaFormats.IsAudioFile(path)
@@ -234,17 +239,11 @@ public class MediaImportService : BaseService, IMediaImportService
     {
         try
         {
-            // Asked rather than assumed: nothing in a picture-track file settles karaoke vs. ad clip, so
-            // the host's own answer for this file beats anything worked out from its name.
-            var type = TypeOverrides.TryGetValue(candidate.Path, out var chosen)
-                ? chosen
-                : FolderListings.TypeForFile(candidate.Path, VideoIsKaraoke);
+            // Each check may list the file's folder, and a listing on a dropped share can hang for
+            // minutes: off this thread, so Cancel is not held up, and under the file's time limit.
+            var check = await WithinFileTimeoutAsync(() => CheckFile(candidate.Path), ct);
 
-            // Half a song is not a row. A .cdg carries the words and no sound, so without the audio
-            // beside it there is nothing to play — and imported anyway it reached the room as
-            // silence, which is the one symptom that never points at its own cause.
-            if (MediaFormats.IsGraphicsOnlyKaraoke(candidate.Path)
-                && FolderListings.FindKaraokeAudio(candidate.Path) is null)
+            if (check.NoAudioBeside)
             {
                 FailedCount++;
                 _analytics.RecordImportFilesProcessed(1, "failed");
@@ -254,9 +253,7 @@ public class MediaImportService : BaseService, IMediaImportService
                 return;
             }
 
-            // A zip is a song only when it holds one flat pair; anything else is skipped the same way.
-            if (MediaFormats.IsKaraokeArchive(candidate.Path)
-                && ZipRefusal(candidate.Path) is { } refusal)
+            if (check.ZipRefusal is { } refusal)
             {
                 FailedCount++;
                 _analytics.RecordImportFilesProcessed(1, "failed");
@@ -264,11 +261,12 @@ public class MediaImportService : BaseService, IMediaImportService
                 return;
             }
 
-            var media = await _parser.LoadAndParseAsync(candidate.Path, type).WaitAsync(FileTimeout, _time, ct);
+            // Off this thread too: a parser or hasher may open the file before its first await.
+            var media = await WithinFileTimeoutAsync(() => _parser.LoadAndParseAsync(candidate.Path, check.Type), ct);
 
             media.FileSize = candidate.Size;
             media.SampledHash = candidate.SampledHash
-                ?? await _fingerprints.ComputeSampledHashAsync(candidate.Path, ct).WaitAsync(FileTimeout, _time, ct);
+                ?? await WithinFileTimeoutAsync(() => _fingerprints.ComputeSampledHashAsync(candidate.Path, ct), ct);
             media.ContentHash = candidate.ContentHash;
 
             // The repository, not IMediaService: its create announces MediaLibraryChanged per row, and
@@ -291,6 +289,37 @@ public class MediaImportService : BaseService, IMediaImportService
         }
     }
 
+    /// <summary>The checks a file must pass before it is read: what it is, and whether it is a whole song.
+    /// </summary>
+    private FileCheck CheckFile(string path)
+    {
+        // Asked rather than assumed: nothing in a picture-track file settles karaoke vs. ad clip, so
+        // the host's own answer for this file beats anything worked out from its name.
+        var type = TypeOverrides.TryGetValue(path, out var chosen)
+            ? chosen
+            : FolderListings.TypeForFile(path, VideoIsKaraoke);
+
+        // Half a song is not a row. A .cdg carries the words and no sound, so without the audio
+        // beside it there is nothing to play — and imported anyway it reached the room as
+        // silence, which is the one symptom that never points at its own cause.
+        if (MediaFormats.IsGraphicsOnlyKaraoke(path) && FolderListings.FindKaraokeAudio(path) is null)
+            return new FileCheck(type, NoAudioBeside: true, ZipRefusal: null);
+
+        // A zip is a song only when it holds one flat pair; anything else is skipped the same way.
+        return new FileCheck(type, NoAudioBeside: false, MediaFormats.IsKaraokeArchive(path) ? ZipRefusal(path) : null);
+    }
+
+    /// <summary>One step of one file, off the run's thread and given up on (as a <see cref="TimeoutException"/>,
+    /// which counts the file failed) when it runs past <see cref="FileTimeout"/>.</summary>
+    /// <remarks>A step given up on may still be running: it hands back a verdict and changes nothing of the
+    /// run's own, so finishing late does no harm.</remarks>
+    private Task<T> WithinFileTimeoutAsync<T>(Func<T> step, CancellationToken ct)
+        => Task.Run(step, ct).WaitAsync(FileTimeout, _time, ct);
+
+    /// <inheritdoc cref="WithinFileTimeoutAsync{T}(Func{T}, CancellationToken)"/>
+    private Task<T> WithinFileTimeoutAsync<T>(Func<Task<T>> step, CancellationToken ct)
+        => Task.Run(step, ct).WaitAsync(FileTimeout, _time, ct);
+
     private async Task RunImportAsync(IReadOnlyList<string> folders, List<string> chosen, CancellationTokenSource cts)
     {
         var ct = cts.Token;
@@ -298,7 +327,7 @@ public class MediaImportService : BaseService, IMediaImportService
         using var activity = _analytics.StartActivity(AnalyticActivities.ImportBatch);
 
         // Every file of a folder is paired against one listing of it, the probe's ask included.
-        using var listings = FolderListings.Share();
+        using var listings = FolderListings.Share(ReadFolder);
 
         try
         {
@@ -350,6 +379,10 @@ public class MediaImportService : BaseService, IMediaImportService
                 AnnounceThrottled();
             }, ct);
 
+            // The walk's own reads are the run's listings: no folder is read twice.
+            if (walk.Listings is { } listings)
+                FolderListings.Current?.Keep(listings);
+
             // A folder and a file picked inside it name the same path; the comparer is the one
             // the library matches paths with.
             paths = [.. chosen.Concat(walk.Files).Distinct(PathComparer)];
@@ -366,8 +399,9 @@ public class MediaImportService : BaseService, IMediaImportService
             }
         }
 
-        // Each folder is listed once to pair audio with graphics: a slow share is waited on off this
-        // thread, so Cancel is not held up by it.
+        // Each folder is listed once to pair audio with graphics, through the run's listings (a folder
+        // the walk read is not read again): a slow share is waited on off this thread, so Cancel is not
+        // held up by it.
         return await Task.Run(() => WithoutPairedAudio(paths).ToList()).WaitAsync(ct);
     }
 
@@ -478,7 +512,21 @@ public class MediaImportService : BaseService, IMediaImportService
             var bucket = BucketFor(known.Buckets, size);
             var incoming = new Fingerprint(path, Row: null);
 
-            if (await MatchesKnownContentAsync(incoming, bucket, updatedRows, ct).WaitAsync(ct))
+            bool matched;
+            try
+            {
+                matched = await MatchesKnownContentWithinFileTimeoutAsync(incoming, bucket, updatedRows, ct);
+            }
+            catch (TimeoutException)
+            {
+                // Not judged, so not a verdict on the file: it goes on to the import, which gives up on it
+                // in its own time if it is still stuck.
+                Logger.LogWarning("Could not compare {FilePath} with the library in time; importing it unchecked", path);
+                accepted.Add(new ImportCandidate(path, size, null, null));
+                continue;
+            }
+
+            if (matched)
                 continue;
 
             bucket.Add(incoming);
@@ -487,13 +535,17 @@ public class MediaImportService : BaseService, IMediaImportService
 
         // The hashes worked out for library rows are kept to save the work next time; failing to keep
         // them changes no verdict already made.
+        List<Media> toKeep;
+        lock (updatedRows)
+            toKeep = [.. updatedRows];
+
         try
         {
-            await _repository.UpdateFingerprintsAsync(updatedRows);
+            await _repository.UpdateFingerprintsAsync(toKeep);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Logger.LogWarning(ex, "Could not keep the hashes of {Count} library files; they are worked out again next time", updatedRows.Count);
+            Logger.LogWarning(ex, "Could not keep the hashes of {Count} library files; they are worked out again next time", toKeep.Count);
         }
 
         return accepted;
@@ -521,7 +573,13 @@ public class MediaImportService : BaseService, IMediaImportService
         return sizes;
     }
 
-    private async Task<bool> MatchesKnownContentAsync(
+    /// <summary>The content check of one file, off the run's thread and under the file's time limit, like
+    /// the import's own steps: a hash of a file on a dropped share can stall for minutes.</summary>
+    /// <remarks>Given up on, the check is told to stop, and compares against its own copy of the bucket, so
+    /// finishing late changes nothing the run is still using (a library row's hash it worked out is still
+    /// that row's, and is kept under a lock).</remarks>
+    /// <exception cref="TimeoutException">The check ran past <see cref="FileTimeout"/>.</exception>
+    private async Task<bool> MatchesKnownContentWithinFileTimeoutAsync(
         Fingerprint incoming, List<Fingerprint> bucket, HashSet<Media> updatedRows, CancellationToken ct)
     {
         // Nothing to compare against, so leave the hash to the import itself. Same total work either way,
@@ -529,6 +587,24 @@ public class MediaImportService : BaseService, IMediaImportService
         if (bucket.Count == 0)
             return false;
 
+        using var abandon = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        Fingerprint[] compared = [.. bucket];
+
+        try
+        {
+            return await Task.Run(() => MatchesKnownContentAsync(incoming, compared, updatedRows, abandon.Token), abandon.Token)
+                .WaitAsync(FileTimeout, _time, ct);
+        }
+        catch (TimeoutException)
+        {
+            await abandon.CancelAsync();
+            throw;
+        }
+    }
+
+    private async Task<bool> MatchesKnownContentAsync(
+        Fingerprint incoming, IReadOnlyList<Fingerprint> bucket, HashSet<Media> updatedRows, CancellationToken ct)
+    {
         incoming.Sampled = await _fingerprints.ComputeSampledHashAsync(incoming.FilePath, ct);
         if (incoming.Sampled is null)
             return false;
@@ -580,12 +656,16 @@ public class MediaImportService : BaseService, IMediaImportService
         if (hash is null)
             return false;
 
+        // A check given up on while hashing writes nothing.
+        ct.ThrowIfCancellationRequested();
+
         setOnFingerprint(known, hash);
 
         if (known.Row is not null)
         {
             setOnRow(known.Row, hash);
-            updatedRows.Add(known.Row);
+            lock (updatedRows)
+                updatedRows.Add(known.Row);
         }
 
         return true;
@@ -658,6 +738,9 @@ public class MediaImportService : BaseService, IMediaImportService
     }
 
     private sealed record ImportCandidate(string Path, long? Size, string? SampledHash, string? ContentHash);
+
+    /// <summary>What a file's checks found: its type, and why it is not a song, if it is not.</summary>
+    private sealed record FileCheck(MediaType Type, bool NoAudioBeside, KHostException? ZipRefusal);
 
     /// <summary>A files hashes, filled in on demand. Row is null for a file being imported.</summary>
     private sealed record Fingerprint(string FilePath, Media? Row)
