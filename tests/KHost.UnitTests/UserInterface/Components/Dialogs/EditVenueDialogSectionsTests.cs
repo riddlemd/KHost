@@ -73,6 +73,13 @@ public class EditVenueDialogSectionsTests : BunitContext
     public void EachArea_HoldsItsSectionsInOrder(string area, string[] sections)
         => Assert.Equal(sections, Area(Render(), area).QuerySelectorAll(".kh-venue-settings__section-title").Select(TitleText));
 
+    /// <summary>The jumps listed under an area are the sections it draws: a section removed from the
+    /// dialog must leave the list too, or its jump goes nowhere (the old "Closing" did).</summary>
+    [Theory]
+    [MemberData(nameof(AreaSections))]
+    public void EachArea_ListsTheJumpsToTheSectionsItDraws(string area, string[] sections)
+        => Assert.Equal(sections, EditVenueDialog.Areas.Single(a => a.Title == area).Sections);
+
     /// <summary>Every area holds something, and nothing sits outside one.</summary>
     [Fact]
     public void EverySection_IsInAnArea()
