@@ -2,18 +2,6 @@ using Riftway;
 
 namespace KHost.LocalScreen;
 
-/// <summary>A window's place and size, in the window system's own units.</summary>
-internal readonly record struct WindowBounds(int Left, int Top, int Width, int Height)
-{
-    public int Right => Left + Width;
-
-    public int Bottom => Top + Height;
-}
-
-/// <summary>One monitor, in the same space a window is placed in.</summary>
-/// <param name="WorkArea">The menu bar, dock and taskbar excluded.</param>
-internal readonly record struct ScreenMonitor(WindowBounds Area, WindowBounds WorkArea);
-
 /// <summary>What the window controls drive, so its rules run without a native window.</summary>
 internal interface IScreenWindow
 {
@@ -31,57 +19,45 @@ internal interface IScreenWindow
     void Close();
 }
 
-/// <summary>The rules that place a window on the monitors, all in Riftway's DIPs from the primary's top-left.</summary>
-internal static class MonitorSpace
+/// <summary>The screen's own opening policy, on top of the rules both windows share (src/Shared/WindowPlacement.cs).</summary>
+/// <remarks>Where it differs from the console's on purpose: it picks the monitor under its center before the one it
+/// overlaps most (it stays on the television), opens at 1280x720 centered on the primary off every monitor, moves off
+/// the primary onto a second monitor, goes full screen only with one, and is fitted once its window exists (the console
+/// is fitted before its window is made).</remarks>
+internal static partial class MonitorSpace
 {
-    /// <summary>The monitor under the window's center, else the one it overlaps most, else the first.</summary>
-    /// <remarks>A venue drives the console on one display and the screen on a television; taking
-    /// the first monitor would drag the screen off the television and onto the console mid-show.
-    /// </remarks>
-    internal static ScreenMonitor MonitorUnder(WindowBounds window, IReadOnlyList<ScreenMonitor> monitors)
-    {
-        var centerX = window.Left + (window.Width / 2);
-        var centerY = window.Top + (window.Height / 2);
-
-        foreach (var monitor in monitors)
-        {
-            var a = monitor.Area;
-            if (centerX >= a.Left && centerX < a.Right && centerY >= a.Top && centerY < a.Bottom)
-                return monitor;
-        }
-
-        return monitors.MaxBy(m => Overlap(window, m.WorkArea));
-    }
-
     /// <summary>Where a remembered window should open on the monitors there are now.</summary>
     /// <remarks>A remembered rect can be perfectly sensible and still land nowhere: a venue runs the
     /// screen on a projector, unplugs it, and the next launch restores onto coordinates that no
-    /// longer exist. Off every monitor it opens at <paramref name="fallback"/>'s size, centered on
-    /// the primary; larger than its monitor's work area it opens at that size where it was; and
-    /// either way it is pulled wholly inside the work area so no corner is out of reach.</remarks>
+    /// longer exist. With too little of it on every monitor to grab, it opens at <paramref name="fallback"/>'s size,
+    /// centered on the primary. Otherwise it stays on the monitor under its center (else the one it overlaps most),
+    /// each size cut to that work area on its own, pulled wholly inside so no corner is out of reach.</remarks>
     internal static WindowBounds Fit(WindowBounds remembered, IReadOnlyList<ScreenMonitor> monitors, WindowBounds fallback)
     {
         if (monitors.Count == 0) return remembered;
 
-        var onSomeMonitor = monitors.Any(m => Overlap(remembered, m.WorkArea) > 0);
-        var work = onSomeMonitor ? MonitorUnder(remembered, monitors).WorkArea : Primary(monitors).WorkArea;
+        if (FitOnto(remembered, monitors, MonitorUnder) is { } fitted) return fitted;
 
-        var bounds = remembered;
+        var work = Primary(monitors).WorkArea;
+        return ClampInto(CenteredOn(fallback.Width, fallback.Height, work), work);
+    }
 
-        if (!onSomeMonitor)
-        {
-            bounds = fallback with
-            {
-                Left = work.Left + ((work.Width - fallback.Width) / 2),
-                Top = work.Top + ((work.Height - fallback.Height) / 2),
-            };
-        }
-        else if (remembered.Width > work.Width || remembered.Height > work.Height)
-        {
-            bounds = fallback with { Left = remembered.Left, Top = remembered.Top };
-        }
+    /// <summary>How the screen opens, from where its window was made and what was stored.</summary>
+    /// <param name="current">The window as made: at the stored rect, else at <paramref name="fallback"/>.</param>
+    /// <remarks>Maximized is dropped when the stored rect was on no monitor now (the monitor it filled may be gone) and
+    /// when the window was carried onto a second monitor (it goes full screen there).</remarks>
+    internal static ScreenOpening Open(WindowBounds current, WindowPlacement? stored, IReadOnlyList<ScreenMonitor> monitors, WindowBounds fallback)
+    {
+        var onAMonitor = monitors.Count == 0 || monitors.Any(m => IsReachableOn(current, m.WorkArea));
+        var fitted = Fit(current, monitors, fallback);
+        var placed = OntoSecondary(fitted, monitors);
+        var moved = placed != fitted;
 
-        return ClampInto(bounds, work);
+        return new ScreenOpening(
+            fitted,
+            placed,
+            Maximize: stored?.Maximized == true && onAMonitor && !moved,
+            FullScreen: LaunchesFullScreen(stored?.FullScreen == true, moved, monitors.Count));
     }
 
     /// <summary>Whether a launching window goes full screen.</summary>
@@ -102,38 +78,16 @@ internal static class MonitorSpace
         if (MonitorUnder(window, monitors) != primary) return window;
 
         var work = monitors.First(m => m != primary).WorkArea;
-        return ClampInto(
-            window with
-            {
-                Left = work.Left + ((work.Width - window.Width) / 2),
-                Top = work.Top + ((work.Height - window.Height) / 2),
-            },
-            work);
+        return ClampInto(CenteredOn(window.Width, window.Height, work), work);
     }
+}
 
-    /// <summary>No larger than the area, and moved the least distance to sit wholly inside it.</summary>
-    internal static WindowBounds ClampInto(WindowBounds bounds, WindowBounds area)
-    {
-        var width = Math.Min(bounds.Width, area.Width);
-        var height = Math.Min(bounds.Height, area.Height);
-
-        return new WindowBounds(
-            Math.Clamp(bounds.Left, area.Left, area.Right - width),
-            Math.Clamp(bounds.Top, area.Top, area.Bottom - height),
-            width,
-            height);
-    }
-
-    // The primary sits at the origin on every OS once in window space.
-    private static ScreenMonitor Primary(IReadOnlyList<ScreenMonitor> monitors)
-        => monitors.FirstOrDefault(m => m.Area.Left == 0 && m.Area.Top == 0, monitors[0]);
-
-    private static long Overlap(WindowBounds a, WindowBounds b)
-    {
-        long w = Math.Min(a.Right, b.Right) - Math.Max(a.Left, b.Left);
-        long h = Math.Min(a.Bottom, b.Bottom) - Math.Max(a.Top, b.Top);
-        return w > 0 && h > 0 ? w * h : 0;
-    }
+/// <summary>Where the screen window opens.</summary>
+/// <param name="Fitted">The stored rect on the monitors there are now.</param>
+/// <param name="Placed">Where the window goes: <paramref name="Fitted"/>, or on a second monitor.</param>
+internal readonly record struct ScreenOpening(WindowBounds Fitted, WindowBounds Placed, bool Maximize, bool FullScreen)
+{
+    public bool MovedToSecondary => Placed != Fitted;
 }
 
 /// <remarks>Riftway reports windows and displays alike in DIPs from the primary's top-left, so its
@@ -143,6 +97,8 @@ internal sealed class RiftwayScreenWindow(BrowserWindow window) : IScreenWindow
     public WindowBounds Bounds => ToBounds(window.GetBounds());
 
     public WindowBounds WorkArea => MonitorSpace.MonitorUnder(Bounds, Monitors).WorkArea;
+
+    public bool IsMinimized => window.IsMinimized;
 
     public IReadOnlyList<ScreenMonitor> Monitors
         => [.. Screen.GetAllDisplays().Select(d => new ScreenMonitor(ToBounds(d.Bounds), ToBounds(d.WorkArea)))];
