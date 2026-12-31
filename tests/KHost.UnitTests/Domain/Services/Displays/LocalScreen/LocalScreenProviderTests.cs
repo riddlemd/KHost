@@ -332,11 +332,11 @@ public class LocalScreenProviderTests
     }
 
     [Fact]
-    public void Given_AScreenAnEarlierKHostStarted_When_ScreensAreClosed_Then_ItsKeyIsRevoked()
+    public async Task Given_AScreenAnEarlierKHostStarted_When_ScreensAreClosed_Then_ItsKeyIsRevoked()
     {
         // Given
         var keys = new RecordingKeyStore();
-        keys.Provision("Screen 1");
+        await keys.ProvisionAsync("Screen 1");
         var screens = Substitute.For<IScreenServer>();
         screens.GetConnectedScreensAsync().Returns(_ => Connected("Screen 1"));
         screens.SendCommandAsync(Arg.Any<string>(), Arg.Any<IScreenCommand>()).Returns(false);
@@ -642,7 +642,11 @@ public class LocalScreenProviderTests
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _held = new();
 
         public bool Holds(string screenId) => _held.ContainsKey(screenId);
-        public string Provision(string screenId) { _held[screenId] = 0; return $"/keys/{screenId}.key"; }
+        public Task<string> ProvisionAsync(string screenId, CancellationToken cancellationToken = default)
+        {
+            _held[screenId] = 0;
+            return Task.FromResult($"/keys/{screenId}.key");
+        }
         public byte[]? GetKey(string screenId) => null;
         public void Revoke(string screenId) => _held.TryRemove(screenId, out _);
     }
@@ -694,7 +698,8 @@ public class LocalScreenProviderTests
     // These tests exercise process lifecycle, not keys; a store that does nothing keeps them focused.
     private sealed class NoOpKeyStore : KHost.IPC.SignalR.Contracts.IScreenKeyStore
     {
-        public string Provision(string screenId) => $"/keys/{screenId}.key";
+        public Task<string> ProvisionAsync(string screenId, CancellationToken cancellationToken = default)
+            => Task.FromResult($"/keys/{screenId}.key");
         public byte[]? GetKey(string screenId) => null;
         public void Revoke(string screenId) { }
     }

@@ -57,13 +57,13 @@ public class JsonFileCacheService : ICacheService
         }
     }
 
-    /// <remarks>Written beside the file, flushed to disk, then renamed over it, so a crash or power
-    /// cut mid-save leaves the last whole copy (the queue is saved on every move) rather than a
-    /// truncated one that reads back as nothing.</remarks>
+    /// <remarks>Saved whole (<see cref="WholeFiles"/>), so a crash or power cut mid-save leaves the last
+    /// whole copy (the queue is saved on every move) rather than a truncated one that reads back as
+    /// nothing, and a brief hold on Windows (a virus scan of the write just made, the indexer, a backup)
+    /// is waited out.</remarks>
     public async Task SaveAsync<T>(string key, T state)
     {
         var filePath = GetCacheLocation(key);
-        var temporary = filePath + ".tmp";
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
         await _lock.WaitAsync();
@@ -71,27 +71,12 @@ public class JsonFileCacheService : ICacheService
         try
         {
             var json = JsonSerializer.SerializeToUtf8Bytes(state, JsonSerializerOptions.Web);
-            var directory = Path.GetDirectoryName(filePath);
 
-            if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
-                Directory.CreateDirectory(directory);
-
-            await using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
-            {
-                await stream.WriteAsync(json);
-                stream.Flush(flushToDisk: true);
-            }
-
-            // Windows refuses the replace while anything holds the file a moment (a virus scan of the
-            // write just made, the indexer, a backup); the hold clears on its own.
-            await BriefFileHolds.RetryAsync(() => File.Move(temporary, filePath, overwrite: true));
+            await WholeFiles.SaveAsync(filePath, json);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save cache to {FilePath}", filePath);
-
-            try { File.Delete(temporary); }
-            catch (Exception cleanup) { _logger.LogDebug(cleanup, "Could not remove {FilePath}", temporary); }
         }
         finally
         {

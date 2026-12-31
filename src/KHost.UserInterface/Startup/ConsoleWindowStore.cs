@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using KHost.Domain.Services;
 
 namespace KHost.UserInterface.Startup;
 
@@ -101,13 +102,9 @@ internal sealed class ConsoleWindowStore : IDisposable
 
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-
-            // Written whole beside it, then moved over it: quitting or a power cut mid-write leaves the old
-            // placement rather than half a file.
-            var temporary = _path + ".tmp";
-            File.WriteAllText(temporary, JsonSerializer.Serialize(placement));
-            File.Move(temporary, _path, overwrite: true);
+            // Saved whole: quitting or a power cut mid-write leaves the old placement rather than half a file. On
+            // the timer's thread, or closing's, so the save may sleep out a brief hold on Windows.
+            WholeFiles.SaveText(_path, JsonSerializer.Serialize(placement));
         }
         catch (Exception ex)
         {

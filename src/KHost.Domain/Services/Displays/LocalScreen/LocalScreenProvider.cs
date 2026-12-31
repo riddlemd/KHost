@@ -56,7 +56,7 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
 
     public bool IsAvailable => File.Exists(ResolvedExePath);
 
-    public Task LaunchAsync(string screenId, CancellationToken cancellationToken = default)
+    public async Task LaunchAsync(string screenId, CancellationToken cancellationToken = default)
     {
         var exePath = ResolvedExePath;
 
@@ -75,7 +75,7 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
 
         // A fresh key per launch, handed over by file path rather than value: the value on the
         // command line would show up in the process list to every local user.
-        var keyFile = _keyStore.Provision(screenId);
+        var keyFile = await _keyStore.ProvisionAsync(screenId, cancellationToken);
 
         var psi = new ProcessStartInfo(exePath)
         {
@@ -93,8 +93,6 @@ public sealed class LocalScreenProvider : IScreenProvider, IDisposable
 
         process.Exited += (_, _) => OnExited(screenId, process);
         process.EnableRaisingEvents = true;
-
-        return Task.CompletedTask;
     }
 
     /// <summary>Closes the screens this provider started: asked by name to close their windows, then

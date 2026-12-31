@@ -240,7 +240,7 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
             {
                 var kept = new Kept(MixerHelpRules.Version, LengthOf(media.FilePath), tone.Lufs, tone.Low, tone.Mid, tone.High,
                     _time.GetUtcNow().UtcDateTime);
-                Write(media.Id, kept);
+                await WriteAsync(media.Id, kept);
                 _status[media.Id] = MixerHelpStatus.Ready;
 
                 _logger.LogInformation(
@@ -290,10 +290,10 @@ public sealed class MixerHelpService : IMixerHelp, IStartsWithTheHost, IDisposab
     }
 
     /// <summary>Held for this run even when the file could not be written; measured again next time.</summary>
-    private void Write(Guid mediaId, Kept kept)
+    private async Task WriteAsync(Guid mediaId, Kept kept)
     {
         _kept[mediaId] = kept;
-        _files.Write(mediaId, kept);
+        await _files.WriteAsync(mediaId, kept);
     }
 
     private static long LengthOf(string path)

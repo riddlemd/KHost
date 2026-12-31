@@ -43,7 +43,7 @@ public sealed class WhatsNewServiceTests : IDisposable
     [Fact]
     public async Task AfterAnUpdate_TheRangeWaits_UntilSeen()
     {
-        _store.WriteLastSeen("2.7.0");
+        await _store.WriteLastSeenAsync("2.7.0");
         _venues.HasAnyAsync().Returns(true);
         var service = Service();
         var changes = 0;
@@ -54,9 +54,11 @@ public sealed class WhatsNewServiceTests : IDisposable
         Assert.Equal("2.7.0", _store.ReadLastSeen());
 
         service.MarkSeen();
+        await service.Writing;
 
         Assert.Null(service.Pending);
         Assert.Equal("2.8.0", _store.ReadLastSeen());
+        Assert.Equal([WhatsNewStore.FileName], Directory.GetFiles(_directory).Select(Path.GetFileName));
         Assert.Equal(1, changes);
 
         // The next start has nothing waiting.
@@ -93,7 +95,7 @@ public sealed class WhatsNewServiceTests : IDisposable
         var service = Service();
         Assert.Equal(new WhatsNewRange(null, "2.8.0"), service.ForThisVersion());
 
-        _store.WriteLastSeen("2.6.0");
+        await _store.WriteLastSeenAsync("2.6.0");
         _venues.HasAnyAsync().Returns(true);
         await service.InitializeAsync();
 

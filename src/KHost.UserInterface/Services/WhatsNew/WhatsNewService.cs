@@ -34,6 +34,9 @@ public sealed class WhatsNewService(
         }
     }
 
+    /// <summary>The latest write of a version seen, for a test to wait on.</summary>
+    internal Task Writing { get; private set; } = Task.CompletedTask;
+
     /// <summary>Reads the record and decides. Call once at startup, after the database is up.</summary>
     public async Task InitializeAsync()
     {
@@ -43,7 +46,7 @@ public sealed class WhatsNewService(
 
         if (decision.Record is { } record)
         {
-            _store.WriteLastSeen(record);
+            await _store.WriteLastSeenAsync(record);
             logger.LogInformation("What's new starts from {Version}", record);
         }
 
@@ -64,16 +67,8 @@ public sealed class WhatsNewService(
             Pending = null;
         }
 
-        try
-        {
-            _store.WriteLastSeen(seen.To);
-            logger.LogInformation("What's new in {Version} seen", seen.To);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Only costs showing it again next start.
-            logger.LogWarning(ex, "Could not write down that what's new in {Version} was seen", seen.To);
-        }
+        // Not waited for: called from the console, whose thread must not wait out a brief hold on Windows.
+        Writing = WriteSeenAsync(seen.To);
 
         Changed?.Invoke();
     }
@@ -85,4 +80,18 @@ public sealed class WhatsNewService(
 
     public string ReleasePageUrl(string version)
         => feed.ReleasePageUrl(ReleaseVersion.TryParse(version, out var v) ? v.ToString() : version);
+
+    private async Task WriteSeenAsync(string version)
+    {
+        try
+        {
+            await _store.WriteLastSeenAsync(version);
+            logger.LogInformation("What's new in {Version} seen", version);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Only costs showing it again next start.
+            logger.LogWarning(ex, "Could not write down that what's new in {Version} was seen", version);
+        }
+    }
 }

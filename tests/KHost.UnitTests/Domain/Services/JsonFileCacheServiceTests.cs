@@ -203,6 +203,19 @@ public class JsonFileCacheServiceTests : IDisposable
         Assert.Equal(["strings.json"], Directory.GetFiles(_cacheDir).Select(Path.GetFileName));
     }
 
+    /// <summary>A save that fails is logged and leaves nothing beside the file it could not replace.</summary>
+    [Fact]
+    public async Task SaveAsync_RefusedByTheDisk_LeavesNoTemporaryFile()
+    {
+        // Judged as off Windows, so the refusal is not waited out as a hold.
+        BriefFileHolds.AsOnWindows.Value = false;
+        Directory.CreateDirectory(JsonFileCacheService.PathFor(_cacheDir, "strings"));
+
+        await _service.SaveAsync("strings", new List<string> { "a" });
+
+        Assert.Empty(Directory.GetFiles(_cacheDir));
+    }
+
     [Fact]
     public async Task SaveAsync_LeavesOnlyTheCacheFile()
     {
