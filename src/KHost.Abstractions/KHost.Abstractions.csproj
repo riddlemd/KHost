@@ -17,6 +17,10 @@
     <IsPackable>true</IsPackable>
     <Version>$(ContractsVersion)</Version>
     <PackageTags>khost;karaoke;plugin</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The symbols travel inside the DLL, so SourceLink has a PDB to write into and a plugin author can step
+         into the contracts; there is no .snupkg to publish separately. -->
+    <DebugType>embedded</DebugType>
   </PropertyGroup>
 
   <!-- Build-time only: ReferenceOutputAssembly="false" keeps the analyzer out of this assembly,
@@ -55,7 +59,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Models/Plugins/manifest.schema.json" Pack="true" PackagePath="content" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
     <!-- build/, not buildTransitive/: it must reach a plugin and not the plugin's test project. -->
     <None Include="build/KHost.Abstractions.targets" Pack="true" PackagePath="build/" />
   </ItemGroup>
