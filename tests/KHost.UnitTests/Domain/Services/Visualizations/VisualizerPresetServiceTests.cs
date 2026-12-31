@@ -107,6 +107,8 @@ public class VisualizerPresetServiceTests : IDisposable
     [Fact]
     public async Task ImportAsync_APresetFileHeldOpen_IsRefusedAndLeavesNoStagingFile()
     {
+        if (!OperatingSystem.IsWindows()) return; // Elsewhere a held file can be replaced at once.
+
         await ImportAsync("Swirl.json", Preset);
         var target = Path.Combine(_directory, "Swirl.json");
         using var held = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.None);
@@ -121,6 +123,8 @@ public class VisualizerPresetServiceTests : IDisposable
     [Fact]
     public async Task ImportAsync_AReadOnlyPresetFile_IsRefusedAndLeavesNoStagingFile()
     {
+        if (!OperatingSystem.IsWindows()) return; // Elsewhere a read-only file can be replaced by a rename.
+
         await ImportAsync("Swirl.json", Preset);
         var target = Path.Combine(_directory, "Swirl.json");
         File.SetAttributes(target, FileAttributes.ReadOnly);
