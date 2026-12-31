@@ -20,6 +20,38 @@ public sealed class NativeShellTests
         Assert.True(update.Cancel);
     }
 
+    /// <summary>A console closed maximized is created hidden and shown once maximized, so it never
+    /// appears at its windowed size first (issue 31); every other opening is shown as it is created.</summary>
+    [Fact]
+    public void WindowOptions_OpeningMaximized_CreatesTheWindowHidden()
+    {
+        var options = NativeShell.WindowOptions(new ConsoleWindowOpening(new WindowRect(10, 20, 1280, 800), Maximize: true), null, lockDown: true);
+
+        Assert.False(options.Show);
+        Assert.Equal((10, 20, 1280, 800), (options.X, options.Y, options.Width, options.Height));
+    }
+
+    [Fact]
+    public void WindowOptions_OpeningWindowed_ShowsTheWindowAtItsRememberedPlace()
+    {
+        var options = NativeShell.WindowOptions(new ConsoleWindowOpening(new WindowRect(10, 20, 1280, 800), Maximize: false), null, lockDown: true);
+
+        Assert.True(options.Show);
+        Assert.Equal((10, 20, 1280, 800), (options.X, options.Y, options.Width, options.Height));
+        Assert.False(options.Center);
+    }
+
+    [Fact]
+    public void WindowOptions_NoKnownMonitor_ShowsTheWindowCenteredAtTheDefaultSize()
+    {
+        var options = NativeShell.WindowOptions(null, null, lockDown: false);
+
+        Assert.True(options.Show);
+        Assert.True(options.Center);
+        Assert.Equal((ConsoleWindowFit.DefaultWidth, ConsoleWindowFit.DefaultHeight), (options.Width, options.Height));
+        Assert.True(options.WebPreferences?.DevTools);
+    }
+
     [Theory]
     [InlineData("https://lrclib.net/song/1")]
     [InlineData("http://example.com/")]

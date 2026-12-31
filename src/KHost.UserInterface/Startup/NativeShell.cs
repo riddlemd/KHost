@@ -56,20 +56,8 @@ internal static class NativeShell
 
             var opening = OpeningPlacement(placements.Read(), app.Logger);
 
-            window = new BrowserWindow(new BrowserWindowOptions
-            {
-                Title = "KHost",
-                X = opening?.Bounds.Left,
-                Y = opening?.Bounds.Top,
-                Width = opening?.Bounds.Width ?? ConsoleWindowFit.DefaultWidth,
-                Height = opening?.Bounds.Height ?? ConsoleWindowFit.DefaultHeight,
-                // Without a known monitor there is no work area to center on; the OS picks.
-                Center = opening is null,
-                Icon = AppIcon.ResolveWindowIcon(AppContext.BaseDirectory, AppIcon.CurrentPlatform),
-                BackgroundColor = "#140a24",
-                // Release closes the inspector and its shortcuts; the page's own lockdown is shell.js.
-                WebPreferences = new WebPreferences { DevTools = !lockDown },
-            });
+            window = new BrowserWindow(WindowOptions(
+                opening, AppIcon.ResolveWindowIcon(AppContext.BaseDirectory, AppIcon.CurrentPlatform), lockDown));
 
             window.PageTitleUpdated += KeepAppTitle;
             // The ✕, Cmd+Q and the Exit menu all land here: held until the host answers "Close KHost?".
@@ -78,7 +66,13 @@ internal static class NativeShell
             window.WebContents.Unresponsive += (_, _) => pageHung = true;
             window.WebContents.Responsive += (_, _) => pageHung = false;
             RememberPlacement(window, placements);
-            if (opening?.Maximize == true) window.Maximize();
+            if (opening?.Maximize == true)
+            {
+                // Created hidden (WindowOptions), so the host never sees it windowed first. Windows and
+                // Linux show a hidden window when maximizing it; macOS leaves it hidden, so show it then.
+                window.Maximize();
+                if (!window.IsVisible) window.Show();
+            }
 
             // A link to the outside opens the browser, never a second app window.
             var links = app.Services.GetRequiredService<IExternalLinkService>();
@@ -145,6 +139,25 @@ internal static class NativeShell
     }
 
     /// <summary>Where the window opens on the monitors there are now; null when they cannot be read.</summary>
+    /// <summary>The console window's options. A window that will open maximized is created hidden:
+    /// Riftway shows a window as it is created, and maximizing one already on screen drew it at its
+    /// windowed size first, then jumped (issue 31).</summary>
+    internal static BrowserWindowOptions WindowOptions(ConsoleWindowOpening? opening, string? icon, bool lockDown) => new()
+    {
+        Title = "KHost",
+        X = opening?.Bounds.Left,
+        Y = opening?.Bounds.Top,
+        Width = opening?.Bounds.Width ?? ConsoleWindowFit.DefaultWidth,
+        Height = opening?.Bounds.Height ?? ConsoleWindowFit.DefaultHeight,
+        // Without a known monitor there is no work area to center on; the OS picks.
+        Center = opening is null,
+        Show = opening?.Maximize != true,
+        Icon = icon,
+        BackgroundColor = "#140a24",
+        // Release closes the inspector and its shortcuts; the page's own lockdown is shell.js.
+        WebPreferences = new WebPreferences { DevTools = !lockDown },
+    };
+
     private static ConsoleWindowOpening? OpeningPlacement(ConsoleWindowPlacement? stored, Microsoft.Extensions.Logging.ILogger logger)
     {
         try
