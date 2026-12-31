@@ -374,16 +374,10 @@ internal sealed class AppSettingsService : IAppSettingsService
 
     private async Task WriteOverlayAsync(string json)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_overlayPath)!);
-
-        // Written whole beside it, then moved over it: a crash or a power cut mid-write leaves the old file or
-        // the new one, never half of one, which configuration would refuse to load at the next start.
-        var temporary = _overlayPath + ".tmp";
-        await File.WriteAllTextAsync(temporary, json);
-
-        // Windows refuses the replace while anything holds the file a moment (a virus scan of the
-        // write just made, the indexer); the hold clears on its own.
-        await BriefFileHolds.RetryAsync(() => File.Move(temporary, _overlayPath, overwrite: true));
+        // Saved whole: a crash or a power cut mid-write leaves the old file or the new one, never half of one,
+        // which configuration would refuse to load at the next start; a brief hold on Windows (a virus scan of
+        // the write just made, the indexer) is waited out.
+        await WholeFiles.SaveTextAsync(_overlayPath, json);
 
         // Not left to reloadOnChange: its watcher never fires on some filesystems (WSL's /mnt/c,
         // network shares), and Current would read the old file until a restart.

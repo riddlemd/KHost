@@ -17,9 +17,9 @@ public class FileScreenKeyStoreTests : IDisposable
     }
 
     [Fact]
-    public void Provision_ThenGetKey_RoundTripsTheSameKey()
+    public async Task Provision_ThenGetKey_RoundTripsTheSameKey()
     {
-        var path = _store.Provision("Screen 1");
+        var path = await _store.ProvisionAsync("Screen 1");
 
         Assert.True(File.Exists(path));
         var key = _store.GetKey("Screen 1");
@@ -28,51 +28,61 @@ public class FileScreenKeyStoreTests : IDisposable
         Assert.Equal(32, key!.Length);
     }
 
+    /// <summary>Saved whole: the temporary file it was written in is gone once the key is in place.</summary>
+    [Fact]
+    public async Task Provision_LeavesOnlyTheKeyFile()
+    {
+        var path = await _store.ProvisionAsync("Screen 1");
+        await _store.ProvisionAsync("Screen 1");
+
+        Assert.Equal([path], Directory.GetFiles(_root));
+    }
+
     [Fact]
     public void GetKey_ForAScreenWithNoKey_IsNull()
         => Assert.Null(_store.GetKey("never-provisioned"));
 
     [Fact]
-    public void Provision_ReplacesAnExistingKey_SoARelaunchReKeys()
+    public async Task Provision_ReplacesAnExistingKey_SoARelaunchReKeys()
     {
-        _store.Provision("Screen 1");
+        await _store.ProvisionAsync("Screen 1");
         var first = _store.GetKey("Screen 1")!;
 
-        _store.Provision("Screen 1");
+        await _store.ProvisionAsync("Screen 1");
         var second = _store.GetKey("Screen 1")!;
 
         Assert.NotEqual(Convert.ToBase64String(first), Convert.ToBase64String(second));
     }
 
     [Fact]
-    public void Provision_OverAnOlderReadableKeyFile_LeavesOnlyAnOwnerOnlyKey()
+    public async Task Provision_OverAnOlderReadableKeyFile_LeavesOnlyAnOwnerOnlyKey()
     {
-        if (OperatingSystem.IsWindows()) return;
+        if (OperatingSystem.IsWindows()) return; // No Unix file modes there.
 
-        var path = _store.Provision("Screen 1");
+        var path = await _store.ProvisionAsync("Screen 1");
         File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
 
-        _store.Provision("Screen 1");
+        await _store.ProvisionAsync("Screen 1");
 
         Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
         Assert.Single(Directory.GetFiles(_root));
     }
 
     [Fact]
-    public void Revoke_RemovesTheKey()
+    public async Task Revoke_RemovesTheKey()
     {
-        _store.Provision("Screen 1");
+        await _store.ProvisionAsync("Screen 1");
         _store.Revoke("Screen 1");
 
         Assert.Null(_store.GetKey("Screen 1"));
     }
 
     [Fact]
-    public void ScreenIdWithPathTraversal_StaysInsideTheKeystore()
+    public async Task ScreenIdWithPathTraversal_StaysInsideTheKeystore()
     {
         // A crafted screen id must not write or read outside the keystore: the path is hashed to
         // a safe filename inside the root, so it cannot escape whatever separators it carried.
-        var path = Path.GetFullPath(_store.Provision("../../evil"));
+        var path = Path.GetFullPath(await _store.ProvisionAsync("../../evil"));
         var rootPrefix = Path.GetFullPath(_root) + Path.DirectorySeparatorChar;
 
         Assert.StartsWith(rootPrefix, path);

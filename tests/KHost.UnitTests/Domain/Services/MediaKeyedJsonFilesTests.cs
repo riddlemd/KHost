@@ -19,14 +19,26 @@ public sealed class MediaKeyedJsonFilesTests : IDisposable
     }
 
     [Fact]
-    public void Write_ThenRead_IsTheSame()
+    public async Task Write_ThenRead_IsTheSame()
     {
         var song = Guid.NewGuid();
 
-        Assert.True(_files.Write(song, new Note("War Pigs", 3)));
+        Assert.True(await _files.WriteAsync(song, new Note("War Pigs", 3)));
 
         Assert.Equal(new Note("War Pigs", 3), _files.Read(song));
-        Assert.True(File.Exists(Path.Combine(_directory, $"{song:N}.json")));
+        Assert.Equal([Path.Combine(_directory, $"{song:N}.json")], Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public async Task Write_Again_ReplacesTheFile_AndLeavesNothingElse()
+    {
+        var song = Guid.NewGuid();
+        await _files.WriteAsync(song, new Note("War Pigs", 3));
+
+        Assert.True(await _files.WriteAsync(song, new Note("Paranoid", 4)));
+
+        Assert.Equal(new Note("Paranoid", 4), _files.Read(song));
+        Assert.Equal([Path.Combine(_directory, $"{song:N}.json")], Directory.GetFiles(_directory));
     }
 
     [Fact]
@@ -44,21 +56,47 @@ public sealed class MediaKeyedJsonFilesTests : IDisposable
     }
 
     [Fact]
-    public void Write_RefusedByTheDisk_IsFalse_AndLeavesNoTemporaryFile()
+    public async Task Write_RefusedByTheDisk_IsFalse_AndLeavesNoTemporaryFile()
     {
+        // Judged as off Windows, so the refusal is not waited out as a hold.
+        BriefFileHolds.AsOnWindows.Value = false;
+
         var song = Guid.NewGuid();
         var path = Path.Combine(_directory, $"{song:N}.json");
         Directory.CreateDirectory(path);
 
-        Assert.False(_files.Write(song, new Note("War Pigs", 3)));
-        Assert.False(File.Exists(path + ".tmp"));
+        Assert.False(await _files.WriteAsync(song, new Note("War Pigs", 3)));
+        Assert.Empty(Directory.GetFiles(_directory));
+    }
+
+    /// <summary>On Windows a virus scan or the indexer holds the file a moment after a write; the write
+    /// waits that out. A folder in the file's place, taken away shortly, stands in for the hold.</summary>
+    [Fact]
+    public async Task Write_OverAFileHeldForAMoment_LandsOnceItIsLetGo()
+    {
+        BriefFileHolds.AsOnWindows.Value = true;
+
+        var song = Guid.NewGuid();
+        var path = Path.Combine(_directory, $"{song:N}.json");
+        Directory.CreateDirectory(path);
+        var letGo = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            Directory.Delete(path);
+        });
+
+        Assert.True(await _files.WriteAsync(song, new Note("War Pigs", 3)));
+        await letGo;
+
+        Assert.Equal(new Note("War Pigs", 3), _files.Read(song));
+        Assert.Equal([path], Directory.GetFiles(_directory));
     }
 
     [Fact]
-    public void Songs_AreTheFilesNamedForAMediaId()
+    public async Task Songs_AreTheFilesNamedForAMediaId()
     {
         var song = Guid.NewGuid();
-        _files.Write(song, new Note("War Pigs", 3));
+        await _files.WriteAsync(song, new Note("War Pigs", 3));
         File.WriteAllText(Path.Combine(_directory, "notes.json"), "{}");
 
         Assert.Equal([song], _files.Songs());

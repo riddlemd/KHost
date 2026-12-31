@@ -27,28 +27,17 @@ public sealed class FileScreenKeyStore : IScreenKeyStore
         _logger = logger;
     }
 
-    public string Provision(string screenId)
+    public async Task<string> ProvisionAsync(string screenId, CancellationToken cancellationToken = default)
     {
-        Directory.CreateDirectory(_root);
-
         var path = PathFor(screenId);
+        var key = Encoding.ASCII.GetBytes(Convert.ToBase64String(RandomNumberGenerator.GetBytes(KeyBytes)));
 
         // Owner-only where the platform honors it: a key another local user can read is a key.
-        // Created that way rather than tightened after the write (a chmod afterwards leaves a moment
-        // where the umask decides who can read it), beside the target and moved over it, so a
-        // relaunch replacing an older key file gets the new mode too.
-        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
-        try
-        {
-            using (var file = OwnerOnlyFiles.Create(temporary))
-                file.Write(Encoding.ASCII.GetBytes(Convert.ToBase64String(RandomNumberGenerator.GetBytes(KeyBytes))));
-
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
+        // The temporary file is created that way rather than tightened after the write (a chmod
+        // afterwards leaves a moment where the umask decides who can read it), and saved whole over
+        // the target, which takes its mode, so a relaunch replacing an older key file gets it too.
+        await WholeFiles.SaveAsync(path, (file, token) => file.WriteAsync(key, token).AsTask(), OwnerOnlyFiles.Create,
+            cancellationToken: cancellationToken);
 
         return path;
     }

@@ -45,13 +45,17 @@ public sealed class HlsMediaStreamServiceCompletePlaylistTests : IDisposable
         File.WriteAllText(Playlist, "#EXTM3U\nseg_00000.ts\n");
         File.WriteAllText(Pending, "#EXTM3U\nseg_00000.ts\n#EXT-X-ENDLIST\n");
 
-        var holder = new FileStream(Playlist, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = Task.Delay(300).ContinueWith(_ => holder.Dispose(), TaskScheduler.Default);
+        using var holder = new FileStream(Playlist, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        var moved = await HlsPlaylistFile.CompletePlaylistAsync(_directory, attempts: 20, retryMilliseconds: 50);
-        await release;
+        var moved = await HlsPlaylistFile.CompletePlaylistAsync(_directory, _ =>
+        {
+            // The holder lets go while the retry waits, as a scanner does.
+            holder.Dispose();
+            return Task.CompletedTask;
+        });
 
         Assert.True(moved);
         Assert.Contains("#EXT-X-ENDLIST", File.ReadAllText(Playlist));
+        Assert.Equal([Playlist], Directory.GetFiles(_directory));
     }
 }

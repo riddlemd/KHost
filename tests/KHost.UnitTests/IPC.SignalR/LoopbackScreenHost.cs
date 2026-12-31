@@ -120,10 +120,10 @@ internal sealed class LoopbackScreenHost : IAsyncDisposable
 
     private sealed class KeyStore(Dictionary<string, byte[]> keys) : IScreenKeyStore
     {
-        public string Provision(string screenId)
+        public Task<string> ProvisionAsync(string screenId, CancellationToken cancellationToken = default)
         {
             keys[screenId] = RandomNumberGenerator.GetBytes(32);
-            return $"/keys/{screenId}.key";
+            return Task.FromResult($"/keys/{screenId}.key");
         }
 
         public byte[]? GetKey(string screenId) => keys.GetValueOrDefault(screenId);

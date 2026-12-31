@@ -1,5 +1,6 @@
 using System.Text.Json;
 using KHost.Common.Storage;
+using KHost.Domain.Services;
 
 namespace KHost.UserInterface.Services.WhatsNew;
 
@@ -28,12 +29,7 @@ public sealed class WhatsNewStore(string? cacheDirectory = null)
         }
     }
 
-    /// <summary>Writes the version down, through a temporary file so a crash never leaves half a file.</summary>
-    public void WriteLastSeen(string version)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var temporary = _path + ".tmp";
-        File.WriteAllText(temporary, JsonSerializer.Serialize(new Record(version)));
-        File.Move(temporary, _path, overwrite: true);
-    }
+    /// <summary>Writes the version down, saved whole (<see cref="WholeFiles"/>) so a crash never leaves half a file.</summary>
+    public Task WriteLastSeenAsync(string version)
+        => WholeFiles.SaveTextAsync(_path, JsonSerializer.Serialize(new Record(version)));
 }

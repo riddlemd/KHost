@@ -431,10 +431,10 @@ public sealed class ScreenClientTests : IAsyncLifetime
 
         public void Set(string screenId, byte[] key) => _keys[screenId] = key;
 
-        public string Provision(string screenId)
+        public Task<string> ProvisionAsync(string screenId, CancellationToken cancellationToken = default)
         {
             _keys[screenId] = RandomNumberGenerator.GetBytes(32);
-            return $"/keys/{screenId}.key";
+            return Task.FromResult($"/keys/{screenId}.key");
         }
 
         public byte[]? GetKey(string screenId) => _keys.GetValueOrDefault(screenId);

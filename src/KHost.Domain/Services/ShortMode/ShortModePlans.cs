@@ -257,7 +257,7 @@ public sealed class ShortModePlans : IShortModePlans
         {
             if (Read(mediaId) is not { } plan || change(plan) is not { } changed) return null;
 
-            Write(mediaId, changed);
+            await WriteAsync(mediaId, changed);
         }
         finally
         {
@@ -344,7 +344,7 @@ public sealed class ShortModePlans : IShortModePlans
 
             // Work given up on writes nothing.
             await _write.WaitAsync(cancellationToken);
-            try { Write(media.Id, plan); }
+            try { await WriteAsync(media.Id, plan); }
             finally { _write.Release(); }
 
             _logger.LogInformation(
@@ -414,9 +414,9 @@ public sealed class ShortModePlans : IShortModePlans
         => Uri.TryCreate(input, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 
     /// <summary>Kept in the song's file, and held for this run even when the file could not be written.</summary>
-    private void Write(Guid mediaId, ShortPlan plan)
+    private async Task WriteAsync(Guid mediaId, ShortPlan plan)
     {
-        _files.Write(mediaId, plan);
+        await _files.WriteAsync(mediaId, plan);
         _plans[mediaId] = plan;
     }
 }

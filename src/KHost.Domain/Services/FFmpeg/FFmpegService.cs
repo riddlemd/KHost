@@ -141,7 +141,7 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
 
             await EnsureStagedProgramsRunAsync(staged, linked.Token);
 
-            PutInPlace(staged, build);
+            await PutInPlaceAsync(staged, build);
 
             Logger.LogInformation("Installed FFmpeg {Version} from {Publisher} into {Directory}",
                 build.Version, build.Publisher, _directories.BinDirectory);
@@ -322,7 +322,7 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
         }
     }
 
-    private void PutInPlace(string staged, FFmpegBuild build)
+    private async Task PutInPlaceAsync(string staged, FFmpegBuild build)
     {
         Directory.CreateDirectory(_directories.BinDirectory);
 
@@ -333,16 +333,18 @@ public sealed class FFmpegService : BaseService, IFFmpegService, IDisposable
 
             try
             {
-                File.Move(Path.Combine(staged, name), target, overwrite: true);
+                // Waits out a brief hold on Windows (a virus scan of the program just unpacked); a
+                // running ffmpeg.exe keeps refusing, as access denied rather than a sharing violation.
+                await WholeFiles.ReplaceAsync(Path.Combine(staged, name), target);
             }
-            catch (IOException ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 throw new InvalidOperationException(
                     $"Could not replace {target}: {ex.Message} Stop any song that is playing, then try again.", ex);
             }
         }
 
-        File.WriteAllText(Path.Combine(_directories.BinDirectory, MarkerFileName), JsonSerializer.Serialize(new
+        await WholeFiles.SaveTextAsync(Path.Combine(_directories.BinDirectory, MarkerFileName), JsonSerializer.Serialize(new
         {
             build.Rid,
             build.Version,

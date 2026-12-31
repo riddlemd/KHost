@@ -16,20 +16,20 @@ public sealed class WhatsNewStoreTests : IDisposable
         => Assert.Null(new WhatsNewStore(_directory).ReadLastSeen());
 
     [Fact]
-    public void AWrittenVersion_ReadsBack_InANewStore()
+    public async Task AWrittenVersion_ReadsBack_InANewStore()
     {
-        new WhatsNewStore(_directory).WriteLastSeen("2.7.0");
+        await new WhatsNewStore(_directory).WriteLastSeenAsync("2.7.0");
 
         Assert.Equal("2.7.0", new WhatsNewStore(_directory).ReadLastSeen());
-        Assert.False(File.Exists(Path.Combine(_directory, WhatsNewStore.FileName + ".tmp")));
+        Assert.Equal([WhatsNewStore.FileName], Directory.GetFiles(_directory).Select(Path.GetFileName));
     }
 
     [Fact]
-    public void WritingAgain_Replaces()
+    public async Task WritingAgain_Replaces()
     {
         var store = new WhatsNewStore(_directory);
-        store.WriteLastSeen("2.7.0");
-        store.WriteLastSeen("2.8.0");
+        await store.WriteLastSeenAsync("2.7.0");
+        await store.WriteLastSeenAsync("2.8.0");
 
         Assert.Equal("2.8.0", store.ReadLastSeen());
     }

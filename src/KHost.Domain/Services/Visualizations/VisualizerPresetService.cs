@@ -157,31 +157,19 @@ public sealed class VisualizerPresetService : IVisualiserPresetService
         try
         {
             var path = PathFor(name);
-            var staging = path + ".importing";
 
             try
             {
-                Directory.CreateDirectory(_directory);
                 replaced = File.Exists(path);
 
-                // Written aside and moved in, so a screen fetching mid-import never reads half a file.
-                await File.WriteAllBytesAsync(staging, bytes, cancellationToken);
-
-                // Windows refuses the replace while a screen or a virus scan holds the file a moment.
-                await BriefFileHolds.RetryAsync(() => File.Move(staging, path, overwrite: true));
+                // Saved whole, so a screen fetching mid-import never reads half a file, and a screen or
+                // a virus scan holding the old one a moment on Windows is waited out.
+                await WholeFiles.SaveAsync(path, bytes, cancellationToken: cancellationToken);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                DeleteStaging(staging);
-
                 _logger.LogWarning(ex, "Could not save the visualizer preset {Name} to {Path}", name, path);
                 return Refused($"Could not save the preset: {ex.Message}");
-            }
-            catch
-            {
-                DeleteStaging(staging);
-
-                throw;
             }
         }
         finally
@@ -299,15 +287,6 @@ public sealed class VisualizerPresetService : IVisualiserPresetService
     private static bool IsStoredName(string? name) => name is not null && NameFrom(name + ".json") == name;
 
     private string PathFor(string name) => Path.Combine(_directory, name + ".json");
-
-    private void DeleteStaging(string staging)
-    {
-        try { File.Delete(staging); }
-        catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-        {
-            _logger.LogDebug(cleanup, "Could not remove {Path}", staging);
-        }
-    }
 
     private static VisualiserPresetImport Refused(string error) => new() { Error = error };
 
