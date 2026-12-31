@@ -32,6 +32,9 @@
     <RepositoryUrl>https://github.com/riddlemd/KHost</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <!-- Microsoft.SourceLink.GitHub ships with the .NET SDK: PublishRepositoryUrl and the commit id go into the
+         package, and a ContinuousIntegrationBuild (the pack workflow and build/pack-contracts.sh set it) makes the
+         build deterministic, so the embedded PDB names /_/ paths instead of a local checkout's. -->
   </PropertyGroup>
 
   <PropertyGroup>
