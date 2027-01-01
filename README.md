@@ -54,6 +54,8 @@ Linux has no download yet; run it from source (below).
 - **While nothing plays.** Each venue picks what the screen shows between songs: its placeholder
   image, a visualization, or blank. On Windows the idle visualization moves to whatever the computer
   is playing, so break music from Spotify or YouTube Music drives it too.
+- **CD+G over the venue's background.** A venue can have CD+G songs show their words over its
+  visualizations instead of the disc's flat background; the screen draws the disc itself.
 - **The "Up next" card.** Announce the next singer on the screen between songs. The card stays up
   through the end of a song, follows the queue if it changes, and goes when the next one starts; a
   venue styles it (presets, panel, edges, name size) with a live preview over light, dark and photo
