@@ -52,6 +52,7 @@ public static class ScreenLayouts
         if (settings is null) return Normalise(new ScreenLayout());
 
         var layout = Normalise(settings.ScreenLayout ?? FromLegacy(settings));
+        // MIGRATION: single QrCodeOffset edge margin -> per-edge layout margins; remove at contracts 2.0 with QrCodeOffset
         var single = Math.Clamp(settings.QrCodeOffset, 0, MaxEdgeMargin);
         layout.MarginTop ??= single;
         layout.MarginBottom ??= single;
@@ -254,6 +255,8 @@ public static class ScreenLayouts
     private static double? Margin(double? value) =>
         value is { } set && double.IsFinite(set) ? Math.Clamp(set, 0, MaxEdgeMargin) : null;
 
+    // MIGRATION: venue placement settings (marquee, QR code, break music card, lyric progress position and size, hide-during-song)
+    //   -> ScreenLayout; remove when every venue has a saved layout (a startup step could write one) and at contracts 2.0 with those settings
     /// <summary>The layout a venue's older placement settings describe, so it looks as it did: a
     /// component in a left corner sits before its row's bands (or gap), a right one after; in each
     /// row the marquee sits on the screen's edge, the lyric bar inside it.</summary>
@@ -333,6 +336,8 @@ public static class ScreenLayouts
         return Normalise(layout);
     }
 
+    // MIGRATION: ScreenLayout -> mirrored into the old placement settings for plugin displays and the guest QR offer;
+    //   remove at contracts 2.0, when those settings go
     /// <summary>Writes the older placement settings from a layout, so anything still reading them (a
     /// plugin display, the guest QR offer) agrees with the screen. The layout itself is saved too.</summary>
     public static void WriteLegacy(Venue.VenueSettings settings, ScreenLayout layout)

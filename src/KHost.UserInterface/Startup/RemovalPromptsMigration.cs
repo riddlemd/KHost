@@ -3,6 +3,8 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Startup;
 
+// MIGRATION: venue PromptBeforeRemovingSinger/Performance -> App Settings Interface ticks;
+//   remove when no supported update path starts before 2.4.0; drop its call in HostInitialization
 /// <summary>Carries the selected venue's two "ask before removing" ticks into App Settings, so an
 /// install from before they moved there keeps asking, or not asking, as it did.</summary>
 /// <remarks>Runs after the venue is restored. Once only: both are written even when they match the

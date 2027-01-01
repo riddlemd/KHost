@@ -11,16 +11,19 @@ public sealed class AppPathsTests : IDisposable
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
     }
 
+    // MIGRATION: test of the four-argument Resolve kept for older KHost.Common callers; remove at contracts 2.0
     [Fact]
     public void Resolve_OnMacOS_IsApplicationSupport()
         => Assert.Equal(
             Path.Combine("/Users/someone", "Library", "Application Support", "KHost"),
             AppPaths.Resolve(null, isMacOS: true, "/Applications/KHost.app/Contents/MacOS/", "/Users/someone"));
 
+    // MIGRATION: test of the four-argument Resolve kept for older KHost.Common callers; remove at contracts 2.0
     [Fact]
     public void Resolve_ElsewhereThanMacOS_IsBesideTheExecutable()
         => Assert.Equal("/opt/khost/", AppPaths.Resolve(null, isMacOS: false, "/opt/khost/", "/home/someone"));
 
+    // MIGRATION: test of the four-argument Resolve kept for older KHost.Common callers; remove at contracts 2.0
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -80,6 +83,7 @@ public sealed class AppPathsTests : IDisposable
         Assert.Equal(Path.GetFullPath(overrideRoot), root);
     }
 
+    // MIGRATION: test of AdoptLegacyData (Windows data beside the executable); remove with it (no supported update path before 2.0.0)
     [Fact]
     public void AdoptLegacyData_NewDataRoot_CopiesTheCacheAndPlugins()
     {
@@ -96,6 +100,7 @@ public sealed class AppPathsTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(data, "logs")));
     }
 
+    // MIGRATION: test of AdoptLegacyData (Windows data beside the executable); remove with it (no supported update path before 2.0.0)
     /// <summary>A rebuilt dev bundle carries the old copy again: it must not replace the live library.</summary>
     [Fact]
     public void AdoptLegacyData_DataRootAlreadyHoldsData_CopiesNothing()
@@ -110,6 +115,7 @@ public sealed class AppPathsTests : IDisposable
         Assert.Equal("live", File.ReadAllText(Path.Combine(data, "cache", "khost.db")));
     }
 
+    // MIGRATION: test of AdoptLegacyData (Windows data beside the executable); remove with it (no supported update path before 2.0.0)
     /// <summary>Windows and Linux keep their data beside the executable: there is nowhere to move it, even before the
     /// first run has made a library.</summary>
     [Fact]
@@ -120,10 +126,12 @@ public sealed class AppPathsTests : IDisposable
         Assert.False(AppPaths.AdoptLegacyData(_root, _root));
     }
 
+    // MIGRATION: test of AdoptLegacyData (Windows data beside the executable); remove with it (no supported update path before 2.0.0)
     [Fact]
     public void AdoptLegacyData_NothingToAdopt_ReportsNothing()
         => Assert.False(AppPaths.AdoptLegacyData(Path.Combine(_root, "empty"), Path.Combine(_root, "data")));
 
+    // MIGRATION: test of AdoptLegacyData (Windows data beside the executable); remove with it (no supported update path before 2.0.0)
     /// <summary>A copy cut off part-way (a kill, a full disk, a file it cannot read) leaves no partial
     /// cache to be taken for the library, so the next start copies the whole of it.</summary>
     [Fact]

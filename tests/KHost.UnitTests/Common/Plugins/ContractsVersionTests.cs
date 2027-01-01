@@ -123,6 +123,7 @@ public class ContractsVersionTests
     public void Covers_ANewerHostMajor_RefusesAnOlderMajorsRequirement()
         => Assert.False(ContractsVersion.Parse("3.0.0").Covers(ContractsVersion.Parse("2.9.9")));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Theory]
     [InlineData("0.61.0")]
     [InlineData("0.61.7")]
@@ -132,6 +133,7 @@ public class ContractsVersionTests
         Assert.True(ContractsVersion.Parse("1.9.0").Covers(ContractsVersion.Parse(required)));
     }
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void Covers_Legacy061_DoesNotRunOnA2xHost()
         => Assert.False(ContractsVersion.Parse("2.0.0").Covers(ContractsVersion.Parse("0.61.0")));

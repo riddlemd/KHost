@@ -244,6 +244,7 @@ public class EditVenueDialogThemeTests : BunitContext
             (cut.Find("#marquee-singer-color").GetAttribute("value"), cut.Find("#marquee-song-color").GetAttribute("value")));
     }
 
+    // MIGRATION: test of OwnUnlessOldDefault (marquee colors once saved as the screen's defaults); remove with it (no supported update path before 2.0.0)
     /// <summary>The dialog once stored the screen's own marquee colors on every save; read back
     /// they are taken as unset, so that venue follows its theme.</summary>
     [Theory]

@@ -7,6 +7,7 @@ namespace KHost.Common.Plugins;
 /// compiled against, read from what the build recorded rather than declared by its author.</summary>
 public static class PluginRequirements
 {
+    // MIGRATION: plugin API number 8 -> contracts 0.61; remove at contracts 2.0
     /// <summary>The <see cref="PluginManifest.ApiVersion"/> every plugin built against
     /// <see cref="ContractsVersion.Legacy"/> declares.</summary>
     public const int LegacyApiVersion = 8;
@@ -43,6 +44,7 @@ public static class PluginRequirements
         }
     }
 
+    // MIGRATION: manifest/catalog apiVersion -> contracts version; remove at contracts 2.0
     /// <summary>The contracts a plugin declaring only <paramref name="apiVersion"/> needs:
     /// <see cref="ContractsVersion.Legacy"/> for <see cref="LegacyApiVersion"/>, null for anything
     /// else (no host reading contracts versions runs it).</summary>
@@ -93,6 +95,7 @@ public static class PluginRequirements
             fromDeps = null;
         }
 
+        // MIGRATION: manifest apiVersion fallback when .deps.json names no contracts -> .deps.json only; remove at contracts 2.0
         return fromDeps ?? FromLegacyApiVersion(manifest.ApiVersion);
     }
 
@@ -108,6 +111,7 @@ public static class PluginRequirements
         if (required is { } version)
             return host.DescribeRefusal(version);
 
+        // MIGRATION: refusal worded from the legacy plugin API number -> from contracts versions only; remove at contracts 2.0
         return legacyApiVersion switch
         {
             null => "Names no contracts version: its .deps.json lists no KHost.Abstractions and its manifest declares no apiVersion.",

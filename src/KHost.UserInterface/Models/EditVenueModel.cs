@@ -536,6 +536,8 @@ public class EditVenueModel : IValidatableObject
 
     // The dialog used to save the screen's own marquee colors whenever a venue was saved, a picker
     // having no empty state; read back, they would pin the band against the theme for good.
+    // MIGRATION: marquee colors the dialog once saved as the screen's own defaults -> unset (follows the venue theme);
+    //   remove when no supported update path starts before 2.0.0
     private static string? OwnUnlessOldDefault(string? stored, string oldDefault)
         => ScreenColors.HexOrNull(stored) is { } own && own != oldDefault ? own : null;
 }

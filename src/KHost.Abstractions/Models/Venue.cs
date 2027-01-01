@@ -188,6 +188,7 @@ public class Venue : RepositoryModel
         /// <remarks>Only the host sees it; nothing shows while removal is off.</remarks>
         public bool ShowIdleSingerCountdown { get; set; } = true;
 
+        // MIGRATION: SkipSingerPlaces (unread) -> SkipSteps; remove at contracts 2.0 (released plugins still load against it)
         /// <summary>No longer read: Skip follows <see cref="SkipSteps"/>, which replaced it for every
         /// venue. How far Skip used to move the singer up next (places, or to the end at zero).</summary>
         /// <remarks>Kept so a plugin built against it still loads.</remarks>
@@ -199,25 +200,32 @@ public class Venue : RepositoryModel
         /// Added in contracts 1.7.0.</remarks>
         public SkipSteps? SkipSteps { get; set; }
 
+        // MIGRATION: venue PromptBeforeRemovingSinger (read once at startup) -> App Settings; remove at contracts 2.0,
+        //   after RemovalPromptsMigration is gone
         /// <summary>No longer read: asking before a singer is removed is the host's own setting now
         /// (App Settings → Interface), one answer for every venue.</summary>
         /// <remarks>Kept so a venue saved before the move still says what it said, which is carried
         /// into App Settings once, and so a plugin built against it still loads.</remarks>
         public bool PromptBeforeRemovingSinger { get; set; } = true;
 
+        // MIGRATION: venue PromptBeforeRemovingPerformance (read once at startup) -> App Settings; remove at contracts 2.0,
+        //   after RemovalPromptsMigration is gone
         /// <summary>No longer read, as <see cref="PromptBeforeRemovingSinger"/>: asking before a queued
         /// song is removed.</summary>
         public bool PromptBeforeRemovingPerformance { get; set; } = true;
 
+        // MIGRATION: ClearQueueOnClose (unread) -> the Close/Restart question at shutdown; remove at contracts 2.0
         /// <summary>No longer read: whether the queue was emptied when KHost closed.</summary>
         /// <remarks>Closing KHost now asks the host (Close clears the queue and its songs, Restart
         /// keeps them), so no venue decides it. Kept so a plugin built against it still loads.</remarks>
         public bool ClearQueueOnClose { get; set; } = true;
 
+        // MIGRATION: ClearQueuedSongsOnClose (unread) -> the Close/Restart question at shutdown; remove at contracts 2.0
         /// <summary>No longer read, as <see cref="ClearQueueOnClose"/>: whether queued songs were
         /// deleted when KHost closed.</summary>
         public bool? ClearQueuedSongsOnClose { get; set; }
 
+        // MIGRATION: RemoveUnsungSingersOnClose (unread) -> the Close/Restart question at shutdown; remove at contracts 2.0
         /// <summary>No longer read, as <see cref="ClearQueueOnClose"/>: whether singers who never sang
         /// were deleted when KHost closed.</summary>
         public bool RemoveUnsungSingersOnClose { get; set; }
@@ -262,6 +270,8 @@ public class Venue : RepositoryModel
         // row as default and ignores the initializer, which would switch it off for every venue
         // that predates it with nothing on screen to say why.
 
+        // MIGRATION: venue-stored AllowGuestRemote -> the queue's sign-up lock, mirrored here for plugins built before the move;
+        //   remove at contracts 2.0, with the mirroring in VenuesService and the Ignore in DefaultContext
         /// <summary>Whether guests may sign up for songs from their phones right now.</summary>
         /// <remarks>Not stored: it is the console's lock in the singer queue (open at every launch),
         /// reported here on the selected venue as read through <c>IVenuesService.ReadSelectedVenueAsync</c>

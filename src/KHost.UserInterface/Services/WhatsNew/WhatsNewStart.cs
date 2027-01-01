@@ -23,6 +23,8 @@ public static class WhatsNewStart
             // Nothing written down: a fresh install starts its record here, and the wizard tells it
             // the rest. A copy with a venue already ran a KHost from before this record existed, so
             // it was updated, from a version nobody wrote down.
+            // MIGRATION: no "what's new" record but a venue exists (a copy from before the record, 2.7 and earlier) -> counted as updated;
+            //   remove when no supported update path starts before 2.8.0
             return hasVenue
                 ? new Decision(new WhatsNewRange(null, now.ToString()), null)
                 : new Decision(null, now.ToString());

@@ -4,6 +4,8 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Startup;
 
+// MIGRATION: venue break music mode (retired JSON key) -> App Settings break music provider;
+//   remove when no supported update path starts before 2.0.0, with IRetiredVenueSettingsReader and its call in HostInitialization
 /// <summary>Carries the selected venue's old break music mode into App Settings, so an install from
 /// before the mode moved there keeps playing what it played.</summary>
 /// <remarks>Runs after the venue is restored and before break music resolves its provider. Does

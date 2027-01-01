@@ -82,6 +82,7 @@ public class ScreenLayoutsTests
             item => Assert.Equal(ScreenSlot.Off, layout.Find(item).Slot));
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>In the bottom row the marquee is last in the stack, on the screen's edge, with the
     /// lyric bar above it.</summary>
     [Fact]
@@ -101,6 +102,7 @@ public class ScreenLayoutsTests
         Assert.Equal(OverlayCorner.BottomRight, layout.CornerOf(ScreenItem.GuestQrCode));
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>Two in one corner: the code sits nearer the screen's edge, as it did.</summary>
     [Theory]
     [InlineData(OverlayCorner.TopLeft, new[] { ScreenItem.GuestQrCode, ScreenItem.BreakMusicCard }, 2)]
@@ -265,6 +267,7 @@ public class ScreenLayoutsTests
 
     // --- the older settings ---
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>The older settings mirror a saved layout, so a display that only reads them agrees.</summary>
     [Fact]
     public void WriteLegacy_MirrorsTheLayoutIntoTheOlderSettings()
@@ -286,6 +289,7 @@ public class ScreenLayoutsTests
         Assert.Equal((true, OverlayCorner.BottomLeft), (settings.BreakMusicCardEnabled, settings.BreakMusicCardCorner));
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>The code's corner is its row and its side of the row.</summary>
     [Theory]
     [InlineData(ScreenSlot.Top, 0, OverlayCorner.TopLeft)]
@@ -305,6 +309,7 @@ public class ScreenLayoutsTests
         Assert.Equal(corner, settings.QrCodeCorner);
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>A component off keeps its older corner: there is no side to read.</summary>
     [Fact]
     public void WriteLegacy_TheCardOff_TurnsItOffAndKeepsItsCorner()
@@ -317,6 +322,7 @@ public class ScreenLayoutsTests
         Assert.False(settings.MarqueeEnabled);
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>Reading the older settings and writing them back changes nothing a venue had chosen.</summary>
     [Theory]
     [InlineData(OverlayCorner.TopLeft, OverlayCorner.BottomLeft, MarqueePosition.Bottom, LyricProgressPosition.Top)]
@@ -354,6 +360,7 @@ public class ScreenLayoutsTests
 
     // --- the host logo, newer than every layout saved before it ---
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>A venue that never saved a layout, a new venue and no venue: the host logo is off.</summary>
     [Fact]
     public void HostLogo_IsOff_InEveryDefaultLayout()
@@ -589,6 +596,7 @@ public class ScreenLayoutsTests
         Assert.True(b.SameMarginsAs(b.Copy()), "a copy carries its margins");
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     [Theory]
     [InlineData(OverlayCorner.TopLeft, 9.0)]
     [InlineData(OverlayCorner.TopRight, 9.0)]
@@ -611,6 +619,7 @@ public class ScreenLayoutsTests
         Assert.Null(layout.CornerMargin(ScreenItem.GuestQrCode));
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     [Fact]
     public void WriteLegacy_TheQrCodesOldOffset_FollowsItsCornersMargin()
     {

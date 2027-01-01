@@ -403,6 +403,7 @@ public class MediaImportServiceTests
             Arg.Is<Media>(m => m.FileSize == 100 && m.SampledHash == "s"));
     }
 
+    // MIGRATION: test of MeasureUnsizedLibraryRowsAsync (rows imported before content dedup); remove with it (no supported update path before 2.0.0)
     [Fact]
     public async Task RunImportAsync_MeasuresLibraryRowsThatHaveNoSizeYet()
     {

@@ -48,10 +48,12 @@ public class PluginRequirementsTests : IDisposable
     public void ReadDepsJson_Malformed_IsNull(string text)
         => Assert.Null(Read(text));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void FromLegacyApiVersion_8_IsTheLegacyContracts()
         => Assert.Equal(new ContractsVersion(0, 61, 0), PluginRequirements.FromLegacyApiVersion(8));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Theory]
     [InlineData(null)]
     [InlineData(7)]
@@ -59,6 +61,7 @@ public class PluginRequirementsTests : IDisposable
     public void FromLegacyApiVersion_AnythingElse_IsNull(int? apiVersion)
         => Assert.Null(PluginRequirements.FromLegacyApiVersion(apiVersion));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void ReadFromFolder_DepsJsonPresent_WinsOverTheLegacyApiVersion()
     {
@@ -67,10 +70,12 @@ public class PluginRequirementsTests : IDisposable
         Assert.Equal(new ContractsVersion(2, 1, 0), PluginRequirements.ReadFromFolder(_folder.FullName, Manifest(apiVersion: 8)));
     }
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void ReadFromFolder_DepsJsonMissing_FallsBackToTheLegacyApiVersion()
         => Assert.Equal(ContractsVersion.Legacy, PluginRequirements.ReadFromFolder(_folder.FullName, Manifest(apiVersion: 8)));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void ReadFromFolder_DepsJsonNamesNoContracts_FallsBackToTheLegacyApiVersion()
     {
@@ -79,6 +84,7 @@ public class PluginRequirementsTests : IDisposable
         Assert.Equal(ContractsVersion.Legacy, PluginRequirements.ReadFromFolder(_folder.FullName, Manifest(apiVersion: 8)));
     }
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void ReadFromFolder_DepsJsonMalformed_FallsBackToTheLegacyApiVersion()
     {
@@ -104,14 +110,17 @@ public class PluginRequirementsTests : IDisposable
     public void DescribeRefusal_ARequirementTheHostCovers_IsNull()
         => Assert.Null(new ContractsVersion(1, 0, 0).DescribeRefusal(ContractsVersion.Legacy, legacyApiVersion: null));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void DescribeRefusal_NoRequirementAndNoApiVersion_SaysNoContractsAreNamed()
         => Assert.StartsWith("Names no contracts version", new ContractsVersion(1, 0, 0).DescribeRefusal(null, legacyApiVersion: null));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void DescribeRefusal_NoRequirementAndAnOlderApiVersion_SaysThePluginNeedsTheUpdate()
         => Assert.EndsWith("it needs an update.", new ContractsVersion(1, 0, 0).DescribeRefusal(null, legacyApiVersion: 7));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void DescribeRefusal_NoRequirementAndANewerApiVersion_SaysKHostNeedsTheUpdate()
         => Assert.StartsWith("Needs a newer KHost", new ContractsVersion(1, 0, 0).DescribeRefusal(null, legacyApiVersion: 9));

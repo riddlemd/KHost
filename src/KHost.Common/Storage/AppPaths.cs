@@ -41,6 +41,7 @@ public static class AppPaths
         return isWindows ? Path.Combine(localAppData, "KHost") : baseDirectory;
     }
 
+    // MIGRATION: Resolve without the Windows argument (callers built against an older KHost.Common) -> the six-argument Resolve; remove at contracts 2.0
     /// <summary>Picks the data folder for an OS, an executable folder and a home folder, as before Windows moved out
     /// of the app folder: Windows resolves as Linux does here.</summary>
     /// <remarks>Kept for callers built against an older KHost.Common; <see cref="DataRoot"/> uses the overload that
@@ -56,6 +57,8 @@ public static class AppPaths
         return isMacOS ? Path.Combine(home, "Library", "Application Support", "KHost") : baseDirectory;
     }
 
+    // MIGRATION: Windows data beside the executable (builds before 2.0) -> DataRoot; remove when no supported update path starts before 2.0.0,
+    //   with its call in Program.cs
     /// <summary>Copies a build's data from beside its executable into a new <paramref name="dataRoot"/>, once.</summary>
     /// <remarks>Only while <paramref name="dataRoot"/> holds no data yet: a later run must never overwrite the
     /// library with an old copy. Each folder is copied beside its place and moved in whole, the cache last, so a

@@ -12,6 +12,8 @@ using KHost.UserInterface.Services;
 
 namespace KHost.UserInterface.Startup;
 
+// MIGRATION: App Settings keys (Show, Playback, Console, Search, BreakMusic: the Moved list) -> per-venue settings;
+//   remove when no supported update path starts before 2.7.0 (the last keys, the lyric settings, moved in 2.7.0); drop its call in HostInitialization
 /// <summary>Gives every venue the App Settings that moved to the venue ("Night ends at", the lyrics
 /// offset, stop fade, stop after the last lyric, the break music fade, default backing vocals volume,
 /// color-blind friendly lyrics; the whole Lyrics panel: lead-in grace, dynamic lead-ins and their
