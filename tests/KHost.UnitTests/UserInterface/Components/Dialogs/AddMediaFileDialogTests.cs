@@ -16,10 +16,12 @@ public class AddMediaFileDialogTests : BunitContext
     private const string BrowseButton = "button[title=\"Browse for the file\"]";
 
     private readonly INativeFilePicker _picker = Substitute.For<INativeFilePicker>();
+    private readonly KHostTestServices _services;
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("khost-add-file-");
 
     public AddMediaFileDialogTests()
     {
-        this.AddKHostTestDefaults();
+        _services = this.AddKHostTestDefaults();
         Services.AddSingleton(Substitute.For<IMediaFileParsingService>());
         Services.AddSingleton(Substitute.For<IMediaRepository>());
         Services.AddSingleton(_picker);
@@ -147,6 +149,61 @@ public class AddMediaFileDialogTests : BunitContext
 
         // Then the dialog says so
         cut.WaitForAssertion(() => Assert.Equal("No window to open on.", cut.Find(".kh-add-media-dialog__error").TextContent.Trim()));
+    }
+
+    /// <summary>A file picked under one type would otherwise be added as another (an .mp3 as karaoke).</summary>
+    [Fact]
+    public void ChangingTheType_ClearsThePath()
+    {
+        // Given a path typed while the type is Audio
+        var cut = RenderInConsole();
+        cut.Find("#add-media-path").Input("/music/Song.mp3");
+
+        // When the type changes to Karaoke
+        cut.Find("#add-media-type").Change(MediaType.Karaoke.ToString());
+
+        // Then the path box is empty
+        Assert.Equal("", cut.Find("#add-media-path").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void ChangingTheType_ClearsTheLastError()
+    {
+        // Given an Add refused for an empty path
+        var cut = RenderInConsole();
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Add").Click();
+        Assert.Single(cut.FindAll(".kh-add-media-dialog__error"));
+
+        // When the type changes
+        cut.Find("#add-media-type").Change(MediaType.Video.ToString());
+
+        // Then the refusal is gone
+        Assert.Empty(cut.FindAll(".kh-add-media-dialog__error"));
+    }
+
+    /// <summary>The sound of a CD+G pair as karaoke plays over a black screen: the words are in the .cdg.</summary>
+    [Fact]
+    public void AnAudioFileAsKaraoke_IsRefused()
+    {
+        // Given Karaoke chosen and an .mp3 typed after it
+        var song = Path.Combine(_folder.FullName, "Song.mp3");
+        File.WriteAllText(song, "sound");
+        var cut = RenderInConsole();
+        cut.Find("#add-media-type").Change(MediaType.Karaoke.ToString());
+        cut.Find("#add-media-path").Input(song);
+
+        // When Add is clicked
+        cut.FindAll("button").Single(b => b.TextContent.Trim() == "Add").Click();
+
+        // Then it says to add the .cdg, and nothing reaches the library
+        cut.WaitForAssertion(() => Assert.Contains(".cdg", cut.Find(".kh-add-media-dialog__error").TextContent));
+        _services.Media.DidNotReceiveWithAnyArgs().CreateAsync(default!);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _folder.Delete(recursive: true);
+        base.Dispose(disposing);
     }
 
     /// <summary>A second click while the OS dialog is up would open another.</summary>
