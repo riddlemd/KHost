@@ -85,6 +85,39 @@ public class EditVenueDialogHostingDashboardTests : BunitContext
         Assert.Equal(now, saved!.Settings.SongControlStyle);
     }
 
+    // --- Preview panel ---
+
+    private const string PreviewSelector = "input#venue-show-preview-panel";
+
+    [Fact]
+    public void PreviewPanel_OnForAVenueThatNeverChose_WarnsItDrawsTheScreenTwice()
+    {
+        // Given a venue that never chose
+        // When Edit Venue opens
+        var cut = Render(new Venue.VenueSettings());
+
+        // Then the switch is on, and its note says it draws the screen again
+        Assert.True(cut.Find(PreviewSelector).HasAttribute("checked"));
+        Assert.Contains("drawn a second time", cut.Find(PreviewSelector).Closest("label")!.TextContent);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task PreviewPanel_Changed_ReachesTheSavedVenue(bool was, bool now)
+    {
+        // Given a venue with the panel on or off
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { ShowPreviewPanel = was }, venue => saved = venue);
+
+        // When the switch flips and the venue is saved
+        cut.Find(PreviewSelector).Change(now);
+        await cut.Find("form").SubmitAsync();
+
+        // Then the saved venue has the new choice
+        Assert.Equal(now, saved!.Settings.ShowPreviewPanel);
+    }
+
     // --- Estimate rounding (Queue behavior, beside the estimated wait it rounds) ---
 
     private const string RoundingSelector = "select#venue-estimated-wait-rounding";

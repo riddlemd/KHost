@@ -66,6 +66,21 @@ public class HomePageTests : BunitContext
         Assert.NotNull(page.Find(NowPlayingSelector));
     }
 
+    /// <summary>The Preview panel lives in the queue column, where the square can be the column's width.</summary>
+    [Fact]
+    public void Render_ThePreviewSitsUnderTheSingerQueue_NotInNowPlaying()
+    {
+        // Given the dashboard, with no venue selected (the panel's default is on)
+        // When it renders
+        var page = Render<HomePage>();
+
+        // Then the queue column holds the queue, then the Preview panel, and Now Playing has no square
+        var column = page.Find(".kh-app__col--queue").Children;
+        Assert.Contains("kh-singer-queue-panel", column[0].ClassList);
+        Assert.Contains("kh-preview-panel", column[1].ClassList);
+        Assert.Empty(page.FindAll(".kh-now-playing .kh-host-display"));
+    }
+
     /// <summary>Wanted most with nobody up, break music must not render only for a selected singer.</summary>
     [Fact]
     public void Render_NoSingersInTheQueue_StillShowsNowPlaying()

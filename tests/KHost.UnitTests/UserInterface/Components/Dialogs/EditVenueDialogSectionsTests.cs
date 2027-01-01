@@ -181,7 +181,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         { "Duplicate songs", ["Warn when queueing a song already queued or recently sung", "Consider a song recently sung within"] },
         { "Showing the queue", ["Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier"] },
         { "Singers & guests", ["Allow singer aliases", "Track tips for singers", "Show guests on their phones what is queued"] },
-        { "Hosting dashboard", ["Song controls", "Default search mode"] },
+        { "Hosting dashboard", ["Song controls", "Default search mode", "Show the Preview panel"] },
     };
 
     /// <summary>A reason in an area not shown would leave Save looking as if it did nothing.</summary>

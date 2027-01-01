@@ -4,7 +4,7 @@ using KHost.UserInterface.Endpoints;
 
 namespace KHost.UserInterface.Components.Panels;
 
-/// <summary>The host display in Now Playing's left column: a square frame of the screen page built with
+/// <summary>The Preview panel's body (<see cref="PreviewPanel"/>): a square frame of the screen page built with
 /// <see cref="KHost.LocalScreen.ScreenPageOptions.HostDisplay"/>, which follows the room's screen by
 /// itself (<see cref="Services.HostDisplay.HostDisplayFeed"/>). Here only the console's own word on
 /// whether the square can be seen is added (<c>wwwroot/js/host-display-frame.js</c>).</summary>

@@ -26,4 +26,12 @@
             }
         </InputSelect>
     </div>
+
+    <label class="kh-venue-settings__row kh-form-check">
+        <span class="kh-venue-settings__labeled">
+            <span class="kh-form-check-label">Show the Preview panel<HostOverrideTag Field="@nameof(EditVenueModel.ShowPreviewPanel)" /></span>
+            <span class="kh-note">The room's screen, drawn a second time under the singer queue. Turn it off if KHost slows down.</span>
+        </span>
+        <InputCheckbox id="venue-show-preview-panel" class="kh-form-check-input" @bind-Value="Model.ShowPreviewPanel" />
+    </label>
 </VenueSettingsSection>

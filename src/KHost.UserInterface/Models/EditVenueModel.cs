@@ -237,6 +237,8 @@ public class EditVenueModel : IValidatableObject
     /// <summary>Kept as saved, a number naming no style included, as App Settings read it.</summary>
     public SongControlStyle SongControlStyle { get; set; }
 
+    public bool ShowPreviewPanel { get; set; } = true;
+
     public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
 
     /// <summary>One of <see cref="EstimatedWaitGap.Choices"/>.</summary>
@@ -373,6 +375,7 @@ public class EditVenueModel : IValidatableObject
             // Copies, so Cancel discards edits to the rows along with the rest of the model.
             LyricWordReplacements = [.. LyricWordFilter.WordsOf(settings).Select(w => new LyricWordReplacement { Word = w.Word, Replacement = w.Replacement })],
             SongControlStyle = settings.SongControlStyle,
+            ShowPreviewPanel = settings.ShowPreviewPanel,
             // A number naming no choice opens as Off, as App Settings read it, so the select never opens blank.
             EstimatedWaitRounding = Enum.IsDefined(settings.EstimatedWaitRounding) ? settings.EstimatedWaitRounding : EstimatedWaitRounding.Off,
             // The nearest the select offers, as the queue counts it, so a hand-edited number still shows.
@@ -485,6 +488,7 @@ public class EditVenueModel : IValidatableObject
             .ToList();
         venue.Settings.LyricWordReplacements = LyricWordFilter.IsBuiltIn(words) ? null : new LyricWordReplacements { Words = words };
         venue.Settings.SongControlStyle = SongControlStyle;
+        venue.Settings.ShowPreviewPanel = ShowPreviewPanel;
         venue.Settings.EstimatedWaitRounding = EstimatedWaitRounding;
         venue.Settings.EstimatedWaitGapSeconds = EstimatedWaitGapSeconds;
         // Left unset for the local library, so a venue nobody touched keeps following the default.

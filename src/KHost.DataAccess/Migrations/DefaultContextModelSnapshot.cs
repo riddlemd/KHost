@@ -896,6 +896,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<bool>("ShowLyricsOffsetControl");
 
+                            b1.Property<bool>("ShowPreviewPanel");
+
                             b1.Property<bool>("ShowQueueToGuests");
 
                             b1.Property<int>("SkipSingerPlaces");
