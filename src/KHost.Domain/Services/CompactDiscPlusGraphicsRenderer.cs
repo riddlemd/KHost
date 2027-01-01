@@ -46,15 +46,14 @@ public sealed class CompactDiscPlusGraphicsRenderer(
                 "KH-CDG-NO-AUDIO");
         }
 
-        // Decided before any argument is built: the disc's own background is the encode it always was.
-        // Only a venue set to show its own background takes the drawn path, and only on a display that
-        // draws CD+G itself (the local screen); the default, Cast and burned-in displays keep the encode
-        // byte for byte, so 2.8 changes nothing for a venue that did not opt in. The drawn path could
-        // take every CD+G on the local screen, with the disc's background left unkeyed: no video encode,
-        // sharper pixels, an instant picture seek and one way to draw a disc. It is held back until real
-        // discs have been checked (title cards, fine scroll, instruction 28), since the decoder has been
-        // proven on synthetic discs only and a gap would then show on every CD+G song, not just opted-in
-        // venues. Revisit after 2.8.
+        // MIGRATION: encoded CD+G stream (every CD+G before 2.8) -> the local screen drawing the disc
+        // itself; remove when real discs have been checked on the drawn path (title cards, fine scroll,
+        // instruction 28). Until then the disc's own background (the default) keeps the encode byte
+        // for byte, decided before any argument is built, and only a venue set to show its own
+        // background takes the drawn path, so nothing changes for a venue that did not opt in. After
+        // that, every CD+G on the local screen can take it with the disc's background left unkeyed:
+        // no video encode, sharper pixels, an instant picture seek and one way to draw a disc. Cast and
+        // burned-in displays keep the encode either way: they cannot draw a disc.
         if (drawnGraphics is null || background is null
             || !await background.ShowsVenueAsync(cancellationToken))
             return await base.RenderAsync(request, cancellationToken);
