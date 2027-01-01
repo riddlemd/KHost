@@ -81,6 +81,20 @@ public class HomePageTests : BunitContext
         Assert.Empty(page.FindAll(".kh-now-playing .kh-host-display"));
     }
 
+    [Fact]
+    public void Render_NowPlayingsHeader_PutsThePreviewButtonLeftOfTheColorBlindOne()
+    {
+        // Given the dashboard
+        // When it renders
+        var page = Render<HomePage>();
+
+        // Then the header's Preview panel button comes right before the color-blind one
+        var buttons = page.FindAll(".kh-now-playing .kh-card__header button").Select(b => b.GetAttribute("aria-label")).ToList();
+        var preview = buttons.IndexOf("Preview panel");
+        Assert.True(preview >= 0);
+        Assert.Equal("Color-blind friendly lyrics", buttons[preview + 1]);
+    }
+
     /// <summary>Wanted most with nobody up, break music must not render only for a selected singer.</summary>
     [Fact]
     public void Render_NoSingersInTheQueue_StillShowsNowPlaying()
