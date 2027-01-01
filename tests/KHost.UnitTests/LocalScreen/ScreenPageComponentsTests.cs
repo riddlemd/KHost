@@ -63,7 +63,7 @@ public class ScreenPageComponentsTests
     [Fact]
     public void ThePageLoadsTheComponentsInTheHostsOrder()
     {
-        var page = ScreenPage.Build(ScreenPageMode.Screen);
+        var page = ScreenPage.Build(ScreenPageOptions.Screen);
 
         var order = ScreenComponents.All
             .Select(c => (c.Key, At: page.IndexOf($"registerComponent('{c.Key}'", StringComparison.Ordinal)))

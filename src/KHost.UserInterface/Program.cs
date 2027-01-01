@@ -125,6 +125,8 @@ internal static class Program
         app.MapPluginPageKitScript();
         app.MapScreenPreview();
         app.MapWhatsNew();
+        app.MapHostDisplay();
+        app.MapHostDisplayFeed();
 
         app.RegisterLifetimeHooks();
 

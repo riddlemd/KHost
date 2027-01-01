@@ -1,0 +1,28 @@
+// The host display's square: the height of Now Playing's body, as wide as it is tall, black like a
+// screen until the page inside draws. The panel is ~1130px wide at 1440 with the queue at its default;
+// under 480px the title, singer and controls need the room more than the host needs a thumbnail of the
+// room, so the square goes (and with it all of its drawing: the page rests out of view).
+.kh-host-display {
+    flex: none;
+    align-self: stretch;
+    height: 100%;
+    aspect-ratio: 1 / 1;
+    box-sizing: border-box;
+    border: 1px solid var(--kh-border);
+    border-radius: var(--kh-radius, 6px);
+    background: #000;
+    overflow: hidden;
+
+    @container kh-now-playing (max-width: 480px) {
+        display: none;
+    }
+}
+
+.kh-host-display__frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    // Only looked at: a click or a wheel over it belongs to the console, never the page.
+    pointer-events: none;
+}

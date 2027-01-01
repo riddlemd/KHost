@@ -18,6 +18,11 @@
     <BreakMusicBar />
 
     <div class="kh-card__body kh-now-playing__body">
+        @* The host's own lyrics display: what the room's screen shows, in a square on the left. It
+           hides when the panel is too narrow to spare it (see _now-playing-panel.scss). *@
+        <HostLyricsDisplay />
+
+        <div class="kh-now-playing__main">
         @if (PlaybackService.CurrentPerformance is null || PlaybackService.CurrentMedia is null)
         {
             <div class="kh-now-playing__empty">
@@ -209,6 +214,7 @@
                 </div>
             </div>
         }
+        </div>
     </div>
     </div>
 </div>

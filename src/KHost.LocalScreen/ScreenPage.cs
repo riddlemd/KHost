@@ -1,19 +1,9 @@
 namespace KHost.LocalScreen;
 
-/// <summary>Who the screen page is built for.</summary>
-public enum ScreenPageMode
-{
-    /// <summary>The screen app's own window, talking to the host through its preload bridge.</summary>
-    Screen = 0,
-
-    /// <summary>The venue editor's preview: the same page in an iframe, driven by the console's
-    /// postMessage instead of a host (preview-host.js), with no video behind the words.</summary>
-    Preview = 1,
-}
-
 /// <summary>The screen page, with every script inlined from the embedded resources.</summary>
-/// <remarks>One builder for the screen and the console's preview, so the preview can never show a
-/// layout the screen would not.</remarks>
+/// <remarks>One builder for the screen, the console's preview and the host display, so none of them
+/// can show what the room's screen would not draw; what each leaves out is its
+/// <see cref="ScreenPageOptions"/>.</remarks>
 public static class ScreenPage
 {
     /// <summary>Every script the page loads, each swapped for its source where index.html's tag sits.</summary>
@@ -48,28 +38,53 @@ public static class ScreenPage
         "cdg-picture.js",
         "system-audio.js",
         "screen-chrome.js",
+        "screen-options.js",
         "player.js",
     ];
 
     /// <summary>Where index.html leaves room for the preview's script, before player.js reads the bridge.</summary>
     internal const string PreviewHostMarker = "<!-- preview-host.js: inlined here only in a preview (ScreenPage.Build). -->";
 
-    /// <summary>Builds the page for <paramref name="mode"/>.</summary>
-    public static string Build(ScreenPageMode mode)
+    /// <summary>Where index.html leaves room for the host display's script, beside the preview's.</summary>
+    internal const string HostDisplayMarker = "<!-- host-display.js: inlined here only in the host display (ScreenPage.Build). -->";
+
+    /// <summary>Where index.html leaves room for the page's options, ahead of every script that reads them.</summary>
+    internal const string OptionsMarker = "<!-- screen options: written here by ScreenPage.Build. -->";
+
+    /// <summary>The MilkDrop engine: the largest script by far, and drawn only by the visualizer.</summary>
+    private const string VisualizerEngine = "butterchurn.min.js";
+
+    /// <summary>Builds the page with <paramref name="options"/>' parts.</summary>
+    public static string Build(ScreenPageOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        options.Validate();
+
         var html = ReadResource("screen-ui/index.html");
 
         foreach (var script in Scripts)
-            html = Inline(html, script);
+        {
+            // A page without the visualizer never builds the engine, so it does not carry it either.
+            html = !options.Visualizer && script == VisualizerEngine
+                ? Without(html, script)
+                : Inline(html, script);
+        }
 
-        if (!html.Contains(PreviewHostMarker, StringComparison.Ordinal))
-            throw new InvalidOperationException("index.html no longer marks where the preview's script goes.");
+        html = Fill(html, OptionsMarker, $"<script>window.khostScreenOptions = {options.ToJson()};</script>");
 
-        // A screen has a host: the preview's stand-in bridge would replace the real one.
-        return html.Replace(
-            PreviewHostMarker,
-            mode == ScreenPageMode.Preview ? ScriptOf("preview-host.js") : string.Empty,
-            StringComparison.Ordinal);
+        // A screen has a host: a stand-in bridge would replace the real one.
+        html = Fill(html, PreviewHostMarker, options.Driver == ScreenPageDriver.Preview ? ScriptOf("preview-host.js") : string.Empty);
+        return Fill(html, HostDisplayMarker, options.Driver == ScreenPageDriver.Feed ? ScriptOf("host-display.js") : string.Empty);
+    }
+
+    /// <summary>Puts <paramref name="content"/> where index.html marks it; a mark gone throws, rather than
+    /// building a page missing its bridge or its options.</summary>
+    private static string Fill(string html, string marker, string content)
+    {
+        if (!html.Contains(marker, StringComparison.Ordinal))
+            throw new InvalidOperationException($"index.html no longer holds the mark '{marker}'.");
+
+        return html.Replace(marker, content, StringComparison.Ordinal);
     }
 
     /// <summary>An embedded resource's text, by its LogicalName.</summary>
@@ -91,6 +106,16 @@ public static class ScreenPage
             throw new InvalidOperationException($"index.html no longer contains {scriptTag} for {fileName} to be inlined into.");
 
         return html.Replace(scriptTag, ScriptOf(fileName), StringComparison.Ordinal);
+    }
+
+    /// <summary>Drops a script tag the options leave out, still throwing when the tag itself is gone.</summary>
+    private static string Without(string html, string fileName)
+    {
+        var scriptTag = $"<script src=\"{fileName}\"></script>";
+        if (!html.Contains(scriptTag, StringComparison.Ordinal))
+            throw new InvalidOperationException($"index.html no longer contains {scriptTag}.");
+
+        return html.Replace(scriptTag, string.Empty, StringComparison.Ordinal);
     }
 
     private static string ScriptOf(string fileName) => $"<script>{ReadResource($"screen-ui/{fileName}")}</script>";

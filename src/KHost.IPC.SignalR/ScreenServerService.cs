@@ -47,6 +47,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     public event EventHandler<ScreenConnectionEventArgs>? ScreenConnected;
     public event EventHandler<ScreenConnectionEventArgs>? ScreenDisconnected;
     public event EventHandler<ScreenStateReceivedEventArgs>? StateReceived;
+    public event EventHandler<ScreenCommandSentEventArgs>? CommandSent;
 
     public ScreenServerService(
         IHubContext<ScreenHub> hubContext,
@@ -340,9 +341,26 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
                 connection.ScreenId, seq, payload, ScreenMessageAuth.Sign(key, session.Nonce, seq, payload));
 
             await _hubContext.Clients.Client(connection.ConnectionId).SendAsync(ScreenClientMethods.ReceiveCommand, envelope.ToJson());
+
+            // Inside the gate, so a copy of the screen's commands keeps the order the screen gets them in.
+            RaiseCommandSent(connection.ScreenId, command);
             return true;
         }
         finally { session.SendGate.Release(); }
+    }
+
+    /// <summary>Tells <see cref="CommandSent"/>'s handlers; one that throws costs the screen nothing.</summary>
+    private void RaiseCommandSent(string screenId, IScreenCommand command)
+    {
+        var handlers = CommandSent;
+        if (handlers is null) return;
+
+        var args = new ScreenCommandSentEventArgs { ScreenId = screenId, Command = command };
+        foreach (var handler in handlers.GetInvocationList().Cast<EventHandler<ScreenCommandSentEventArgs>>())
+        {
+            try { handler(this, args); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "A handler of {Command} sent to {ScreenId} failed", command.GetType().Name, screenId); }
+        }
     }
 
     private IScreenCommand Reachable(IScreenCommand command, ScreenConnection connection)

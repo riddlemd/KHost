@@ -6,6 +6,7 @@ using KHost.UserInterface.Interactions.Handlers;
 using KHost.UserInterface.Services;
 using KHost.UserInterface.Services.RedirectProviders;
 using KHost.UserInterface.Services.WhatsNew;
+using KHost.UserInterface.Services.HostDisplay;
 
 namespace KHost.UserInterface.Startup;
 
@@ -38,6 +39,9 @@ internal static class ServiceCollectionExtensions
         services.AddSingleton<IReleaseNotesFeed, GithubReleaseNotesFeed>();
         services.AddSingleton<WhatsNewService>();
         services.AddSingleton<IWhatsNew>(sp => sp.GetRequiredService<WhatsNewService>());
+        // Started with the host, so a square opened later still gets the theme the screen was sent on connect.
+        services.AddSingleton<HostDisplayFeed>();
+        services.AddHostedService(sp => sp.GetRequiredService<HostDisplayFeed>());
         services.AddHttpClient(GithubReleaseNotesFeed.HttpClientName, http =>
         {
             http.Timeout = TimeSpan.FromSeconds(20);

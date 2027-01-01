@@ -22,6 +22,14 @@ public interface IScreenServer
     /// <see cref="ScreenBackgroundState"/>); reports that fail authentication never arrive here.</summary>
     event EventHandler<ScreenStateReceivedEventArgs>? StateReceived;
 
+    /// <summary>A command went out to a registered screen: raised once the link has taken it, under that
+    /// screen's send order, so handlers see commands in the order the screen does. Carries the host's
+    /// command as given, before its addresses are adjusted for the screen.</summary>
+    /// <remarks>How the host display follows the room's screen without being one. A handler must only
+    /// record the command: it runs inside the screen's send, and anything slow holds the next one up.
+    /// A handler that throws is logged and the send stands.</remarks>
+    event EventHandler<ScreenCommandSentEventArgs>? CommandSent;
+
     /// <summary>A snapshot of the registered screens; empty when none is.</summary>
     IAsyncEnumerable<IScreenConnection> GetConnectedScreensAsync();
 
@@ -80,6 +88,15 @@ public class ScreenConnectionEventArgs : EventArgs
 {
     /// <summary>The screen that registered or went away.</summary>
     public required IScreenConnection Connection { get; init; }
+}
+
+/// <summary>Carries one command for <see cref="IScreenServer.CommandSent"/>.</summary>
+public class ScreenCommandSentEventArgs : EventArgs
+{
+    /// <summary>The id of the screen it went to.</summary>
+    public required string ScreenId { get; init; }
+    /// <summary>The command, as the host gave it.</summary>
+    public required IScreenCommand Command { get; init; }
 }
 
 /// <summary>Carries one report for <see cref="IScreenServer.StateReceived"/>.</summary>

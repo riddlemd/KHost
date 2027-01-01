@@ -25,6 +25,6 @@ public class ScreenPreviewEndpointsTests
         await endpoint.RequestDelegate!(context);
 
         Assert.StartsWith("text/html", context.Response.ContentType);
-        Assert.Equal(ScreenPage.Build(ScreenPageMode.Preview), Encoding.UTF8.GetString(((MemoryStream)context.Response.Body).ToArray()));
+        Assert.Equal(ScreenPage.Build(ScreenPageOptions.Preview), Encoding.UTF8.GetString(((MemoryStream)context.Response.Body).ToArray()));
     }
 }

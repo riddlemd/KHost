@@ -5,7 +5,7 @@ namespace KHost.UnitTests.LocalScreen;
 
 public class PlayerPageTests
 {
-    private static string Page() => ScreenPage.Build(ScreenPageMode.Screen);
+    private static string Page() => ScreenPage.Build(ScreenPageOptions.Screen);
 
     [Fact]
     public void Build_Always_InlinesThePlayerScript()
@@ -20,10 +20,11 @@ public class PlayerPageTests
     // Every tag is swapped for its source; one left behind is a script the page asks a file:// URL
     // for, which is nothing, so the screen throws before it says ready.
     [Theory]
-    [InlineData(ScreenPageMode.Screen)]
-    [InlineData(ScreenPageMode.Preview)]
-    public void Build_EitherMode_LeavesNoScriptTagBehind(ScreenPageMode mode)
-        => Assert.DoesNotMatch(new Regex("<script src="), ScreenPage.Build(mode));
+    [InlineData("Screen")]
+    [InlineData("Preview")]
+    [InlineData("HostDisplay")]
+    public void Build_EveryPreset_LeavesNoScriptTagBehind(string preset)
+        => Assert.DoesNotMatch(new Regex("<script src="), ScreenPage.Build(ScreenPageOptionsTests.Preset(preset)));
 
     // The screen is a page like the console: F5 reloads it, and the reloaded player never
     // reconnects. The console's own module is embedded, so both windows cancel the same keys.
@@ -177,7 +178,7 @@ public class PlayerPageTests
     [Fact]
     public void Build_Preview_PutsThePreviewHostBeforeThePlayerAndAfterWhatItReads()
     {
-        var page = ScreenPage.Build(ScreenPageMode.Preview);
+        var page = ScreenPage.Build(ScreenPageOptions.Preview);
 
         var host = page.IndexOf("function createPreviewHost", StringComparison.Ordinal);
         var bridge = page.IndexOf("window.khostScreen = screenPreview.bridge;", StringComparison.Ordinal);
@@ -193,8 +194,8 @@ public class PlayerPageTests
     [Fact]
     public void Build_Preview_IsTheScreenPagePlusThePreviewHost()
     {
-        var screen = ScreenPage.Build(ScreenPageMode.Screen);
-        var preview = ScreenPage.Build(ScreenPageMode.Preview);
+        var screen = ScreenPage.Build(ScreenPageOptions.Screen);
+        var preview = ScreenPage.Build(ScreenPageOptions.Preview);
         var hostScript = $"<script>{ScreenPage.ReadResource("screen-ui/preview-host.js")}</script>";
 
         Assert.Equal(screen, preview.Replace(hostScript, string.Empty, StringComparison.Ordinal));

@@ -1,0 +1,8 @@
+@* The host's own lyrics display (issue 37): the screen's page in a square, built for the host
+   (ScreenPageOptions.HostDisplay) and following what the room's Local Display is sent. Loaded by the
+   host's full address, as Edit Venue's preview is. *@
+<div class="kh-host-display" title="What the room's screen shows: the words, or the song's own picture (silent)">
+    <iframe class="kh-host-display__frame" src="@Source" @ref="_frame"
+            title="Lyrics display" aria-label="Lyrics display: follows the room's screen"
+            tabindex="-1" referrerpolicy="no-referrer"></iframe>
+</div>
