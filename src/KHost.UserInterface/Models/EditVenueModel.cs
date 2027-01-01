@@ -169,6 +169,9 @@ public class EditVenueModel : IValidatableObject
     /// <see cref="IdleScreen"/> is a visualization; null shows the placeholder image.</summary>
     public Guid? IdleVisualisationPlaylistId { get; set; }
 
+    /// <summary>What a CD+G song's words play over on the local screen; the disc's own for a new venue too.</summary>
+    public CdgBackground CdgBackground { get; set; }
+
     public NextSingerBackground NextSingerBackground { get; set; }
 
     public bool AutoAnnounceNextSinger { get; set; }
@@ -273,6 +276,7 @@ public class EditVenueModel : IValidatableObject
             VisualisationPlaylistId = settings.VisualisationPlaylistId,
             IdleScreen = settings.IdleScreen,
             IdleVisualisationPlaylistId = settings.IdleVisualisationPlaylistId,
+            CdgBackground = settings.CdgBackground,
             TippingEnabled = settings.TippingEnabled,
             WarnOnDuplicateSong = settings.WarnOnDuplicateSong,
             // Venues saved before this setting existed read back 0, which is not an option.
@@ -401,6 +405,7 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.VisualisationPlaylistId = VisualisationPlaylistId;
         venue.Settings.IdleScreen = IdleScreen;
         venue.Settings.IdleVisualisationPlaylistId = IdleVisualisationPlaylistId;
+        venue.Settings.CdgBackground = CdgBackground;
         venue.Settings.TippingEnabled = TippingEnabled;
         venue.Settings.WarnOnDuplicateSong = WarnOnDuplicateSong;
         venue.Settings.DuplicateSongWindowHours = DuplicateSongWindowHours;

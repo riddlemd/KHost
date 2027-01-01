@@ -395,6 +395,14 @@ public class EditVenueModelTests
         => Assert.Equal(IdleScreen.PlaceholderImage, EditVenueModel.From(null).IdleScreen);
 
     [Fact]
+    public void From_ANewVenue_KeepsTheDiscsOwnBackgroundUnderACdg()
+        => Assert.Equal(CdgBackground.KeepDisc, EditVenueModel.From(null).CdgBackground);
+
+    [Fact]
+    public void CdgBackground_IsAHostOverridableSetting()
+        => Assert.Equal(nameof(Venue.VenueSettings.CdgBackground), EditVenueModel.SettingsKeyOf(nameof(EditVenueModel.CdgBackground)));
+
+    [Fact]
     public void From_AnExistingVenueThatNeverPickedOne_DrawsNoVisualizationWhileNothingPlays()
         => Assert.Null(EditVenueModel.From(new Venue { Name = "Old Room" }).IdleVisualisationPlaylistId);
 
@@ -588,6 +596,7 @@ public class EditVenueModelTests
         VisualisationPlaylistId = Guid.NewGuid(),
         IdleScreen = IdleScreen.Blank,
         IdleVisualisationPlaylistId = Guid.NewGuid(),
+        CdgBackground = CdgBackground.ShowVenue,
         NextSingerBackground = NextSingerBackground.Visualisation,
         AutoAnnounceNextSinger = true,
         NightEndsAt = new TimeOnly(2, 0),

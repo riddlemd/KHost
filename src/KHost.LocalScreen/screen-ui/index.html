@@ -141,6 +141,21 @@
 
         #visualizer[hidden], #visualizer-eq[hidden], #visualizer-video[hidden] { display: none; }
 
+        /* A CD+G drawn here rather than streamed: see-through where the disc's background was. Its drawing
+           buffer is a whole multiple of the disc's 300x216, fitted to the window at its own shape as the
+           stream is (a whole-pixel scale finished by one smooth step), and letterboxed the same way. */
+        #cdg-picture {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            background: transparent;
+            pointer-events: none;
+        }
+
+        #cdg-picture[hidden] { display: none; }
+
         /* The screen layout (screen-layout.js places into it): a row along the top edge, the words,
            and a row along the bottom edge. A row is one line of components left to right, as tall as
            its tallest; empty, it is no row at all. The words take everything between the rows at full
@@ -879,6 +894,9 @@
         <canvas id="visualizer-eq" hidden></canvas>
         <!-- A library video in the visualizer's place: muted, looping, never the song's own picture. -->
         <video id="visualizer-video" muted loop playsinline preload="auto" hidden></video>
+        <!-- A CD+G's own picture, drawn from the disc's bytes with its background keyed out (cdg-picture.js),
+             over the visualizer and under the words, when the venue shows its background behind a CD+G. -->
+        <canvas id="cdg-picture" hidden></canvas>
         <!-- Every component around the words, in a row along each edge, and the words between;
              placed by screen-layout.js. Here in the page's order, under the still and the cards; the
              marquee and badges rise above those on their own z-index. -->
@@ -931,6 +949,7 @@
     <script src="visualizer-presets.js"></script>
     <script src="eq-visualizers.js"></script>
     <script src="visualizer.js"></script>
+    <script src="cdg-picture.js"></script>
     <script src="system-audio.js"></script>
     <script src="screen-chrome.js"></script>
     <!-- preview-host.js: inlined here only in a preview (ScreenPage.Build). -->

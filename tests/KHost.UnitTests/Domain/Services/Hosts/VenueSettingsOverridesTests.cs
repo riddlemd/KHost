@@ -45,6 +45,20 @@ public class VenueSettingsOverridesTests
         Assert.Equal(new QueueRotationConfig().FirstTimeBoostSlots, merged.QueueRotation.FirstTimeBoostSlots);
     }
 
+    /// <summary>What a CD+G plays over is a host's to choose like any venue setting, either way round.</summary>
+    [Theory]
+    [InlineData(CdgBackground.KeepDisc, CdgBackground.ShowVenue)]
+    [InlineData(CdgBackground.ShowVenue, CdgBackground.KeepDisc)]
+    public void Merge_AHostsCdgBackground_WinsOverTheVenues(CdgBackground venues, CdgBackground hosts)
+    {
+        var overrides = VenueSettingsOverrides.Pick(new Venue.VenueSettings { CdgBackground = hosts }, [nameof(Venue.VenueSettings.CdgBackground)]);
+
+        var merged = VenueSettingsOverrides.Merge(new Venue.VenueSettings { CdgBackground = venues }, overrides);
+
+        Assert.Equal(hosts, merged.CdgBackground);
+        Assert.Contains(nameof(Venue.VenueSettings.CdgBackground), VenueSettingsOverrides.Keys);
+    }
+
     /// <summary>A setting renamed after a host saved it must not break the rest of their overrides.</summary>
     [Fact]
     public void Merge_SkipsAKeyTheSettingsNoLongerHave()

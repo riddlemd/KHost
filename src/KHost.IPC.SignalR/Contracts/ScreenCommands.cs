@@ -73,6 +73,21 @@ public sealed class LoadMediaCommand : ScreenCommandBase
     /// <summary>The whole song's level for the page's own mix, percent of the file's (0-200).</summary>
     /// <remarks>Only with <see cref="Stems"/>: a stream already carries it, baked in by the host.</remarks>
     public int SongVolume { get; init; } = 100;
+
+    /// <summary>A picture the page draws itself over what is behind the song, on the song's clock;
+    /// null for a song whose picture, if any, is in the stream.</summary>
+    /// <remarks>A CD+G at a venue that shows its own background behind one: the stream is then the
+    /// audio alone, and the page keys the disc's background out of the graphics it fetches here.</remarks>
+    public ScreenGraphics? Graphics { get; init; }
+}
+
+/// <summary>Graphics the screen's page fetches and draws itself, on the song's clock.</summary>
+/// <param name="Kind">What the bytes are: <see cref="CdgKind"/>, the only kind so far.</param>
+/// <param name="Url">Where the page fetches them; served from the song's stream session.</param>
+public sealed record ScreenGraphics(string Kind, string Url)
+{
+    /// <summary>CD+G subcode packets, 24 bytes each, 300 a second.</summary>
+    public const string CdgKind = "cdg";
 }
 
 /// <summary>Moves the whole song's level on a display mixing the stems; nothing is re-encoded.</summary>

@@ -354,6 +354,13 @@ public class Venue : RepositoryModel
         /// next" card sits over it.</remarks>
         public Guid? IdleVisualisationPlaylistId { get; set; }
 
+        /// <summary>What a CD+G song's words play over: the disc's own background (the zero value, also for
+        /// a venue saved before the setting existed) or the venue's.</summary>
+        /// <remarks>Only the local screen draws a CD+G itself, so only it shows the venue's background
+        /// through one; every other display keeps the disc's. What shows through is what a timed-lyric
+        /// song gets under its words. Added in contracts 1.8.0.</remarks>
+        public CdgBackground CdgBackground { get; set; }
+
         /// <summary>Whether the "Up next" card goes up by itself after each singer's song, as if the host
         /// pressed the button.</summary>
         /// <remarks>Five seconds after the song ends, or after the ads that follow it; nothing goes up if the

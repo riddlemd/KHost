@@ -118,6 +118,33 @@ public class VenuesRepositoryTests : IDisposable
         Assert.Equal("Last call", settings.MarqueeMessage);
     }
 
+    /// <summary>What a CD+G plays over is stored with the venue by number, and a venue saved before the
+    /// choice existed (no key at all, so no backfill) keeps the disc's own background.</summary>
+    [Fact]
+    public async Task CdgBackground_IsStoredByNumber_AndAVenueSavedBeforeItKeepsTheDiscs()
+    {
+        var venue = await _repository.CreateAsync(new Venue
+        {
+            Name = "The Alley",
+            Settings = new Venue.VenueSettings { CdgBackground = CdgBackground.ShowVenue },
+        });
+        Assert.Equal(CdgBackground.ShowVenue, (await _repository.ReadAsync(venue.Id))!.Settings.CdgBackground);
+
+        using (var context = _database.CreateDbContext())
+        {
+            var stored = await context.Database
+                .SqlQueryRaw<string>("SELECT json_type(Settings, '$.CdgBackground') || ':' || json_extract(Settings, '$.CdgBackground') AS Value FROM Venues WHERE Id = {0}", venue.Id)
+                .SingleAsync();
+            Assert.Equal("integer:1", stored);
+
+            // What a host before 2.8.0 wrote.
+            await context.Database.ExecuteSqlRawAsync(
+                "UPDATE Venues SET Settings = json_remove(Settings, '$.CdgBackground') WHERE Id = {0}", venue.Id);
+        }
+
+        Assert.Equal(CdgBackground.KeepDisc, (await _repository.ReadAsync(venue.Id))!.Settings.CdgBackground);
+    }
+
     /// <summary>By number, not by name, which is why the rename needed no migration and why the
     /// values must never be reordered.</summary>
     [Fact]

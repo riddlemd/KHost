@@ -742,6 +742,8 @@ namespace KHost.DataAccess.Migrations
 
                             b1.Property<Guid?>("BreakMusicPoolId");
 
+                            b1.Property<int>("CdgBackground");
+
                             b1.Property<bool>("ClearQueueOnClose");
 
                             b1.Property<bool?>("ClearQueuedSongsOnClose");

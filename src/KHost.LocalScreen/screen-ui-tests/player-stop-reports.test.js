@@ -110,6 +110,8 @@ function page() {
         function showLyrics() {}
         function detachStems() {}
         function releaseElementTap() {}
+        function showSongGraphics() {}
+        var cdgPicture = { clear() {} };
         var hostStopped = false;
         var stemEndReported = null;
         ${oneLiner('target')} ${lifted('atSongStart')} ${lifted('startPlayback')}
@@ -189,6 +191,35 @@ test('afterTheHostsStop_OnceFaded_ReportsTheStopAndNothingPlaying', async () => 
 
     const states = fixture.plain().filter((m) => m.type === 'state');
     assert.deepEqual(states.map((s) => [s.position, s.playing]), [[0, false], [0, false]]);
+});
+
+// A CD+G drawn by the page (a venue showing its background behind the disc) dims with the stop, as the
+// words do, and goes once the fade is out; a play during the fade keeps it.
+test('afterTheHostsStop_OnceFaded_TakesTheCdgPictureDown', async () => {
+    const fixture = page();
+    fixture.context.cdgPicture = { clears: 0, clear() { this.clears++; } };
+    videoAdPlaying(fixture);
+
+    fixture.context.onStop({ fadeMs: 0 });
+    assert.equal(fixture.context.cdgPicture.clears, 0, 'still up while the fade runs');
+    fixture.advance(16);
+    await fixture.settle();
+
+    assert.equal(fixture.context.cdgPicture.clears, 1);
+});
+
+test('aPlayDuringTheStopsFade_LeavesTheCdgPictureUp', async () => {
+    const fixture = page();
+    fixture.context.cdgPicture = { clears: 0, clear() { this.clears++; } };
+    videoAdPlaying(fixture);
+
+    fixture.context.onStop({ fadeMs: 200 });
+    fixture.advance(50);
+    fixture.context.onPlay();
+    fixture.advance(300);
+    await fixture.settle();
+
+    assert.equal(fixture.context.cdgPicture.clears, 0);
 });
 
 // A play during a stop's fade takes the song back: it is the program again, and reported as one.

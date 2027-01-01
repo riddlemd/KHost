@@ -16,8 +16,13 @@ reliable CPU saving, and it existed mainly for that format. So the format is **u
 native path below is not an optimization any more, it is the only way back. Where the sections
 below say a native path would "skip" that machinery, read it as already skipped for everyone.
 
-**This is a second render path, not a replacement.** ffmpeg stays: CDG + mp3 and mp4 (YouTube) have
-no native path and are not going to get one. So the question is narrower and safer than it first
+**This is a second render path, not a replacement.** ffmpeg stays: mp4 (YouTube) has no native path
+and is not going to get one, and CDG + mp3 keeps its encode for every display but one case: at a
+venue that shows its own background behind a CD+G (`VenueSettings.CdgBackground`, contracts 1.8.0),
+the local screen draws the disc itself (`screen-ui/cdg-picture.js`, the disc's background keyed out
+by palette index) over an audio-only stream of the companion, which ffmpeg still encodes for key,
+tempo and mix. Every other display and the disc's-own-background default keep the encoded picture,
+byte for byte (see AGENTS.md, "A CD+G over the venue's background"). So the question is narrower and safer than it first
 looks — whether LocalScreen gains a path it takes for files it can open itself, falling back to the
 existing stream for everything else. Nothing below proposes deleting the ffmpeg pipeline, and
 several of the hard parts stop being hard once it is understood to still be there.
@@ -132,7 +137,8 @@ The drawing numbers are an *upper bound*, not a promise — see "what is hard" b
 
 ## What a native path would skip, for the files that take it
 
-None of this is removed — CDG + mp3 and mp4 still need every bit of it. It is skipped only for a
+None of this is removed — CDG + mp3 and mp4 still need every bit of it (a CD+G the screen draws
+still needs the audio half of it). It is skipped only for a
 file the screen can open itself:
 
 - `HlsMediaStreamService` — no ffmpeg spawn, no segmenting, no playlist, no session.
@@ -262,7 +268,8 @@ The shape:
 - The timeline goes to the screen as a command; the screen draws the words on a canvas over its
   background and follows the audio element's clock.
 
-What that leaves untouched: CDG + mp3 and mp4 still stream exactly as they do now, the gate stays
+What that leaves untouched: CDG + mp3 and mp4 still stream as they do now (the audio alone for a CD+G
+the screen draws itself), the gate stays
 where it is because the host still opens the media, and both paths still report position the same
 way.
 

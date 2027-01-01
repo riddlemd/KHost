@@ -33,7 +33,7 @@ namespace KHost.Domain.Services.Displays.LocalScreen;
 /// <para>Discovery here is not a sweep. There is nothing to find on a machine: starting discovery
 /// launches a screen and it registers back, which is why <see cref="IsDiscovering"/> reports the
 /// launch rather than a search.</para></remarks>
-public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackground, IMutesBackground, IStartsWithTheHost, ISongVolumeDisplay, IDisposable
+public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackground, IMutesBackground, IStartsWithTheHost, ISongVolumeDisplay, IDrawsCdgGraphics, IDisposable
 {
     /// <summary>The id a launched screen is given. One at a time, so one name is enough.</summary>
     internal const string LocalScreenId = "Screen 1";
@@ -378,6 +378,10 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         OpenCodecsOnly = ConnectedScreen()?.Capabilities?.OpenCodecsOnly ?? false,
     };
 
+    /// <summary>The page draws a CD+G from its bytes (<c>screen-ui/cdg-picture.js</c>), so a venue can
+    /// show its own background through the disc's; only while a screen is up to draw it.</summary>
+    public bool DrawsCdgGraphics => ConnectedScreen() is not null;
+
     /// <summary>Sent whole, so the stems ride along with it; the page mixes when there are any.</summary>
     public async Task LoadAsync(DisplayLoad load, CancellationToken cancellationToken = default)
     {
@@ -394,7 +398,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         _loadedProgram = program;
 
         await SendAsync(ToCommand(load, IsGraphicsOnly(program), ShortPiecesFor(program), reload,
-            _services?.GetService<ISongVolumes>()?.Loaded ?? SongVolumeLevels.Default));
+            _services?.GetService<ISongVolumes>()?.Loaded ?? SongVolumeLevels.Default, GraphicsFor(load)));
 
         // After the load and before play, which every caller sends after this returns: a screen
         // holds the words until the next load, and one given them mid-song would light every
@@ -453,7 +457,7 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
 
     internal static LoadMediaCommand ToCommand(
         DisplayLoad load, bool isGraphicsOnly = false, IReadOnlyList<ShortPiece>? shortPieces = null, bool reload = false,
-        int songVolume = SongVolumeLevels.Default) => new()
+        int songVolume = SongVolumeLevels.Default, ScreenGraphics? graphics = null) => new()
     {
         StreamUrl = load.StreamUrl,
         StreamStartOffset = load.StartOffset,
@@ -465,7 +469,18 @@ public sealed class LocalScreenDisplayProvider : IDisplayProvider, IFadesInBackg
         Reload = reload,
         // Only with stems: a stream carries the song's level already, baked in by the host's encode.
         SongVolume = load.Stems.Count > 0 ? SongVolumeLevels.Clamp(songVolume) : SongVolumeLevels.Default,
+        // Only beside a stream: the graphics are drawn over its sound, on its clock.
+        Graphics = load.StreamUrl is not null ? graphics : null,
     };
+
+    /// <summary>The CD+G graphics the page draws itself over the load's stream (the audio alone, opened
+    /// for a venue showing its own background through a disc); null for any other load.</summary>
+    /// <remarks>Asked of the stream service by URL, as the host's own mix of stems is: the load
+    /// carries only addresses, and the graphics' address is the screen's business, not a plugin's.</remarks>
+    internal ScreenGraphics? GraphicsFor(DisplayLoad load)
+        => load.StreamUrl is { } stream && _services?.GetService<IDrawnGraphicsStreamService>()?.GraphicsFor(stream) is { } url
+            ? new ScreenGraphics(ScreenGraphics.CdgKind, url)
+            : null;
 
     /// <summary>The loaded song's short timeline, when it plays one (Beta: short mode); never another song's.</summary>
     private ShortTimeline? ShortTimelineFor(Media media)

@@ -349,14 +349,27 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     {
         if (command is not LoadMediaCommand load) return command;
 
-        var url = StreamUrlRewriter.ForScreen(load.StreamUrl, connection.HostAddress);
-        if (ReferenceEquals(url, load.StreamUrl)) return command;
+        var reachable = ReachableFrom(load, connection.HostAddress);
+        if (ReferenceEquals(reachable, load)) return command;
 
         // Worth a line: when a screen plays nothing, the first question is which address it was
         // told to fetch from.
-        _logger?.LogInformation("Screen {ScreenId} will fetch the stream from {Url}", connection.ScreenId, url);
+        _logger?.LogInformation("Screen {ScreenId} will fetch the stream from {Url}", connection.ScreenId, reachable.StreamUrl);
 
-        return WithStreamUrl(load, url);
+        return reachable;
+    }
+
+    /// <summary>The load with every address in it a screen fetches (the stream, and graphics the page
+    /// draws itself) pointed at the address the screen reached the host on; the same instance when
+    /// none needs it.</summary>
+    internal static LoadMediaCommand ReachableFrom(LoadMediaCommand load, string? hostAddress)
+    {
+        var url = StreamUrlRewriter.ForScreen(load.StreamUrl, hostAddress);
+        var graphicsUrl = StreamUrlRewriter.ForScreen(load.Graphics?.Url, hostAddress);
+
+        if (ReferenceEquals(url, load.StreamUrl) && ReferenceEquals(graphicsUrl, load.Graphics?.Url)) return load;
+
+        return WithStreamUrl(load, url, load.Graphics is { } graphics ? graphics with { Url = graphicsUrl! } : null);
     }
 
     /// <summary>The same load, pointed at an address the screen can actually reach.</summary>
@@ -369,7 +382,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     /// <para>Internal so <c>LoadMediaCommandRewriteTests</c> can hold it to that by reflection —
     /// the next property added to the command fails that test rather than going missing.</para>
     /// </remarks>
-    internal static LoadMediaCommand WithStreamUrl(LoadMediaCommand load, string? streamUrl) => new()
+    internal static LoadMediaCommand WithStreamUrl(LoadMediaCommand load, string? streamUrl, ScreenGraphics? graphics = null) => new()
     {
         StreamUrl = streamUrl,
         StreamStartOffset = load.StreamStartOffset,
@@ -379,6 +392,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
         ShortPieces = load.ShortPieces,
         Reload = load.Reload,
         SongVolume = load.SongVolume,
+        Graphics = graphics ?? load.Graphics,
     };
 
     private sealed class SessionAuth

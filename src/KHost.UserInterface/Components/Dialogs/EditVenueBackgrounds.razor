@@ -31,6 +31,22 @@
 
     <div class="kh-venue-settings__row">
         <span class="kh-venue-settings__labeled">
+            <label for="venue-cdg-background" class="kh-form-label">CD+G songs<HostOverrideTag Field="@nameof(EditVenueModel.CdgBackground)" /></label>
+            <span class="kh-note">
+                The venue's background puts a CD+G song's words over what a song with timed lyrics
+                gets under its words, on the local screen only; a title card still shows whole.
+                Other displays keep the disc's own.
+            </span>
+        </span>
+        <InputSelect id="venue-cdg-background" class="kh-form-select"
+                     @bind-Value="Model.CdgBackground">
+            <option value="@CdgBackground.KeepDisc">The disc's own background</option>
+            <option value="@CdgBackground.ShowVenue">The venue's background</option>
+        </InputSelect>
+    </div>
+
+    <div class="kh-venue-settings__row">
+        <span class="kh-venue-settings__labeled">
             <label for="venue-idle-screen" class="kh-form-label">While nothing plays<HostOverrideTag Field="@nameof(EditVenueModel.IdleScreen)" /></label>
             <span class="kh-note">
                 Placeholder image shows the picture above. Visualization draws entries from a
