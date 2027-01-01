@@ -115,6 +115,14 @@ const visualizer = createVisualizer(visualizerCanvas, {
 const cdgCanvas = document.getElementById('cdg-picture');
 const cdgPicture = createCdgPicture(cdgCanvas, { clock: songClock, reportError });
 
+// A CD+G, streamed or drawn, sits between the layout's rows, so the marquee never covers its top line.
+followWordsArea({
+    words: document.getElementById('words'),
+    root: document.getElementById('screen-layout'),
+    style: document.documentElement.style,
+    onChange: () => cdgPicture.resize(),
+});
+
 /// Draws the graphics a load names, or takes the last song's down. The same song opened again (a key
 /// change) keeps its picture up until the new stream's copy of the bytes is in.
 function showSongGraphics(message) {

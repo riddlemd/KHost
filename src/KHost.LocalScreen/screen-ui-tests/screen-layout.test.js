@@ -549,3 +549,84 @@ test('createScreenLayout_AFrameThatThrows_KeepsTheLoopGoingAndSaysSoOnce', () =>
     runFrame();
     assert.equal(layout.moment, 'singing', 'the loop still follows the clock');
 });
+
+
+// --- followWordsArea: a picture carrying its own words (a CD+G) fits between the rows ---
+
+/// The words' area and the layout as geometry only, and a ResizeObserver that fires on demand.
+function wordsGeometry({ top, words, height }) {
+    const words_ = { offsetTop: top, offsetHeight: words };
+    const root = { clientHeight: height };
+    const vars = new Map();
+    const style = { setProperty(name, value) { vars.set(name, value); } };
+    const observers = [];
+    class FakeObserver {
+        constructor(fn) { this.fn = fn; this.targets = []; observers.push(this); }
+        observe(target) { this.targets.push(target); }
+    }
+    return { words: words_, root, style, vars, observers, FakeObserver, fire: () => observers.forEach((o) => o.fn()) };
+}
+
+test('followWordsArea_SetsTheWordsAreasDistanceFromEachEdge', () => {
+    const screen = loadScreen();
+    const g = wordsGeometry({ top: 160, words: 800, height: 1080 });   // a marquee row on top, a bottom row
+
+    screen.followWordsArea({ words: g.words, root: g.root, style: g.style, ResizeObserverType: g.FakeObserver });
+
+    assert.equal(g.vars.get('--kh-words-top'), '160px');
+    assert.equal(g.vars.get('--kh-words-bottom'), '120px');
+    assert.deepEqual(g.observers[0].targets, [g.words, g.root], 'it hears both the words and the layout resize');
+});
+
+test('followWordsArea_ARowThatComesOrGoes_MovesThePictureAndSaysSo', () => {
+    const screen = loadScreen();
+    const g = wordsGeometry({ top: 0, words: 1080, height: 1080 });
+    const heard = [];
+
+    screen.followWordsArea({ words: g.words, root: g.root, style: g.style, ResizeObserverType: g.FakeObserver, onChange: (area) => heard.push(plain(area)) });
+    g.words.offsetTop = 150; g.words.offsetHeight = 930;              // the marquee comes up
+    g.fire();
+    g.fire();                                                          // nothing moved: not heard again
+
+    assert.equal(g.vars.get('--kh-words-top'), '150px');
+    assert.equal(g.vars.get('--kh-words-bottom'), '0px');
+    assert.deepEqual(heard, [{ top: 0, bottom: 0 }, { top: 150, bottom: 0 }]);
+});
+
+test('followWordsArea_NoLayoutYet_FillsTheScreen', () => {
+    const screen = loadScreen();
+    const g = wordsGeometry({ top: undefined, words: undefined, height: undefined });
+
+    screen.followWordsArea({ words: g.words, root: g.root, style: g.style, ResizeObserverType: null });
+
+    assert.equal(g.vars.get('--kh-words-top'), '0px');
+    assert.equal(g.vars.get('--kh-words-bottom'), '0px');
+});
+
+/// What the stylesheet does with them: only a CD+G, streamed or drawn, moves in between the rows.
+test('stylesheet_ACdgStreamedOrDrawn_SitsBetweenTheRows', () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'screen-ui', 'index.html'), 'utf8');
+    const rule = (selector) => {
+        const m = html.match(new RegExp(`\\n\\s*${selector.replace(/[.#-]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`));
+        assert.ok(m, `${selector} has a rule`);
+        return m[1];
+    };
+    for (const selector of ['.video--pixelated', '#cdg-picture']) {
+        const body = rule(selector);
+        assert.match(body, /top:\s*var\(--kh-words-top, 0px\)/, `${selector} starts below the top row`);
+        assert.match(body, /bottom:\s*var\(--kh-words-bottom, 0px\)/, `${selector} ends above the bottom row`);
+        assert.match(body, /height:\s*calc\(100% - var\(--kh-words-top, 0px\) - var\(--kh-words-bottom, 0px\)\)/,
+            `${selector} is as tall as the gap between the rows (a replaced element will not stretch to top and bottom)`);
+    }
+    assert.doesNotMatch(rule('.video'), /--kh-words-top/, 'a video song still fills the screen');
+});
+
+test('player_FollowsTheWordsArea_AndResizesTheDrawnCdg', () => {
+    const player = fs.readFileSync(path.join(__dirname, '..', 'screen-ui', 'player.js'), 'utf8');
+    const call = player.match(/followWordsArea\(\{[\s\S]*?\}\);/);
+
+    assert.ok(call, 'player.js follows the words area');
+    assert.match(call[0], /getElementById\('words'\)/);
+    assert.match(call[0], /getElementById\('screen-layout'\)/);
+    assert.match(call[0], /cdgPicture\.resize\(\)/);
+});
