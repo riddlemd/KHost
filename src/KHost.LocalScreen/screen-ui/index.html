@@ -117,8 +117,16 @@
             transition: opacity 120ms linear;
         }
 
-        /* Block graphics only: smoothing a scaled-up CD+G blurs every edge it is made of. */
-        .video--pixelated { image-rendering: pixelated; }
+        /* Block graphics only: smoothing a scaled-up CD+G blurs every edge it is made of. A CD+G carries its
+           own words, so it fits between the rows (followWordsArea), never under the marquee; nearly 4:3, it
+           only shrinks inside the bars beside it. */
+        .video--pixelated {
+            image-rendering: pixelated;
+            top: var(--kh-words-top, 0px);
+            bottom: var(--kh-words-bottom, 0px);
+            /* A video or canvas keeps its own height between top and bottom unless told. */
+            height: calc(100% - var(--kh-words-top, 0px) - var(--kh-words-bottom, 0px));
+        }
 
         /* Two elements so a rebuilt stream can be brought up to speed behind the one still
            playing, and swapped for it once it has sound to give. */
@@ -147,8 +155,11 @@
         #cdg-picture {
             position: absolute;
             inset: 0;
+            /* Between the rows, as the streamed CD+G is (.video--pixelated). */
+            top: var(--kh-words-top, 0px);
+            bottom: var(--kh-words-bottom, 0px);
             width: 100%;
-            height: 100%;
+            height: calc(100% - var(--kh-words-top, 0px) - var(--kh-words-bottom, 0px));
             object-fit: contain;
             background: transparent;
             pointer-events: none;

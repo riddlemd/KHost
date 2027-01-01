@@ -110,6 +110,44 @@ function screenLayoutState(entry, moment, { has = true, canHold = false, hiddenI
 }
 
 /// `clock` answers the song position in seconds, or null when nothing is holding the song.
+/// Keeps `--kh-words-top` and `--kh-words-bottom` on `style` at the words' area's distance from the top
+/// and the bottom of the layout, so a picture that carries its own words (a CD+G) is fitted between the
+/// rows rather than under them, where the marquee would hide its top line. A CD+G is nearly 4:3, so on a
+/// wide screen it only shrinks inside the bars beside it. `onChange` hears each new area; returns a
+/// function that measures again.
+function followWordsArea({
+    words,
+    root,
+    style,
+    ResizeObserverType = typeof ResizeObserver === 'function' ? ResizeObserver : null,
+    onChange = () => {},
+}) {
+    let top = null;
+    let bottom = null;
+
+    function measure() {
+        const offset = words.offsetTop || 0;
+        const nextTop = Math.max(0, Math.round(offset));
+        const nextBottom = Math.max(0, Math.round((root.clientHeight || 0) - offset - (words.offsetHeight || 0)));
+        if (nextTop === top && nextBottom === bottom) return;
+        top = nextTop;
+        bottom = nextBottom;
+        style.setProperty('--kh-words-top', `${top}px`);
+        style.setProperty('--kh-words-bottom', `${bottom}px`);
+        onChange({ top, bottom });
+    }
+
+    // The words' area changes size whenever a row grows, shrinks, comes or goes, and the layout with the window.
+    if (ResizeObserverType) {
+        const observer = new ResizeObserverType(measure);
+        observer.observe(words);
+        observer.observe(root);
+    }
+
+    measure();
+    return measure;
+}
+
 /// `root` is the layout (#screen-layout), `rows` its two rows, `wordsLayer` the words' area where a
 /// component may put something of its own (the lyric bar's outro box).
 function createScreenLayout({
