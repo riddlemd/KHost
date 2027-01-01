@@ -118,10 +118,12 @@ internal sealed class AppSettingsService : IAppSettingsService
         }
     }
 
+    // MIGRATION: venue break music mode -> App Settings; remove with VenueBreakMusicModeMigration (no update path before 2.0.0)
     /// <summary>Whether the overlay names a break music mode; <see cref="Current"/> cannot say, since it
     /// falls back to whichever provider is active.</summary>
     internal bool BreakMusicProviderSaved => ReadConfigured().BreakMusicProvider is not null;
 
+    // MIGRATION: venue removal prompts -> App Settings; remove with RemovalPromptsMigration (no update path before 2.4.0)
     /// <summary>Whether the overlay holds the "ask before removing" ticks; <see cref="Current"/> cannot
     /// say, since unset reads as on.</summary>
     internal bool RemovalPromptsSaved =>
@@ -280,10 +282,12 @@ internal sealed class AppSettingsService : IAppSettingsService
         await WriteOverlayAsync(overlay.ToJsonString(OverlayJson));
     }
 
+    // MIGRATION: venue break music mode -> App Settings; remove with VenueBreakMusicModeMigration (no update path before 2.0.0)
     /// <summary>Saves the break music mode alone, keeping every other key in the overlay as it is.</summary>
     internal Task SaveBreakMusicProviderAsync(string provider)
         => SaveOneAsync((BreakMusicProvider, provider.Trim()));
 
+    // MIGRATION: venue removal prompts -> App Settings; remove with RemovalPromptsMigration (no update path before 2.4.0)
     /// <summary>Saves the two "ask before removing" ticks alone, keeping every other key in the overlay as it is.</summary>
     internal Task SaveRemovalPromptsAsync(bool singer, bool song)
         => SaveOneAsync((PromptBeforeRemovingSinger, singer), (PromptBeforeRemovingPerformance, song));
@@ -342,10 +346,14 @@ internal sealed class AppSettingsService : IAppSettingsService
         }
     }
 
+    // MIGRATION: App Settings keys moved to the venue -> read once by VenuePlaybackSettingsMigration;
+    //   remove with it (no supported update path before 2.7.0)
     /// <summary>What the overlay holds under a key no setting reads any more, because it moved to the
     /// venue; null when it holds none.</summary>
     internal string? ReadRetired(string section, string key) => _configuration[$"{section}:{key}"];
 
+    // MIGRATION: App Settings keys moved to the venue -> removed once by VenuePlaybackSettingsMigration;
+    //   remove with it (no supported update path before 2.7.0)
     /// <summary>Takes a retired key out of the overlay, and its section with it once empty, keeping
     /// every other key as it is.</summary>
     internal async Task RemoveRetiredAsync(string section, string key)
@@ -374,16 +382,10 @@ internal sealed class AppSettingsService : IAppSettingsService
 
     private async Task WriteOverlayAsync(string json)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_overlayPath)!);
-
-        // Written whole beside it, then moved over it: a crash or a power cut mid-write leaves the old file or
-        // the new one, never half of one, which configuration would refuse to load at the next start.
-        var temporary = _overlayPath + ".tmp";
-        await File.WriteAllTextAsync(temporary, json);
-
-        // Windows refuses the replace while anything holds the file a moment (a virus scan of the
-        // write just made, the indexer); the hold clears on its own.
-        await BriefFileHolds.RetryAsync(() => File.Move(temporary, _overlayPath, overwrite: true));
+        // Saved whole: a crash or a power cut mid-write leaves the old file or the new one, never half of one,
+        // which configuration would refuse to load at the next start; a brief hold on Windows (a virus scan of
+        // the write just made, the indexer) is waited out.
+        await WholeFiles.SaveTextAsync(_overlayPath, json);
 
         // Not left to reloadOnChange: its watcher never fires on some filesystems (WSL's /mnt/c,
         // network shares), and Current would read the old file until a restart.

@@ -51,10 +51,12 @@ public class PluginPayloadReaderTests : IDisposable
         Assert.Contains("it needs an update", error.Message);
     }
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void Unpack_NoDepsJsonButLegacyApiVersion8_ReturnsTheManifest()
         => Assert.Equal(8, _reader.Unpack(BuildZip(contracts: null, apiVersion: 8), Destination()).Manifest.ApiVersion);
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void Unpack_NoDepsJsonAndAnOlderLegacyApiVersion_RefusesSayingThePluginNeedsTheUpdate()
     {
@@ -63,6 +65,7 @@ public class PluginPayloadReaderTests : IDisposable
         Assert.Contains("it needs an update", error.Message);
     }
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void Unpack_DepsJsonNamesNewerContracts_RefusesEvenWithLegacyApiVersion8()
     {

@@ -121,7 +121,8 @@ public class ScreenDisconnectPausesPlaybackTests : IDisposable
     {
         private readonly Dictionary<string, byte[]> _keys = [];
         public void Set(string screenId, byte[] key) => _keys[screenId] = key;
-        public string Provision(string screenId) => $"/keys/{screenId}.key";
+        public Task<string> ProvisionAsync(string screenId, CancellationToken cancellationToken = default)
+            => Task.FromResult($"/keys/{screenId}.key");
         public byte[]? GetKey(string screenId) => _keys.GetValueOrDefault(screenId);
         public void Revoke(string screenId) => _keys.Remove(screenId);
     }

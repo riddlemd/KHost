@@ -4,6 +4,7 @@ using KHost.Abstractions.Services;
 using KHost.UserInterface.Services;
 using Microsoft.AspNetCore.Components;
 using KHost.Common.Media;
+using KHost.Domain.Services.Playback;
 
 namespace KHost.UserInterface.Components.Dialogs;
 
@@ -189,7 +190,7 @@ public partial class EditPlaylistDialog
     /// <remarks>One whose length couldn't be read (or whose media is missing here) runs for the line's
     /// Duration, the only length the ad side has for it, so that line keeps the box.</remarks>
     private bool RunsItsOwnLength(MediaPoolEntry entry)
-        => VideoOf(entry)?.Duration > TimeSpan.Zero;
+        => AdRunLength.OwnLengthOf(VideoOf(entry)) is not null;
 
     private Media? VideoOf(MediaPoolEntry entry)
         => entry.MediaId is { } id && _media.TryGetValue(id, out var media) && !MediaFormats.IsImage(media.Format)
@@ -260,7 +261,7 @@ public partial class EditPlaylistDialog
     {
         // A video answers for itself; one of unknown length has no default to fall back on.
         if (VideoOf(entry) is { } visual)
-            return visual.Duration is { } visualLength && visualLength > TimeSpan.Zero ? Seconds(visualLength) : "";
+            return AdRunLength.OwnLengthOf(visual) is { } visualLength ? Seconds(visualLength) : "";
 
         // A still with a voiceover runs to the end of the voiceover, so the two finish together.
         if (entry.AudioMediaId is { } audioId

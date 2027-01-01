@@ -11,9 +11,9 @@ internal static class NativeShellRequests
     internal const string ShellScriptPath = "/_khost/shell.js";
 
     // The host's own endpoints the console page loads: media (images, streams, presets, levels, backdrops), plugin
-    // icons, themes and sounds, custom themes, and the Sound Board's library clips. Everything else is a static
-    // file or a Blazor route. A new endpoint in Endpoints/ goes here too, or the window answers it with its own
-    // start page; NativeShellRequestsTests walks them all.
+    // icons, themes, sounds and pages (files, API and the page kit, all under /plugins/), custom themes, and the
+    // Sound Board's library clips. Everything else is a static file or a Blazor route. A new endpoint in Endpoints/
+    // goes here too, or the window answers it with its own start page; NativeShellRequestsTests walks them all.
     private static readonly string[] HostPrefixes =
         ["/media/", "/plugins/", "/css/themes/custom/", SoundBoardEndpoints.RoutePrefix];
 

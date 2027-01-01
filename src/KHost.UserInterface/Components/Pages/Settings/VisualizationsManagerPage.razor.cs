@@ -307,17 +307,7 @@ public partial class VisualizationsManagerPage : IDisposable
     {
         foreach (var file in e.GetMultipleFiles(maximumFileCount: 50))
         {
-            VisualiserPresetImport result;
-            try
-            {
-                // One byte past the limit, so the service is the one that says a file is too large.
-                await using var stream = file.OpenReadStream(VisualizerPresetService.MaxBytes + 1);
-                result = await Presets.ImportAsync(file.Name, stream);
-            }
-            catch (IOException)
-            {
-                result = new VisualiserPresetImport { Error = $"That file is over {VisualizerPresetService.MaxBytes / 1024} KB, far larger than any preset." };
-            }
+            var result = await PresetUpload.ImportAsync(Presets, file.Name, () => file.OpenReadStream(VisualizerPresetService.MaxBytes + 1));
 
             if (result.Preset is { } preset)
                 Flash.Show(result.Replaced ? $"Replaced the preset {preset.Name}." : $"Imported the preset {preset.Name}.");

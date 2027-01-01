@@ -108,6 +108,26 @@ public class BriefFileHoldsTests
         Assert.Empty(_waits);
     }
 
+    /// <summary>No wait makes room on a disk.</summary>
+    [Theory]
+    [InlineData(unchecked((int)0x80070070))] // ERROR_DISK_FULL
+    [InlineData(unchecked((int)0x80070027))] // ERROR_HANDLE_DISK_FULL
+    public void AFullDisk_IsThrownAtOnce(int hresult)
+    {
+        BriefFileHolds.AsOnWindows.Value = true;
+
+        var runs = 0;
+
+        Assert.Throws<IOException>(() => BriefFileHolds.Retry(() =>
+        {
+            runs++;
+            throw new IOException("There is not enough space on the disk.", hresult);
+        }, Wait));
+
+        Assert.Equal(1, runs);
+        Assert.Empty(_waits);
+    }
+
     [Fact]
     public void AnythingElse_IsThrownAtOnce()
     {
@@ -133,6 +153,36 @@ public class BriefFileHoldsTests
         await Assert.ThrowsAsync<FileNotFoundException>(() =>
             BriefFileHolds.RetryAsync(() => throw new FileNotFoundException(), WaitAsync));
         Assert.Equal(2, _waits.Count);
+    }
+
+    [Fact]
+    public async Task RetryAsync_AnAsyncOperation_IsTriedAgainOverAHold_AndHandsBackItsAnswer()
+    {
+        BriefFileHolds.AsOnWindows.Value = true;
+
+        var left = 2;
+        var answer = await BriefFileHolds.RetryAsync(async () =>
+        {
+            await Task.Yield();
+            if (left-- > 0) throw new IOException("in use");
+            return "read";
+        }, WaitAsync);
+
+        Assert.Equal("read", answer);
+        Assert.Equal([BriefFileHolds.FirstWait, BriefFileHolds.FirstWait * 2], _waits);
+    }
+
+    /// <summary>The rule off Windows, checked wherever the tests run.</summary>
+    [Fact]
+    public async Task JudgedAsOffWindows_ARefusal_IsThrownAtOnce()
+    {
+        BriefFileHolds.AsOnWindows.Value = false;
+
+        Assert.Throws<IOException>(() => BriefFileHolds.Retry(() => throw new IOException("in use"), Wait));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            BriefFileHolds.RetryAsync(() => throw new UnauthorizedAccessException("denied"), WaitAsync));
+
+        Assert.Empty(_waits);
     }
 
     /// <summary>macOS and Linux let a held file be renamed or unlinked, so a refusal there is no

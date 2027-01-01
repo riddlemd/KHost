@@ -167,6 +167,44 @@ public class EditVenueDialogBackgroundTests : BunitContext
         Assert.Null(saved!.Settings.IdleVisualisationPlaylistId);
     }
 
+    [Fact]
+    public void CdgSongs_OfferTheDiscsOwnBackgroundOrTheVenues()
+        => Assert.Equal(
+            ["The disc's own background", "The venue's background"],
+            CdgBackgroundSelect(Render(new Venue.VenueSettings())).QuerySelectorAll("option").Select(option => option.TextContent.Trim()));
+
+    /// <summary>A venue saved before the choice existed reads the zero value: today's look.</summary>
+    [Fact]
+    public void CdgSongs_KeepTheDiscsOwnBackgroundForAVenueThatWasNeverAsked()
+        => Assert.Equal(nameof(CdgBackground.KeepDisc), CdgBackgroundSelect(Render(new Venue.VenueSettings())).GetAttribute("value"));
+
+    [Fact]
+    public void CdgSongs_ShowTheChoiceTheVenueMade()
+        => Assert.Equal(nameof(CdgBackground.ShowVenue),
+            CdgBackgroundSelect(Render(new Venue.VenueSettings { CdgBackground = CdgBackground.ShowVenue })).GetAttribute("value"));
+
+    [Fact]
+    public void CdgSongs_SayItIsTheLocalScreensAlone()
+    {
+        var row = CdgBackgroundSelect(Render(new Venue.VenueSettings())).Closest(".kh-venue-settings__row")!;
+
+        Assert.Contains("local screen only", row.QuerySelector(".kh-note")!.TextContent);
+    }
+
+    [Theory]
+    [InlineData(CdgBackground.ShowVenue, CdgBackground.KeepDisc)]
+    [InlineData(CdgBackground.KeepDisc, CdgBackground.ShowVenue)]
+    public async Task ChoosingWhatACdgPlaysOver_ReachesTheVenueThatIsSaved(CdgBackground choice, CdgBackground before)
+    {
+        Venue? saved = null;
+        var cut = Render(new Venue.VenueSettings { CdgBackground = before }, venue => saved = venue);
+
+        CdgBackgroundSelect(cut).Change(choice.ToString());
+        await cut.Find("form").SubmitAsync();
+
+        Assert.Equal(choice, saved!.Settings.CdgBackground);
+    }
+
     /// <summary>Add Venue keeps the placeholder image while nothing plays.</summary>
     [Fact]
     public void ANewVenue_ShowsThePlaceholderImageWhileNothingPlays()
@@ -197,6 +235,9 @@ public class EditVenueDialogBackgroundTests : BunitContext
 
     private static AngleSharp.Dom.IElement IdleScreenSelect(IRenderedComponent<EditVenueDialog> cut)
         => cut.Find("#venue-idle-screen");
+
+    private static AngleSharp.Dom.IElement CdgBackgroundSelect(IRenderedComponent<EditVenueDialog> cut)
+        => cut.Find("#venue-cdg-background");
 
     private static AngleSharp.Dom.IElement? IdlePlaylistRow(IRenderedComponent<EditVenueDialog> cut)
         => cut.FindAll(".kh-venue-settings__row").SingleOrDefault(row => row.TextContent.Contains("Idle visualization playlist"));

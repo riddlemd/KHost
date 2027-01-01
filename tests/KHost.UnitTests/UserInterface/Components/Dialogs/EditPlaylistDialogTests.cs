@@ -3,6 +3,7 @@ using System.Reflection;
 using Bunit;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
+using KHost.Domain.Services.Playback;
 using KHost.UserInterface.Components;
 using KHost.UserInterface.Components.Dialogs;
 using KHost.UserInterface.Services;
@@ -273,6 +274,37 @@ public class EditPlaylistDialogTests : BunitContext
         var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = video.Id }), PoolPurpose.Ads);
 
         Assert.Equal("", rendered.Find(".kh-playlist-dialog__duration").GetAttribute("placeholder") ?? "");
+    }
+
+    /// <summary>Playback and the dialog read one rule: the box is disabled, and shows the length, exactly
+    /// when playback ignores the line's Duration.</summary>
+    [Theory]
+    [InlineData("MP4", 22.0, true)]
+    [InlineData("MP4", 0.0, false)]
+    [InlineData("MP4", null, false)]
+    [InlineData("PNG", 8.0, false)]
+    [InlineData("PNG", null, false)]
+    public void TheDialogAndPlayback_AgreeOnWhoRunsItsOwnLength(string format, double? seconds, bool runsItsOwn)
+    {
+        var visual = Media("spot", format, seconds is { } s ? TimeSpan.FromSeconds(s) : null);
+        var line = TimeSpan.FromSeconds(999);
+
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = visual.Id, Duration = line }), PoolPurpose.Ads);
+        var disabled = rendered.Find(".kh-playlist-dialog__duration").HasAttribute("disabled");
+        var runsFor = AdChannels.RunsFor(new AdPlayback { Visual = visual, Duration = line });
+
+        Assert.Equal(runsItsOwn, runsFor != line);
+        Assert.Equal(runsFor != line, disabled);
+    }
+
+    [Fact]
+    public void TheDialogAndPlayback_AgreeOnALineWhoseMediaIsMissing()
+    {
+        var line = TimeSpan.FromSeconds(999);
+        var rendered = RenderDialog(WithEntry(new MediaPoolEntry { MediaId = Guid.NewGuid(), Duration = line }), PoolPurpose.Ads);
+
+        Assert.False(rendered.Find(".kh-playlist-dialog__duration").HasAttribute("disabled"));
+        Assert.Equal(line, AdChannels.RunsFor(new AdPlayback { Duration = line }));
     }
 
     /// <summary>A line whose media can't be read is of unknown length: never cleared.</summary>

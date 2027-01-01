@@ -128,11 +128,14 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IFfmpegProcessRunner, FfmpegProcessRunner>();
             serviceCollection.AddSingleton<IVideoEncoderSelector, VideoEncoderSelector>();
             serviceCollection.AddSingleton<IDisplayCodecs, ConnectedDisplayCodecs>();
+            serviceCollection.AddSingleton<ICdgBackgroundChoice, ConnectedDisplayCdgBackground>();
             serviceCollection.AddSingleton<HlsMediaStreamService>();
             serviceCollection.AddSingleton<IMediaStreamService>(services => services.GetRequiredService<HlsMediaStreamService>());
             // The same instance, so a burned-in stream is one of its sessions and closes like any other.
             serviceCollection.AddSingleton<IBurnInStreamService>(services => services.GetRequiredService<HlsMediaStreamService>());
             serviceCollection.AddSingleton<IStemStreamService>(services => services.GetRequiredService<HlsMediaStreamService>());
+            // The same instance: a CD+G whose graphics the screen draws is one of its sessions, which serves the bytes.
+            serviceCollection.AddSingleton<IDrawnGraphicsStreamService>(services => services.GetRequiredService<HlsMediaStreamService>());
             serviceCollection.AddSingleton<LyricBurnIn>();
             serviceCollection.AddSingleton<IStemMixdown, StemMixdown>();
             // Keyed, so it never appears in the IMediaProbe enumerable the plugin probes arrive
@@ -334,6 +337,7 @@ namespace KHost.Domain
             serviceCollection.AddSingleton<IPluginRegistry>(new PluginRegistry(plugins));
             serviceCollection.AddSingleton<IPluginsService, PluginsService>();
             serviceCollection.AddSingleton<IPluginButtonService, PluginButtonService>();
+            serviceCollection.AddSingleton<IPluginPageService, PluginPageService>();
             serviceCollection.AddSingleton<IPluginInitializer, PluginInitializer>();
 
             return serviceCollection;

@@ -26,9 +26,9 @@ public sealed class ConsoleWindowStoreTests : IDisposable
     public void Schedule_ThenDispose_WritesWhatWasScheduled()
     {
         using (var store = Store())
-            store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, true));
+            store.Schedule(new WindowPlacement(120, 80, 1600, 900, Maximized: true));
 
-        Assert.Equal(new ConsoleWindowPlacement(120, 80, 1600, 900, true), Store().Read());
+        Assert.Equal(new WindowPlacement(120, 80, 1600, 900, Maximized: true), Store().Read());
         Assert.True(File.Exists(Path.Combine(_root, "cache", "console.window.json")));
     }
 
@@ -38,16 +38,16 @@ public sealed class ConsoleWindowStoreTests : IDisposable
         var time = new FakeTimeProvider();
         using var store = Store(time);
 
-        store.Schedule(new ConsoleWindowPlacement(10, 10, 1000, 700, false));
+        store.Schedule(new WindowPlacement(10, 10, 1000, 700, Maximized: false));
         time.Advance(WriteDelay - TimeSpan.FromMilliseconds(1));
         Assert.Null(Store().Read());
 
-        store.Schedule(new ConsoleWindowPlacement(40, 40, 1000, 700, false));
+        store.Schedule(new WindowPlacement(40, 40, 1000, 700, Maximized: false));
         time.Advance(WriteDelay - TimeSpan.FromMilliseconds(1));
         Assert.Null(Store().Read());
 
         time.Advance(TimeSpan.FromMilliseconds(1));
-        Assert.Equal(new ConsoleWindowPlacement(40, 40, 1000, 700, false), Store().Read());
+        Assert.Equal(new WindowPlacement(40, 40, 1000, 700, Maximized: false), Store().Read());
     }
 
     [Theory]
@@ -57,11 +57,11 @@ public sealed class ConsoleWindowStoreTests : IDisposable
     {
         using (var store = Store())
         {
-            store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, false));
-            store.Schedule(new ConsoleWindowPlacement(left, top, width, height, false));
+            store.Schedule(new WindowPlacement(120, 80, 1600, 900, Maximized: false));
+            store.Schedule(new WindowPlacement(left, top, width, height, Maximized: false));
         }
 
-        Assert.Equal(new ConsoleWindowPlacement(120, 80, 1600, 900, false), Store().Read());
+        Assert.Equal(new WindowPlacement(120, 80, 1600, 900, Maximized: false), Store().Read());
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class ConsoleWindowStoreTests : IDisposable
     {
         Directory.CreateDirectory(Path.Combine(_root, "cache"));
         File.WriteAllText(Path.Combine(_root, "cache", "console.window.json"),
-            JsonSerializer.Serialize(new ConsoleWindowPlacement(-32000, -32000, 160, 39, false)));
+            JsonSerializer.Serialize(new WindowPlacement(-32000, -32000, 160, 39, Maximized: false)));
 
         Assert.Null(Store().Read());
     }
@@ -83,6 +83,7 @@ public sealed class ConsoleWindowStoreTests : IDisposable
         Assert.Null(Store().Read());
     }
 
+    // MIGRATION: test of the Maximised key; remove with it (no supported update path before 2.8.0)
     /// <summary>Files keep the flag under its older key, so a console left maximized before the rename
     /// still opens maximized.</summary>
     [Fact]
@@ -92,15 +93,27 @@ public sealed class ConsoleWindowStoreTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "cache", "console.window.json"),
             """{"Left":120,"Top":80,"Width":1600,"Height":900,"Maximised":true}""");
 
-        Assert.Equal(new ConsoleWindowPlacement(120, 80, 1600, 900, true), Store().Read());
+        Assert.Equal(new WindowPlacement(120, 80, 1600, 900, Maximized: true), Store().Read());
     }
 
+    /// <summary>A console file from before the two windows shared one store has no <c>FullScreen</c> key.</summary>
+    [Fact]
+    public void Read_AnOlderConsoleFileWithoutFullScreen_ReadsAsItWasLeft()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "cache"));
+        File.WriteAllText(Path.Combine(_root, "cache", "console.window.json"),
+            """{"Left":-1500,"Top":40,"Width":1200,"Height":800,"Maximised":false}""");
+
+        Assert.Equal(new WindowPlacement(-1500, 40, 1200, 800), Store().Read());
+    }
+
+    // MIGRATION: test of the Maximised key; remove with it (no supported update path before 2.8.0)
     /// <summary>Written under the older key too, so an older KHost reading the file still finds it.</summary>
     [Fact]
     public void Schedule_Maximized_WritesTheOlderMaximisedKey()
     {
         using (var store = Store())
-            store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, true));
+            store.Schedule(new WindowPlacement(120, 80, 1600, 900, Maximized: true));
 
         var json = File.ReadAllText(Path.Combine(_root, "cache", "console.window.json"));
 
@@ -111,12 +124,12 @@ public sealed class ConsoleWindowStoreTests : IDisposable
     public void Flush_OverAnExistingFile_LeavesValidJsonAndNoTemporary()
     {
         using (var store = Store())
-            store.Schedule(new ConsoleWindowPlacement(10, 10, 1000, 700, false));
+            store.Schedule(new WindowPlacement(10, 10, 1000, 700, Maximized: false));
 
         using (var store = Store())
-            store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, true));
+            store.Schedule(new WindowPlacement(120, 80, 1600, 900, Maximized: true));
 
-        Assert.Equal(new ConsoleWindowPlacement(120, 80, 1600, 900, true), Store().Read());
+        Assert.Equal(new WindowPlacement(120, 80, 1600, 900, Maximized: true), Store().Read());
         Assert.Equal(["console.window.json"], Directory.GetFiles(Path.Combine(_root, "cache")).Select(Path.GetFileName));
     }
 
@@ -129,9 +142,9 @@ public sealed class ConsoleWindowStoreTests : IDisposable
         Directory.CreateDirectory(_root);
         File.WriteAllText(Path.Combine(_root, "cache"), "");
         using var logger = new HeldWarningLogger();
-        var store = new ConsoleWindowStore(_root, logger);
+        var store = WindowPlacementStore.ForConsole(_root, logger);
 
-        store.Schedule(new ConsoleWindowPlacement(120, 80, 1600, 900, false));
+        store.Schedule(new WindowPlacement(120, 80, 1600, 900, Maximized: false));
         Assert.True(logger.Entered.Wait(TimeSpan.FromSeconds(10)), "the timer never wrote");
 
         var disposing = Task.Run(store.Dispose);
@@ -143,6 +156,6 @@ public sealed class ConsoleWindowStoreTests : IDisposable
         Assert.Equal(1, logger.Warnings);
     }
 
-    private ConsoleWindowStore Store(TimeProvider? time = null)
-        => new(_root, NullLogger.Instance, time);
+    private WindowPlacementStore Store(TimeProvider? time = null)
+        => WindowPlacementStore.ForConsole(_root, NullLogger.Instance, time);
 }

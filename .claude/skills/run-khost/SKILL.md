@@ -18,9 +18,10 @@ and the reporting shape.
 
 ## The one rule that protects the user's data
 
-**Every graceful exit clears the singer queue and queued performances.** The venue's
-`ClearQueueOnClose` defaults on (`Venue.cs`), and the clear runs on `ApplicationStopping` — a window
-close, a `SIGTERM`, a `WM_CLOSE` and a Ctrl+C are all the same path. The queue, library and users
+**Choosing Close in "Close KHost?" clears the singer queue and queued performances.** Closing the
+window, Cmd+Q and the Exit menu ask first (`ConsoleCloseGuard`); only `CloseChoice.Close` runs the clear
+(`HostLifetime`). Restart, an update, shutdown, a `SIGTERM` and Ctrl+C keep the queue; a scripted close
+that answers the dialog with Close loses it. The queue, library and users
 live in the data root's `cache/` (`singer-queue.json`, `khost.db`): `%LOCALAPPDATA%\KHost` on Windows,
 `~/Library/Application Support/KHost` on macOS, beside the binary on Linux; `KHOST_DATA_ROOT` overrides it, which
 is the easy way to keep a test run off the operator's data (`AppPaths`). A first Windows run copies an old

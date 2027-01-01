@@ -42,6 +42,7 @@ public sealed class PluginManifestNullsTests : IDisposable
     [InlineData("settings")]
     [InlineData("buttons")]
     [InlineData("importFormats")]
+    [InlineData("pages")]
     public void ANullListBesideGoodSounds_ReadsAsEmpty(string list)
     {
         WritePlugin("pack", BadId, $"\"sounds\": {GoodSounds}, \"{list}\": null");
@@ -54,6 +55,7 @@ public sealed class PluginManifestNullsTests : IDisposable
         Assert.Empty(plugin.Manifest.Settings);
         Assert.Empty(plugin.Manifest.Buttons);
         Assert.Empty(plugin.Manifest.ImportFormats);
+        Assert.Empty(plugin.Manifest.Pages);
         Assert.Empty(plugin.Warnings);
     }
 
@@ -63,6 +65,8 @@ public sealed class PluginManifestNullsTests : IDisposable
     [InlineData("\"sounds\": null")]
     [InlineData("\"themes\": null")]
     [InlineData("\"sounds\": null, \"themes\": null")]
+    [InlineData("\"pages\": null")]
+    [InlineData("\"sounds\": null, \"themes\": null, \"pages\": null")]
     public void NullContentAndNoCode_IsThatPluginsError(string lists)
     {
         WritePlugin("pack", BadId, lists, withBell: false);
@@ -70,7 +74,7 @@ public sealed class PluginManifestNullsTests : IDisposable
         var plugin = DiscoverOnly();
 
         Assert.Equal(PluginStatus.Errored, plugin.Status);
-        Assert.Contains("no themes, sounds or other content", plugin.Error);
+        Assert.Contains("no themes, sounds, pages or other content", plugin.Error);
     }
 
     [Theory]
@@ -79,6 +83,7 @@ public sealed class PluginManifestNullsTests : IDisposable
     [InlineData("settings", """[null]""")]
     [InlineData("buttons", """[null]""")]
     [InlineData("importFormats", """[null]""")]
+    [InlineData("pages", """[null]""")]
     public void ANullEntry_IsSkippedWithAWarning(string list, string value)
     {
         var lists = list == "sounds" ? $"\"sounds\": {value}" : $"\"sounds\": {GoodSounds}, \"{list}\": {value}";

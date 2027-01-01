@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.IntegrationTests.UserInterface.Startup;
 
+// MIGRATION: tests of VenueBreakMusicModeMigration; remove with it (no supported update path before 2.0.0)
 /// <summary>Real overlay file, real configuration reload, real venue row: the step is only as good
 /// as what the next read of BreakMusic:Provider sees.</summary>
 [Trait("Category", "Database")]

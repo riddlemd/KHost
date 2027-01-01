@@ -99,6 +99,7 @@ function page() {
         function showLyrics() {}
         function reportState() {}
         function detachStems() {}
+        function showSongGraphics() {}
         ${oneLiner('target')} ${lifted('atSongStart')} ${lifted('startPlayback')}
         ${lifted('cancelHandover')} ${lifted('dropOutgoing')} ${lifted('detachHls')} ${lifted('hlsErrorHandler')}
         ${lifted('load')} ${lifted('setPixelated')} ${lifted('attach')} ${lifted('handOver')}

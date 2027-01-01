@@ -15,6 +15,9 @@
     <IsPackable>true</IsPackable>
     <Version>$(ContractsVersion)</Version>
     <PackageTags>khost;karaoke;plugin</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The symbols travel inside the DLL, so SourceLink has a PDB to write into; no separate .snupkg. -->
+    <DebugType>embedded</DebugType>
     <!-- MIT, while the rest of KHost is PolyForm Shield: a plugin ships a copy of this assembly,
          so a non-compete term here would forbid copyleft plugins outright. See ./LICENSE. -->
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -25,6 +28,10 @@
     <!-- MIT to MIT. Common sits above Abstractions: helpers may use the contracts, never
          the other way round. -->
     <ProjectReference Include="..\KHost.Abstractions\KHost.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
   <ItemGroup>

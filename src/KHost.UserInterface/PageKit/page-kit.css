@@ -1,0 +1,316 @@
+/* KHost page kit: the console's base classes for a plugin's page, under the theme variables written above.
+   Versioned with the plugin contracts: classes here are only ever added to, never renamed or removed.
+   Mirrors wwwroot/scss/shared (_base, _buttons, _notes, _tables, _label, _cards); keep the two alike. */
+
+:root {
+    --kh-control-height: 36px;
+    --kh-control-height-sm: 26px;
+    color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    font-family: var(--kh-font);
+    font-size: 14px;
+    line-height: 1.4;
+    background: var(--kh-bg-card);
+    color: var(--kh-text);
+}
+
+body {
+    padding: 1em;
+}
+
+h1, h2, h3 {
+    margin: 0 0 0.75rem;
+    color: var(--kh-text);
+    font-weight: 600;
+}
+
+h1 { font-size: 1.25rem; }
+h2 { font-size: 1.1rem; }
+h3 { font-size: 1rem; }
+
+p {
+    margin: 0 0 0.75rem;
+}
+
+a {
+    color: var(--kh-primary-bright);
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--kh-border-bright);
+    border-radius: 3px;
+}
+
+html {
+    scrollbar-color: var(--kh-border-bright) transparent;
+    scrollbar-width: thin;
+}
+
+/* Buttons: primary by default; --secondary, --danger and --outline-danger as in the console. */
+.kh-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4em;
+    height: var(--kh-control-height);
+    padding: 0 1em;
+    border: 1px solid var(--kh-primary-hover);
+    border-radius: var(--kh-radius);
+    background: linear-gradient(135deg, var(--kh-primary), var(--kh-primary-hover));
+    color: var(--kh-button-primary-text);
+    font: inherit;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all var(--kh-transition);
+}
+
+.kh-button:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--kh-primary-hover), var(--kh-primary-bright));
+    border-color: var(--kh-primary-bright);
+}
+
+.kh-button:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+.kh-button--secondary {
+    background: transparent;
+    border-color: var(--kh-border-bright);
+    color: var(--kh-text-secondary);
+}
+
+.kh-button--secondary:hover:not(:disabled) {
+    background: var(--kh-primary-subtle);
+    border-color: var(--kh-primary);
+    color: var(--kh-text);
+}
+
+.kh-button--danger {
+    background: var(--kh-danger);
+    border-color: var(--kh-danger);
+    color: #fff;
+}
+
+.kh-button--danger:hover:not(:disabled) {
+    background: var(--kh-danger-bright);
+    border-color: var(--kh-danger-bright);
+}
+
+.kh-button--outline-danger {
+    background: transparent;
+    border-color: var(--kh-danger-border-subtle);
+    color: var(--kh-danger-bright);
+}
+
+.kh-button--outline-danger:hover:not(:disabled) {
+    background: var(--kh-danger-bg-subtle);
+    border-color: var(--kh-danger);
+    color: var(--kh-danger);
+}
+
+.kh-button--small {
+    --kh-control-height: var(--kh-control-height-sm);
+    padding: 0 0.75em;
+    font-size: 0.85rem;
+}
+
+/* Inputs and selects. */
+.kh-form-control,
+.kh-form-select {
+    min-height: var(--kh-control-height);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--kh-border);
+    border-radius: var(--kh-radius);
+    background-color: var(--kh-bg-input);
+    color: var(--kh-text);
+    font: inherit;
+    transition: border-color var(--kh-transition);
+}
+
+.kh-form-control::placeholder {
+    color: var(--kh-text-muted);
+}
+
+.kh-form-control:focus,
+.kh-form-select:focus {
+    border-color: var(--kh-border-bright);
+    outline: none;
+}
+
+.kh-form-select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b5b5b5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 12px;
+}
+
+.kh-form-select option {
+    background-color: var(--kh-bg-elevated);
+    color: var(--kh-text);
+}
+
+/* A boolean is a checkbox: label.kh-form-check > input.kh-form-check-input + span.kh-form-check-label. */
+.kh-form-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    cursor: pointer;
+}
+
+.kh-form-check-input {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 1.1em;
+    height: 1.1em;
+    margin: 0;
+    flex-shrink: 0;
+    border: 1px solid var(--kh-border-bright);
+    border-radius: 3px;
+    background-color: var(--kh-bg-input);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 0.75em;
+    cursor: pointer;
+}
+
+.kh-form-check-input:checked {
+    border-color: var(--kh-primary);
+    background-color: var(--kh-primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill='none' stroke='%23ffffff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3E%3C/svg%3E");
+}
+
+.kh-form-check-input:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--kh-primary-glow);
+}
+
+.kh-form-check-input:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+
+.kh-range {
+    width: 100%;
+    accent-color: var(--kh-primary);
+}
+
+/* The small uppercase label: field captions, table headers, section headings. */
+.kh-label,
+.kh-table thead th {
+    color: var(--kh-text-secondary);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+/* A line under the control it explains. */
+.kh-note {
+    display: block;
+    margin: 0 0 1rem;
+    color: var(--kh-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.5;
+}
+
+.kh-note--warning {
+    color: var(--kh-danger-bright);
+}
+
+/* Tables. */
+.kh-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.kh-table thead th {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--kh-border-bright);
+    background: var(--kh-primary-subtle);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.kh-table tbody td {
+    padding: 8px 12px;
+    border-top: 1px solid var(--kh-border);
+    vertical-align: middle;
+}
+
+.kh-table tbody tr:nth-child(even) {
+    background: var(--kh-table-stripe);
+}
+
+.kh-table tbody tr:hover {
+    background: var(--kh-primary-subtle);
+}
+
+/* A raised panel. */
+.kh-card {
+    padding: 1em;
+    border: 1px solid var(--kh-border);
+    border-radius: var(--kh-radius-lg);
+    background: var(--kh-bg-elevated);
+}
+
+/* A neutral label for a count or a state. */
+.kh-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.15em 0.6em;
+    border: 1px solid var(--kh-border);
+    border-radius: 999px;
+    background: var(--kh-bg-elevated);
+    color: var(--kh-text-secondary);
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.kh-chip--on {
+    border-color: var(--kh-primary);
+    color: var(--kh-text);
+}
+
+/* Layout helpers: a column and a row with the console's gaps. */
+.kh-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.kh-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6em;
+}
+
+.kh-muted {
+    color: var(--kh-text-muted);
+}

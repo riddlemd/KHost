@@ -24,6 +24,7 @@ public class WhatsNewStartTests
         Assert.Null(decision.Record);
     }
 
+    // MIGRATION: test of the no-record-but-a-venue rule; remove with it (no supported update path before 2.8.0)
     /// <summary>The first version with this record, updated from one before it.</summary>
     [Fact]
     public void NoRecordButAVenue_IsAnUpdateFromAnUnknownVersion()

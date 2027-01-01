@@ -110,7 +110,8 @@ internal sealed class StreamMediaPlayer
         bool pixelated = false,
         IReadOnlyList<ShortPiece>? pieces = null,
         bool reload = false,
-        int songVolume = 100)
+        int songVolume = 100,
+        ScreenGraphics? graphics = null)
     {
         var rate = StreamRate.FromTempo(tempo);
 
@@ -125,8 +126,8 @@ internal sealed class StreamMediaPlayer
         }
 
         _logger.LogInformation(
-            "Loading stream {Url} at offset {Offset} with {Stems} stem(s)",
-            url, streamStartOffset, stems?.Count ?? 0);
+            "Loading stream {Url} at offset {Offset} with {Stems} stem(s){Graphics}",
+            url, streamStartOffset, stems?.Count ?? 0, graphics is null ? "" : $", drawing {graphics.Kind} graphics from {graphics.Url}");
 
         // The stream's zero against the song, and how fast it runs against it: the words the
         // overlay draws are written in song time, and a stream opened at a seek starts at zero.
@@ -142,6 +143,8 @@ internal sealed class StreamMediaPlayer
             // The whole song's level on the page's own mix; a stream carries it already.
             songVolume,
             pieces = pieces?.Select(p => new { from = p.From, to = p.To }).ToArray(),
+            // Drawn by the page itself on the song's clock (a CD+G over the venue's background); null for none.
+            graphics = graphics is null ? null : new { kind = graphics.Kind, url = graphics.Url },
             stems = (stems ?? []).Select(s => new
             {
                 role = s.Role.ToString(),

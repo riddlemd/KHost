@@ -23,6 +23,49 @@ public partial class PublishContractsWorkflowTests
     public void TheNuGetLogin_IsPinnedToACommit()
         => Assert.Matches(@"^\s+uses: NuGet/login@[0-9a-f]{40} # v\S+$", Assert.Single(Lines, l => l.Contains("NuGet/login@", StringComparison.Ordinal)));
 
+    /// <summary>nuget.org answers 409 for an existing id and version whatever the bytes, so --skip-duplicate on a
+    /// first attempt would let a tag moved onto new code publish nothing under a green run. It is passed only when
+    /// <c>github.run_attempt</c> is above 1, and never on the push command itself.</summary>
+    [Fact]
+    public void ThePush_SkipsDuplicatesOnlyOnARerun()
+    {
+        var code = Lines.Where(l => !l.TrimStart().StartsWith('#')).ToArray();
+        var skip = Assert.Single(code, l => l.Contains("--skip-duplicate", StringComparison.Ordinal));
+
+        Assert.Equal("if [ \"$RUN_ATTEMPT\" -gt 1 ]; then skip=(--skip-duplicate); fi", skip.Trim());
+        Assert.Contains(code, l => l.Trim() == "RUN_ATTEMPT: ${{ github.run_attempt }}");
+        Assert.Contains(code, l => l.Contains("\"${skip[@]}\"", StringComparison.Ordinal));
+    }
+
+    /// <summary>The packages a plugin restores carry their symbols (embedded, so no .snupkg to publish) and a README,
+    /// and no schema under <c>content/</c>, which a PackageReference ignores.</summary>
+    [Theory]
+    [InlineData("KHost.Abstractions")]
+    [InlineData("KHost.Common")]
+    public void ThePackedProject_EmbedsItsSymbols_ShipsAReadme_AndPacksNoContent(string project)
+    {
+        var folder = Path.Combine(VisualizerPresetServiceTests.RepositoryRoot(), "src", project);
+        var csproj = File.ReadAllText(Path.Combine(folder, project + ".csproj"));
+
+        Assert.Contains("<DebugType>embedded</DebugType>", csproj);
+        Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", csproj);
+        Assert.Contains("<None Include=\"README.md\" Pack=\"true\" PackagePath=\"/\" />", csproj);
+        Assert.DoesNotContain("PackagePath=\"content\"", csproj);
+        Assert.Contains("https://github.com/riddlemd/KHost/wiki/Plugins", File.ReadAllText(Path.Combine(folder, "README.md")));
+    }
+
+    /// <summary>A local pack of a version nuget.org lists would be a second, different copy of it.</summary>
+    [Fact]
+    public void ThePackScript_RefusesAPublishedVersion_UnlessToldToSkipTheCheck()
+    {
+        var script = File.ReadAllText(Path.Combine(VisualizerPresetServiceTests.RepositoryRoot(), "build", "pack-contracts.sh"));
+
+        Assert.Contains("https://api.nuget.org/v3-flatcontainer/$lower/index.json", script);
+        Assert.Contains("--offline", script);
+        Assert.Contains("KHOST_PACK_OFFLINE", script);
+        Assert.Contains("Bump <ContractsVersion>", script);
+    }
+
     private static string JobLine(string job, string key)
     {
         var jobs = Array.IndexOf(Lines, "jobs:");

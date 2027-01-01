@@ -31,7 +31,7 @@
 
             <div class="kh-venue-settings__row">
                 <label for="add-media-type" class="kh-form-label">Type</label>
-                <select id="add-media-type" class="kh-form-select" @bind="_type">
+                <select id="add-media-type" class="kh-form-select" @bind="_type" @bind:after="OnTypeChanged">
                     <option value="@MediaType.Audio">Audio: break music, or an ad's voiceover</option>
                     <option value="@MediaType.Video">Video: an ad spot</option>
                     <option value="@MediaType.Image">Image: a card or a still ad</option>

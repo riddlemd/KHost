@@ -1,0 +1,12 @@
+@* The Preview panel under the singer queue: the room's screen drawn again for the host, when the
+   venue (or tonight's host) has it on. Off renders nothing, so no second drawing runs. *@
+@if (_show)
+{
+    <div class="kh-card kh-preview-panel">
+        <div class="kh-card__header">
+            <Icon Name="display" />
+            <span class="kh-card__title">Preview</span>
+        </div>
+        <HostLyricsDisplay />
+    </div>
+}

@@ -42,9 +42,11 @@ public class PluginManifest
 
     /// <summary>Path to the plugin's entry point assembly, relative to this manifest's own folder.</summary>
     /// <remarks>Null or blank for a plugin that only ships content, such as <see cref="Themes"/> (contracts
-    /// 1.2.0) or <see cref="Sounds"/> (contracts 1.4.0): it has no code to load.</remarks>
+    /// 1.2.0), <see cref="Sounds"/> (contracts 1.4.0) or <see cref="Pages"/> (contracts 1.8.0): it has no code
+    /// to load.</remarks>
     public string? EntryAssembly { get; set; }
 
+    // MIGRATION: manifest apiVersion (plugin API 8 = contracts 0.61) -> the contracts read from .deps.json; remove at contracts 2.0
     /// <summary>The legacy plugin API number, read only from a manifest built before contracts 1.0
     /// and only when the plugin's <c>.deps.json</c> names no <c>KHost.Abstractions</c>. A new
     /// plugin omits it: the contracts it needs are read from what it was compiled against.</summary>
@@ -74,4 +76,9 @@ public class PluginManifest
     /// serves from the plugin's folder, while the plugin is loaded.</summary>
     /// <remarks>Added in contracts 1.4.0; a plugin that ships only sounds needs it.</remarks>
     public List<PluginSoundDefinition> Sounds { get; set; } = [];
+
+    /// <summary>Pages this plugin ships: folders of HTML the host serves and opens in a dialog from the
+    /// plugin's row on the Plugins page, answered through <see cref="Services.IPluginPageHandler"/>.</summary>
+    /// <remarks>Added in contracts 1.8.0; an older host ignores it.</remarks>
+    public List<PluginPageDefinition> Pages { get; set; } = [];
 }

@@ -75,3 +75,14 @@
 .kh-dialog.kh-whats-new-dialog {
     width: min(92vw, max(720px, 55vw));
 }
+
+// A plugin's page: as wide as a table dialog; the page scrolls itself, so the body neither pads nor scrolls.
+.kh-dialog.kh-plugin-page-dialog {
+    width: min(92vw, max(720px, 60vw));
+
+    .kh-dialog__body {
+        padding: 0;
+        max-height: none;
+        overflow: hidden;
+    }
+}

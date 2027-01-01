@@ -22,6 +22,7 @@ public class LoadMediaCommandRewriteTests
         ShortPieces = [new ShortPiece(10, 40), new ShortPiece(70, 95)],
         Reload = true,
         SongVolume = 60,
+        Graphics = new ScreenGraphics(ScreenGraphics.CdgKind, "http://127.0.0.1:5251/media/s1/karaoke.cdg"),
     };
 
     private static PropertyInfo[] Properties() =>
@@ -44,6 +45,37 @@ public class LoadMediaCommandRewriteTests
         Assert.Equal(original.StreamStartOffset, rewritten.StreamStartOffset);
         Assert.Equal(original.Tempo, rewritten.Tempo);
         Assert.Equal(original.Stems, rewritten.Stems);
+    }
+
+    /// <summary>A screen off the loopback address fetches the disc it draws from the address it reached
+    /// the host on, as it fetches the stream.</summary>
+    [Fact]
+    public void ReachableFrom_ARemoteScreen_FetchesTheStreamAndTheGraphicsFromTheAddressItReached()
+    {
+        var reachable = ScreenServerService.ReachableFrom(Populated(), "192.168.1.10");
+
+        Assert.Equal("http://192.168.1.10:5251/media/s1/stream.m3u8", reachable.StreamUrl);
+        Assert.Equal(new ScreenGraphics("cdg", "http://192.168.1.10:5251/media/s1/karaoke.cdg"), reachable.Graphics);
+        Assert.Equal(60, reachable.SongVolume);
+    }
+
+    [Fact]
+    public void ReachableFrom_AScreenOnThisMachine_IsTheSameLoad()
+    {
+        var load = Populated();
+
+        Assert.Same(load, ScreenServerService.ReachableFrom(load, "127.0.0.1"));
+    }
+
+    [Fact]
+    public void ReachableFrom_ALoadWithNoGraphics_StaysWithout()
+    {
+        var load = new LoadMediaCommand { StreamUrl = "http://127.0.0.1:5251/media/s1/stream.m3u8" };
+
+        var reachable = ScreenServerService.ReachableFrom(load, "192.168.1.10");
+
+        Assert.Null(reachable.Graphics);
+        Assert.Equal("http://192.168.1.10:5251/media/s1/stream.m3u8", reachable.StreamUrl);
     }
 
     /// <summary>The failure this exists for: the rewrite rebuilds the command by hand, so a property

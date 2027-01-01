@@ -148,7 +148,7 @@ public class WindowPlacementStoreTests : IDisposable
     public void Capture_Windowed_RemembersTheWindowAsItIs()
         => Assert.Equal(
             new WindowPlacement(1470, 31, 1920, 1049, false, false),
-            WindowPlacement.Capture(Current, false, BeforeFullScreen, false, BeforeMaximize));
+            WindowPlacement.Capture(Current, false, false, BeforeMaximize, false, BeforeFullScreen));
 
     /// <summary>Remembering the work area as the window's size is how a restore came back as large
     /// as the monitor with no way to un-maximize.</summary>
@@ -156,20 +156,26 @@ public class WindowPlacementStoreTests : IDisposable
     public void Capture_Maximized_RemembersTheWindowUnderneathAndTheFlag()
         => Assert.Equal(
             new WindowPlacement(1600, 100, 1280, 720, false, true),
-            WindowPlacement.Capture(Current, false, BeforeFullScreen, true, BeforeMaximize));
+            WindowPlacement.Capture(Current, false, true, BeforeMaximize, false, BeforeFullScreen));
 
     [Fact]
     public void Capture_FullScreen_RemembersTheWindowItLeavesTo()
         => Assert.Equal(
             new WindowPlacement(200, 150, 1280, 720, true, false),
-            WindowPlacement.Capture(Current, true, BeforeFullScreen, false, BeforeMaximize));
+            WindowPlacement.Capture(Current, false, false, BeforeMaximize, true, BeforeFullScreen));
 
     /// <summary>Full screen entered from maximized leaves back to maximized, whose window is the one to keep.</summary>
     [Fact]
     public void Capture_FullScreenFromMaximized_RemembersTheWindowBeneathBoth()
         => Assert.Equal(
             new WindowPlacement(1600, 100, 1280, 720, true, true),
-            WindowPlacement.Capture(Current, true, Current, true, BeforeMaximize));
+            WindowPlacement.Capture(Current, false, true, BeforeMaximize, true, Current));
+
+    /// <summary>Windows reports a minimizing window at -32000,-32000; nothing is recorded, so the last good
+    /// placement stays.</summary>
+    [Fact]
+    public void Capture_Minimized_RemembersNothing()
+        => Assert.Null(WindowPlacement.Capture(new WindowBounds(-32000, -32000, 160, 39), true, false, BeforeMaximize, false, BeforeFullScreen));
 
     [Fact]
     public void Schedule_Maximized_ReadsBackMaximized()
@@ -193,6 +199,7 @@ public class WindowPlacementStoreTests : IDisposable
         Assert.Equal(new WindowPlacement(80, 80, 1280, 720, false, false), placement);
     }
 
+    // MIGRATION: test of the Maximised key; remove with it (no supported update path before 2.8.0)
     /// <summary>Files keep the flag under its older key, so a window left maximized before the rename
     /// still opens maximized.</summary>
     [Fact]
@@ -207,6 +214,7 @@ public class WindowPlacementStoreTests : IDisposable
         Assert.Equal(new WindowPlacement(80, 80, 1280, 720, false, true), placement);
     }
 
+    // MIGRATION: test of the Maximised key; remove with it (no supported update path before 2.8.0)
     /// <summary>Written under the older key too, so an older KHost reading the file still finds it.</summary>
     [Fact]
     public void Schedule_Maximized_WritesTheOlderMaximisedKey()
@@ -226,7 +234,7 @@ public class WindowPlacementStoreTests : IDisposable
     {
         var path = Path.Combine(_root, "cache", "screens", "Screen 1.window.json");
         var time = new FakeTimeProvider();
-        using var store = new WindowPlacementStore("Screen 1", _root, NullLogger.Instance, time);
+        using var store = WindowPlacementStore.ForScreen("Screen 1", _root, NullLogger.Instance, time);
 
         store.Schedule(new WindowPlacement(120, 80, 1600, 900, false));
         Assert.False(File.Exists(path));
@@ -270,7 +278,7 @@ public class WindowPlacementStoreTests : IDisposable
         Directory.CreateDirectory(_root);
         File.WriteAllText(Path.Combine(_root, "cache"), "");
         using var logger = new HeldWarningLogger();
-        var store = new WindowPlacementStore("Screen 1", _root, logger);
+        var store = WindowPlacementStore.ForScreen("Screen 1", _root, logger);
 
         store.Schedule(new WindowPlacement(120, 80, 1600, 900, false));
         Assert.True(logger.Entered.Wait(TimeSpan.FromSeconds(10)), "the timer never wrote");
@@ -285,5 +293,5 @@ public class WindowPlacementStoreTests : IDisposable
     }
 
     private WindowPlacementStore Store(string screenId)
-        => new(screenId, _root, NullLogger.Instance);
+        => WindowPlacementStore.ForScreen(screenId, _root, NullLogger.Instance);
 }

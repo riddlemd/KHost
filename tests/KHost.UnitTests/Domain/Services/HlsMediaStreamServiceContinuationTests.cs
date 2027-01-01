@@ -95,6 +95,42 @@ public sealed class HlsMediaStreamServiceContinuationTests : IDisposable
         Assert.Equal([Playlist], Directory.GetFiles(_directory));
     }
 
+    // Windows is where a held file blocks the replace; elsewhere the first attempt succeeds anyway.
+    [Fact]
+    public async Task EndPlaylistAsync_ThePlaylistIsHeldForAMoment_EndsItOnceItIsLetGo()
+    {
+        await File.WriteAllTextAsync(Playlist, "#EXTM3U\n#EXTINF:2.000000,\nseg_00000.ts\n");
+        using var holder = new FileStream(Playlist, FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        var ended = await HlsPlaylistFile.EndPlaylistAsync(_directory, _ =>
+        {
+            // The holder lets go while the retry waits, as a scanner does.
+            holder.Dispose();
+            return Task.CompletedTask;
+        });
+
+        Assert.True(ended);
+        Assert.EndsWith("#EXT-X-ENDLIST\n", await File.ReadAllTextAsync(Playlist));
+        Assert.Equal([Playlist], Directory.GetFiles(_directory));
+    }
+
+    /// <summary>Waiting never brings a missing playlist back, so it is not waited for.</summary>
+    [Fact]
+    public async Task EndPlaylistAsync_NoPlaylist_IsThrownAtOnce()
+    {
+        BriefFileHolds.AsOnWindows.Value = true;
+        var waits = 0;
+
+        await Assert.ThrowsAsync<FileNotFoundException>(() => HlsPlaylistFile.EndPlaylistAsync(_directory, _ =>
+        {
+            waits++;
+            return Task.CompletedTask;
+        }));
+
+        Assert.Equal(0, waits);
+        Assert.Empty(Directory.GetFiles(_directory));
+    }
+
     /// <summary>A second end marker would be a malformed playlist.</summary>
     [Fact]
     public async Task EndPlaylistAsync_AlreadyEnded_LeavesItAlone()

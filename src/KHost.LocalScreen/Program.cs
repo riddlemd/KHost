@@ -62,7 +62,7 @@ internal static class Program
             else app.Quit();
         };
 
-        _placement = new WindowPlacementStore(screenId, AppPaths.DataRoot, logger);
+        _placement = WindowPlacementStore.ForScreen(screenId, AppPaths.DataRoot, logger);
 
         // Where this screen was last left; checked against the monitors once the window exists.
         var stored = _placement.Read();
@@ -120,18 +120,15 @@ internal static class Program
 
                 // Before full screen, and here rather than at construction because both need a
                 // window that exists — the page being ready is the first moment that is true.
-                var movedToSecondary = FitOntoMonitors(_screenWindow!, logger);
+                var opening = OpenOntoMonitors(_screenWindow!, stored, logger);
 
                 // After the fit, so un-maximizing returns to a rect that is on a monitor now.
-                if (stored?.Maximized == true && !movedToSecondary)
+                if (opening.Maximize)
                     _chrome!.Maximize();
+                else if (stored?.Maximized == true && !opening.MovedToSecondary)
+                    logger.LogInformation("Opening as a window: the monitor it was maximized on is not there now");
 
-                // Unreadable monitors count as one: a window is the safe way to open.
-                int monitorCount;
-                try { monitorCount = _screenWindow!.Monitors.Count; }
-                catch { monitorCount = 1; }
-
-                if (MonitorSpace.LaunchesFullScreen(stored?.FullScreen == true, movedToSecondary, monitorCount))
+                if (opening.FullScreen)
                     SetFullScreen(window!, true, logger);
                 else if (stored?.FullScreen == true)
                     logger.LogInformation("Opening as a window: full screen waits for a second monitor");
@@ -264,35 +261,34 @@ internal static class Program
         return Path.Combine(ScreenTemp.Current, "profiles", safe);
     }
 
-    /// <summary>Moves a remembered window onto the monitors there are now; see <see cref="MonitorSpace.Fit"/>
-    /// and <see cref="MonitorSpace.OntoSecondary"/>.</summary>
-    /// <returns>Whether the window was carried off the primary onto another monitor.</returns>
-    private static bool FitOntoMonitors(RiftwayScreenWindow window, Microsoft.Extensions.Logging.ILogger logger)
+    /// <summary>Moves a remembered window onto the monitors there are now and says how it opens; see
+    /// <see cref="MonitorSpace.Open"/>.</summary>
+    private static ScreenOpening OpenOntoMonitors(RiftwayScreenWindow window, WindowPlacement? stored, Microsoft.Extensions.Logging.ILogger logger)
     {
+        WindowBounds current = default;
         try
         {
-            var current = window.Bounds;
-            var monitors = window.Monitors;
-            var fitted = MonitorSpace.Fit(current, monitors, DefaultBounds);
+            current = window.Bounds;
+            var opening = MonitorSpace.Open(current, stored, window.Monitors, DefaultBounds);
 
-            if (fitted != current)
+            if (opening.Fitted != current)
                 logger.LogWarning("The stored placement {Stored} does not fit the monitors there are now; opening at {Fitted}",
-                    current, fitted);
+                    current, opening.Fitted);
 
-            var placed = MonitorSpace.OntoSecondary(fitted, monitors);
+            if (opening.MovedToSecondary)
+                logger.LogInformation("Opening on the second monitor at {Placed} rather than the primary at {Fitted}",
+                    opening.Placed, opening.Fitted);
 
-            if (placed != fitted)
-                logger.LogInformation("Opening on the second monitor at {Placed} rather than the primary at {Fitted}", placed, fitted);
+            if (opening.Placed != current) window.SetBounds(opening.Placed);
 
-            if (placed != current) window.SetBounds(placed);
-
-            return placed != fitted;
+            return opening;
         }
         catch (Exception ex)
         {
-            // Never worth failing a screen over: a window in an odd place still shows the song.
+            // Never worth failing a screen over: a window in an odd place still shows the song. Unreadable monitors
+            // count as one: a window is the safe way to open.
             logger.LogWarning(ex, "Could not check the window is on a monitor");
-            return false;
+            return new ScreenOpening(current, current, Maximize: stored?.Maximized == true, FullScreen: false);
         }
     }
 
@@ -327,7 +323,7 @@ internal static class Program
         ScreenTemp.CreateFolder(directory);
 
         var path = Path.Combine(directory, "player.html");
-        File.WriteAllText(path, ScreenPage.Build(ScreenPageMode.Screen));
+        File.WriteAllText(path, ScreenPage.Build(ScreenPageOptions.Screen));
 
         var preload = Path.Combine(directory, "preload.js");
         File.WriteAllText(preload, ScreenPage.ReadResource("screen-ui/preload.js"));
@@ -364,12 +360,15 @@ internal static class Program
 
         try
         {
-            _placement.Schedule(WindowPlacement.Capture(
+            var placement = WindowPlacement.Capture(
                 _screenWindow.Bounds,
-                _isFullScreen,
-                new WindowBounds(_restoreLeft, _restoreTop, _restoreWidth, _restoreHeight),
+                _screenWindow.IsMinimized,
                 _chrome?.IsMaximized ?? false,
-                _chrome?.RestoreBounds ?? default));
+                _chrome?.RestoreBounds ?? default,
+                _isFullScreen,
+                new WindowBounds(_restoreLeft, _restoreTop, _restoreWidth, _restoreHeight));
+
+            if (placement is not null) _placement.Schedule(placement);
         }
         catch
         {

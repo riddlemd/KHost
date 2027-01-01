@@ -40,7 +40,7 @@ internal static class NativeShell
         BrowserWindow? window = null;
         // Set while Chromium reports the page hung; a crash is read from the page itself.
         var pageHung = false;
-        var placements = new ConsoleWindowStore(AppPaths.DataRoot, app.Logger);
+        var placements = WindowPlacementStore.ForConsole(AppPaths.DataRoot, app.Logger);
         var closeGuard = new ConsoleCloseGuard(
             app.Services.GetRequiredService<IDialogService>(),
             app.Services.GetRequiredService<ISingerQueueService>(),
@@ -56,20 +56,8 @@ internal static class NativeShell
 
             var opening = OpeningPlacement(placements.Read(), app.Logger);
 
-            window = new BrowserWindow(new BrowserWindowOptions
-            {
-                Title = "KHost",
-                X = opening?.Bounds.Left,
-                Y = opening?.Bounds.Top,
-                Width = opening?.Bounds.Width ?? ConsoleWindowFit.DefaultWidth,
-                Height = opening?.Bounds.Height ?? ConsoleWindowFit.DefaultHeight,
-                // Without a known monitor there is no work area to center on; the OS picks.
-                Center = opening is null,
-                Icon = AppIcon.ResolveWindowIcon(AppContext.BaseDirectory, AppIcon.CurrentPlatform),
-                BackgroundColor = "#140a24",
-                // Release closes the inspector and its shortcuts; the page's own lockdown is shell.js.
-                WebPreferences = new WebPreferences { DevTools = !lockDown },
-            });
+            window = new BrowserWindow(WindowOptions(
+                opening, AppIcon.ResolveWindowIcon(AppContext.BaseDirectory, AppIcon.CurrentPlatform), lockDown));
 
             window.PageTitleUpdated += KeepAppTitle;
             // The ✕, Cmd+Q and the Exit menu all land here: held until the host answers "Close KHost?".
@@ -77,8 +65,14 @@ internal static class NativeShell
             window.Closing += (_, e) => e.Cancel = !closeGuard.OnClosing(opened.Close);
             window.WebContents.Unresponsive += (_, _) => pageHung = true;
             window.WebContents.Responsive += (_, _) => pageHung = false;
-            RememberPlacement(window, placements);
-            if (opening?.Maximize == true) window.Maximize();
+            RememberPlacement(window, placements, opening?.Bounds);
+            if (opening?.Maximize == true)
+            {
+                // Created hidden (WindowOptions), so the host never sees it windowed first. Windows and
+                // Linux show a hidden window when maximizing it; macOS leaves it hidden, so show it then.
+                window.Maximize();
+                if (!window.IsVisible) window.Show();
+            }
 
             // A link to the outside opens the browser, never a second app window.
             var links = app.Services.GetRequiredService<IExternalLinkService>();
@@ -144,19 +138,35 @@ internal static class NativeShell
         };
     }
 
+    /// <summary>The console window's options. A window that will open maximized is created hidden:
+    /// Riftway shows a window as it is created, and maximizing one already on screen drew it at its
+    /// windowed size first, then jumped (issue 31).</summary>
+    internal static BrowserWindowOptions WindowOptions(ConsoleWindowOpening? opening, string? icon, bool lockDown) => new()
+    {
+        Title = "KHost",
+        X = opening?.Bounds.Left,
+        Y = opening?.Bounds.Top,
+        Width = opening?.Bounds.Width ?? ConsoleWindowFit.DefaultWidth,
+        Height = opening?.Bounds.Height ?? ConsoleWindowFit.DefaultHeight,
+        // Without a known monitor there is no work area to center on; the OS picks.
+        Center = opening is null,
+        Show = opening?.Maximize != true,
+        Icon = icon,
+        BackgroundColor = "#140a24",
+        // Release closes the inspector and its shortcuts; the page's own lockdown is shell.js.
+        WebPreferences = new WebPreferences { DevTools = !lockDown },
+    };
+
     /// <summary>Where the window opens on the monitors there are now; null when they cannot be read.</summary>
-    private static ConsoleWindowOpening? OpeningPlacement(ConsoleWindowPlacement? stored, Microsoft.Extensions.Logging.ILogger logger)
+    private static ConsoleWindowOpening? OpeningPlacement(WindowPlacement? stored, Microsoft.Extensions.Logging.ILogger logger)
     {
         try
         {
-            // Riftway reports displays in the same DIPs a window is sized in. The primary sits at the origin and goes
-            // first: it is where a window with nowhere to go opens.
-            var workAreas = Screen.GetAllDisplays()
-                .OrderBy(d => d.Bounds.X == 0 && d.Bounds.Y == 0 ? 0 : 1)
-                .Select(d => new WindowRect(d.WorkArea.X, d.WorkArea.Y, d.WorkArea.Width, d.WorkArea.Height))
-                .ToList();
+            // Riftway reports displays in the same DIPs a window is sized in; MonitorSpace.Primary finds the primary
+            // at the origin, wherever it is listed.
+            List<ScreenMonitor> monitors = [.. Screen.GetAllDisplays().Select(d => new ScreenMonitor(ToBounds(d.Bounds), ToBounds(d.WorkArea)))];
 
-            return workAreas.Count == 0 ? null : ConsoleWindowFit.Open(stored, workAreas);
+            return monitors.Count == 0 ? null : ConsoleWindowFit.Open(stored, monitors);
         }
         catch (Exception ex)
         {
@@ -167,16 +177,22 @@ internal static class NativeShell
     }
 
     /// <summary>Stores the window's windowed rect and whether it is maximized whenever either changes, and at close.</summary>
-    private static void RememberPlacement(BrowserWindow window, ConsoleWindowStore placements)
+    /// <param name="opening">Where the window was made, which is the rect un-maximizing returns to until it is moved.</param>
+    private static void RememberPlacement(BrowserWindow window, WindowPlacementStore placements, WindowBounds? opening)
     {
+        var normal = new NormalBoundsMemory(opening ?? ToBounds(window.GetBounds()), TimeProvider.System);
+
         void Remember(object? sender, EventArgs e)
         {
-            // A minimized window reports a rect that is nowhere; the store drops it, and so do we, before asking.
-            if (window.IsMinimized || window.IsFullScreen) return;
-
+            var minimized = window.IsMinimized;
+            var fullScreen = window.IsFullScreen;
             var maximized = window.IsMaximized;
-            var windowed = maximized ? window.GetNormalBounds() : window.GetBounds();
-            placements.Schedule(ConsoleWindowPlacement.Of(new WindowRect(windowed.X, windowed.Y, windowed.Width, windowed.Height), maximized));
+
+            // Only Windows keeps the restored rect itself; elsewhere Riftway's copy can hold the maximized frame.
+            WindowBounds? trusted = maximized && OperatingSystem.IsWindows() ? ToBounds(window.GetNormalBounds()) : null;
+
+            if (CapturePlacement(ToBounds(window.GetBounds()), minimized, maximized, fullScreen, trusted, normal) is { } placement)
+                placements.Schedule(placement);
         }
 
         window.Moved += Remember;
@@ -185,6 +201,24 @@ internal static class NativeShell
         window.Unmaximized += Remember;
         window.Closing += (sender, e) => Remember(sender, e);
     }
+
+    /// <summary>What the console remembers of its window as it is now; null while minimized or full screen.</summary>
+    /// <param name="trustedNormal">The restored rect as the window system keeps it, where it can be relied on.</param>
+    /// <param name="normal">The windowed rects seen so far: fed while the window is windowed, asked while it is
+    /// maximized, so a maximized rect never stands in for the one un-maximizing returns to.</param>
+    internal static WindowPlacement? CapturePlacement(
+        WindowBounds current, bool minimized, bool maximized, bool fullScreen, WindowBounds? trustedNormal, NormalBoundsMemory normal)
+    {
+        var windowed = !minimized && !maximized && !fullScreen;
+        if (windowed) normal.Windowed(current);
+
+        var restore = maximized && !minimized && !fullScreen ? normal.ForMaximized(trustedNormal) : current;
+
+        // The console does not remember full screen: nothing is recorded while it is.
+        return WindowPlacement.Capture(current, minimized, maximized, restore, fullScreen, fullScreenRestore: null);
+    }
+
+    private static WindowBounds ToBounds(Rectangle r) => new(r.X, r.Y, r.Width, r.Height);
 
     /// <summary>A page's request for a new window: a web link opens in the OS's browser, anything else is refused,
     /// and the window itself never opens.</summary>

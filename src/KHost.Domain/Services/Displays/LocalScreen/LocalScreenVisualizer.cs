@@ -199,11 +199,12 @@ internal sealed class LocalScreenVisualizer
         => entry.PresetSource == VisualiserPresetSource.Video ? null : VisualizerFor(entry, drawnFor, () => null, venue, idle);
 
     /// <summary>On only for a performance with timed words and nothing of its own to show under them
-    /// (<see cref="SongBackdrops.ForPlaying"/> answering black): the performance's own background
-    /// when it names one, else an entry from the venue's visualization playlist.</summary>
+    /// (<see cref="SongBackdrops.ForPlaying"/> answering black), or a CD+G whose graphics the screen
+    /// draws itself over the venue's background: the performance's own background when it names one,
+    /// else an entry from the venue's visualization playlist.</summary>
     /// <remarks>Any preset the timing names is ignored. A background that is black draws nothing; a
     /// look that does not resolve draws the venue's playlist. An ad reads no words, so it never
-    /// gets one.</remarks>
+    /// gets one. A CD+G on the disc's own background is a picture of its own, so it gets none.</remarks>
     private async Task<SetVisualizerCommand> DecideAsync(SongState state, Func<Task<Venue.VenueSettings?>> readVenue)
     {
         var song = state.Song;
@@ -216,11 +217,17 @@ internal sealed class LocalScreenVisualizer
         // draws nothing, and must not cost a read of the file.
         if (playlistId is null && background is not { Type: PerformanceBackgroundType.Look }) return Off;
 
+        // Its words are the disc's picture, drawn by the page over an audio-only stream: what goes
+        // under them is decided as for timed words over audio, which have no picture of their own.
+        var drawsDisc = DrawsDiscGraphics(load);
+
         var lyrics = _lyricsFor(song);
-        if (lyrics is not { Pages.Count: > 0 }) return Off;
+        if (!drawsDisc && lyrics is not { Pages.Count: > 0 }) return Off;
 
         var path = song.Media.FilePath;
-        var backdrop = SongBackdrops.ForPlaying(hasTimedLyrics: true, path, await PlaysOwnPictureAsync(state, path, load));
+        var backdrop = drawsDisc
+            ? SongBackdrop.Black
+            : SongBackdrops.ForPlaying(hasTimedLyrics: true, path, await PlaysOwnPictureAsync(state, path, load));
         if (backdrop != SongBackdrop.Black) return Off;
 
         if (background is { Type: PerformanceBackgroundType.Black }) return Off;
@@ -475,6 +482,11 @@ internal sealed class LocalScreenVisualizer
 
         return state.LevelsUrl = levels.Begin(inputs);
     }
+
+    /// <summary>Whether the load is a CD+G's audio alone, its graphics drawn by the page over what is
+    /// behind the song (the venue's background shown through the disc's).</summary>
+    private bool DrawsDiscGraphics(DisplayLoad load)
+        => load.StreamUrl is { } stream && _services?.GetService<IDrawnGraphicsStreamService>()?.GraphicsFor(stream) is not null;
 
     /// <summary>Whether the screen shows a picture from the song's own file for this load.</summary>
     /// <remarks>Stems are sound only. With no probe to ask, the answer is yes: a visualizer drawn

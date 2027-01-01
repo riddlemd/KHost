@@ -53,12 +53,15 @@ function songClock() {
 
 const overlay = createLyricsOverlay(lyricsCanvas, songClock);
 
-const titleBar = createTitleBar({ doc: document, send, requestFrame: (f) => requestAnimationFrame(f) });
+// Only a page with a window of its own to move (screen-options.js): the host display is a square in the console.
+const titleBar = screenOptions.windowControls
+    ? createTitleBar({ doc: document, send, requestFrame: (f) => requestAnimationFrame(f) })
+    : null;
 
 // The card heading the words, on the words' own clock. Its layer is what a stop fades, since the
 // card sets its own opacity from the clock.
 const introLayer = document.getElementById('intro-layer');
-const introCard = createIntroCard(introLayer, songClock);
+const introCard = screenOptions.introCard ? createIntroCard(introLayer, songClock) : createInertIntroCard();
 
 // The lyric bar's outro box goes here, in the words' area; the bar itself is a component.
 const outroLayer = document.getElementById('lyric-outro');
@@ -100,7 +103,8 @@ function atSongStart() {
 const visualizerCanvas = document.getElementById('visualizer');
 const visualizerEqCanvas = document.getElementById('visualizer-eq');
 const visualizerVideo = document.getElementById('visualizer-video');
-const visualizer = createVisualizer(visualizerCanvas, {
+// A page built without it (screen-options.js) gets a stand-in: no engine, no canvas context, no frames.
+const visualizer = screenOptions.visualizer ? createVisualizer(visualizerCanvas, {
     eqCanvas: visualizerEqCanvas,
     videoEl: visualizerVideo,
     engine: window.butterchurn && window.butterchurn.default,
@@ -108,7 +112,28 @@ const visualizer = createVisualizer(visualizerCanvas, {
     reportError,
     // The words' clock, so a seek, a rebuild's offset and a tempo all land where the words do.
     clock: songClock,
+}) : createInertVisualizer();
+
+// A CD+G's own picture, drawn here from the disc's bytes when the venue shows its background behind
+// one (the stream is then the song's audio alone): on the words' clock, over the visualizer.
+const cdgCanvas = document.getElementById('cdg-picture');
+const cdgPicture = screenOptions.cdgDrawing ? createCdgPicture(cdgCanvas, { clock: songClock, reportError }) : createInertCdgPicture();
+
+// A CD+G, streamed or drawn, sits between the layout's rows, so the marquee never covers its top line.
+followWordsArea({
+    words: document.getElementById('words'),
+    root: document.getElementById('screen-layout'),
+    style: document.documentElement.style,
+    onChange: () => cdgPicture.resize(),
 });
+
+/// Draws the graphics a load names, or takes the last song's down. The same song opened again (a key
+/// change) keeps its picture up until the new stream's copy of the bytes is in.
+function showSongGraphics(message) {
+    const graphics = message.graphics;
+    if (graphics && graphics.kind === 'cdg' && graphics.url) cdgPicture.show(graphics.url, { keepCurrent: message.reload === true });
+    else cdgPicture.clear();
+}
 
 // The host's levels for the song, fetched once per URL. A fetch waits for the host's read, so a
 // newer URL (or none) arriving meanwhile must win over the answer to an older one.
@@ -136,11 +161,15 @@ function loadVisualizerLevels(url) {
 }
 
 // Everything drawn over the song rather than streamed: a stop dims these with the sound.
-const songLayers = [visualizerVideo, visualizerCanvas, visualizerEqCanvas, lyricsCanvas, introLayer, progressLayer, outroLayer];
+const songLayers = [visualizerVideo, visualizerCanvas, visualizerEqCanvas, cdgCanvas, lyricsCanvas, introLayer, progressLayer, outroLayer];
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
 const hostLost = document.getElementById('hostlost');
+
+// A page built without sound (the host display) can never be heard, and one without the song's picture
+// never shows it (screen-options.js).
+silenceMediaElements(screenOptions, [...videos, background]);
 
 // The computer's own sound (a Windows screen only): what the idle look and the card's hear while the
 // page's own break music isn't playing.
@@ -159,8 +188,10 @@ const screenChrome = createScreenChrome({
     systemAudio,
 });
 
-// window.khostScreen is the preload's bridge (preload.js); absent when the page runs in a test.
+// window.khostScreen is the preload's bridge (preload.js); absent when the page runs in a test. A page
+// built without reports (the host display) says nothing to anything, whatever bridge it holds.
 function send(payload) {
+    if (!screenOptions.reports) return;
     if (window.khostScreen) window.khostScreen.send(JSON.stringify(payload));
 }
 
@@ -613,6 +644,7 @@ async function fadeOutAndStop(fadeMs) {
     leadIn.cancel();
     visualizer.hide();
     visualizer.setAudio(null);
+    cdgPicture.clear();
     releaseElementTap();
     reveal(current.el);
     // Cleared before it is shown again, or the frame the fade hid comes back for a moment.
@@ -731,7 +763,10 @@ async function fadeOutBackground(fadeMs) {
 let visualizerResize = 0;
 window.addEventListener('resize', () => {
     clearTimeout(visualizerResize);
-    visualizerResize = setTimeout(() => visualizer.resize(), VISUALIZER_RESIZE_SETTLE_MS);
+    visualizerResize = setTimeout(() => {
+        visualizer.resize();
+        cdgPicture.resize();
+    }, VISUALIZER_RESIZE_SETTLE_MS);
 });
 
 function onLoad(message) {
@@ -749,6 +784,9 @@ function onLoad(message) {
     // one opened part way in is a song already under way.
     if (songOffsetSeconds > 0 && !leadIn.active) leadIn.cancel();
 
+    // Drawn on the clock below, so a seek or a rebuild's offset lands it where the sound is.
+    showSongGraphics(message);
+
     // Stems arrive unmixed and are mixed here, so moving a voice later costs a gain rather
     // than a new encode. The stream URL is still sent beside them, and is what a page that
     // could not mix would have played instead.
@@ -762,6 +800,22 @@ function onLoad(message) {
 
     detachStems();
     load(message.url, message.pixelated === true, message.reload === true);
+}
+
+/// A load in a page that follows the room's playhead (the host display): set up as any load, but the
+/// song is held by host-display.js's follower where an element or a mix would be, so the transport,
+/// the lead-in and the song clock run on it unchanged, and nothing here makes a sound.
+function onFollowedLoad(message) {
+    transportMoves++;
+    playbackGeneration++;
+    showWords();
+    songOffsetSeconds = message.songOffsetSeconds || 0;
+    songRate = message.rate || 1;
+    if (songOffsetSeconds > 0 && !leadIn.active) leadIn.cancel();
+    showSongGraphics(message);
+
+    teardown();
+    stemMixer = hostDisplay.follow(message, songOffsetSeconds, songRate);
 }
 
 function onVisualizer(message) {
@@ -1000,6 +1054,19 @@ const commandHandlers = {
     'system-audio-chunk': systemAudio.receive,
 };
 
+// The host display holds each song in a follower of the room's playhead, and shows the song's own
+// picture only while there are no words to draw.
+if (screenOptions.followPlayhead) {
+    commandHandlers['load'] = onFollowedLoad;
+    commandHandlers['timed-lyrics'] = (message) => {
+        onTimedLyrics(message);
+        hostDisplay.words(message.lyrics);
+    };
+}
+
+// What the page was built without takes no command (screen-options.js).
+applyScreenOptions(commandHandlers, screenOptions);
+
 function handleCommand(raw) {
     let message;
     try { message = JSON.parse(raw); } catch { return; }
@@ -1018,10 +1085,12 @@ function handleCommand(raw) {
 
 // Full screen has no window controls to reach, so the picture itself takes these. The drag strip
 // along the top stops its own double-click, which maximizes instead.
-document.addEventListener('dblclick', () => send({ type: 'toggle-fullscreen' }));
-window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') send({ type: 'exit-fullscreen' });
-});
+if (screenOptions.windowControls) {
+    document.addEventListener('dblclick', () => send({ type: 'toggle-fullscreen' }));
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') send({ type: 'exit-fullscreen' });
+    });
+}
 
 videos.forEach((v) => {
     // A capture has an audio track only once the element is playing something.
@@ -1106,12 +1175,15 @@ function reportStemEnd() {
     send({ type: 'ended', position: stemMixer.currentTime, sampledAtEpochMs: Date.now() });
 }
 
-// The host polls nothing; position reaches it only through these reports.
-setInterval(() => {
-    watchForWake();
-    reportStemEnd();
-    reportState();
-}, STATE_REPORT_MS);
+// The host polls nothing; position reaches it only through these reports. A page that reports to
+// nobody (the host display) has none to make, and holds no sound a wake could have killed.
+if (screenOptions.reports) {
+    setInterval(() => {
+        watchForWake();
+        reportStemEnd();
+        reportState();
+    }, STATE_REPORT_MS);
+}
 
 function reportState() {
     // The engine when it holds the song: reporting the idle video element's zero would move the

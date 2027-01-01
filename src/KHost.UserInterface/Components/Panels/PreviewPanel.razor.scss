@@ -1,0 +1,7 @@
+// A card as wide as the queue column. Two classes, so the queue column's "> .kh-card { flex: 1 }"
+// can't stretch it: the queue card above gives up the height instead.
+.kh-card.kh-preview-panel {
+    flex: none;
+    margin-top: 8px;
+    overflow: hidden;
+}

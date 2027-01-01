@@ -45,6 +45,8 @@ public class StartupRedirectMiddlewareTests
     [InlineData("/favicon.ico")]
     [InlineData("/_content/pkg/x.css")]
     [InlineData("/visualizer-preview.html")]
+    [InlineData("/plugins/5a3e0000-0000-4000-8000-00000000a9e1/pages/counter/api/count")]
+    [InlineData("/plugins/5a3e0000-0000-4000-8000-00000000a9e1/sounds/cheer")]
     public async Task InvokeAsync_SkipsRedirect_ForStaticContentPrefixes(string path)
     {
         var provider = MakeProvider(shouldRedirect: true);

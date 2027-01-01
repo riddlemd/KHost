@@ -14,6 +14,7 @@ public static class PluginCatalogExtensions
         if (release.ContractsVersion is not null)
             return ContractsVersion.TryParse(release.ContractsVersion, out var version) ? version : null;
 
+        // MIGRATION: catalog apiVersion fallback when a release names no contractsVersion -> contractsVersion only; remove at contracts 2.0
         return PluginRequirements.FromLegacyApiVersion(release.ApiVersion);
     }
 

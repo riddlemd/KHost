@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Startup;
 
+// MIGRATION: tests of VenuePlaybackSettingsMigration; remove with it (no supported update path before 2.7.0)
 /// <summary>Playback App Settings that moved to the venue: an install from before the move keeps
 /// what it had at every venue. Real overlay file, real reload.</summary>
 public class VenuePlaybackSettingsMigrationTests : IDisposable

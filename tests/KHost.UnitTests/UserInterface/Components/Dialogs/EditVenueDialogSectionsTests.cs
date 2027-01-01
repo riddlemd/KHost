@@ -73,6 +73,13 @@ public class EditVenueDialogSectionsTests : BunitContext
     public void EachArea_HoldsItsSectionsInOrder(string area, string[] sections)
         => Assert.Equal(sections, Area(Render(), area).QuerySelectorAll(".kh-venue-settings__section-title").Select(TitleText));
 
+    /// <summary>The jumps listed under an area are the sections it draws: a section removed from the
+    /// dialog must leave the list too, or its jump goes nowhere (the old "Closing" did).</summary>
+    [Theory]
+    [MemberData(nameof(AreaSections))]
+    public void EachArea_ListsTheJumpsToTheSectionsItDraws(string area, string[] sections)
+        => Assert.Equal(sections, EditVenueDialog.Areas.Single(a => a.Title == area).Sections);
+
     /// <summary>Every area holds something, and nothing sits outside one.</summary>
     [Fact]
     public void EverySection_IsInAnArea()
@@ -153,7 +160,7 @@ public class EditVenueDialogSectionsTests : BunitContext
     public static TheoryData<string, string[]> SectionRowOrders() => new()
     {
         { "Venue", ["Night ends at", "Notes"] },
-        { "Backgrounds", ["Placeholder image", "Visualization playlist", "While nothing plays", "Idle visualization playlist"] },
+        { "Backgrounds", ["Placeholder image", "Visualization playlist", "CD+G songs", "While nothing plays", "Idle visualization playlist"] },
         { "Logos", ["Venue logo", "Host logo"] },
         {
             "Marquee",
@@ -174,7 +181,7 @@ public class EditVenueDialogSectionsTests : BunitContext
         { "Duplicate songs", ["Warn when queueing a song already queued or recently sung", "Consider a song recently sung within"] },
         { "Showing the queue", ["Show estimated wait time in the singer queue", "Estimate rounding", "Singer changeover modifier"] },
         { "Singers & guests", ["Allow singer aliases", "Track tips for singers", "Show guests on their phones what is queued"] },
-        { "Hosting dashboard", ["Song controls", "Default search mode"] },
+        { "Hosting dashboard", ["Song controls", "Default search mode", "Show the Preview panel"] },
     };
 
     /// <summary>A reason in an area not shown would leave Save looking as if it did nothing.</summary>

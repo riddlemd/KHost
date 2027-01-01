@@ -169,6 +169,9 @@ public class EditVenueModel : IValidatableObject
     /// <see cref="IdleScreen"/> is a visualization; null shows the placeholder image.</summary>
     public Guid? IdleVisualisationPlaylistId { get; set; }
 
+    /// <summary>What a CD+G song's words play over on the local screen; the disc's own for a new venue too.</summary>
+    public CdgBackground CdgBackground { get; set; }
+
     public NextSingerBackground NextSingerBackground { get; set; }
 
     public bool AutoAnnounceNextSinger { get; set; }
@@ -234,6 +237,8 @@ public class EditVenueModel : IValidatableObject
     /// <summary>Kept as saved, a number naming no style included, as App Settings read it.</summary>
     public SongControlStyle SongControlStyle { get; set; }
 
+    public bool ShowPreviewPanel { get; set; } = true;
+
     public EstimatedWaitRounding EstimatedWaitRounding { get; set; }
 
     /// <summary>One of <see cref="EstimatedWaitGap.Choices"/>.</summary>
@@ -273,6 +278,7 @@ public class EditVenueModel : IValidatableObject
             VisualisationPlaylistId = settings.VisualisationPlaylistId,
             IdleScreen = settings.IdleScreen,
             IdleVisualisationPlaylistId = settings.IdleVisualisationPlaylistId,
+            CdgBackground = settings.CdgBackground,
             TippingEnabled = settings.TippingEnabled,
             WarnOnDuplicateSong = settings.WarnOnDuplicateSong,
             // Venues saved before this setting existed read back 0, which is not an option.
@@ -369,6 +375,7 @@ public class EditVenueModel : IValidatableObject
             // Copies, so Cancel discards edits to the rows along with the rest of the model.
             LyricWordReplacements = [.. LyricWordFilter.WordsOf(settings).Select(w => new LyricWordReplacement { Word = w.Word, Replacement = w.Replacement })],
             SongControlStyle = settings.SongControlStyle,
+            ShowPreviewPanel = settings.ShowPreviewPanel,
             // A number naming no choice opens as Off, as App Settings read it, so the select never opens blank.
             EstimatedWaitRounding = Enum.IsDefined(settings.EstimatedWaitRounding) ? settings.EstimatedWaitRounding : EstimatedWaitRounding.Off,
             // The nearest the select offers, as the queue counts it, so a hand-edited number still shows.
@@ -401,6 +408,7 @@ public class EditVenueModel : IValidatableObject
         venue.Settings.VisualisationPlaylistId = VisualisationPlaylistId;
         venue.Settings.IdleScreen = IdleScreen;
         venue.Settings.IdleVisualisationPlaylistId = IdleVisualisationPlaylistId;
+        venue.Settings.CdgBackground = CdgBackground;
         venue.Settings.TippingEnabled = TippingEnabled;
         venue.Settings.WarnOnDuplicateSong = WarnOnDuplicateSong;
         venue.Settings.DuplicateSongWindowHours = DuplicateSongWindowHours;
@@ -480,6 +488,7 @@ public class EditVenueModel : IValidatableObject
             .ToList();
         venue.Settings.LyricWordReplacements = LyricWordFilter.IsBuiltIn(words) ? null : new LyricWordReplacements { Words = words };
         venue.Settings.SongControlStyle = SongControlStyle;
+        venue.Settings.ShowPreviewPanel = ShowPreviewPanel;
         venue.Settings.EstimatedWaitRounding = EstimatedWaitRounding;
         venue.Settings.EstimatedWaitGapSeconds = EstimatedWaitGapSeconds;
         // Left unset for the local library, so a venue nobody touched keeps following the default.
@@ -531,6 +540,8 @@ public class EditVenueModel : IValidatableObject
 
     // The dialog used to save the screen's own marquee colors whenever a venue was saved, a picker
     // having no empty state; read back, they would pin the band against the theme for good.
+    // MIGRATION: marquee colors the dialog once saved as the screen's own defaults -> unset (follows the venue theme);
+    //   remove when no supported update path starts before 2.0.0
     private static string? OwnUnlessOldDefault(string? stored, string oldDefault)
         => ScreenColors.HexOrNull(stored) is { } own && own != oldDefault ? own : null;
 }

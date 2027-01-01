@@ -274,6 +274,7 @@ public class EditVenueModelTests
         Assert.All(LegacyPlacement, name => Assert.DoesNotContain(name, properties));
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>A layout edited in the dialog is saved whole, as a copy, and the older placement
     /// settings are written from it so anything still reading them agrees with the screen.</summary>
     [Fact]
@@ -307,6 +308,7 @@ public class EditVenueModelTests
         Assert.Equal(ScreenSlot.Top, saved.ScreenLayout!.Find(ScreenItem.Marquee).Slot);
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>A venue saved before layouts opens on the layout its older settings describe, so
     /// saving it unchanged changes nothing on the screen.</summary>
     [Fact]
@@ -395,6 +397,14 @@ public class EditVenueModelTests
         => Assert.Equal(IdleScreen.PlaceholderImage, EditVenueModel.From(null).IdleScreen);
 
     [Fact]
+    public void From_ANewVenue_KeepsTheDiscsOwnBackgroundUnderACdg()
+        => Assert.Equal(CdgBackground.KeepDisc, EditVenueModel.From(null).CdgBackground);
+
+    [Fact]
+    public void CdgBackground_IsAHostOverridableSetting()
+        => Assert.Equal(nameof(Venue.VenueSettings.CdgBackground), EditVenueModel.SettingsKeyOf(nameof(EditVenueModel.CdgBackground)));
+
+    [Fact]
     public void From_AnExistingVenueThatNeverPickedOne_DrawsNoVisualizationWhileNothingPlays()
         => Assert.Null(EditVenueModel.From(new Venue { Name = "Old Room" }).IdleVisualisationPlaylistId);
 
@@ -443,6 +453,7 @@ public class EditVenueModelTests
     /// values already inside every Math.Clamp range.</summary>
     // Closing KHost asks instead, so the venue's old clear-on-close settings are neither edited nor
     // overwritten: a venue saved now still holds what it said, for a plugin that reads it.
+    // MIGRATION: test that the retired close settings stay as saved; remove at contracts 2.0 with those Venue members
     [Fact]
     public void ApplyTo_LeavesTheRetiredCloseSettingsAsTheyWere()
     {
@@ -588,6 +599,7 @@ public class EditVenueModelTests
         VisualisationPlaylistId = Guid.NewGuid(),
         IdleScreen = IdleScreen.Blank,
         IdleVisualisationPlaylistId = Guid.NewGuid(),
+        CdgBackground = CdgBackground.ShowVenue,
         NextSingerBackground = NextSingerBackground.Visualisation,
         AutoAnnounceNextSinger = true,
         NightEndsAt = new TimeOnly(2, 0),
@@ -603,6 +615,7 @@ public class EditVenueModelTests
         DynamicLeadIns = true,
         DynamicLeadInPauseSeconds = 2,
         SongControlStyle = SongControlStyle.Dials,
+        ShowPreviewPanel = false,
         EstimatedWaitRounding = EstimatedWaitRounding.TenMinutes,
         EstimatedWaitGapSeconds = 90,
         DefaultSearchMode = "ExampleMediaProvider",

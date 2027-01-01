@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- A plugin with one page (manifest.json, web/) that calls its own API: what the plugin page tests load, and
+       what a smoke test installs by hand. Copy the dll, manifest.json and web/ into <data>/plugins/<folder>/ with
+       the build's .deps.json; KHost supplies the contracts. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\KHost.Abstractions\KHost.Abstractions.csproj" />
+    <ProjectReference Include="..\..\src\KHost.Common\KHost.Common.csproj" />
+  </ItemGroup>
+
+</Project>

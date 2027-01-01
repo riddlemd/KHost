@@ -17,7 +17,7 @@ using KHost.Domain.Services.Playback;
 namespace KHost.Domain.Services;
 
 /// <summary>One ffmpeg run feeds any number of consumers, all of them plain HTTP clients.</summary>
-public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IBurnInStreamService, IStemStreamService, IDisposable
+public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IBurnInStreamService, IStemStreamService, IDrawnGraphicsStreamService, IDisposable
 {
     public sealed class ServiceOptions
     {
@@ -262,6 +262,74 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         }
     }
 
+    public async Task<MediaStreamSession> OpenUnderDrawnGraphicsAsync(
+        string filePath,
+        TimeSpan startOffset,
+        int pitch,
+        int tempo,
+        AudioMix? mix,
+        CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(filePath))
+            throw new FileNotFoundException($"Media file not found: {filePath}", filePath);
+
+        var (id, directory) = NewSession();
+
+        try
+        {
+            // A zipped pair is unpacked into the session first, as for any encode of it.
+            var source = await _playableSources.ResolvePlayableAsync(filePath, directory, cancellationToken);
+
+            if (!HlsArguments.IsGraphicsOnly(source))
+                throw new InvalidOperationException($"'{filePath}' holds no CD+G graphics for a display to draw.");
+
+            // The renderer refuses a pair with no audio before it asks; a silent stream would never end.
+            var audio = HlsArguments.ResolveCompanionAudio(source)
+                ?? throw new InvalidOperationException($"No audio beside '{source}' to play under its graphics.");
+
+            var graphicsUrl = BuildArtifactUrl(id, DrawnGraphics.PlaceInSession(source, directory));
+            var segmentSeconds = Options.SegmentSeconds;
+            var songTime = SongTimeAfter(startOffset, tempo);
+
+            // The audio file is what ffmpeg opens, as a song drawing its own words over audio: no
+            // picture, not even the file's cover. The song volume is asked by the path playback loaded.
+            var inputs = new EncodeInputs(audio, startOffset, pitch, tempo, segmentSeconds)
+            {
+                Mix = mix,
+                SongVolume = _songVolumes?.For(filePath) ?? SongVolumeLevels.Default,
+                DisplayDrawsWords = true,
+            };
+
+            var recipe = new EncodeRecipe(
+                (encoder, part) => HlsArguments.BuildArguments(
+                    inputs with { StartOffset = songTime(part.After) }, encoder, part),
+                _ => null,
+                HlsArguments.HasPicture(inputs))
+            {
+                GraphicsUrl = graphicsUrl,
+            };
+
+            Logger.LogInformation(
+                "Opening stream {SessionId} for '{FilePath}' at {Offset} as its audio alone; the display draws its graphics from {GraphicsUrl}",
+                id, source, startOffset, graphicsUrl);
+
+            return await StartEncodeAsync(
+                id, directory, filePath, recipe, startOffset, pitch, tempo, adopted: null, cancellationToken);
+        }
+        catch
+        {
+            await AbandonOpenAsync(id, directory);
+            throw;
+        }
+    }
+
+    public string? GraphicsFor(string streamUrl)
+    {
+        if (!IsMediaUrl(streamUrl, out var id, out _) || id is null) return null;
+
+        return _sessions.TryGetValue(id, out var session) ? session.Recipe?.GraphicsUrl : null;
+    }
+
     public async Task<MediaStreamSession> OpenStemsAsync(
         string sourcePath,
         IReadOnlyList<StemSource> stems,
@@ -400,7 +468,12 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
     /// <param name="HasPicture">Whether the encode cuts any video, and so has an encoder to choose.</param>
     private sealed record EncodeRecipe(
         Func<VideoEncoderProfile, PlaylistPart, string> Arguments, Func<TimeSpan, BurnInPlan?> BurnInAfter,
-        bool HasPicture);
+        bool HasPicture)
+    {
+        /// <summary>Where the display fetches the CD+G graphics it draws over this audio; null for any
+        /// encode that carries its own picture or none to draw.</summary>
+        public string? GraphicsUrl { get; init; }
+    }
 
     /// <summary>Where in the song a run starts once <c>after</c> of output is already listed.</summary>
     /// <remarks>Output runs at the tempo against the song, so listed output is that much more song.</remarks>
@@ -438,24 +511,32 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
             encoder = chosen.IsHardware ? chosen : VideoEncoderProfile.Software;
         }
 
-        var started = await TryStartAsync(id, directory, recipe, encoder, adopted, mixedStems, cancellationToken);
+        var outcome = await TryStartAsync(id, directory, recipe, encoder, adopted, mixedStems, cancellationToken);
 
-        if (!started && encoder.IsHardware)
+        if (outcome != PlaylistOutcome.Served && encoder.IsHardware)
         {
             Logger.LogWarning(
                 "{Codec} produced no stream for {SessionId}; retrying it on libx264", encoder.Codec, id);
 
             await DiscardAttemptAsync(id, directory);
-            started = await TryStartAsync(
+            outcome = await TryStartAsync(
                 id, directory, recipe, VideoEncoderProfile.Software, adopted, mixedStems, cancellationToken);
 
             // Blamed only when software then works: a source that cannot be read fails both.
-            if (started) _encoders.ReportFailure(encoder);
+            if (outcome == PlaylistOutcome.Served) _encoders.ReportFailure(encoder);
         }
 
-        if (!started)
+        if (outcome != PlaylistOutcome.Served)
         {
             await CloseAsync(id);
+
+            // An encoder still running that listed nothing in time says the machine is stuck (a
+            // sleeping network drive reads the same), not that this file is bad: a TimeoutException
+            // so callers that move on to the next file for a bad one do not.
+            if (outcome == PlaylistOutcome.TimedOut)
+                throw new TimeoutException(
+                    $"ffmpeg listed no segment for '{filePath}' within {PlaylistTimeout.TotalSeconds:0} s. See the log for session {id}.");
+
             throw new InvalidOperationException(
                 $"ffmpeg produced no playlist for '{filePath}'. See the warning logged for session {id}.");
         }
@@ -471,10 +552,10 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         };
     }
 
-    /// <summary>Whether ffmpeg, started under <paramref name="id"/>, wrote a playlist worth handing out.</summary>
+    /// <summary>How ffmpeg, started under <paramref name="id"/>, fared at writing a playlist worth handing out.</summary>
     /// <remarks>A hardware run leaves the end marker to the host, which then has the choice of
     /// writing it or carrying the song on in software if the run dies.</remarks>
-    private async Task<bool> TryStartAsync(
+    private async Task<PlaylistOutcome> TryStartAsync(
         string id, string directory, EncodeRecipe recipe, VideoEncoderProfile encoder, string? adopted,
         IReadOnlyList<StemSource>? mixedStems, CancellationToken cancellationToken)
     {
@@ -493,7 +574,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
             throw;
         }
 
-        var served = false;
+        var outcome = PlaylistOutcome.Exited;
 
         try
         {
@@ -504,8 +585,8 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
 
             // A URL handed out early 404s, which a media element reports as "source not supported"
             // and never retries.
-            served = await WaitForPlaylistAsync(directory, session, cancellationToken);
-            return served;
+            outcome = await WaitForPlaylistAsync(directory, session, cancellationToken);
+            return outcome;
         }
         catch (OperationCanceledException)
         {
@@ -516,7 +597,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
         }
         finally
         {
-            session.SettleServed(served);
+            session.SettleServed(outcome == PlaylistOutcome.Served);
         }
     }
 
@@ -650,7 +731,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
 
     /// <summary>The file appears before a segment is listed in it, so existing is not playable.</summary>
     /// <remarks>Gives up as soon as ffmpeg has exited without one, so a failed start costs no timeout.</remarks>
-    private async Task<bool> WaitForPlaylistAsync(string directory, Session session, CancellationToken cancellationToken)
+    private async Task<PlaylistOutcome> WaitForPlaylistAsync(string directory, Session session, CancellationToken cancellationToken)
     {
         var playlist = Path.Combine(directory, HlsPlaylistFile.FileName);
         var deadline = _time.GetUtcNow() + PlaylistTimeout;
@@ -665,7 +746,7 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
                 try
                 {
                     // A listed segment, MPEG-TS or fMP4 alike.
-                    if (File.ReadAllText(playlist).Contains("seg_", StringComparison.Ordinal)) return true;
+                    if (File.ReadAllText(playlist).Contains("seg_", StringComparison.Ordinal)) return PlaylistOutcome.Served;
                 }
                 catch (IOException)
                 {
@@ -673,12 +754,25 @@ public sealed class HlsMediaStreamService : BaseService, IMediaStreamService, IB
                 }
             }
 
-            if (exited) return false;
+            if (exited) return PlaylistOutcome.Exited;
 
             await Task.Delay(25, cancellationToken);
         }
 
-        return false;
+        return PlaylistOutcome.TimedOut;
+    }
+
+    /// <summary>How the wait for a first listed segment ended.</summary>
+    private enum PlaylistOutcome
+    {
+        /// <summary>A segment is listed.</summary>
+        Served,
+
+        /// <summary>ffmpeg ended without listing one: the source or the encode is bad.</summary>
+        Exited,
+
+        /// <summary>ffmpeg was still running when the time ran out: stuck, not known to be bad.</summary>
+        TimedOut,
     }
 
     /// <summary>Settles a served playlist once its ffmpeg is gone: finishes a rename ffmpeg could

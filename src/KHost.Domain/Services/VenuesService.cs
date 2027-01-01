@@ -90,6 +90,7 @@ public class VenuesService : BaseSearchableRepositoryService<Venue, IVenuesRepos
         if (_hosts?.Selected is { } host)
         {
             var merged = Merge(venue, host);
+            // MIGRATION: venue-stored AllowGuestRemote -> IRemoteSignups lock; remove at contracts 2.0 with Venue.VenueSettings.AllowGuestRemote (both copies below)
             merged.Settings.AllowGuestRemote = _signups.IsOpen;
 
             // Taken last, so a caller who changes nothing saves nothing.

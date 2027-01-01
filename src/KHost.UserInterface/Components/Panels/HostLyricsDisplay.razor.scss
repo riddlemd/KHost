@@ -1,0 +1,17 @@
+// Flush with the card's sides and bottom, square corners of its own, black until the page draws.
+.kh-host-display {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 0;
+    background: #000;
+    overflow: hidden;
+}
+
+.kh-host-display__frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    // Only looked at: a click or a wheel over it belongs to the console, never the page.
+    pointer-events: none;
+}

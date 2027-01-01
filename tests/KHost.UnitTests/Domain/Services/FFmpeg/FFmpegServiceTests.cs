@@ -143,6 +143,37 @@ public sealed class FFmpegServiceTests : IDisposable
             Assert.True(File.GetUnixFileMode(Path.Combine(Bin, "ffmpeg")).HasFlag(UnixFileMode.UserExecute));
     }
 
+    /// <summary>A program that will not be replaced says what to do, whichever refusal it comes as:
+    /// Windows refuses a running ffmpeg.exe as access denied, not as an <see cref="IOException"/>. A
+    /// folder in its place stands in for it.</summary>
+    [Fact]
+    public async Task InstallAsync_AProgramThatWillNotBeReplaced_SaysToStopTheSong()
+    {
+        // Judged as off Windows, so the refusal is not waited out as a hold.
+        BriefFileHolds.AsOnWindows.Value = false;
+        Directory.CreateDirectory(Path.Combine(Bin, "ffmpeg"));
+        var zip = Zip(("pkg/bin/ffmpeg", "runs:9.0"), ("pkg/bin/ffprobe", "runs:9.0"));
+        var service = Service(zip, Build(zip));
+
+        var status = await service.InstallAsync();
+
+        Assert.Equal(FFmpegInstallState.Failed, status.Install.State);
+        Assert.Contains("Stop any song that is playing", status.Install.Error);
+    }
+
+    [Fact]
+    public async Task InstallAsync_LeavesNoTemporaryFileInBin()
+    {
+        var zip = Zip(("pkg/bin/ffmpeg", "runs:9.0"), ("pkg/bin/ffprobe", "runs:9.0"));
+        var service = Service(zip, Build(zip));
+
+        await service.InstallAsync();
+
+        Assert.Equal(
+            new[] { "ffmpeg", "ffprobe", FFmpegService.MarkerFileName }.Order(StringComparer.Ordinal),
+            Directory.GetFiles(Bin).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
     /// <summary>The archive here would escape if opened; the error proves it never was.</summary>
     [Fact]
     public async Task InstallAsync_ChecksumDoesNotMatch_RefusesBeforeOpeningTheArchive()

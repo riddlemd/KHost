@@ -189,88 +189,16 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 _logger.LogInformation("Closed by the host");
                 CloseRequested?.Invoke(this, EventArgs.Empty);
                 break;
-            case LoadMediaCommand cmd:
-                _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces, cmd.Reload, cmd.SongVolume);
-                break;
-            case SetStemVolumeCommand cmd:
-                _player.SetStemVolume(cmd.Role, cmd.Voice, cmd.Volume);
-                break;
-            case SetSongVolumeCommand cmd:
-                _player.SetSongVolume(cmd.Volume);
-                break;
-            case SetShortPiecesCommand cmd:
-                _player.SetShortPieces(cmd.Pieces);
-                break;
-            case PlayCommand:
-                // Ahead of the play: the page also lets go, but no capture may run under a song.
-                _systemAudio?.SongPlaying();
-                _player.Play();
-                break;
-            case PauseCommand:
-                _player.Pause();
-                break;
-            case StopCommand cmd:
-                _player.Stop(cmd.FadeDuration);
-                break;
-            case SeekCommand cmd:
-                _player.Seek(cmd.Position);
-                break;
-            case SetVolumeCommand cmd:
-                _player.SetVolume(cmd.Volume);
-                break;
-            case LoadBackgroundCommand cmd:
-                _player.LoadBackground(cmd.StreamUrl, cmd.AutoPlay, cmd.FadeIn);
-                break;
-            case PlayBackgroundCommand:
-                _player.PlayBackground();
-                break;
-            case PauseBackgroundCommand:
-                _player.PauseBackground();
-                break;
-            case StopBackgroundCommand cmd:
-                _player.StopBackground(cmd.FadeDuration);
-                break;
-            case MuteBackgroundCommand cmd:
-                _player.MuteBackground(cmd.Muted, cmd.Fade);
-                break;
-            case SetBackgroundVolumeCommand cmd:
-                _player.SetBackgroundVolume(cmd.Volume);
-                break;
-            case ShowImageCommand cmd:
-                _player.ShowImage(cmd.Url, cmd.Scaling, cmd.IsAd, cmd.Blank);
-                break;
-            case HideImageCommand cmd:
-                _player.HideImage(cmd.ForSong, cmd.Blank);
-                break;
-            case SetScreenThemeCommand cmd:
-                _player.SetScreenTheme(cmd);
-                break;
-            case HideNextSingerCommand:
-                _player.HideNextSinger();
-                break;
-            case ShowNextSingerCommand cmd:
-                _player.ShowNextSinger(cmd);
-                break;
-            case SetTimedLyricsCommand cmd:
-                _player.SetTimedLyrics(cmd);
-                break;
-            case SetVisualizerCommand cmd:
-                _player.SetVisualizer(cmd);
-                break;
-            case SetScreenLayoutCommand cmd:
-                _player.SetScreenLayout(cmd);
-                break;
-            case SetScreenComponentCommand cmd:
-                _player.SetScreenComponent(cmd);
-                break;
-            case SetScreenStateCommand cmd:
-                _player.SetScreenState(cmd);
-                break;
             case SetSystemAudioCommand cmd:
                 _systemAudio?.SetAllowed(cmd.Allowed);
                 break;
             default:
-                _logger.LogWarning("Unhandled command: {Type}", command.GetType().Name);
+                // Ahead of the play: the page also lets go, but no capture may run under a song.
+                if (command is PlayCommand) _systemAudio?.SongPlaying();
+
+                // One mapping for every page built on ScreenPage: the host display gets its copy the same way.
+                if (!ScreenCommandPage.Send(_player, command))
+                    _logger.LogWarning("Unhandled command: {Type}", command.GetType().Name);
                 break;
         }
 

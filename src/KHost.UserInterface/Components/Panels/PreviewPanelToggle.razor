@@ -1,0 +1,10 @@
+@inherits VenueShortcutBase
+<button type="button"
+        class="kh-header-toggle @(_on ? "kh-header-toggle--on" : "")"
+        title="@Title"
+        aria-label="Preview panel"
+        aria-pressed="@(_on ? "true" : "false")"
+        disabled="@(Saving || !HasVenue)"
+        @onclick="ToggleAsync">
+    <Icon Name="@(_on ? "display-fill" : "display")" Class="kh-header-toggle__icon" />
+</button>

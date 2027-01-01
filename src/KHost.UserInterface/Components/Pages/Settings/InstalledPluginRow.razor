@@ -123,6 +123,8 @@
 
             @{
                 var buttons = PluginButtons.ButtonsFor(Plugin.Id);
+                // Served only while the plugin runs, so offered only then.
+                IReadOnlyList<PluginPage> pluginPages = Plugin.Status == PluginStatus.Loaded ? Plugin.Pages : [];
             }
             <div class="kh-plugins-manager__foot">
                 <button type="button" class="kh-plugins-manager__path" title="Open this plugin's folder"
@@ -133,9 +135,19 @@
                 @* The plugin's own buttons and the host's are two different
                    authorities over this row; the rule between them says which
                    is which, so it is drawn only when there is a side to divide. *@
-                @if (buttons.Count > 0)
+                @if (buttons.Count > 0 || pluginPages.Count > 0)
                 {
                     <div class="kh-plugins-manager__actions">
+                        @* The plugin's pages open beside its settings, ahead of its own buttons. *@
+                        @foreach (var pluginPage in pluginPages)
+                        {
+                            <button type="button" class="kh-button kh-button--secondary kh-plugins-manager__page"
+                                    title="@($"Open {pluginPage.Title}")"
+                                    @onclick="() => OpenPageAsync(pluginPage)">
+                                <Icon Name="@PageIcon(pluginPage)" />
+                                @pluginPage.Title
+                            </button>
+                        }
                         @foreach (var (definition, buttonState) in buttons)
                         {
                             <button type="button" class="kh-button @ButtonStyleClass(definition.Style)"

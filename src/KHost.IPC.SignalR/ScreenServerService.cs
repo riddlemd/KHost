@@ -47,6 +47,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     public event EventHandler<ScreenConnectionEventArgs>? ScreenConnected;
     public event EventHandler<ScreenConnectionEventArgs>? ScreenDisconnected;
     public event EventHandler<ScreenStateReceivedEventArgs>? StateReceived;
+    public event EventHandler<ScreenCommandSentEventArgs>? CommandSent;
 
     public ScreenServerService(
         IHubContext<ScreenHub> hubContext,
@@ -340,23 +341,53 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
                 connection.ScreenId, seq, payload, ScreenMessageAuth.Sign(key, session.Nonce, seq, payload));
 
             await _hubContext.Clients.Client(connection.ConnectionId).SendAsync(ScreenClientMethods.ReceiveCommand, envelope.ToJson());
+
+            // Inside the gate, so a copy of the screen's commands keeps the order the screen gets them in.
+            RaiseCommandSent(connection.ScreenId, command);
             return true;
         }
         finally { session.SendGate.Release(); }
+    }
+
+    /// <summary>Tells <see cref="CommandSent"/>'s handlers; one that throws costs the screen nothing.</summary>
+    private void RaiseCommandSent(string screenId, IScreenCommand command)
+    {
+        var handlers = CommandSent;
+        if (handlers is null) return;
+
+        var args = new ScreenCommandSentEventArgs { ScreenId = screenId, Command = command };
+        foreach (var handler in handlers.GetInvocationList().Cast<EventHandler<ScreenCommandSentEventArgs>>())
+        {
+            try { handler(this, args); }
+            catch (Exception ex) { _logger?.LogWarning(ex, "A handler of {Command} sent to {ScreenId} failed", command.GetType().Name, screenId); }
+        }
     }
 
     private IScreenCommand Reachable(IScreenCommand command, ScreenConnection connection)
     {
         if (command is not LoadMediaCommand load) return command;
 
-        var url = StreamUrlRewriter.ForScreen(load.StreamUrl, connection.HostAddress);
-        if (ReferenceEquals(url, load.StreamUrl)) return command;
+        var reachable = ReachableFrom(load, connection.HostAddress);
+        if (ReferenceEquals(reachable, load)) return command;
 
         // Worth a line: when a screen plays nothing, the first question is which address it was
         // told to fetch from.
-        _logger?.LogInformation("Screen {ScreenId} will fetch the stream from {Url}", connection.ScreenId, url);
+        _logger?.LogInformation("Screen {ScreenId} will fetch the stream from {Url}", connection.ScreenId, reachable.StreamUrl);
 
-        return WithStreamUrl(load, url);
+        return reachable;
+    }
+
+    /// <summary>The load with every address in it a screen fetches (the stream, and graphics the page
+    /// draws itself) pointed at the address the screen reached the host on; the same instance when
+    /// none needs it.</summary>
+    internal static LoadMediaCommand ReachableFrom(LoadMediaCommand load, string? hostAddress)
+    {
+        var url = StreamUrlRewriter.ForScreen(load.StreamUrl, hostAddress);
+        var graphicsUrl = StreamUrlRewriter.ForScreen(load.Graphics?.Url, hostAddress);
+
+        if (ReferenceEquals(url, load.StreamUrl) && ReferenceEquals(graphicsUrl, load.Graphics?.Url)) return load;
+
+        return WithStreamUrl(load, url, load.Graphics is { } graphics ? graphics with { Url = graphicsUrl! } : null);
     }
 
     /// <summary>The same load, pointed at an address the screen can actually reach.</summary>
@@ -369,7 +400,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
     /// <para>Internal so <c>LoadMediaCommandRewriteTests</c> can hold it to that by reflection —
     /// the next property added to the command fails that test rather than going missing.</para>
     /// </remarks>
-    internal static LoadMediaCommand WithStreamUrl(LoadMediaCommand load, string? streamUrl) => new()
+    internal static LoadMediaCommand WithStreamUrl(LoadMediaCommand load, string? streamUrl, ScreenGraphics? graphics = null) => new()
     {
         StreamUrl = streamUrl,
         StreamStartOffset = load.StreamStartOffset,
@@ -379,6 +410,7 @@ internal sealed class ScreenServerService : IScreenServer, IHubCallback
         ShortPieces = load.ShortPieces,
         Reload = load.Reload,
         SongVolume = load.SongVolume,
+        Graphics = graphics ?? load.Graphics,
     };
 
     private sealed class SessionAuth

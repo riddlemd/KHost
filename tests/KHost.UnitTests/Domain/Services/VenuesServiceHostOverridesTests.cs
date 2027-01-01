@@ -102,6 +102,7 @@ public class VenuesServiceHostOverridesTests
         Assert.Empty(_saved);
     }
 
+    // MIGRATION: test of the old placement settings <-> ScreenLayout mapping; remove with FromLegacy/WriteLegacy (every venue has a layout; contracts 2.0)
     /// <summary>The placement settings older readers use (the QR offer) follow the host's layout.</summary>
     [Fact]
     public async Task ReadSelectedVenue_AHostsLayout_BringsItsOlderPlacementWithIt()

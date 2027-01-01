@@ -33,4 +33,31 @@ public class FolderListingsTests
         }
         finally { folder.Delete(recursive: true); }
     }
+
+    /// <summary>The walk has already read the folder; asking of it reads nothing more.</summary>
+    [Fact]
+    public void For_AFolderItWasHanded_IsNotReadAgain()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "khost-handed");
+        var reads = 0;
+        var listings = new FolderListings(_ =>
+        {
+            reads++;
+            return new FolderEntries([], []);
+        });
+
+        listings.Keep([[Path.Combine(folder, "song.cdg"), Path.Combine(folder, "song.mp3")]]);
+
+        Assert.Single(listings.For(Path.Combine(folder, "song.cdg")).WithStemOf("song.mp3"), Path.Combine(folder, "song.cdg"));
+        Assert.Equal(0, reads);
+    }
+
+    /// <summary>A folder that is not there has no files, rather than failing the ask.</summary>
+    [Fact]
+    public void For_AFolderThatIsNotThere_IsEmpty()
+    {
+        var listings = new FolderListings(folder => throw new DirectoryNotFoundException(folder));
+
+        Assert.Empty(listings.For(Path.Combine(Path.GetTempPath(), "khost-gone", "song.cdg")).WithStemOf("song.cdg"));
+    }
 }

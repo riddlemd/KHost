@@ -1,6 +1,5 @@
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
-using KHost.Common.Media;
 using Microsoft.Extensions.Logging;
 
 namespace KHost.Domain.Services.Playback;
@@ -44,7 +43,7 @@ internal sealed class AdChannels
     /// <remarks>A video of unknown length (none stored, or zero) falls back to the entry's. The screen's own end of a video
     /// ends the ad too, whichever comes first, and with it a separate voiceover still playing.</remarks>
     public static TimeSpan RunsFor(AdPlayback ad)
-        => ad.Visual is { Duration: { } length } video && length > TimeSpan.Zero && !MediaFormats.IsImage(video.Format) ? length : ad.Duration;
+        => AdRunLength.OwnLengthOf(ad.Visual) ?? ad.Duration;
 
     /// <summary>Whether <paramref name="ad"/> can go out now, logging why not.</summary>
     /// <param name="performanceLoaded">Never over a singer: an ad waits for the gap rather than

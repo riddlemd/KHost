@@ -56,7 +56,7 @@ public partial class EditVenueDialog : IAsyncDisposable
         new("venue", "Venue", "geo-alt-fill", []),
         new("screen", "Screen", "display", ["Theme", "Colors", "Layout", "Backgrounds", "Logos", "Marquee", "Lyric progress", "QR codes", "“Up next” card"]),
         new("songs", "Songs & music", "music-note-beamed", ["Playback", "Lyrics", "Word filter", "Break music", "Ads"]),
-        new("queue", "Queue & singers", "people-fill", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Closing", "Singers & guests"]),
+        new("queue", "Queue & singers", "people-fill", ["Rotation", "Limits", "Duplicate songs", "Showing the queue", "Singers & guests"]),
         new("dashboard", "Hosting dashboard", "sliders", []),
     ];
 

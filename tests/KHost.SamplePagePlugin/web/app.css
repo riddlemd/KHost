@@ -1,0 +1,11 @@
+.sample-counter {
+    display: flex;
+    align-items: baseline;
+    gap: 1em;
+}
+
+.sample-counter__value {
+    font-size: 2rem;
+    font-weight: 600;
+    color: var(--kh-primary-bright);
+}

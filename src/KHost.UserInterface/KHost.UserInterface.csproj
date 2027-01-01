@@ -49,6 +49,8 @@
   <ItemGroup>
     <Compile Include="..\Shared\AppIcon.cs" Link="AppIcon.cs" />
     <Compile Include="..\Shared\AppMenu.cs" Link="AppMenu.cs" />
+    <Compile Include="..\Shared\WindowPlacement.cs" Link="WindowPlacement.cs" />
+    <Compile Include="..\Shared\WindowPlacementStore.cs" Link="WindowPlacementStore.cs" />
     <None Include="..\..\assets\icon\khost.ico" Link="icons\khost.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\icon\khost.icns" Link="icons\khost.icns" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\assets\icon\linux\khost-256.png" Link="icons\khost-256.png" CopyToOutputDirectory="PreserveNewest" />
@@ -93,6 +95,13 @@
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="legal/LICENSE" />
     <EmbeddedResource Include="..\..\THIRD-PARTY-NOTICES.md" LogicalName="legal/THIRD-PARTY-NOTICES.md" />
     <EmbeddedResource Include="..\..\licenses\Apache-2.0.txt" LogicalName="legal/Apache-2.0.txt" />
+  </ItemGroup>
+
+  <!-- The page kit plugins' pages load from /plugins/_kit/ (PluginPageKit): embedded, since the window's host
+       serves no files of the console's own. -->
+  <ItemGroup>
+    <EmbeddedResource Include="PageKit\page-kit.css" LogicalName="plugin-page-kit/page-kit.css" />
+    <EmbeddedResource Include="PageKit\page-kit.js" LogicalName="plugin-page-kit/page-kit.js" />
   </ItemGroup>
 
   <!-- SCSS is compiled by AspNetCore.SassCompiler; npm only stages vendor scripts. The copies are
