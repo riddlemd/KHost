@@ -49,6 +49,8 @@ internal class DatabaseInitializer : IDatabaseInitializer
         _logger.LogInformation("Database initialization complete");
     }
 
+    // MIGRATION: media rows with empty TitleFolded/ArtistFolded (written before 2.0.0) -> folded sort columns;
+    //   remove when no supported update path starts before 2.0.0
     /// <summary>Fills the title and artist sort columns on rows written before they existed.</summary>
     /// <remarks>The fold is Unidecode, which SQL cannot run, so the migration leaves them empty.</remarks>
     internal async Task FoldUnfoldedMediaTitlesAsync()
@@ -82,6 +84,8 @@ internal class DatabaseInitializer : IDatabaseInitializer
         _logger.LogInformation("Folded the sort title and artist of {Count} media row(s)", stale.Count);
     }
 
+    // MIGRATION: media rows with empty FilePathFolded (written before 2.6.0) -> folded path column;
+    //   remove when no supported update path starts before 2.6.0
     /// <summary>Fills the folded path of rows written before the column existed; returns how many.</summary>
     /// <remarks>Done here, not in the migration: SQLite's upper() folds ASCII only, so it would store
     /// "SöNG" for "Söng" where .NET folds to "SÖNG", and that row would never be found by its path.

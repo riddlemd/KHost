@@ -64,6 +64,7 @@ public sealed class PluginCatalogRelease
     /// describes.</summary>
     public string? ContractsVersion { get; set; }
 
+    // MIGRATION: catalog apiVersion (8 = contracts 0.61, 9 = newer; for hosts before contracts 1.0) -> ContractsVersion; remove at contracts 2.0
     /// <summary>The legacy plugin API number, kept for hosts that predate
     /// <see cref="ContractsVersion"/>: 8 for a build needing contracts 0.61, 9 for anything newer,
     /// which such hosts refuse.</summary>

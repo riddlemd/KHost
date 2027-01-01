@@ -33,6 +33,7 @@ public readonly record struct ContractsVersion : IComparable<ContractsVersion>
     /// <see cref="Covers"/> is refused.</summary>
     public static ContractsVersion ThisHost => ThisHostVersion.Value;
 
+    // MIGRATION: contracts 0.61 (every released plugin) -> the 1.x surface; remove at contracts 2.0, with IsSameLine's 0.61 clause
     /// <summary>The oldest contracts any released plugin was built against, and the surface 1.0.0
     /// grew from: a 1.x host runs a plugin needing any 0.61.x.</summary>
     public static ContractsVersion Legacy { get; } = new(0, 61, 0);
@@ -152,6 +153,7 @@ public readonly record struct ContractsVersion : IComparable<ContractsVersion>
     public static bool operator >=(ContractsVersion left, ContractsVersion right) => left.CompareTo(right) >= 0;
 
     // 1.0.0 only added to 0.61 and removed PluginApi, which no plugin calls at run time.
+    // MIGRATION: a 1.x host runs plugins needing 0.61 -> same-major only; remove at contracts 2.0
     private bool IsSameLine(ContractsVersion required)
         => required.Major == Major || (Major == 1 && required.Major == Legacy.Major && required.Minor == Legacy.Minor);
 

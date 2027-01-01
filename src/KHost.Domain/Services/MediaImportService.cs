@@ -671,6 +671,8 @@ public class MediaImportService : BaseService, IMediaImportService
         return true;
     }
 
+    // MIGRATION: media rows with no FileSize (imported before content dedup, 2.0.0) -> measured size;
+    //   remove when no supported update path starts before 2.0.0
     /// <summary>Gives pre-dedup rows a size to match on; a missing file is left alone, not marked.</summary>
     private async Task MeasureUnsizedLibraryRowsAsync(CancellationToken ct)
     {

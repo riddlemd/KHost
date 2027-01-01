@@ -118,6 +118,7 @@ public class PluginLoaderTests : IDisposable
         Assert.EndsWith("it needs an update.", plugin.Error);
     }
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void Discover_NoDepsJsonButLegacyApiVersion8_IsNotIncompatible()
     {
@@ -139,6 +140,7 @@ public class PluginLoaderTests : IDisposable
         Assert.StartsWith("Names no contracts version", plugin.Error);
     }
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void Discover_DepsJsonNamesNewerContracts_IsIncompatibleEvenWithLegacyApiVersion8()
     {

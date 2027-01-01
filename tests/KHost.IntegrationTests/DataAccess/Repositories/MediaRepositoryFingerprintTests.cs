@@ -59,6 +59,7 @@ public class MediaRepositoryFingerprintTests : IDisposable
         Assert.Equal("/measured.mp4", Assert.Single(found).FilePath);
     }
 
+    // MIGRATION: test of GetWithoutFileSizeAsync (rows imported before content dedup); remove with it (no supported update path before 2.0.0)
     [Fact]
     public async Task GetWithoutFileSizeAsync_ReturnsOnlyUnmeasuredRows()
     {
@@ -69,6 +70,7 @@ public class MediaRepositoryFingerprintTests : IDisposable
         Assert.Equal("/unmeasured.mp4", Assert.Single(found).FilePath);
     }
 
+    // MIGRATION: test of GetWithoutFileSizeAsync (rows imported before content dedup); remove with it (no supported update path before 2.0.0)
     /// <summary>A row with no file by design was loaded and stat'ed again on every import, forever.</summary>
     [Theory]
     [InlineData(MediaStatus.NotDownloaded)]

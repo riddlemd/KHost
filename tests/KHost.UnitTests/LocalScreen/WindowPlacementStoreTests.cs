@@ -199,6 +199,7 @@ public class WindowPlacementStoreTests : IDisposable
         Assert.Equal(new WindowPlacement(80, 80, 1280, 720, false, false), placement);
     }
 
+    // MIGRATION: test of the Maximised key; remove with it (no supported update path before 2.8.0)
     /// <summary>Files keep the flag under its older key, so a window left maximized before the rename
     /// still opens maximized.</summary>
     [Fact]
@@ -213,6 +214,7 @@ public class WindowPlacementStoreTests : IDisposable
         Assert.Equal(new WindowPlacement(80, 80, 1280, 720, false, true), placement);
     }
 
+    // MIGRATION: test of the Maximised key; remove with it (no supported update path before 2.8.0)
     /// <summary>Written under the older key too, so an older KHost reading the file still finds it.</summary>
     [Fact]
     public void Schedule_Maximized_WritesTheOlderMaximisedKey()

@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.IntegrationTests.DataAccess.Migrations;
 
+// MIGRATION: tests of FoldUnfoldedMediaPathsAsync (rows written before 2.6.0); remove with it (no supported update path before 2.6.0)
 /// <summary>A library made before media paths had a folded copy upgrades with every path findable:
 /// the migration adds the column empty and the start-up pass fills it.</summary>
 [Trait("Category", "Database")]

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.UnitTests.UserInterface.Startup;
 
+// MIGRATION: tests of RemovalPromptsMigration; remove with it (no supported update path before 2.4.0)
 /// <summary>The two "ask before removing" ticks moved from the venue to App Settings: an install
 /// from before the move keeps what its selected venue said. Real overlay file, real reload.</summary>
 public class RemovalPromptsMigrationTests : IDisposable

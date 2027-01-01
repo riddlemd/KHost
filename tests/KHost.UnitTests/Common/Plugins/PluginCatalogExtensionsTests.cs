@@ -71,20 +71,24 @@ public class PluginCatalogExtensionsTests
     public void LatestCompatible_ReleaseNeedingExactlyTheHostsVersion_IsACandidate()
         => Assert.Equal("1.0.0", EntryWith(Release("1.0.0", contracts: "2.4.0")).LatestCompatibleRelease(new ContractsVersion(2, 4, 0))?.Version);
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void LatestCompatible_LegacyApiVersion8Only_IsACandidateOnA1xHost()
         => Assert.Equal("1.0.0", EntryWith(Release("1.0.0", contracts: null, apiVersion: 8)).LatestCompatibleRelease(new ContractsVersion(1, 4, 0))?.Version);
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Theory]
     [InlineData(7)]
     [InlineData(9)]
     public void LatestCompatible_LegacyApiVersionOtherThan8_IsNotACandidate(int apiVersion)
         => Assert.Null(EntryWith(Release("1.0.0", contracts: null, apiVersion: apiVersion)).LatestCompatibleRelease(new ContractsVersion(1, 4, 0)));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void LatestCompatible_LegacyApiVersion8OnAnotherMajor_IsNotACandidate()
         => Assert.Null(EntryWith(Release("1.0.0", contracts: null, apiVersion: 8)).LatestCompatibleRelease(new ContractsVersion(2, 0, 0)));
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void LatestCompatible_ContractsVersionPresent_WinsOverLegacyApiVersion()
         => Assert.Null(EntryWith(Release("1.0.0", contracts: "2.0.0", apiVersion: 8)).LatestCompatibleRelease(new ContractsVersion(1, 4, 0)));
@@ -93,14 +97,17 @@ public class PluginCatalogExtensionsTests
     public void RequiredContracts_ContractsVersionPresent_IsThatVersion()
         => Assert.Equal(new ContractsVersion(1, 2, 3), Release("1.0.0", contracts: "1.2.3", apiVersion: 8).RequiredContracts());
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void RequiredContracts_ContractsVersionMalformed_IsNullEvenWithLegacyApiVersion8()
         => Assert.Null(Release("1.0.0", contracts: "1.2", apiVersion: 8).RequiredContracts());
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void RequiredContracts_OnlyLegacyApiVersion8_IsTheLegacyContracts()
         => Assert.Equal(new ContractsVersion(0, 61, 0), Release("1.0.0", contracts: null, apiVersion: 8).RequiredContracts());
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void RequiredContracts_OnlyLegacyApiVersion9_IsNull()
         => Assert.Null(Release("1.0.0", contracts: null, apiVersion: 9).RequiredContracts());
@@ -117,6 +124,7 @@ public class PluginCatalogExtensionsTests
     public void DescribeApiRefusal_EveryReleaseNeedsAnOlderMajor_SaysThePluginNeedsTheUpdate()
         => Assert.EndsWith("it needs an update.", EntryWith(Release("1.0.0", contracts: "0.60.0")).DescribeApiRefusal());
 
+    // MIGRATION: test of the legacy 0.61 / apiVersion 8 plugin gate; remove at contracts 2.0
     [Fact]
     public void DescribeApiRefusal_OnlyAnOlderLegacyApiVersion_SaysThePluginNeedsTheUpdate()
         => Assert.EndsWith("it needs an update.", EntryWith(Release("1.0.0", contracts: null, apiVersion: 7)).DescribeApiRefusal());

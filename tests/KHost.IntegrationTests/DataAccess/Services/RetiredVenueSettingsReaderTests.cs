@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace KHost.IntegrationTests.DataAccess.Services;
 
+// MIGRATION: tests of RetiredVenueSettingsReader; remove with VenueBreakMusicModeMigration (no supported update path before 2.0.0)
 [Trait("Category", "Database")]
 public class RetiredVenueSettingsReaderTests : IDisposable
 {

@@ -22,6 +22,8 @@ internal readonly record struct WindowBounds(int Left, int Top, int Width, int H
 /// <param name="WorkArea">The menu bar, dock and taskbar excluded.</param>
 internal readonly record struct ScreenMonitor(WindowBounds Area, WindowBounds WorkArea);
 
+// MIGRATION: stored key Maximised (every KHost through 2.7, also written so an older KHost still reads the file) -> Maximized;
+//   remove when no supported update path starts before 2.8.0, then rename the key
 /// <summary>Where a window was last left, so it comes back there.</summary>
 /// <remarks>The rect is always the windowed one. Maximized and full screen are flags over it, not the monitor's own
 /// bounds: a window may come back on a different monitor, and un-maximizing has to return to a window rather than to a

@@ -46,6 +46,7 @@ public class PluginManifest
     /// to load.</remarks>
     public string? EntryAssembly { get; set; }
 
+    // MIGRATION: manifest apiVersion (plugin API 8 = contracts 0.61) -> the contracts read from .deps.json; remove at contracts 2.0
     /// <summary>The legacy plugin API number, read only from a manifest built before contracts 1.0
     /// and only when the plugin's <c>.deps.json</c> names no <c>KHost.Abstractions</c>. A new
     /// plugin omits it: the contracts it needs are read from what it was compiled against.</summary>

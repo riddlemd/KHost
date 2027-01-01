@@ -243,6 +243,7 @@ public class DatabaseInitializerTests
         finally { TempSqliteFile.Delete(dbPath); }
     }
 
+    // MIGRATION: test of FoldUnfoldedMediaTitlesAsync (rows written before 2.0.0); remove with it (no supported update path before 2.0.0)
     /// <summary>The migration adds the sort columns empty, because SQL cannot run the fold.</summary>
     [Theory]
     [InlineData("TitleFolded")]

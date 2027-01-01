@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KHost.DataAccess.Services;
 
+// MIGRATION: retired venue JSON keys read raw -> App Settings (for VenueBreakMusicModeMigration);
+//   remove when no supported update path starts before 2.0.0, with that migration
 /// <summary>Reads venue settings the model no longer maps, still sitting in rows saved before they
 /// were retired, so a startup step can carry them somewhere they now live.</summary>
 public interface IRetiredVenueSettingsReader

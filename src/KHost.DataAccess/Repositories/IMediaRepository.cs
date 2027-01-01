@@ -51,6 +51,8 @@ public interface IMediaRepository : IRepository<Media>, ISearchable<Media, Media
     /// <summary>Rows whose size is one of <paramref name="sizes"/>: the dedup prefilter.</summary>
     Task<IReadOnlyList<Media>> GetByFileSizesAsync(IEnumerable<long> sizes);
 
+    // MIGRATION: media rows with no FileSize (imported before content dedup, 2.0.0) -> measured size;
+    //   remove when no supported update path starts before 2.0.0, with MediaImportService.MeasureUnsizedLibraryRowsAsync
     /// <summary>Rows imported before content dedup, which have no size to match on yet; never one
     /// whose file is away or still arriving.</summary>
     Task<IReadOnlyList<Media>> GetWithoutFileSizeAsync();
