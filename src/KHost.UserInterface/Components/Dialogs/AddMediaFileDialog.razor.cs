@@ -52,6 +52,14 @@ public partial class AddMediaFileDialog
         _prevIsOpen = IsOpen;
     }
 
+    // A file picked for one type must not ride along into another: an .mp3 chosen as Audio became a karaoke
+    // song with no words when the type changed after it.
+    private void OnTypeChanged()
+    {
+        _path = "";
+        _error = null;
+    }
+
     private async Task BrowseAsync()
     {
         _browsing = true;
@@ -145,6 +153,13 @@ public partial class AddMediaFileDialog
         if (_type != MediaType.Karaoke && MediaFormats.IsKaraokeTrack(path))
         {
             _error = "That is a karaoke backing track, so it can only be added as karaoke.";
+            return;
+        }
+
+        // The sound alone has no words to show, so as karaoke it plays over a black screen; its .cdg is the song.
+        if (_type == MediaType.Karaoke && MediaFormats.IsAudioFile(path))
+        {
+            _error = "An audio file has no words to show. For a CD+G song, add its .cdg (the audio beside it plays with it) or the .zip.";
             return;
         }
 
