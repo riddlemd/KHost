@@ -110,6 +110,19 @@ const visualizer = createVisualizer(visualizerCanvas, {
     clock: songClock,
 });
 
+// A CD+G's own picture, drawn here from the disc's bytes when the venue shows its background behind
+// one (the stream is then the song's audio alone): on the words' clock, over the visualizer.
+const cdgCanvas = document.getElementById('cdg-picture');
+const cdgPicture = createCdgPicture(cdgCanvas, { clock: songClock, reportError });
+
+/// Draws the graphics a load names, or takes the last song's down. The same song opened again (a key
+/// change) keeps its picture up until the new stream's copy of the bytes is in.
+function showSongGraphics(message) {
+    const graphics = message.graphics;
+    if (graphics && graphics.kind === 'cdg' && graphics.url) cdgPicture.show(graphics.url, { keepCurrent: message.reload === true });
+    else cdgPicture.clear();
+}
+
 // The host's levels for the song, fetched once per URL. A fetch waits for the host's read, so a
 // newer URL (or none) arriving meanwhile must win over the answer to an older one.
 let visualizerLevelsUrl = null;
@@ -136,7 +149,7 @@ function loadVisualizerLevels(url) {
 }
 
 // Everything drawn over the song rather than streamed: a stop dims these with the sound.
-const songLayers = [visualizerVideo, visualizerCanvas, visualizerEqCanvas, lyricsCanvas, introLayer, progressLayer, outroLayer];
+const songLayers = [visualizerVideo, visualizerCanvas, visualizerEqCanvas, cdgCanvas, lyricsCanvas, introLayer, progressLayer, outroLayer];
 const background = document.getElementById('background');
 const still = document.getElementById('still');
 
@@ -613,6 +626,7 @@ async function fadeOutAndStop(fadeMs) {
     leadIn.cancel();
     visualizer.hide();
     visualizer.setAudio(null);
+    cdgPicture.clear();
     releaseElementTap();
     reveal(current.el);
     // Cleared before it is shown again, or the frame the fade hid comes back for a moment.
@@ -731,7 +745,10 @@ async function fadeOutBackground(fadeMs) {
 let visualizerResize = 0;
 window.addEventListener('resize', () => {
     clearTimeout(visualizerResize);
-    visualizerResize = setTimeout(() => visualizer.resize(), VISUALIZER_RESIZE_SETTLE_MS);
+    visualizerResize = setTimeout(() => {
+        visualizer.resize();
+        cdgPicture.resize();
+    }, VISUALIZER_RESIZE_SETTLE_MS);
 });
 
 function onLoad(message) {
@@ -748,6 +765,9 @@ function onLoad(message) {
     // A stream reopened under a running hold (a key change at the top) keeps the hold;
     // one opened part way in is a song already under way.
     if (songOffsetSeconds > 0 && !leadIn.active) leadIn.cancel();
+
+    // Drawn on the clock below, so a seek or a rebuild's offset lands it where the sound is.
+    showSongGraphics(message);
 
     // Stems arrive unmixed and are mixed here, so moving a voice later costs a gain rather
     // than a new encode. The stream URL is still sent beside them, and is what a page that

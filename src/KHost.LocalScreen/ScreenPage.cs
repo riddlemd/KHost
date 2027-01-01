@@ -45,6 +45,7 @@ public static class ScreenPage
         "visualizer-presets.js",
         "eq-visualizers.js",
         "visualizer.js",
+        "cdg-picture.js",
         "system-audio.js",
         "screen-chrome.js",
         "player.js",

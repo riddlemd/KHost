@@ -190,7 +190,7 @@ internal sealed class ScreenIpcController : IAsyncDisposable
                 CloseRequested?.Invoke(this, EventArgs.Empty);
                 break;
             case LoadMediaCommand cmd:
-                _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces, cmd.Reload, cmd.SongVolume);
+                _player.LoadStream(cmd.StreamUrl, cmd.StreamStartOffset, cmd.Tempo, cmd.Stems, cmd.IsGraphicsOnly, cmd.ShortPieces, cmd.Reload, cmd.SongVolume, cmd.Graphics);
                 break;
             case SetStemVolumeCommand cmd:
                 _player.SetStemVolume(cmd.Role, cmd.Voice, cmd.Volume);

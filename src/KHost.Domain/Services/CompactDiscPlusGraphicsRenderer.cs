@@ -2,6 +2,7 @@ using KHost.Abstractions.Exceptions;
 using KHost.Abstractions.Models;
 using KHost.Abstractions.Services;
 using KHost.Common.Media;
+using KHost.Domain.Services.Displays;
 
 namespace KHost.Domain.Services;
 
@@ -11,15 +12,21 @@ namespace KHost.Domain.Services;
 /// other is an incomplete song, not a quiet one, so it is refused rather than streamed silent.
 ///
 /// <para>The encode is inherited because subcode graphics have to be decoded into a picture and
-/// ffmpeg is what does that today. It is its own renderer anyway, so the rules that belong to the
-/// format have somewhere to live — and so the day a CDG is drawn natively on the screen, the way a
-/// stems format's parts are now mixed there, this body is what changes and nothing above it notices.</para>
+/// ffmpeg is what does that for every display that cannot draw them. A display that draws them
+/// itself (the local screen, at a venue that shows its own background behind a CD+G) gets the audio
+/// alone instead, with the disc's bytes in the session for it to fetch (<see cref="IDrawnGraphicsStreamService"/>);
+/// every other song keeps the encode exactly as it was.</para>
 /// </remarks>
-public sealed class CompactDiscPlusGraphicsRenderer(IMediaStreamService streams) : StreamingMediaRenderer(streams)
+/// <param name="background">Null keeps every song on the encode, as before the choice existed.</param>
+/// <param name="drawnGraphics">Null keeps every song on the encode too.</param>
+public sealed class CompactDiscPlusGraphicsRenderer(
+    IMediaStreamService streams,
+    ICdgBackgroundChoice? background = null,
+    IDrawnGraphicsStreamService? drawnGraphics = null) : StreamingMediaRenderer(streams)
 {
     public override bool CanRender(string filePath) => MediaFormats.IsCompactDiscGraphics(filePath);
 
-    public override Task<MediaRendition?> RenderAsync(
+    public override async Task<MediaRendition?> RenderAsync(
         MediaRenderRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -28,10 +35,8 @@ public sealed class CompactDiscPlusGraphicsRenderer(IMediaStreamService streams)
         if (MediaFormats.IsKaraokeArchive(request.FilePath))
         {
             KaraokeZip.Validate(request.FilePath);
-            return base.RenderAsync(request, cancellationToken);
         }
-
-        if (MediaFormats.FindKaraokeAudio(request.FilePath) is null)
+        else if (MediaFormats.FindKaraokeAudio(request.FilePath) is null)
         {
             // Named, not merely refused: the host can put the file back, and "it played silently"
             // is the one symptom that never points at its own cause.
@@ -41,6 +46,30 @@ public sealed class CompactDiscPlusGraphicsRenderer(IMediaStreamService streams)
                 "KH-CDG-NO-AUDIO");
         }
 
-        return base.RenderAsync(request, cancellationToken);
+        // Decided before any argument is built: the disc's own background is the encode it always was.
+        if (drawnGraphics is null || background is null
+            || !await background.ShowsVenueAsync(cancellationToken))
+            return await base.RenderAsync(request, cancellationToken);
+
+        var session = await drawnGraphics.OpenUnderDrawnGraphicsAsync(
+            request.FilePath,
+            request.StartOffset,
+            request.Pitch,
+            request.Tempo,
+            request.Mix,
+            cancellationToken);
+
+        return new MediaRendition
+        {
+            Url = session.PlaylistUrl,
+            StartOffset = session.StartOffset,
+            Tempo = session.Tempo,
+            Pitch = session.Pitch,
+
+            // Cut at the playhead, as every encode is.
+            SeekableInPlace = false,
+
+            Session = session,
+        };
     }
 }
