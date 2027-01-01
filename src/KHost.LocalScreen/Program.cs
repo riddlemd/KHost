@@ -323,7 +323,7 @@ internal static class Program
         ScreenTemp.CreateFolder(directory);
 
         var path = Path.Combine(directory, "player.html");
-        File.WriteAllText(path, ScreenPage.Build(ScreenPageMode.Screen));
+        File.WriteAllText(path, ScreenPage.Build(ScreenPageOptions.Screen));
 
         var preload = Path.Combine(directory, "preload.js");
         File.WriteAllText(preload, ScreenPage.ReadResource("screen-ui/preload.js"));

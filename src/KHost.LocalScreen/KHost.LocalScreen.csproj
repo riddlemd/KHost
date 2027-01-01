@@ -99,8 +99,11 @@
     <EmbeddedResource Include="screen-ui\cdg-picture.js" LogicalName="screen-ui/cdg-picture.js" />
     <EmbeddedResource Include="screen-ui\system-audio.js" LogicalName="screen-ui/system-audio.js" />
     <EmbeddedResource Include="screen-ui\screen-chrome.js" LogicalName="screen-ui/screen-chrome.js" />
+    <EmbeddedResource Include="screen-ui\screen-options.js" LogicalName="screen-ui/screen-options.js" />
     <!-- Only a preview's: ScreenPage.Build inlines it for the venue editor, never for a screen. -->
     <EmbeddedResource Include="screen-ui\preview-host.js" LogicalName="screen-ui/preview-host.js" />
+    <!-- Only the host display's (Now Playing): ScreenPage.Build inlines it for the Feed driver. -->
+    <EmbeddedResource Include="screen-ui\host-display.js" LogicalName="screen-ui/host-display.js" />
     <EmbeddedResource Include="screen-ui\player.js" LogicalName="screen-ui/player.js" />
     <!-- Not copied into screen-ui: the console's file is the one source of truth for both windows. -->
     <EmbeddedResource Include="..\KHost.UserInterface\wwwroot\js\browser-keys.js" LogicalName="screen-ui/browser-keys.js" />

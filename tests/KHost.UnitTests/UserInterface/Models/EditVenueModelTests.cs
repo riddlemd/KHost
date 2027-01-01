@@ -615,6 +615,7 @@ public class EditVenueModelTests
         DynamicLeadIns = true,
         DynamicLeadInPauseSeconds = 2,
         SongControlStyle = SongControlStyle.Dials,
+        ShowPreviewPanel = false,
         EstimatedWaitRounding = EstimatedWaitRounding.TenMinutes,
         EstimatedWaitGapSeconds = 90,
         DefaultSearchMode = "ExampleMediaProvider",

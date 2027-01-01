@@ -133,6 +133,11 @@ public class Venue : RepositoryModel
         /// <remarks>Presentation only. A number naming no style is kept, and draws sliders.</remarks>
         public SongControlStyle SongControlStyle { get; set; }
 
+        /// <summary>Whether the console shows the Preview panel under the singer queue: what the room's
+        /// screen shows, drawn a second time for the host. On when unset.</summary>
+        /// <remarks>Presentation only. Off skips that second drawing entirely.</remarks>
+        public bool ShowPreviewPanel { get; set; } = true;
+
         /// <summary>How exactly the Singer Queue states each singer's estimated wait at this venue.
         /// Off (to the second) when unset.</summary>
         /// <remarks>Presentation only: the estimate is unchanged, rounding is always up, and the row's
